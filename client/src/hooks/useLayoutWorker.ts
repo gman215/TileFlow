@@ -10,7 +10,7 @@ import type {
   DerivedFloors,
   LayoutResult,
 } from '@tileflow/geometry';
-import { toLayoutRoom, groupFrame } from '@tileflow/geometry';
+import { toLayoutRoom, groupFrame, resolveRun } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { settingsOf } from '../store/planHelpers';
 
@@ -131,6 +131,9 @@ export function useLayoutWorker() {
   const setLayout = useTileFlowStore((s) => s.setLayout);
   const setRoomLayouts = useTileFlowStore((s) => s.setRoomLayouts);
   const setIsComputing = useTileFlowStore((s) => s.setIsComputing);
+  const setRunLayout = useTileFlowStore((s) => s.setRunLayout);
+  /** 014: the inputs each wall run was last laid with */
+  const runPrintsRef = useRef<Map<string, string>>(new Map());
 
   // Initialize worker
   useEffect(() => {
@@ -152,7 +155,11 @@ export function useLayoutWorker() {
         console.error('Layout worker failed:', response.message);
         // Forget the inputs so the next edit retries this job.
         fingerprintsRef.current.delete(key);
+        if (key.startsWith('run:')) runPrintsRef.current.delete(key.slice(4));
         if (settled) setIsComputing(false);
+      } else if (response.type === 'run-result') {
+        setRunLayout(response.layout.runId, response.layout);
+        if (!settled) setIsComputing(true);
       } else if (response.type === 'group-result') {
         setRoomLayouts(
           Object.fromEntries(response.results.map((r) => [r.roomId, r.result])),
@@ -178,7 +185,7 @@ export function useLayoutWorker() {
       worker.terminate();
       workerRef.current = null;
     };
-  }, [setLayout, setRoomLayouts, setIsComputing]);
+  }, [setLayout, setRoomLayouts, setIsComputing, setRunLayout]);
 
   // Dispatch a computation request
   const dispatch = useCallback(
@@ -254,6 +261,39 @@ export function useLayoutWorker() {
     }
     if (sent > 0) setIsComputing(true);
   }, [setIsComputing, setRoomLayouts]);
+
+  /**
+   * 014: lay every wall run whose inputs changed. Runs are independent of the
+   * floor, so they have their own fingerprints and never wait on it — and an
+   * edit to one run lays only that run (AC-8.3).
+   */
+  const dispatchRuns = useCallback(() => {
+    const worker = workerRef.current;
+    const { wallRuns, optimizationConfig, runLayouts, plan, derived } = useTileFlowStore.getState();
+    if (!worker) return;
+    const live = new Set(wallRuns.map((r) => r.id));
+    for (const id of [...runPrintsRef.current.keys()]) {
+      if (!live.has(id)) runPrintsRef.current.delete(id);
+    }
+    for (const id of Object.keys(runLayouts)) if (!live.has(id)) setRunLayout(id, null);
+    let sent = 0;
+    for (const stored of wallRuns) {
+      // Linked panels read from the plan (R5): the worker lays a plain run, and a
+      // moved window or wall changes the fingerprint, so the run is laid again.
+      const run = resolveRun(stored, plan, derived).run;
+      // The run's own weights; the search budget is the app's.
+      const config = { ...optimizationConfig, weights: run.weights };
+      const fp = JSON.stringify([run, config]);
+      if (runPrintsRef.current.get(run.id) === fp) continue;
+      runPrintsRef.current.set(run.id, fp);
+      const key = `run:${run.id}`;
+      const requestId = `${key}::${++requestCounter}`;
+      latestRequestIdRef.current.set(key, requestId);
+      worker.postMessage({ type: 'layout-run', run, optimizationConfig: config, requestId } satisfies WorkerRequest);
+      sent++;
+    }
+    if (sent > 0) setIsComputing(true);
+  }, [setIsComputing, setRunLayout]);
 
   // Debounced dispatch — called when config changes
   const debouncedDispatch = useCallback(
@@ -331,6 +371,30 @@ export function useLayoutWorker() {
       if (timer) clearTimeout(timer);
     };
   }, [dispatchPlan]);
+
+  // Wall runs: same debounce as the floor (shorter while a feature is dragged).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsub = useTileFlowStore.subscribe(
+      (state) => ({ runs: state.wallRuns, derived: state.derived, interacting: state.interacting }),
+      ({ interacting }) => {
+        // Mid-drag, throttle rather than debounce: mouse moves come faster
+        // than 40 ms, and a timer reset on every one would never fire — the
+        // wall would only re-lay once the drag stopped (AC-8.3).
+        if (interacting && timer) return;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timer = undefined;
+          dispatchRuns();
+        }, interacting ? 40 : 150);
+      },
+      { equalityFn: (a, b) => a.runs === b.runs && a.derived === b.derived && a.interacting === b.interacting }
+    );
+    return () => {
+      unsub();
+      if (timer) clearTimeout(timer);
+    };
+  }, [dispatchRuns]);
 
   // Trigger initial computation
   useEffect(() => {

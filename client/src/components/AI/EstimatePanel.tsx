@@ -55,6 +55,7 @@ function messageFor(err: unknown): string {
  */
 export default function EstimatePanel() {
   const system = useTileFlowStore((s) => s.system);
+  const wallsOpen = useTileFlowStore((s) => s.view === 'walls');
   const layout = useTileFlowStore((s) => s.layout);
   const isComputing = useTileFlowStore((s) => s.isComputing);
   const typed = useTileFlowStore((s) => s.estimatePrices[s.system]);
@@ -165,6 +166,12 @@ export default function EstimatePanel() {
       </summary>
 
       <div className="mt-3 space-y-3">
+        {/* 014 AC-7.1 — wall runs are not estimated yet; say so where the walls are open. */}
+        {wallsOpen && (
+          <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800" data-testid="estimate-floors-only">
+            The estimate covers the floor only — wall runs are not in it yet.
+          </p>
+        )}
         {/* AC-4.4: always visible, not a footnote. */}
         <p className="rounded-lg bg-[#F0EFEB] px-2.5 py-1.5 text-[11px] text-ink-secondary">
           Planning aid, not a quote. Quantities for tiles and floor area come from the layout; everything else is estimated.

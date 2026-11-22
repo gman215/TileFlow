@@ -19,7 +19,7 @@ import {
   Vec2,
   tileFaceArea,
 } from '../types';
-import { computeLayout, candidateStep } from '../optimization';
+import { computeLayout, candidateStep, steps } from '../optimization';
 import { computeAlignmentOffset, getPatternUnit, type PatternFrame } from '../patterns';
 import { prepareClipShape, type ClipShape } from '../clipping';
 import { boundingBoxOf } from '../utils/math';
@@ -148,19 +148,21 @@ export function optimizeGroup(
     if (score > best.score) best = { score, offset: { x, y }, layouts };
   };
 
-  tryOffset(0, 0);
+  // A locked y (a wall's ledger, 014) searches along x only.
+  const lock = config.lockOffsetY;
+  tryOffset(0, lock ?? 0);
   const tilesPerCandidate = best.layouts.reduce((s, l) => s + l.tiles.length, 0);
   const coarse = candidateStep(config.coarseStep, tilesPerCandidate).step;
   const fine = candidateStep(config.fineStep, tilesPerCandidate).step;
 
-  for (let oy = 0; oy < unitY; oy += unitY * coarse) {
+  for (const oy of lock !== undefined ? [lock] : steps(0, unitY, unitY * coarse, false)) {
     for (let ox = 0; ox < unitX; ox += unitX * coarse) tryOffset(ox, oy);
   }
 
   const { x: bx, y: by } = best.offset;
   const rx = unitX * Math.min(config.refineRadius, coarse);
   const ry = unitY * Math.min(config.refineRadius, coarse);
-  for (let oy = by - ry; oy <= by + ry; oy += unitY * fine) {
+  for (const oy of lock !== undefined ? [lock] : steps(by - ry, by + ry, unitY * fine, true)) {
     for (let ox = bx - rx; ox <= bx + rx; ox += unitX * fine) tryOffset(ox, oy);
   }
 

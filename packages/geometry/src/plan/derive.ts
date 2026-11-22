@@ -168,7 +168,7 @@ export function interiorPoint(boundary: Polygon, holes: Polygon[]): Vec2 {
  * face line when both its endpoints are on that line (within a micrometre or
  * so) and its midpoint is within the face's extent.
  */
-function edgeWallsFor(ring: Polygon, geometry: WallGeometry): (string | null)[] {
+export function edgeWallsFor(ring: Polygon, geometry: WallGeometry): (string | null)[] {
   const onSegment = (p: Vec2, a: Vec2, b: Vec2) => {
     const dx = b.x - a.x;
     const dy = b.y - a.y;

@@ -15,6 +15,10 @@ import EstimatePanel from './components/AI/EstimatePanel';
 import SidebarResizer from './components/SidebarResizer';
 import StatsPanel from './components/Controls/StatsPanel';
 import ProjectPanel from './components/Controls/ProjectPanel';
+import WallRunPanel from './components/Controls/WallRunPanel';
+import WallRunView from './components/Canvas/WallRunView';
+import RunStatsPanel from './components/Controls/RunStatsPanel';
+import { selectWallsView } from './store/tileTarget';
 import { useTileFlowStore } from './store/tileFlowStore';
 import { useProjectActions } from './hooks/useProjectActions';
 import { useLayoutWorker } from './hooks/useLayoutWorker';
@@ -70,6 +74,8 @@ export default function App() {
   const wallSelected = useTileFlowStore((s) => s.selectedWallId !== null);
   const nodeSelected = useTileFlowStore((s) => s.selectedNodeId !== null);
   const elevationOpen = useTileFlowStore((s) => s.elevationWallId !== null);
+  // 014: a wall run is open — the canvas shows its elevation, the sidebar its steps.
+  const walls = useTileFlowStore(selectWallsView);
   const setHelpOpen = useTileFlowStore((s) => s.setHelpOpen);
   const selectionKey = useTileFlowStore((s) => s.selectedWallId ?? s.selectedNodeId);
   const sidebarWidth = useTileFlowStore((s) => s.sidebarWidth);
@@ -129,7 +135,9 @@ export default function App() {
           className="flex-shrink-0 overflow-y-auto bg-white border-r border-hairline divide-y divide-divider"
         >
           {/* What is selected comes first, then the steps in order (010 R6). */}
-          {inPlan ? (
+          {walls ? (
+            <WallRunPanel />
+          ) : inPlan ? (
             <>
               {wallSelected && <WallPanel />}
               {nodeSelected && <NodePanel />}
@@ -143,6 +151,7 @@ export default function App() {
           )}
           <TilePanel />
           <OptimizationPanel />
+          {!walls && <WallRunPanel />}
           <AssistantPanel />
           <EstimatePanel />
           {inPlan && <TakeoffPanel />}
@@ -160,10 +169,11 @@ export default function App() {
           >
             {sidebarHidden ? '›' : '‹'}
           </button>
-          <TileCanvas />
-          {/* Floating stats card (bottom-left over the stage) */}
-          <StatsPanel />
-          {inPlan && elevationOpen && <ElevationView />}
+          {/* A wall run replaces the floor canvas: its toolbar, legend and tools are the floor's. */}
+          {walls ? <WallRunView /> : <TileCanvas />}
+          {/* Floating stats card (bottom-left over the stage): the floor's, or the open run's */}
+          {walls ? <RunStatsPanel /> : <StatsPanel />}
+          {inPlan && elevationOpen && !walls && <ElevationView />}
           <StartCard />
         </main>
       </div>

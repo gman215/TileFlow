@@ -320,6 +320,16 @@ export function runToolCall(call: AssistantCallDTO): ToolOutcome {
     };
   }
 
-  const result = impl.run(parsed.data);
+  // 014 AC-7.1: the assistant's tools act on the floor. With a wall run open
+  // the tile setters would write to the run, so the call runs with the floor
+  // as the target and the walls view comes back after it.
+  const walls = store().view === 'walls';
+  if (walls) useTileFlowStore.setState({ view: 'floor' });
+  let result: ToolResult;
+  try {
+    result = impl.run(parsed.data);
+  } finally {
+    if (walls) useTileFlowStore.setState({ view: 'walls' });
+  }
   return { callId, name, applied: result.ok, result };
 }

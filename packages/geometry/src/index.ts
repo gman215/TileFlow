@@ -77,3 +77,17 @@ export {
   type SetOut,
   type SetOutLine,
 } from './cuts';
+
+// Wall tiling (014)
+export {
+  runSurfaces,
+  toElevation,
+  featureOutline,
+  ROUND_SEGMENTS,
+  type PanelSurface,
+  type RunSurfaces,
+} from './walls/surface';
+export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
+export { nicheSnap, runWarnings, type RunWarning } from './walls/warnings';
+export { runCutList, runSetOut, type RunCutList, type RunCutPiece, type RunHoleRow, type RunSetOut, type PlumbLine } from './walls/cuts';
+export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';

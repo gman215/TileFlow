@@ -26,6 +26,8 @@ into a brief an installer could work from. The engine keeps owning every number.
 002 ──▶ 007-upstream-resilience   (hardens the shared failure path; see its requirements.md)
 
 008-floor-plan ──▶ 009-wall-framing   (walls & rooms, then studs, openings and takeoff)
+
+009 + 011 + 013 ──▶ 014-wall-tiling   (elevations, anchors and every pattern, on walls)
 ```
 
 001 must be complete and verified before any feature spec starts. 002–005 are independent of each
@@ -48,7 +50,7 @@ other and can be built in any order; the order below is by demo impact.
 | 011 | [layout-control](011-layout-control/) | `feat/011-layout-control` | **Complete (13/13)** — resizable sidebar, edit a wall's length on the wall, centre the layout on a feature (cut-out centre or edge, or a point) with full tiles from an edge; verified in the browser and against Postgres | — | — |
 | 012 | [installer-output](012-installer-output/) | `feat/012-installer-output` | **Complete (8/8)** — dimensioned cut list (drawer, CSV, letters on the plan), printable set-out sheet with dimensioned start lines (PDF via the browser), order by the box; verified in the browser and against Postgres | — | — |
 | 013 | [patterns-and-shapes](013-patterns-and-shapes/) | `feat/013-patterns-and-shapes` | **Complete (6/6)** — ¼ offset, basketweave, checkerboard (two colours, ordered apart), hexagon; the 33 % offset rule (ANSI A108.02); verified in the browser and against Postgres. Windmill, Versailles, chevron and random plank moved to 017 (they need several tiles per room) | — | — |
-| 014 | wall-tiling *(proposed)* | — | Proposed — showers, tub surrounds, backsplashes as tiled elevations with openings | — | — |
+| 014 | [wall-tiling](014-wall-tiling/) | `feat/014-wall-tiling` | **Complete (10/10)** — wall runs unfolded round corners (wrap or restart), windows/niches/valves with drilled holes and niche-on-joints, ledger start height, runs linked to plan walls, run card, cut list, sheet page and takeoff rows; verified in the browser, against Postgres, without a key and on slow 3G | — | — |
 | 015 | ordering-accuracy *(proposed)* | — | Proposed — choosable buffer, offcut reuse, attic stock, boxes across surfaces | — | — |
 | 016 | shower-floors *(proposed)* | — | Proposed — drains, slope, envelope cuts, curbs, niches; movement joints (EJ171) | — | — |
 | 017 | borders-and-mixed *(proposed)* | — | Proposed — borders, feature strips, inlays, several tiles per room; windmill/pinwheel, Versailles, chevron and random plank (from 013) | — | — |
@@ -66,7 +68,7 @@ auto-deploys the live demo, so it stays clean.
 ## Next: from the competitive analysis
 
 See [`COMPETITIVE-ANALYSIS.md`](COMPETITIVE-ANALYSIS.md) — 11 competing tools compared for tile
-installation. Recommended order: 011 → 012 → 013 → 014 → 015 → 016 → 017 → 018 → 019. 011, 012 and 013 are done.
+installation. Recommended order: 011 → 012 → 013 → 014 → 015 → 016 → 017 → 018 → 019. 011–014 are done.
 
 ## Feature summaries
 

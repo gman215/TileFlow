@@ -234,7 +234,99 @@ export const PlanSchema = z
     }
   });
 
-export const CreateProjectSchema = z.object({
+// ─── Wall runs (014) ──────────────────────────────────────────────────────────
+
+/** Panel and feature sizes: 1 mm to 20 m */
+const Len = z.number().finite().min(1).max(20_000);
+/** Positions on a panel may be 0 (on its edge) */
+const Pos = z.number().finite().min(0).max(20_000);
+
+const WallFeatureSchema = z.object({
+  id: Id,
+  kind: z.enum(['window', 'niche', 'valve', 'outlet', 'cut-out']),
+  x: Pos,
+  y: Pos,
+  width: Len,
+  height: Len,
+  round: z.boolean().optional(),
+});
+
+const WallPanelSchema = z.object({
+  id: Id,
+  width: Len,
+  height: Len,
+  features: z.array(WallFeatureSchema).max(30),
+  corner: z.enum(['inside', 'outside']).optional(),
+  continuity: z.enum(['wrap', 'restart']).optional(),
+  source: z.object({ wallId: Id, roomId: Id }).optional(),
+});
+
+const RunAnchorSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('run-centre') }),
+  z.object({ kind: z.literal('panel-centre'), panelId: Id }),
+  z.object({ kind: z.literal('feature-centre'), featureId: z.string().min(1).max(60) }),
+  z.object({
+    kind: z.literal('feature-edge'),
+    featureId: z.string().min(1).max(60),
+    edge: z.enum(['left', 'right', 'bottom', 'top']),
+    fullTilesFromEdge: z.boolean().optional(),
+  }),
+  z.object({ kind: z.literal('point'), at: PointSchema }),
+]);
+
+/**
+ * A tiled wall run. References inside the run are checked here; references to
+ * the plan (a linked panel's wall and room, a plan opening used as an anchor)
+ * are checked against the plan in the same request, below.
+ */
+export const WallRunSchema = z
+  .object({
+    id: Id,
+    name: z.string().min(1).max(100),
+    panels: z.array(WallPanelSchema).min(1).max(8),
+    tileConfig: PlanTileSchema,
+    alignment: AlignmentSchema,
+    weights: WeightsSchema,
+    startHeight: Pos.optional(),
+    anchor: RunAnchorSchema.optional(),
+  })
+  .superRefine((run, ctx) => {
+    const panels = new Set(run.panels.map((p) => p.id));
+    const features = new Set(run.panels.flatMap((p) => p.features.map((f) => f.id)));
+    const a = run.anchor;
+    if (a?.kind === 'panel-centre' && !panels.has(a.panelId)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['anchor'], message: 'Anchor refers to a missing panel' });
+    }
+    // Plan openings appear on linked panels as `plan:<openingId>` (T7).
+    if ((a?.kind === 'feature-centre' || a?.kind === 'feature-edge') && !features.has(a.featureId) && !a.featureId.startsWith('plan:')) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['anchor'], message: 'Anchor refers to a missing feature' });
+    }
+  });
+
+type WallRunInput = z.infer<typeof WallRunSchema>;
+type PlanInput = z.infer<typeof PlanSchema>;
+
+/** Linked panels and plan-opening anchors must name things in the plan sent with them. */
+function checkWallRefs(data: { walls?: WallRunInput[] | null; plan?: PlanInput | null }, ctx: z.RefinementCtx) {
+  if (!data.walls) return;
+  const plan = data.plan;
+  const walls = new Set(plan?.walls.map((w) => w.id) ?? []);
+  const rooms = new Set(plan?.rooms.map((r) => r.id) ?? []);
+  const openings = new Set(plan?.openings.map((o) => o.id) ?? []);
+  data.walls.forEach((run, i) => {
+    run.panels.forEach((p, j) => {
+      if (p.source && (!walls.has(p.source.wallId) || !rooms.has(p.source.roomId))) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['walls', i, 'panels', j, 'source'], message: 'Panel refers to a missing plan wall or room' });
+      }
+    });
+    const a = run.anchor;
+    if ((a?.kind === 'feature-centre' || a?.kind === 'feature-edge') && a.featureId.startsWith('plan:') && !openings.has(a.featureId.slice(5))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['walls', i, 'anchor'], message: 'Anchor refers to a missing plan opening' });
+    }
+  });
+}
+
+const ProjectFields = z.object({
   name: z.string().min(1).max(200),
   room: RoomSchema,
   tileConfig: TileConfigSchema,
@@ -245,9 +337,22 @@ export const CreateProjectSchema = z.object({
     .record(z.string().regex(/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/), z.number().int().min(1).max(10000))
     .refine((r) => Object.keys(r).length <= 50, 'At most 50 box sizes')
     .nullish(),
+  /** 014 — tiled wall runs; null clears */
+  walls: z.array(WallRunSchema).max(20).nullish(),
 });
 
-export const UpdateProjectSchema = CreateProjectSchema.partial();
+export const CreateProjectSchema = ProjectFields.superRefine(checkWallRefs);
+
+/**
+ * A partial update. A run linked to the plan is only checked when the plan is
+ * sent with it — the client always sends both, so a stale link cannot slip by.
+ */
+export const UpdateProjectSchema = ProjectFields.partial().superRefine((data, ctx) => {
+  if (data.walls && data.plan !== undefined) checkWallRefs(data, ctx);
+  else if (data.walls?.some((r) => r.panels.some((p) => p.source))) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['walls'], message: 'Send the plan with runs linked to it' });
+  }
+});
 
 export const SaveLayoutSchema = z.object({
   layoutData: z.any(),

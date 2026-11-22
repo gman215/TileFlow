@@ -1,0 +1,235 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Stage, Layer, Rect, Line, Text, Group, Circle } from 'react-konva';
+import type { KonvaEventObject } from 'konva/lib/Node';
+import type { Polygon, WallFeature } from '@tileflow/geometry';
+import { runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import { useTileFlowStore } from '../../store/tileFlowStore';
+import { useResolvedActiveRun } from '../../store/tileTarget';
+import { formatWithUnit } from '../../utils/measurements';
+import { snapGridMM } from '../../utils/snapping';
+import { wallDisplay, FEATURE_NAMES } from '../Controls/WallRunPanel';
+
+// The floor canvas's palette (TileCanvas), so a wall reads like a floor.
+const BG = '#1B1A18';
+const PANEL_FILL = '#26241F';
+const FULL = '#8FB3D9';
+const CUT = '#E0A074';
+const FULL_DARK = '#4E7299';
+const CUT_DARK = '#B0703F';
+const TILE_EDGE = '#3A3A36';
+const LABEL = 'rgba(255,255,255,0.75)';
+const MUTED = 'rgba(255,255,255,0.45)';
+const FEATURE = '#F59E0B';
+const BAD = '#F87171';
+const LEDGER = '#34D399';
+const PAD = 64;
+
+/**
+ * The open wall run as an unfolded elevation (014 AC-1.5): walls side by side
+ * as you face them, corners dashed, tiles in the floor's full / cut colours,
+ * features that drag and snap, the ledger line, and each wall's size.
+ *
+ * Run engine space is already y-down with the run's top at 0 (`runSurfaces`),
+ * so it maps to the screen with one scale and offset and no flip.
+ */
+export default function WallRunView() {
+  // As laid: linked panels take their width and openings from the plan (R5).
+  const resolved = useResolvedActiveRun();
+  const run = resolved?.run;
+  const layout = useTileFlowStore((s) => (run ? s.runLayouts[run.id] : undefined));
+  const system = useTileFlowStore((s) => s.system);
+  const updateFeature = useTileFlowStore((s) => s.updateFeature);
+  const beginDrag = useTileFlowStore((s) => s.beginVertexDrag);
+  const endDrag = useTileFlowStore((s) => s.endVertexDrag);
+
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((e) => setSize({ width: e[0].contentRect.width, height: e[0].contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // The floor canvas is not mounted here, so the keys that are not about the
+  // floor are handled again: undo/redo, help, and the sidebar (010 R5).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      const st = useTileFlowStore.getState();
+      const key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
+        e.preventDefault();
+        if (key === 'y' || e.shiftKey) st.redoShape();
+        else st.undoShape();
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === '?') st.setHelpOpen(true);
+        else if (e.key === '[') st.toggleSidebar();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // A drag is measured from where it started, so slow moves smaller than the snap grid still count.
+  const drag = useRef({ x: 0, y: 0, px: 0, py: 0, dx: 0, dy: 0 });
+
+  const surfaces = useMemo(() => (run ? runSurfaces(run) : null), [run]);
+  if (!run || !surfaces) return null;
+
+  const d = wallDisplay(system);
+  const fmt = (mm: number) => formatWithUnit(mm, d);
+  const W = surfaces.width;
+  const H = surfaces.height;
+  const scale = Math.max(0.01, Math.min((size.width - 2 * PAD) / Math.max(W, 1), (size.height - 2 * PAD) / Math.max(H, 1)));
+  const ox = (size.width - W * scale) / 2;
+  const oy = (size.height - H * scale) / 2;
+  const X = (x: number) => ox + x * scale;
+  const Y = (y: number) => oy + y * scale;
+  const pts = (p: Polygon, dx: number, dy: number) => p.vertices.flatMap((v) => [X(v.x + dx), Y(v.y + dy)]);
+  const issueIds = new Set((layout?.issues ?? []).map((i) => i.featureId).filter(Boolean));
+  const gridMM = snapGridMM(system);
+  const font = 11;
+  const ledger = run.startHeight;
+
+  return (
+    <div className="absolute inset-0 flex flex-col" style={{ background: BG }} data-testid="wall-run-view">
+      <div className="flex items-center gap-3 px-4 py-2 text-white">
+        <span className="text-[13px] font-medium">{run.name}</span>
+        <span className="text-[11px] text-white/55">
+          {run.panels.length} wall{run.panels.length > 1 ? 's' : ''} · {fmt(W)} unfolded
+        </span>
+      </div>
+      <div ref={boxRef} className="relative flex-1">
+        {size.width > 0 && (
+          <Stage width={size.width} height={size.height}>
+            <Layer>
+              {surfaces.panels.map((p) => (
+                <Rect key={`bg-${p.panelId}`} x={X(p.origin.x)} y={Y(p.origin.y)} width={p.width * scale} height={p.height * scale} fill={PANEL_FILL} listening={false} />
+              ))}
+
+              {/* Tiles: every piece, in the panel's place along the run */}
+              {layout?.panels.map((lp) => {
+                const s = surfaces.panels.find((q) => q.panelId === lp.panelId);
+                if (!s) return null;
+                return lp.result.tiles.map((t) =>
+                  (t.pieces.length ? t.pieces : [t.clipped]).map((piece, k) => (
+                    <Line
+                      key={`${lp.panelId}-${t.id}-${k}`}
+                      points={pts(piece, s.origin.x, s.origin.y)}
+                      closed
+                      fill={t.isFull ? (t.variant === 1 ? FULL_DARK : FULL) : t.variant === 1 ? CUT_DARK : CUT}
+                      stroke={TILE_EDGE}
+                      strokeWidth={0.5}
+                      listening={false}
+                      perfectDrawEnabled={false}
+                    />
+                  ))
+                );
+              })}
+
+              {/* Corners between walls */}
+              {surfaces.panels.slice(1).map((p, i) => (
+                <Group key={`c-${p.panelId}`} listening={false}>
+                  <Line points={[X(p.x0), Y(0) - 12, X(p.x0), Y(H) + 12]} stroke={MUTED} strokeWidth={1} dash={[5, 4]} />
+                  <Text
+                    x={X(p.x0) - 40}
+                    y={Y(H) + 14}
+                    width={80}
+                    align="center"
+                    text={`${run.panels[i].corner === 'outside' ? 'outside' : 'inside'}${run.panels[i].continuity === 'restart' ? ' · restart' : ''}`}
+                    fontSize={font - 1}
+                    fill={MUTED}
+                  />
+                </Group>
+              ))}
+
+              {/* Ledger */}
+              {ledger !== undefined && ledger > 0 && (
+                <Group listening={false}>
+                  {surfaces.panels
+                    .filter((p) => p.height > ledger)
+                    .map((p) => (
+                      <Line key={`l-${p.panelId}`} points={[X(p.x0), Y(H - ledger), X(p.x0 + p.width), Y(H - ledger)]} stroke={LEDGER} strokeWidth={1.5} dash={[8, 4]} />
+                    ))}
+                  {/* Above the line, at the run's left end: readable over any tile. */}
+                  <Text x={X(0) + 4} y={Y(H - ledger) - font - 4} text={`ledger ${fmt(ledger)}`} fontSize={font} fontStyle="bold" fill={LEDGER} shadowColor="#000" shadowBlur={3} shadowOpacity={0.9} />
+                </Group>
+              )}
+
+              {/* Features: drag to move; red when refused */}
+              {run.panels.map((panel, pi) => {
+                const s = surfaces.panels[pi];
+                return panel.features.map((f) => {
+                  const bad = issueIds.has(f.id);
+                  // Plan openings are edited in the plan; here they only show (AC-5.2).
+                  const fromPlan = isPlanFeature(f.id);
+                  const color = bad ? BAD : FEATURE;
+                  const fh = f.round ? f.width : f.height;
+                  // Elevation (y up, panel-local) → run engine space (y down).
+                  const ex = s.x0 + f.x;
+                  const ey = s.origin.y + (panel.height - f.y - fh);
+                  return (
+                    <Group
+                      key={f.id}
+                      draggable={!fromPlan}
+                      data-feature={f.id}
+                      onDragStart={(e: KonvaEventObject<DragEvent>) => {
+                        const p = e.target.getStage()?.getPointerPosition() ?? { x: 0, y: 0 };
+                        drag.current = { x: f.x, y: f.y, px: p.x, py: p.y, dx: 0, dy: 0 };
+                        beginDrag();
+                      }}
+                      onDragMove={(e: KonvaEventObject<DragEvent>) => {
+                        // Measured from the pointer, not the node: a layout landing
+                        // mid-drag re-renders the stage, and Konva re-bases the node's
+                        // own drag offset when it does — the feature jumped back.
+                        const p = e.target.getStage()?.getPointerPosition();
+                        e.target.position({ x: 0, y: 0 });
+                        if (!p) return;
+                        drag.current.dx = (p.x - drag.current.px) / scale;
+                        drag.current.dy = (p.y - drag.current.py) / scale;
+                        const snap = (v: number) => Math.round(v / gridMM) * gridMM;
+                        const next: Partial<WallFeature> = { x: snap(drag.current.x + drag.current.dx), y: snap(drag.current.y - drag.current.dy) };
+                        updateFeature(run.id, f.id, next);
+                      }}
+                      onDragEnd={endDrag}
+                    >
+                      {f.round ? (
+                        <Circle x={X(ex + f.width / 2)} y={Y(ey + f.width / 2)} radius={(f.width / 2) * scale} fill="rgba(245,158,11,0.15)" stroke={color} strokeWidth={1.5} />
+                      ) : (
+                        <Rect x={X(ex)} y={Y(ey)} width={f.width * scale} height={fh * scale} fill={f.kind === 'window' ? 'rgba(147,197,253,0.18)' : 'rgba(245,158,11,0.12)'} stroke={color} strokeWidth={1.5} dash={f.kind === 'niche' ? undefined : [6, 3]} />
+                      )}
+                      {/* Inside the feature: it is the one place with no tile behind it. */}
+                      <Text
+                        x={X(ex)}
+                        y={Y(ey + fh / 2) - font / 2}
+                        width={f.width * scale}
+                        align="center"
+                        text={f.round ? '' : fromPlan ? `${f.kind === 'window' ? 'Window' : 'Door'} · plan` : FEATURE_NAMES[f.kind]}
+                        fontSize={font - 1}
+                        fill={color}
+                        listening={false}
+                      />
+                    </Group>
+                  );
+                });
+              })}
+
+              {/* Each wall's width above it, height beside the first and any taller or shorter one */}
+              {surfaces.panels.map((p, i) => (
+                <Group key={`dim-${p.panelId}`} listening={false}>
+                  <Text x={X(p.x0)} y={Y(p.origin.y) - font - 8} width={p.width * scale} align="center" text={`Wall ${i + 1} · ${fmt(p.width)}`} fontSize={font} fill={LABEL} />
+                  {/* Heights in the left margin, level with each wall's top */}
+                  {(i === 0 || p.height !== surfaces.panels[i - 1].height) && (
+                    <Text x={X(0) - PAD + 2} y={Y(p.origin.y) - font / 2} width={PAD - 8} align="right" text={`↕ ${fmt(p.height)}`} fontSize={font - 1} fill={LABEL} />
+                  )}
+                </Group>
+              ))}
+            </Layer>
+          </Stage>
+        )}
+      </div>
+      <p className="px-4 py-1.5 text-[10px] text-white/40">Walls shown unfolded, as you face them. Drag a window, niche or valve to move it.</p>
+    </div>
+  );
+}

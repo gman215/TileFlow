@@ -9,6 +9,8 @@ import type {
   TileConfig,
   AlignmentMode,
   Vec2,
+  WallRun,
+  RunLayout,
 } from '@tileflow/geometry';
 import { boundingBoxOf } from '@tileflow/geometry';
 
@@ -169,6 +171,8 @@ export interface TileTotal {
   rooms: string[];
   /** Two-colour patterns: tiles placed per colour, light then dark (013) */
   colours?: number[];
+  /** 014 — a wall run's tile: its own row, never summed with a floor's (AC-6.4) */
+  walls?: boolean;
 }
 
 /**
@@ -197,6 +201,32 @@ export function tileTotals(
     row.cuts += layout.cutTileCount;
     row.area += layout.roomArea;
     row.rooms.push(r.name);
+    rows.set(key, row);
+  }
+  return [...rows.values()];
+}
+
+/**
+ * 014 AC-6.4 — wall tile per product across the runs, as rows of their own
+ * beside the floor's: same size, different surface, so they are not added
+ * together (combining them is 015). `rooms` holds the run names.
+ */
+export function wallTotals(runs: WallRun[], runLayouts: Record<string, RunLayout>): TileTotal[] {
+  const rows = new Map<string, TileTotal>();
+  for (const run of runs) {
+    const layout = runLayouts[run.id]?.total;
+    if (!layout) continue;
+    const t = run.tileConfig;
+    const key = `walls|${t.width.toFixed(3)}×${t.height.toFixed(3)}|${t.pattern}`;
+    const row = rows.get(key) ?? { key, tileConfig: t, tiles: 0, cuts: 0, area: 0, rooms: [], walls: true };
+    row.tiles += layout.fullTileCount + layout.cutTileCount;
+    if (layout.variantCounts) {
+      const add = layout.variantCounts.map((c) => c.full + c.cut);
+      row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
+    }
+    row.cuts += layout.cutTileCount;
+    row.area += layout.roomArea;
+    row.rooms.push(run.name);
     rows.set(key, row);
   }
   return [...rows.values()];

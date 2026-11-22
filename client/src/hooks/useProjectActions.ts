@@ -20,6 +20,7 @@ export function useProjectActions() {
   const alignment = useTileFlowStore((s) => s.alignment);
   const plan = useTileFlowStore((s) => s.plan);
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const wallRuns = useTileFlowStore((s) => s.wallRuns);
 
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -55,6 +56,8 @@ export function useProjectActions() {
         plan: plan ?? null,
         // 012 — pieces per box per tile product; null clears an old value.
         boxes: Object.keys(boxSizes).length > 0 ? boxSizes : null,
+        // 014 — wall runs; null clears runs the project used to have.
+        walls: wallRuns.length > 0 ? wallRuns : null,
       };
 
       if (projectId) {
@@ -95,6 +98,8 @@ export function useProjectActions() {
 
       // A project saved before 012 has no box sizes: tiles only (AC-3.4).
       useTileFlowStore.setState({ boxSizes: validBoxes(latest.boxes) });
+      // A project saved before 014 has no wall runs (AC-8.2).
+      useTileFlowStore.getState().loadWallRuns(Array.isArray(latest.walls) ? latest.walls : []);
 
       const store0 = useTileFlowStore.getState();
       if (latest.plan) {

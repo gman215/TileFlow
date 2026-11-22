@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { frameWalls, takeoff, MM_PER_FOOT } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { tileTotals } from '../../store/planHelpers';
+import { tileTotals, wallTotals } from '../../store/planHelpers';
 import { formatDisplayFromMM, roomDisplay, tileDisplay } from '../../utils/measurements';
 import { rowOrders, COLOUR_NAMES } from '../../utils/order';
 import { productBoxes } from '../../utils/boxes';
@@ -71,19 +71,27 @@ export default function TakeoffPanel() {
     });
   }, [plan, derived, framed, scope, roomWalls, wastePct, sheetIndex, stockIndex, sheetChoices, stockChoices]);
 
+  // 014 AC-6.4 — wall tile is its own rows (whole project only), boxed apart from the floor's.
+  const wallRuns = useTileFlowStore((s) => s.wallRuns);
+  const runLayouts = useTileFlowStore((s) => s.runLayouts);
   const tiles = useMemo(
     () =>
       plan
-        ? tileTotals(plan, derived, roomLayouts, scope === 'room' && activeRoomId ? new Set([activeRoomId]) : undefined)
+        ? [
+            ...tileTotals(plan, derived, roomLayouts, scope === 'room' && activeRoomId ? new Set([activeRoomId]) : undefined),
+            ...(scope === 'room' ? [] : wallTotals(wallRuns, runLayouts)),
+          ]
         : [],
-    [plan, derived, roomLayouts, scope, activeRoomId]
+    [plan, derived, roomLayouts, scope, activeRoomId, wallRuns, runLayouts]
   );
 
   // 012 AC-3.3 — boxes per product, on the combined order of its rows.
-  const boxes = productBoxes(
-    tiles.map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })),
-    boxSizes
-  );
+  const boxesOf = (walls: boolean) =>
+    productBoxes(
+      tiles.filter((t) => Boolean(t.walls) === walls).map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })),
+      boxSizes
+    ).map((b) => ({ ...b, walls }));
+  const boxes = [...boxesOf(false), ...boxesOf(true)];
   const sizeLabel = (t: { width: number; height: number }) =>
     `${formatDisplayFromMM(t.width, tileDims.unit, tileDims.imperialFormat)} × ${formatDisplayFromMM(t.height, tileDims.unit, tileDims.imperialFormat)} tile`;
 
@@ -94,7 +102,7 @@ export default function TakeoffPanel() {
       t.tileConfig.height,
       tileDims.unit,
       tileDims.imperialFormat
-    )} ${t.tileConfig.pattern} tile`;
+    )} ${t.tileConfig.pattern} tile${t.walls ? ' (walls)' : ''}`;
   const sheetLabel = (w: number, h: number) => sheetChoices.find((c) => c.width === w && c.height === h)?.label ?? '';
 
   const projectName = useTileFlowStore.getState().projectName;
@@ -111,7 +119,7 @@ export default function TakeoffPanel() {
       else lines.push(['Tile', tileLabel(t), area(t.area), orders[0], 'tiles (incl. 10%)'].map(q).join(','));
     }
     for (const b of boxes) {
-      const name = sizeLabel(b.tile) + (b.colour !== undefined ? ` — ${COLOUR_NAMES[b.colour].toLowerCase()}` : '');
+      const name = sizeLabel(b.tile) + (b.walls ? ' (walls)' : '') + (b.colour !== undefined ? ` — ${COLOUR_NAMES[b.colour].toLowerCase()}` : '');
       lines.push(['Tile', name, `${b.perBox} per box`, b.boxes.boxes, `boxes (${b.boxes.tiles} tiles)`].map(q).join(','));
     }
     return lines.join('\n');
@@ -221,9 +229,10 @@ export default function TakeoffPanel() {
                 </div>
               ))}
               {boxes.map((b) => (
-                <div key={b.key} className="flex text-[11px]">
+                <div key={`${b.key}|${b.colour ?? ''}|${b.walls}`} className="flex text-[11px]">
                   <span className="flex-1 truncate text-ink-secondary">
                     {sizeLabel(b.tile)}
+                    {b.walls && ' (walls)'}
                     {b.colour !== undefined && ` ${COLOUR_NAMES[b.colour].toLowerCase()}`} · {b.perBox}/box
                   </span>
                   <span className="text-right font-mono font-medium text-ink">{b.boxes.boxes} boxes</span>

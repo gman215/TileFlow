@@ -13,7 +13,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
-import type { Plan, RoomShape } from '@tileflow/geometry';
+import type { Plan, RoomShape, WallRun } from '@tileflow/geometry';
 
 export interface ProjectDTO {
   id: string;
@@ -43,6 +43,8 @@ export interface ProjectDTO {
   plan?: Plan | null;
   /** 012 — pieces per box by tile product; absent on older projects */
   boxes?: Record<string, number> | null;
+  /** 014 — tiled wall runs; absent on older projects */
+  walls?: WallRun[] | null;
 }
 
 export const api = {
@@ -72,6 +74,7 @@ export const api = {
     };
     plan?: Plan | null;
     boxes?: Record<string, number> | null;
+    walls?: WallRun[] | null;
   }) =>
     request<ProjectDTO>('/projects', {
       method: 'POST',
@@ -102,6 +105,7 @@ export const api = {
       };
       plan: Plan | null;
       boxes: Record<string, number> | null;
+      walls: WallRun[] | null;
     }>
   ) =>
     request<ProjectDTO>(`/projects/${id}`, {
