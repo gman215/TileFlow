@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { hasWebGL } from '../../utils/webgl';
 import type { Polygon, RunLayout, WallRun } from '@tileflow/geometry';
 import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
@@ -11,6 +12,9 @@ import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { FEATURE_NAMES, wallDisplay } from '../Controls/WallRunPanel';
 import { buildRunCutList, panelNames } from '../Controls/RunStatsPanel';
 import { CutTable, Header, Row, th, td, mono, h3, PAD, SIDE, FIRST_PAGE_ROWS, MORE_ROWS } from './SetOutSheet';
+
+/** Height of the 3D view on the sheet, mm (020 AC-8.2) */
+const THUMB_H = 44;
 
 const pts = (p: Polygon, dx: number, dy: number) => p.vertices.map((v) => `${v.x + dx},${v.y + dy}`).join(' ');
 
@@ -48,6 +52,29 @@ export default function WallRunPage({
   projectName: string;
 }) {
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const plan = useTileFlowStore((s) => s.plan);
+  const derived = useTileFlowStore((s) => s.derived);
+  const roomId = run.panels.find((p) => p.source)?.source?.roomId ?? null;
+  const roomLayout = useTileFlowStore((s) => (roomId ? s.roomLayouts[roomId] : undefined));
+  const roomOrigin = useTileFlowStore((s) => (roomId ? s.roomOrigins[roomId] : undefined));
+  // 020 AC-8.2 — a 3D view from Front, drawn when the sheet opens. The 3D code
+  // is fetched only here and only with WebGL; without it the page is 014's.
+  const [thumb, setThumb] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hasWebGL()) return;
+    let live = true;
+    import('../../three/thumbnail')
+      .then((m) => {
+        const url = m.renderThumbnail(run, layout, plan, derived, roomLayout && roomOrigin ? { layout: roomLayout, origin: roomOrigin } : null);
+        if (live) setThumb(url);
+      })
+      .catch(() => {
+        /* the page stands without it */
+      });
+    return () => {
+      live = false;
+    };
+  }, [run, layout, plan, derived, roomLayout, roomOrigin]);
   const surfaces = useMemo(() => runSurfaces(run), [run]);
   const setOut = useMemo(() => runSetOut(run, layout, surfaces), [run, layout, surfaces]);
   const cuts = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
@@ -104,8 +131,13 @@ export default function WallRunPage({
       <section className="sheet-page" style={pageStyle} data-testid="wall-run-page">
         <Header title={title} projectName={projectName} page={`${run.name} (walls)`} />
         <div style={{ display: 'flex', gap: '5mm', height: `${bodyH}mm` }}>
-          <div style={{ width: `${drawW}mm`, display: 'flex', alignItems: 'center' }}>
-            <Elevation run={run} layout={layout} surfaces={surfaces} setOut={setOut} cuts={cuts} boxW={drawW} boxH={bodyH} fmt={f} />
+          {/* The 3D view sits over the elevation, which gives up that height: the side
+              column (order, cut list) is exactly as without it. */}
+          <div style={{ width: `${drawW}mm`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2mm' }}>
+            {thumb && (
+              <img src={thumb} alt={`${run.name} in 3D`} data-testid="wall-3d-thumb" style={{ display: 'block', width: '66mm', height: `${THUMB_H}mm`, objectFit: 'contain', border: '0.2mm solid #e7e5e4' }} />
+            )}
+            <Elevation run={run} layout={layout} surfaces={surfaces} setOut={setOut} cuts={cuts} boxW={drawW} boxH={thumb ? bodyH - THUMB_H - 2 : bodyH} fmt={f} />
           </div>
           <div ref={sideRef} style={{ width: `${SIDE}mm`, fontSize: '8pt', height: `${bodyH}mm`, overflow: 'hidden' }}>
             <div style={{ ...h3, marginTop: 0 }}>Layout</div>

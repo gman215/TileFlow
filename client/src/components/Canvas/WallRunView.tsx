@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Stage, Layer, Rect, Line, Text, Group, Circle } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { Polygon, WallFeature } from '@tileflow/geometry';
@@ -8,6 +8,10 @@ import { useResolvedActiveRun } from '../../store/tileTarget';
 import { formatWithUnit } from '../../utils/measurements';
 import { snapGridMM } from '../../utils/snapping';
 import { wallDisplay, FEATURE_NAMES } from '../Controls/WallRunPanel';
+import { hasWebGL } from '../../utils/webgl';
+
+// 020 — three.js and the 3D view are their own chunk, fetched the first time 3D is opened (AC-1.3).
+const WallRun3D = lazy(() => import('../../three/WallRun3D'));
 
 // The floor canvas's palette (TileCanvas), so a wall reads like a floor.
 const BG = '#1B1A18';
@@ -74,6 +78,11 @@ export default function WallRunView() {
   // A drag is measured from where it started, so slow moves smaller than the snap grid still count.
   const drag = useRef({ x: 0, y: 0, px: 0, py: 0, dx: 0, dy: 0 });
 
+  const wallView = useTileFlowStore((s) => s.wallView);
+  const setWallView = useTileFlowStore((s) => s.setWallView);
+  const webgl = useMemo(hasWebGL, []);
+  const show3d = wallView === '3d' && webgl;
+
   const surfaces = useMemo(() => (run ? runSurfaces(run) : null), [run]);
   if (!run || !surfaces) return null;
 
@@ -97,11 +106,40 @@ export default function WallRunView() {
       <div className="flex items-center gap-3 px-4 py-2 text-white">
         <span className="text-[13px] font-medium">{run.name}</span>
         <span className="text-[11px] text-white/55">
-          {run.panels.length} wall{run.panels.length > 1 ? 's' : ''} · {fmt(W)} unfolded
+          {run.panels.length} wall{run.panels.length > 1 ? 's' : ''} · {fmt(W)} {show3d ? 'round the corners' : 'unfolded'}
         </span>
+        {/* 020 AC-1.1, 1.4 — Flat or 3D; 3D says why when the browser cannot draw it. */}
+        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Wall view">
+          {(['flat', '3d'] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setWallView(v)}
+              disabled={v === '3d' && !webgl}
+              title={v === '3d' && !webgl ? "3D isn't available in this browser — WebGL is off or not supported." : v === '3d' ? 'The walls standing as they will be' : 'Unfolded, every wall face on — exact dimensions'}
+              className={`rounded-full px-2.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-40 ${
+                (v === '3d' ? show3d : !show3d) ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'
+              }`}
+            >
+              {v === 'flat' ? 'Flat' : '3D'}
+            </button>
+          ))}
+        </div>
       </div>
+      {wallView === '3d' && !webgl && (
+        <p className="px-4 pb-1 text-[11px] text-amber-300" data-testid="no-webgl">
+          3D isn't available in this browser, so the walls are shown flat.
+        </p>
+      )}
       <div ref={boxRef} className="relative flex-1">
-        {size.width > 0 && (
+        {show3d ? (
+          layout ? (
+            <Suspense fallback={<p className="p-4 text-[12px] text-white/60" data-testid="loading-3d">Loading 3D…</p>}>
+              <WallRun3D run={run} layout={layout} />
+            </Suspense>
+          ) : (
+            <p className="p-4 text-[12px] text-white/60">Laying out the walls…</p>
+          )
+        ) : size.width > 0 && (
           <Stage width={size.width} height={size.height}>
             <Layer>
               {surfaces.panels.map((p) => (
@@ -229,7 +267,11 @@ export default function WallRunView() {
           </Stage>
         )}
       </div>
-      <p className="px-4 py-1.5 text-[10px] text-white/40">Walls shown unfolded, as you face them. Drag a window, niche or valve to move it.</p>
+      <p className="px-4 py-1.5 text-[10px] text-white/40">
+        {show3d
+          ? 'Drag to turn, scroll to zoom, right-drag to pan. Edit in the sidebar or the flat view.'
+          : 'Walls shown unfolded, as you face them. Drag a window, niche or valve to move it.'}
+      </p>
     </div>
   );
 }

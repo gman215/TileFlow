@@ -28,6 +28,7 @@ into a brief an installer could work from. The engine keeps owning every number.
 008-floor-plan ──▶ 009-wall-framing   (walls & rooms, then studs, openings and takeoff)
 
 009 + 011 + 013 ──▶ 014-wall-tiling   (elevations, anchors and every pattern, on walls)
+014 ──▶ 020-wall-3d-view   (the same runs folded into 3D; pulls 019's 3D preview forward, walls only)
 ```
 
 001 must be complete and verified before any feature spec starts. 002–005 are independent of each
@@ -56,6 +57,7 @@ other and can be built in any order; the order below is by demo impact.
 | 017 | borders-and-mixed *(proposed)* | — | Proposed — borders, feature strips, inlays, several tiles per room; windmill/pinwheel, Versailles, chevron and random plank (from 013) | — | — |
 | 018 | on-site-use *(proposed)* | — | Proposed — tablet/phone layout, offline PWA | — | — |
 | 019 | visuals *(proposed)* | — | Proposed — tile images, grout colour, customer PDF quote, 3D later | — | — |
+| 020 | [wall-3d-view](020-wall-3d-view/) | `feat/020-wall-3d-view` | **Complete (9/9)** — wall runs folded into 3D from the run's own layout: Flat / 3D switch (lazy chunk, main +3.9 KB), cuts or finish, recessed niches, plates, the plan room's floor, whole-wall cutaway, camera presets and keys, cut tips with same-letter highlight, save image, sheet thumbnail; verified in the browser (SwiftShader), without a key, on slow 3G and without WebGL | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
 them.

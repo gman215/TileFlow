@@ -124,6 +124,16 @@ const RESIZER_WIDTH = 6;
 const SIDEBAR_WIDTH_KEY = 'tileflow.sidebarWidth';
 const SIDEBAR_HIDDEN_KEY = 'tileflow.sidebarHidden';
 const CUT_LABELS_KEY = 'tileflow.cutLabels';
+const WALL_VIEW_KEY = 'tileflow.wallView';
+
+/** 020 — the wall view a visitor last used; Flat for a new one (AC-1.1). */
+function readWallView(): 'flat' | '3d' {
+  try {
+    return localStorage.getItem(WALL_VIEW_KEY) === '3d' ? '3d' : 'flat';
+  } catch {
+    return 'flat';
+  }
+}
 
 /** 260–560 px, and never so wide the canvas drops below 480 px (011 AC-1.1). */
 export function clampSidebarWidth(px: number): number {
@@ -441,6 +451,12 @@ export interface TileFlowState {
   setRunLayout: (runId: string, layout: RunLayout | null) => void;
   /** Replace every run (project load); not an undoable edit */
   loadWallRuns: (runs: WallRun[]) => void;
+  /** 020 — the open run drawn flat (unfolded) or folded in 3D; a per-browser preference */
+  wallView: 'flat' | '3d';
+  setWallView: (v: 'flat' | '3d') => void;
+  /** 020 — 3D display choices for this session */
+  wall3d: { mode: 'cuts' | 'finish'; floor: boolean; ledger: boolean };
+  setWall3d: (patch: Partial<TileFlowState['wall3d']>) => void;
   /** 014 R5 — a run of a plan room's walls, linked to them; false when they are not one stretch */
   addRunFromPlan: (roomId: string, wallIds: string[]) => boolean;
 
@@ -1846,6 +1862,17 @@ export const useTileFlowStore = create<TileFlowState>()(
       set({ activeRunId: run.id, view: 'walls', editMode: false, draft: null });
       return true;
     },
+    wallView: readWallView(),
+    setWallView: (v) => {
+      try {
+        localStorage.setItem(WALL_VIEW_KEY, v);
+      } catch {
+        /* preference only */
+      }
+      set({ wallView: v });
+    },
+    wall3d: { mode: 'cuts', floor: true, ledger: true },
+    setWall3d: (patch) => set({ wall3d: { ...get().wall3d, ...patch } }),
     loadWallRuns: (runs) =>
       set({ wallRuns: runs, activeRunId: runs[0]?.id ?? null, view: 'floor', runLayouts: {} }),
 
