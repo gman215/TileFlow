@@ -126,6 +126,9 @@ draw call per bucket.
 - **Picking** (R7): `Raycaster` against the bucket meshes; `faceIndex` → `triTile` → `tiles[i]` →
   the 014 cut list (`buildRunCutList`'s `labelOf`, keyed `${panelId}:${tileId}:${piece}`). The
   highlight is a fifth material drawn over the matching triangles (index ranges cached per label).
+- *As built (T5):* each wall is its own group (`runMeshData` called per frame), and before every
+  frame a wall the eye is behind is hidden whole with its label — back-face culling alone hid
+  the tile faces but left their edges as a ghost web.
 - **Wall labels** (AC-6.3): small canvas-texture sprites above each wall's top centre.
 - **Floor** (R5): linked run → the plan room's `roomLayouts[roomId]` tiles mapped with
   `roomOrigins[roomId]` into world `(x, 0, y)`, through the same bucket builder (a floor frame with

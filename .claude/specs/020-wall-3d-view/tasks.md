@@ -87,7 +87,7 @@
       pinned; `npm audit` lists nothing for three (its existing findings predate this spec).
       Screenshot reviewed: the U-shaped shower with ⅓-offset courses round both corners.
       Suite 395/395; client, server and api typechecks clean.*
-- [ ] **T5 — Tiles, features, floor, toggles.** Buckets as meshes (Cuts / Finish), backing with
+- [x] **T5 — Tiles, features, floor, toggles.** Buckets as meshes (Cuts / Finish), backing with
       openings, niche recess, plates, refused outlines, ledger line, floor for linked and standalone
       runs, wall labels; live updates from the sidebar.
       *Verify:* in the browser — triangle count matches `runMeshData` for each preset × 9 patterns;
@@ -95,6 +95,21 @@
       ledger updates 3D within the debounce; the apartment Bath run stands on the Bath's floor with
       its tiles; screenshots reviewed from every preset, both modes. (AC-1.2, 2.1–2.3, 3.1–3.4,
       4.1–4.4, 5.1–5.3, 6.3)
+      *Verified 2026-11-22 in headless Chromium (SwiftShader), 14 checks: for all 4 presets × 9
+      patterns (36) the tiles, edges, backing and features in the scene are exactly the triangles
+      the engine built; Finish recolours the same geometries (no rebuild); the example's niche is a
+      recess and its valve a plate; an overlapping niche is a red outline only; a width edit reaches
+      3D in 83 ms; a 600 mm ledger is a line on all three walls and the toggle hides it; walls are
+      labelled Wall 1–3; a free-standing shower stands on a plain floor the Floor toggle hides; from
+      every camera preset each wall shows exactly when the eye is in front of it (3 cut away); the
+      apartment's Bath run stands on the Bath's own tiled floor (84 triangles, inside its tiled
+      outline, doorway included) with all its walls drawn. Floor data unit-tested (floor pieces
+      area for area; a shower's plain floor = 60 × 36 in; one wall → a 1 m strip). T4's 15 re-run
+      green. Screenshots reviewed (corner, front, overhead, each wall; Cuts and Finish; the Bath).
+      Fixed on the way: back-face culling hid a wall's tiles but not its tile edges (drawn both
+      sides), leaving a ghost web over walls seen from behind — walls are now built one group each
+      and hidden whole (with their labels) when the eye is behind them; the shared sprite quad was
+      not freed on close. Suite 397/397; typechecks clean.*
 - [ ] **T6 — Camera and interaction.** Orbit / zoom / pan limits, presets as buttons, keys 0–9,
       double-click reset; hover tip with cut letter / size / hole, same-letter highlight; click
       selects the wall's sidebar row.

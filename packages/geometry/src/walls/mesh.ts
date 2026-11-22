@@ -250,3 +250,61 @@ export function runMeshData(
     bounds: { min, max },
   };
 }
+
+// ─── The floor under a run (020 R5) ───────────────────────────────────────────
+
+const UP_Y: Vec3 = { x: 0, y: 1, z: 0 };
+
+/**
+ * A floor's tiles in world space, facing up: a plan room's own layout
+ * (room-local coordinates) placed at its plan origin — plan (x, y) is world
+ * (x, 0, y) — lifted `lift` mm so it never fights the floor plane.
+ */
+export function floorMeshData(
+  result: { tiles: { id: number; isFull: boolean; variant?: 0 | 1; pieces?: Polygon[]; clipped: Polygon }[] },
+  origin: { x: number; y: number },
+  lift = 1
+): { faces: Record<Bucket, MeshBucket>; tiles: { tileId: number; piece: number }[] } {
+  const faces = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
+  const tiles: { tileId: number; piece: number }[] = [];
+  for (const t of result.tiles) {
+    const b = bucketOf(t.isFull, t.variant);
+    (t.pieces?.length ? t.pieces : [t.clipped]).forEach((poly, piece) => {
+      if (poly.vertices.length < 3) return;
+      const tag = tiles.length;
+      if (faces[b].polygon(poly, (x, y) => ({ x: x + origin.x, y: lift, z: y + origin.y }), UP_Y, tag)) tiles.push({ tileId: t.id, piece });
+    });
+  }
+  return { faces: Object.fromEntries(BUCKETS.map((k) => [k, faces[k].bucket()])) as Record<Bucket, MeshBucket>, tiles };
+}
+
+/**
+ * The plain floor under a free-standing run: the area its walls enclose (a
+ * shower's U closes across its opening), or — for one wall, or walls that
+ * enclose nothing — a strip 1 m deep in front of them.
+ */
+export function footprintSolid(frames: PanelFrame[]): Solid {
+  const b = new Builder();
+  if (frames.length === 0) return b.solid();
+  const ring = [toWorld(frames[0], 0, frames[0].height), ...frames.map((f) => toWorld(f, f.width, f.height))];
+  const flat: Polygon = { vertices: ring.map((p) => ({ x: p.x, y: p.z })) };
+  let area = 0;
+  for (let i = 0; i < flat.vertices.length; i++) {
+    const p = flat.vertices[i];
+    const q = flat.vertices[(i + 1) % flat.vertices.length];
+    area += p.x * q.y - q.x * p.y;
+  }
+  if (Math.abs(area / 2) > 0.05 * Math.max(...frames.map((f) => f.width)) ** 2) {
+    b.polygon(flat, (x, y) => ({ x, y: 0, z: y }), UP_Y);
+    return b.solid();
+  }
+  // A strip 1 m deep in front of each wall.
+  for (const f of frames) {
+    const a = toWorld(f, 0, f.height);
+    const c = toWorld(f, f.width, f.height);
+    const out = (p: Vec3): Vec3 => ({ x: p.x + f.normal.x * 1000, y: 0, z: p.z + f.normal.z * 1000 });
+    const strip: Polygon = { vertices: [a, c, out(c), out(a)].map((p) => ({ x: p.x, y: p.z })) };
+    b.polygon(strip, (x, y) => ({ x, y: 0, z: y }), UP_Y);
+  }
+  return b.solid();
+}

@@ -226,3 +226,30 @@ describe('runMeshData — wall and features', () => {
     expect(ms).toBeLessThan(300);
   });
 });
+
+import { floorMeshData, footprintSolid } from '../walls/mesh';
+import { computeLayout } from '../optimization';
+
+describe('the floor under a run', () => {
+  it('a floor layout lies flat at its plan origin, piece for piece', () => {
+    const room = { width: 1524, height: 914.4 };
+    const res = computeLayout(room, { width: 300, height: 300, grout: 2, pattern: 'grid' }, 0, 0, DEFAULT_OPTIMIZATION_CONFIG.weights);
+    const f = floorMeshData(res, { x: 1000, y: 2000 });
+    const total = BUCKETS.reduce((a, b) => a + area3D(f.faces[b]), 0);
+    expect(total).toBeCloseTo(res.totalTileArea, 0);
+    const P = f.faces.full.positions;
+    for (let i = 0; i < P.length; i += 3) {
+      expect(P[i + 1]).toBe(1);
+      expect(P[i]).toBeGreaterThanOrEqual(1000 - 1e-3);
+      expect(P[i + 2]).toBeGreaterThanOrEqual(2000 - 1e-3);
+    }
+  });
+
+  it('a shower’s plain floor is the area its walls enclose; one wall gets a 1 m strip', () => {
+    const { fr } = meshOf(showerRun('grid', 300, 300));
+    expect(area3D(footprintSolid(fr)) / (IN * IN)).toBeCloseTo(60 * 36, 0);
+    const one: WallRun = { ...showerRun('grid', 300, 300), panels: [panel('A', 96 * IN, 96 * IN)] };
+    const s = runSurfaces(one);
+    expect(area3D(footprintSolid(foldRun(one, s)))).toBeCloseTo(96 * IN * 1000, 0);
+  });
+});
