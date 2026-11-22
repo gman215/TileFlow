@@ -129,10 +129,21 @@
       it is exactly level now (the eye can then never be below its target); a pan below the floor
       dropped the eye too — the eye and target are lifted together, the eye kept ≥ 100 mm up.
       Suite 397/397; typechecks clean.*
-- [ ] **T7 — Save image and sheet thumbnail.** PNG download; 3D thumbnail on the run's sheet page.
+- [x] **T7 — Save image and sheet thumbnail.** PNG download; 3D thumbnail on the run's sheet page.
       *Verify:* in the browser — the PNG is 2× the canvas size and not blank; the sheet shows the
       thumbnail and still has no page or side-column overflow; with WebGL off the sheet is exactly
       014's. (AC-8.1, 8.2)
+      *Verified 2026-11-22 in headless Chromium, 10 checks: Save image downloads `shower-3d.png` at
+      exactly 2× the view (2250 × 1562 for 1125 × 781), not blank (70 564 / 71 764 sampled pixels),
+      on the view's dark background in Cuts and on white in Finish, and the on-screen view is put
+      back; the run's sheet page shows the 3D view from Front and still has no page or side-column
+      overflow; without WebGL the sheet has no thumbnail, no overflow, and fetches no 3D code. No
+      page errors. T4 (15), T5 (14), T6 (10) re-run green. Sheet screenshot reviewed. Changed on the
+      way: the thumbnail first went in the side column, which then could not fit its fixed rows
+      even with every cut row moved on — it sits over the elevation instead, which gives up that
+      height, so the side column is exactly 014's. The 3D chunk is now shared by the view and the
+      thumbnail (three.js in a 494 KB lazy chunk); the main chunk is +3.1 KB on 014.
+      Suite 397/397; typechecks clean.*
 
 ### Close-out
 

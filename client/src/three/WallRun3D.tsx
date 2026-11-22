@@ -93,6 +93,37 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.render();
   }
 
+  /**
+   * AC-8.1 — the view as a PNG at twice its on-screen size (white behind it in
+   * Finish mode). Drawn once at that size and read straight away, while the
+   * drawing buffer still holds it; then the view is put back as it was.
+   */
+  function saveImage() {
+    const t = three.current;
+    if (!t) return;
+    const { renderer, camera } = t;
+    const w = renderer.domElement.clientWidth;
+    const h = renderer.domElement.clientHeight;
+    const ratio = renderer.getPixelRatio();
+    const finish = live.current.mode === 'finish';
+    renderer.setPixelRatio(1);
+    renderer.setSize(w * 2, h * 2, false);
+    if (finish) renderer.setClearColor(0xffffff);
+    t.render();
+    const url = renderer.domElement.toDataURL('image/png');
+    renderer.setClearColor(BG);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    camera.updateProjectionMatrix();
+    t.render();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(live.current.run.name || 'walls').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'walls'}-3d.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
   // Keys 1–9 face that wall, 0 is Front — not while typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -381,6 +412,10 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       </div>
       {/* AC-6.2 — where to look from */}
       <div className="absolute right-3 top-2 z-10 flex flex-wrap items-center justify-end gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" role="group" aria-label="Camera">
+        <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
+          Save image
+        </button>
+        <span className="mx-0.5 h-4 w-px bg-white/15" />
         {built.presets.map((p) => (
           <button
             key={p.id}

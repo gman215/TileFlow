@@ -136,8 +136,9 @@ draw call per bucket.
 - **Save image** (AC-8.1): render once at 2× into an offscreen target, `toBlob('image/png')`,
   download as `<run-name>-3d.png`.
 - **Sheet thumbnail** (AC-8.2): `renderThumbnail(run, layout, …)` in the lazy chunk returns a data
-  URL from a hidden renderer; `WallRunPage` awaits it when the sheet opens and shows it at 60 mm
-  wide in the side column; failure or no WebGL → nothing shown.
+  URL from a hidden renderer; `WallRunPage` awaits it when the sheet opens. *As built:* it sits
+  over the elevation (66 × 44 mm), which gives up that height — in the side column it pushed out
+  rows that must stay; failure or no WebGL → nothing shown.
 
 ## Store
 

@@ -57,7 +57,7 @@ other and can be built in any order; the order below is by demo impact.
 | 017 | borders-and-mixed *(proposed)* | — | Proposed — borders, feature strips, inlays, several tiles per room; windmill/pinwheel, Versailles, chevron and random plank (from 013) | — | — |
 | 018 | on-site-use *(proposed)* | — | Proposed — tablet/phone layout, offline PWA | — | — |
 | 019 | visuals *(proposed)* | — | Proposed — tile images, grout colour, customer PDF quote, 3D later | — | — |
-| 020 | [wall-3d-view](020-wall-3d-view/) | `feat/020-wall-3d-view` | In progress (7/9) — engine (T1–T3), 3D view (T4), tiles/features/floor (T5), camera and cut tips (T6); wall runs folded into 3D (read-only view of 014's layout): Flat / 3D switch, cuts or finish, niches recessed, floor under linked runs, camera presets, cut tips on hover, save image, sheet thumbnail | — | — |
+| 020 | [wall-3d-view](020-wall-3d-view/) | `feat/020-wall-3d-view` | In progress (8/9) — T1–T7 done (engine, 3D view, features/floor, camera and cut tips, image and sheet); close-out left; wall runs folded into 3D (read-only view of 014's layout): Flat / 3D switch, cuts or finish, niches recessed, floor under linked runs, camera presets, cut tips on hover, save image, sheet thumbnail | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
 them.
