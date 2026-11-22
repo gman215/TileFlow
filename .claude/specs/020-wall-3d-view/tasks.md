@@ -147,7 +147,62 @@
 
 ### Close-out
 
-- [ ] **T8 — Full verification.** Every AC; slow 3G (the chunk loads with its loading state);
+- [x] **T8 — Full verification.** Every AC; slow 3G (the chunk loads with its loading state);
       `GEMINI_API_KEY` unset; 014's browser scripts (store, walls UI, plan links, output, close-out)
       re-run green; mosaic performance on the dev machine; `npm test`, typechecks (api, client,
       server), production build with chunk sizes recorded, key-leak grep; README and ROADMAP.
+      *Verified 2026-11-22: see Result.*
+
+### Result — 2026-11-22
+
+All 9 tasks verified. Engine: geometry 397/397 (33 new across `walls-fold`, `walls-mesh` and
+`walls-camera`). Browser (headless Chromium, WebGL through SwiftShader): T4 15, T5 14, T6 10, T7 10,
+close-out 5; every 014 script re-run green on top (store 16, walls UI 20, plan links 15, output 23,
+close-out 22, panel limits 9); the 014 close-out on slow 3G (22) and with `GEMINI_API_KEY` unset
+(24, health `configured: false`), and T4/T6 again without the key (15, 10). Typechecks (api,
+client, server), the production build and the key-leak grep are clean.
+
+Chunks (production): main 854 287 bytes — +3 857 on 014's 850 430 (limit 5 KB); three.js and the
+scene builder 493.9 KB (126.2 KB gzip), the view 30.0 KB, the sheet thumbnail 1.1 KB — all fetched
+only when 3D (or a sheet with a run, with WebGL) is opened. A 20 mm mosaic over the shower
+(16 815 tiles, ~122 000 triangles drawn) builds in 55 ms in the browser (61–98 ms in Node).
+On the dev server under slow 3G the 3D view took 27 s behind "Loading 3D…" — the dev server sends
+three.js as hundreds of unbundled modules; production sends one 126 KB-gzip chunk.
+
+| AC | Verified by |
+|---|---|
+| 1.1 switch, remembered | T4 (new visitor Flat; survives a reload) |
+| 1.2 live edits | T5 (a width edit in 83–88 ms; niche, pattern, ledger) |
+| 1.3 lazy, main +≤ 5 KB, loading state | T4 build sizes; close-out slow 3G |
+| 1.4 no WebGL | T4, T7 (`--disable-3d-apis`) |
+| 2.1–2.4 folding | T1 (8 unit tests); T5 Bath on its plan walls |
+| 3.1 every piece once | T2 (area for area, 9 patterns); T5 (scene = engine, 36 combinations) |
+| 3.2 Cuts / Finish | T5 (recolour, same geometry) |
+| 3.3 tiles proud | T2 (8 mm off the wall) |
+| 3.4 ledger | T2; T5 (line on each wall, toggle) |
+| 4.1–4.4 features | T2 (openings, niche box, plate, refused outline); T5 |
+| 5.1–5.3 floor | T5 (Bath's tiled floor; plain floor; toggle) |
+| 6.1 orbit limits | T6 (eye ≥ 100 mm, target ≥ floor) |
+| 6.2 presets, keys | T3; T6 (buttons, 0–9, double-click) |
+| 6.3 wall labels | T5 |
+| 6.4 render on demand | T4 (idle: no frames) |
+| 7.1–7.3 cut tips, highlight, click | T6 |
+| 8.1 save image | T7 (2×, not blank, white in Finish) |
+| 8.2 sheet thumbnail | T7 (no overflow; none without WebGL) |
+| 9.1 nothing regresses | every 014 script re-run green; geometry suite |
+| 9.2 no 3D code unless opened | T4, T7 (no requests) |
+| 9.3 mosaic, GPU freed | T2 / close-out (55 ms build); T4 (geometries 0, context lost) |
+
+Not verified: "turns smoothly on a mid-range laptop" (AC-9.3) — the test browser renders on the
+CPU (SwiftShader), so its frame times say nothing about a GPU. Rendering is on demand and one
+draw call per colour per wall, which is the design's answer; it should be checked on real
+hardware.
+
+Fixed or changed along the way:
+- An ear touching a reflex corner was accepted (an L-shaped cut came out square) (T2).
+- Drilled features came from the caller's surfaces, not the layout: the wall showed a hole behind a
+  whole tile (T2).
+- Culling hid tile faces but not their edges — walls are built apart and cut away whole (T5).
+- The orbit cap under 90° pushed square-on wall views off their presets; panning could take the
+  eye under the floor (T6).
+- The sheet thumbnail moved from the side column to above the elevation (T7).

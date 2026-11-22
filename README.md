@@ -204,6 +204,21 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   elevation, ledger and a plumb line per wall. Wall tile shows as its own rows in plan totals and
   the takeoff. The AI features cover floors only for now, and say so
 
+### Walls in 3D
+
+- **Flat or 3D** — the wall view switches between the unfolded elevation (exact dimensions, where
+  features are dragged) and the walls standing as they will be: folded at their corners, or, for
+  walls taken from a plan room, where they stand in the plan on that room's tiled floor
+- **The same layout, not a new one** — every tile, cut and feature in 3D is the run's own layout;
+  *Cuts* shows full and cut tiles as the flat view does, *Finish* shows plain tile to judge the look.
+  Niches are recessed, valves and outlets are plates, windows are panes
+- **Look round** — orbit, zoom and pan; *Front*, *Wall 1…n*, *Corner* and *Overhead* views (keys 0–9,
+  double-click for Front); walls you are behind are cut away, dollhouse-style
+- **Read the cuts** — hover a tile for its cut letter and size from the cut list (or its drilled
+  hole); every piece with that letter lights up; click to jump to the wall in the sidebar
+- **Take it away** — *Save image* (PNG at twice the size), and a 3D view on the run's set-out page
+- Loaded only when 3D is first opened (its own chunk); without WebGL the view stays flat and says so
+
 ### Installer Output — what you take to the job
 
 - **Dimensioned cut list** — **Cuts** on the stats card lists every cut piece measured along the

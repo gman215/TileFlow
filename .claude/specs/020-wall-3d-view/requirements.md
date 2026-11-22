@@ -1,6 +1,6 @@
 # 020 — Wall Runs in 3D · Requirements
 
-**Status:** Not started
+**Status:** Complete — verified 2026-11-22 (see tasks.md); AC-9.3's smoothness to be checked on real hardware
 **Depends on:** 014-wall-tiling (runs, their layouts, features, plan links). Pulls the "3D preview"
 item forward from 019-visuals, for walls only.
 
