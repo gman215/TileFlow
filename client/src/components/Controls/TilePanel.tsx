@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
+import { selectTile } from '../../store/tileTarget';
 import {
   generateTiles,
   basketweaveBlock,
@@ -132,7 +133,7 @@ const PatternPreview = React.memo(
 PatternPreview.displayName = 'PatternPreview';
 
 export default function TilePanel() {
-  const tileConfig = useTileFlowStore((s) => s.tileConfig);
+  const tileConfig = useTileFlowStore(selectTile);
   const system = useTileFlowStore((s) => s.system);
   const setTileSizeMM = useTileFlowStore((s) => s.setTileSizeMM);
   const setGroutMM = useTileFlowStore((s) => s.setGroutMM);
@@ -374,7 +375,7 @@ function approx(a: number, b: number): boolean {
  * size and said so. Empty clears it.
  */
 function BoxField() {
-  const tileConfig = useTileFlowStore((s) => s.tileConfig);
+  const tileConfig = useTileFlowStore(selectTile);
   const system = useTileFlowStore((s) => s.system);
   const key = productKey(tileConfig);
   const perBox = useTileFlowStore((s) => s.boxSizes[key]);

@@ -15,7 +15,7 @@ import {
   type PatternFrame,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { settingsOf, tileTotals } from '../../store/planHelpers';
+import { settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
 import { colourTiles, layoutOrder, orderQuantity, rowOrders, COLOUR_NAMES } from '../../utils/order';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
@@ -31,6 +31,7 @@ import {
   type MeasurementSystem,
 } from '../../utils/measurements';
 import { Markdown } from '../AI/markdown';
+import WallRunPage, { useSheetRuns } from './WallRunPage';
 
 /**
  * 012 R2 — the set-out sheet: what an installer takes to the job. A preview
@@ -39,15 +40,15 @@ import { Markdown } from '../AI/markdown';
  * lines (`setOutLines`), the counts; this component lays them out on paper.
  */
 
-const PAPER = {
+export const PAPER = {
   metric: { name: 'A4 landscape', w: 297, h: 210 },
   imperial: { name: 'letter landscape', w: 279.4, h: 215.9 },
 } as const;
-const PAD = 9; // mm
-const SIDE = 82; // mm — the right-hand column
+export const PAD = 9; // mm
+export const SIDE = 82; // mm — the right-hand column
 /** Most cut rows the first page tries; fewer when the side column would overflow. */
-const FIRST_PAGE_ROWS = 18;
-const MORE_ROWS = 34; // per column, two columns on a continuation page
+export const FIRST_PAGE_ROWS = 18;
+export const MORE_ROWS = 34; // per column, two columns on a continuation page
 
 interface SheetRoom {
   id: string;
@@ -368,12 +369,12 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
 
 // ─── Tables ───────────────────────────────────────────────────────────────────
 
-const th: React.CSSProperties = { textAlign: 'left', fontWeight: 600, color: '#78716c', fontSize: '6.5pt', textTransform: 'uppercase', letterSpacing: '0.04em', padding: '0.6mm 1mm' };
-const td: React.CSSProperties = { padding: '0.55mm 1mm', borderTop: '0.2mm solid #e7e5e4', fontSize: '8pt', verticalAlign: 'top' };
-const mono: React.CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' };
-const h3: React.CSSProperties = { fontSize: '8.5pt', fontWeight: 700, margin: '2.5mm 0 1mm' };
+export const th: React.CSSProperties = { textAlign: 'left', fontWeight: 600, color: '#78716c', fontSize: '6.5pt', textTransform: 'uppercase', letterSpacing: '0.04em', padding: '0.6mm 1mm' };
+export const td: React.CSSProperties = { padding: '0.55mm 1mm', borderTop: '0.2mm solid #e7e5e4', fontSize: '8pt', verticalAlign: 'top' };
+export const mono: React.CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' };
+export const h3: React.CSSProperties = { fontSize: '8.5pt', fontWeight: 700, margin: '2.5mm 0 1mm' };
 
-function CutTable({ groups, system }: { groups: CutList['groups']; system: MeasurementSystem }) {
+export function CutTable({ groups, system }: { groups: CutList['groups']; system: MeasurementSystem }) {
   const coloured = groups.some((g) => g.variant !== undefined);
   return (
     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -403,7 +404,7 @@ function CutTable({ groups, system }: { groups: CutList['groups']; system: Measu
   );
 }
 
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
+export function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
     <tr>
       <td style={{ ...td, color: '#78716c', width: '27mm' }}>{k}</td>
@@ -414,7 +415,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 
 // ─── Pages ────────────────────────────────────────────────────────────────────
 
-function Header({ title, projectName, page }: { title: string; projectName: string; page: string }) {
+export function Header({ title, projectName, page }: { title: string; projectName: string; page: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', borderBottom: '0.4mm solid #1c1917', paddingBottom: '1.5mm', marginBottom: '3mm' }}>
       <div>
@@ -601,10 +602,15 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const derived = useTileFlowStore((s) => s.derived);
   const roomLayouts = useTileFlowStore((s) => s.roomLayouts);
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const wallRuns = useTileFlowStore((s) => s.wallRuns);
+  const runLayouts = useTileFlowStore((s) => s.runLayouts);
   if (!plan) return null;
   const tile = tileDisplay(system);
-  const rows = tileTotals(plan, derived, roomLayouts);
-  const boxes = productBoxes(rows.map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })), boxSizes);
+  // 014 AC-6.4 — wall runs are rows of their own, boxed apart from the floor.
+  const rows = [...tileTotals(plan, derived, roomLayouts), ...wallTotals(wallRuns, runLayouts)];
+  const boxesOf = (walls: boolean) =>
+    productBoxes(rows.filter((t) => Boolean(t.walls) === walls).map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })), boxSizes).map((b) => ({ ...b, walls }));
+  const boxes = [...boxesOf(false), ...boxesOf(true)];
   const size = (t: { width: number; height: number }) => `${formatWithUnit(t.width, tile)} × ${formatWithUnit(t.height, tile)}`;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
@@ -626,7 +632,10 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
             <tr key={t.key}>
               <td style={{ ...td, ...mono }}>{size(t.tileConfig)}</td>
               <td style={td}>{PATTERNS.find((p) => p.value === t.tileConfig.pattern)?.label ?? t.tileConfig.pattern}</td>
-              <td style={td}>{t.rooms.join(', ')}</td>
+              <td style={td}>
+                {t.rooms.join(', ')}
+                {t.walls && ' (walls)'}
+              </td>
               <td style={{ ...td, textAlign: 'right' }}>{formatArea(t.area, system)}</td>
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.tiles}</td>
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.cuts}</td>
@@ -644,8 +653,8 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
             <tbody>
               {boxes.map((b) => (
                 <Row
-                  key={`${b.key}|${b.colour ?? ''}`}
-                  k={size(b.tile) + (b.colour !== undefined ? ` ${COLOUR_NAMES[b.colour].toLowerCase()}` : '')}
+                  key={`${b.key}|${b.colour ?? ''}|${b.walls}`}
+                  k={size(b.tile) + (b.walls ? ' (walls)' : '') + (b.colour !== undefined ? ` ${COLOUR_NAMES[b.colour].toLowerCase()}` : '')}
                   v={<b>{`${b.boxes.boxes} boxes × ${b.perBox} = ${b.boxes.tiles} tiles (order ${b.order})`}</b>}
                 />
               ))}
@@ -667,6 +676,8 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const { rooms, projectName, isPlan } = useSheetRooms();
+  // 014 AC-6.3 — a page per wall run, after the floor's pages.
+  const runs = useSheetRuns();
   const paper = PAPER[system];
 
   // While the sheet is up, the app's single-key shortcuts must not fire
@@ -690,11 +701,12 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
       <div className="print-chrome sticky top-0 z-10 flex items-center gap-3 bg-[#27272a] px-4 py-2 text-white shadow">
         <span className="text-[13px] font-semibold">Set-out sheet</span>
         <span className="text-[11px] text-white/55">
-          {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
+          {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
+          {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
         </span>
         <button
           onClick={() => window.print()}
-          disabled={rooms.length === 0}
+          disabled={rooms.length === 0 && runs.length === 0}
           className="ml-auto rounded-md bg-white px-3 py-1 text-[12px] font-semibold text-[#18181b] hover:bg-white/90 disabled:opacity-40"
         >
           Print / Save PDF
@@ -704,12 +716,15 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div className="sheet-stack flex flex-col items-center gap-6 p-6">
-        {rooms.length === 0 ? (
+        {rooms.length === 0 && runs.length === 0 ? (
           <p className="text-white/70">No tiled room to print yet.</p>
         ) : (
           <>
             {rooms.map((r) => (
               <RoomPage key={r.id} r={r} system={system} paper={paper} projectName={projectName} boxSizes={boxSizes} isPlan={isPlan} />
+            ))}
+            {runs.map(({ run, layout }) => (
+              <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />
             ))}
             {isPlan && <ProjectOrderPage paper={paper} projectName={projectName} system={system} />}
           </>

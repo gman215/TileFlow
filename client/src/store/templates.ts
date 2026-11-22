@@ -9,7 +9,7 @@ import { joinGroup } from './planHelpers';
  * exactly like something drawn by hand.
  */
 
-export type TemplateId = 'bathroom' | 'l-kitchen' | 'two-rooms' | 'apartment';
+export type TemplateId = 'bathroom' | 'l-kitchen' | 'two-rooms' | 'apartment' | 'shower' | 'backsplash';
 
 export interface TemplateInfo {
   id: TemplateId;
@@ -22,10 +22,21 @@ export const TEMPLATES: TemplateInfo[] = [
   { id: 'l-kitchen', name: 'L-shaped kitchen', blurb: 'A drawn outline with an island' },
   { id: 'two-rooms', name: 'Two rooms with a door', blurb: 'Pattern runs through the doorway' },
   { id: 'apartment', name: 'Small apartment', blurb: 'Three rooms, doors, real walls' },
+  // 014 — wall tiling
+  { id: 'shower', name: 'Shower', blurb: '3 tiled walls, a niche and a valve' },
+  { id: 'backsplash', name: 'Kitchen backsplash', blurb: 'Subway tile, counter to cabinets' },
 ];
 
 export type TemplateResult =
-  | { kind: 'room'; width: number; height: number; shape?: RoomShape; tile: Partial<TileConfig> }
+  | {
+      kind: 'room';
+      width: number;
+      height: number;
+      shape?: RoomShape;
+      tile: Partial<TileConfig>;
+      /** 014 — open with this wall run (its preset) showing */
+      walls?: 'shower' | 'backsplash';
+    }
   | { kind: 'plan'; plan: Plan; activeRoomId: string };
 
 export function buildTemplate(
@@ -41,6 +52,14 @@ export function buildTemplate(
 
   if (id === 'bathroom') {
     return { kind: 'room', width: L(5, 1.5), height: L(8, 2.4), tile: { ...tile(12, 24, 30, 60), pattern: 'offset-1/3' } };
+  }
+
+  // 014: a shower stall's floor with its three walls; a kitchen with its backsplash.
+  if (id === 'shower') {
+    return { kind: 'room', width: L(5, 1.5), height: L(3, 0.9), tile: { ...tile(2, 2, 5, 5), pattern: 'grid' }, walls: 'shower' };
+  }
+  if (id === 'backsplash') {
+    return { kind: 'room', width: L(10, 3), height: L(8, 2.4), tile: { ...tile(24, 24, 60, 60), pattern: 'grid' }, walls: 'backsplash' };
   }
 
   if (id === 'l-kitchen') {

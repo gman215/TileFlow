@@ -15,6 +15,7 @@ import {
   optimize,
   optimizeGroup,
   layoutGroup,
+  layoutRun,
 } from '@tileflow/geometry';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -111,6 +112,18 @@ ctx.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
           requestId: request.requestId,
           computeTimeMs: performance.now() - start,
           candidatesEvaluated,
+        };
+        ctx.postMessage(response);
+        break;
+      }
+
+      case 'layout-run': {
+        // 014 — a wall run: surfaces, set-out, search and drilled holes in one go.
+        const response: WorkerResponse = {
+          type: 'run-result',
+          layout: layoutRun(request.run, request.optimizationConfig),
+          requestId: request.requestId,
+          computeTimeMs: performance.now() - start,
         };
         ctx.postMessage(response);
         break;

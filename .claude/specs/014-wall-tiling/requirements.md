@@ -1,6 +1,6 @@
 # 014 — Wall Tiling · Requirements
 
-**Status:** Not started
+**Status:** Complete — verified 2026-11-22 (see tasks.md)
 **Depends on:** 013-patterns-and-shapes (every pattern, the cut list and the set-out sheet are reused
 on walls), 009-wall-framing (openings and the elevation view), 011-layout-control (anchors)
 

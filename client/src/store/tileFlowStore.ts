@@ -19,6 +19,12 @@ import type {
   WallFraming,
   JunctionChoice,
   LayoutAnchor,
+  WallRun,
+  WallPanel,
+  WallFeature,
+  WallFeatureKind,
+  RunAnchor,
+  RunLayout,
 } from '@tileflow/geometry';
 import {
   DEFAULT_OPTIMIZATION_CONFIG,
@@ -55,6 +61,8 @@ import {
   MM_PER_INCH,
   anchorAfterHoleDeleted,
   anchorAfterHoleVertexDeleted,
+  resolveRun,
+  panelsFromPlan,
 } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 import { buildTemplate, type TemplateId } from './templates';
@@ -69,6 +77,20 @@ import {
   openEnds,
   type SettingsPatch,
 } from './planHelpers';
+import {
+  buildRun,
+  nextRunName,
+  defaultFeature,
+  mapRun,
+  mapPanel,
+  panelOfFeature,
+  pruneAnchor,
+  tidyCorners,
+  RUN_PRESETS,
+  MAX_RUNS,
+  MAX_PANELS,
+  type RunPresetId,
+} from './wallRuns';
 
 // ─── State Shape ──────────────────────────────────────────────────────────────
 
@@ -144,6 +166,8 @@ export interface AiSnapshot {
 export interface HistoryEntry {
   room: Room;
   plan: Plan | null;
+  /** 014 — wall runs are project content, so their edits undo like outline edits */
+  wallRuns: WallRun[];
 }
 
 export type PlanTool = 'select' | 'wall' | 'room';
@@ -388,6 +412,38 @@ export interface TileFlowState {
   /** Worker results: layouts keyed by room id; null clears a room */
   setRoomLayouts: (updates: Record<string, LayoutResult | null>, timeMs: number) => void;
 
+  // ── Wall runs (014) ──
+  wallRuns: WallRun[];
+  activeRunId: string | null;
+  /** What the canvas shows: the floor, or the active run's elevation */
+  view: 'floor' | 'walls';
+  /** Last layout per run id, from the worker; never persisted */
+  runLayouts: Record<string, RunLayout>;
+  setView: (view: 'floor' | 'walls') => void;
+  setActiveRun: (id: string | null) => void;
+  /** Add a run from a preset and show it; false at the 20-run limit */
+  addRun: (preset: RunPresetId) => boolean;
+  deleteRun: (id: string) => void;
+  renameRun: (id: string, name: string) => void;
+  /** Append a panel like the last one; false at 8 panels */
+  addPanel: (runId: string) => boolean;
+  removePanel: (runId: string, panelId: string) => void;
+  movePanel: (runId: string, panelId: string, by: -1 | 1) => void;
+  updatePanel: (runId: string, panelId: string, patch: Partial<Omit<WallPanel, 'id' | 'features'>>) => void;
+  /** A typical-size feature on a panel; returns its id */
+  addFeature: (runId: string, panelId: string, kind: WallFeatureKind) => string | null;
+  updateFeature: (runId: string, featureId: string, patch: Partial<Omit<WallFeature, 'id'>>) => void;
+  deleteFeature: (runId: string, featureId: string) => void;
+  /** null clears the ledger */
+  setStartHeight: (runId: string, mm: number | null) => void;
+  setRunAnchor: (runId: string, anchor: RunAnchor | null) => void;
+  /** Worker results; null clears a run's layout */
+  setRunLayout: (runId: string, layout: RunLayout | null) => void;
+  /** Replace every run (project load); not an undoable edit */
+  loadWallRuns: (runs: WallRun[]) => void;
+  /** 014 R5 — a run of a plan room's walls, linked to them; false when they are not one stretch */
+  addRunFromPlan: (roomId: string, wallIds: string[]) => boolean;
+
   // Project persistence
   projectId: string | null;
   projectName: string;
@@ -410,6 +466,9 @@ const DEFAULT_TILE: TileConfig = {
   grout: toMM(1 / 8, 'inches'),
   pattern: 'grid',
 };
+
+/** A project with no wall runs (a new example, an empty plan). */
+const NO_RUNS = { wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {} };
 
 /** Undo depth for outline edits — plenty for a drawing session, cheap to keep. */
 const HISTORY_LIMIT = 50;
@@ -471,7 +530,7 @@ export const useTileFlowStore = create<TileFlowState>()(
     /** Snapshot the room (and plan) before an edit, and drop the redo trail. */
     const pushHistory = (room: Room) =>
       set((s) => ({
-        shapePast: [...s.shapePast.slice(-(HISTORY_LIMIT - 1)), { room, plan: s.plan }],
+        shapePast: [...s.shapePast.slice(-(HISTORY_LIMIT - 1)), { room, plan: s.plan, wallRuns: s.wallRuns }],
         shapeFuture: [],
       }));
 
@@ -520,8 +579,56 @@ export const useTileFlowStore = create<TileFlowState>()(
         roomOrigins,
         planNotice: null,
         ...activeView(plan, derived, activeRoomId, s.roomLayouts, s),
+        ...syncRuns(plan, derived),
       });
       return true;
+    };
+
+    /**
+     * Linked panels (014 R5) after a plan edit: each stores the width its wall
+     * now gives it, so it keeps that width if the wall goes; a panel whose wall
+     * or room is gone is unlinked, said once. Mid-drag a room can open for a
+     * moment, so nothing is unlinked until the drag is over.
+     */
+    const syncRuns = (plan: Plan, derived: DerivedFloors): Partial<TileFlowState> => {
+      const runs = get().wallRuns;
+      if (!runs.some((r) => r.panels.some((p) => p.source))) return {};
+      const dragging = get().interacting;
+      let changed = false;
+      const unlinked: string[] = [];
+      const next = runs.map((run) => {
+        if (!run.panels.some((p) => p.source)) return run;
+        const { run: resolved, lost } = resolveRun(run, plan, derived);
+        // A room that is no longer enclosed takes every linked wall with it: say that once.
+        const linked = run.panels.filter((p) => p.source).length;
+        if (!dragging && lost.length > 1 && lost.length === linked) unlinked.push(`the walls of ${run.name}`);
+        const panels = run.panels.map((p, i) => {
+          if (!p.source) return p;
+          if (lost.includes(p.id)) {
+            if (dragging) return p;
+            changed = true;
+            if (!(lost.length > 1 && lost.length === linked)) unlinked.push(`wall ${i + 1} of ${run.name}`);
+            const { source: _gone, ...rest } = p;
+            return rest;
+          }
+          const width = resolved.panels[i].width;
+          if (Math.abs(width - p.width) < 1e-6) return p;
+          changed = true;
+          return { ...p, width };
+        });
+        return changed ? { ...run, panels } : run;
+      });
+      if (!changed) return {};
+      return {
+        wallRuns: next,
+        ...(unlinked.length
+          ? {
+              planNotice: `${unlinked.join(', ').replace(/^./, (c) => c.toUpperCase())} ${
+                unlinked.length > 1 || unlinked[0].startsWith('the walls') ? 'are' : 'is'
+              } no longer in the plan — kept at the last width.`,
+            }
+          : {}),
+      };
     };
 
     /**
@@ -571,6 +678,10 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     /** Put an undo entry back: re-derive a plan, or return to the single room. */
     const restore = (entry: HistoryEntry) => {
+      // Runs first: commitPlan below does not touch them.
+      const runs = entry.wallRuns;
+      const activeRunId = runs.some((r) => r.id === get().activeRunId) ? get().activeRunId : runs[0]?.id ?? null;
+      set({ wallRuns: runs, activeRunId, ...(activeRunId ? {} : { view: 'floor' as const }) });
       if (entry.plan) {
         commitPlan(entry.plan, { history: false });
       } else {
@@ -583,13 +694,50 @@ export const useTileFlowStore = create<TileFlowState>()(
           roomOrigins: {},
           planTool: 'select',
           room: entry.room,
-          layout: null,
+          // Only a changed room invalidates the floor's layout. Undoing a wall
+          // run edit (014) leaves the room as it was, and the worker — which
+          // re-lays on a room change — would never put a cleared layout back.
+          ...(JSON.stringify(entry.room) === JSON.stringify(get().room) && !get().plan ? {} : { layout: null }),
         });
       }
     };
 
-    /** Settings setters write through to the active room (or its group). */
+    /** The run the tile setters write to: the active one, while the walls view shows. */
+    const targetRun = (): WallRun | undefined => {
+      const s = get();
+      return s.view === 'walls' ? s.wallRuns.find((r) => r.id === s.activeRunId) : undefined;
+    };
+    /** The tile the setters are editing — a run's, or the floor's. */
+    const targetTile = (): TileConfig => targetRun()?.tileConfig ?? get().tileConfig;
+
+    /** Every run edit: one undo step (none mid-drag), then the new runs. */
+    const editRuns = (fn: (runs: WallRun[]) => WallRun[]) => {
+      if (!get().interacting) pushHistory(get().room);
+      set({ wallRuns: fn(get().wallRuns) });
+    };
+    const editRun = (runId: string, fn: (r: WallRun) => WallRun) =>
+      editRuns((runs) => mapRun(runs, runId, (r) => pruneAnchor(tidyCorners(fn(r)))));
+
+    /**
+     * In the walls view the tile settings belong to the active run. Returns
+     * true when it took the patch, so the floor (and its worker) never sees a
+     * wall's tile.
+     */
+    const patchRun = (patch: SettingsPatch): boolean => {
+      const run = targetRun();
+      if (!run) return false;
+      editRun(run.id, (r) => ({
+        ...r,
+        ...(patch.tileConfig ? { tileConfig: { ...r.tileConfig, ...patch.tileConfig } } : {}),
+        ...(patch.alignment ? { alignment: patch.alignment } : {}),
+        ...(patch.weights ? { weights: { ...r.weights, ...patch.weights } } : {}),
+      }));
+      return true;
+    };
+
+    /** Settings setters write through to the active run, else the active room (or its group). */
     const patchActive = (patch: SettingsPatch): boolean => {
+      if (patchRun(patch)) return true;
       const { plan, activeRoomId } = get();
       if (!plan) return false;
       if (activeRoomId) commitPlan(patchSettings(plan, activeRoomId, patch), { history: false });
@@ -923,7 +1071,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       const entry = s.shapePast[s.shapePast.length - 1];
       set({
         shapePast: s.shapePast.slice(0, -1),
-        shapeFuture: [{ room: s.room, plan: s.plan }, ...s.shapeFuture].slice(0, HISTORY_LIMIT),
+        shapeFuture: [{ room: s.room, plan: s.plan, wallRuns: s.wallRuns }, ...s.shapeFuture].slice(0, HISTORY_LIMIT),
         draft: null,
       });
       restore(entry);
@@ -935,7 +1083,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       const entry = s.shapeFuture[0];
       set({
         shapeFuture: s.shapeFuture.slice(1),
-        shapePast: [...s.shapePast, { room: s.room, plan: s.plan }].slice(-HISTORY_LIMIT),
+        shapePast: [...s.shapePast, { room: s.room, plan: s.plan, wallRuns: s.wallRuns }].slice(-HISTORY_LIMIT),
         draft: null,
       });
       restore(entry);
@@ -946,7 +1094,7 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     setTileSizeMM: (wMM: number, hMM: number) => {
       // A hexagon has one size, across the flats (013 AC-1.4).
-      if (get().tileConfig.pattern === 'hexagon') hMM = wMM;
+      if (targetTile().pattern === 'hexagon') hMM = wMM;
       if (patchActive({ tileConfig: { width: wMM, height: hMM } })) return;
       set({
         tileConfig: { ...get().tileConfig, width: wMM, height: hMM },
@@ -963,14 +1111,14 @@ export const useTileFlowStore = create<TileFlowState>()(
     setPattern: (p: PatternType) => {
       // Choosing hexagon squares the size up: the size across the flats is
       // the tile's one dimension (013 AC-1.4).
-      const { width } = get().tileConfig;
+      const { width } = targetTile();
       const patch = p === 'hexagon' ? { pattern: p, height: width } : { pattern: p };
       if (patchActive({ tileConfig: patch })) return;
       set({ tileConfig: { ...get().tileConfig, ...patch } });
     },
 
     setTileOrientation: (orientation: 'horizontal' | 'vertical') => {
-      const { width, height } = get().tileConfig;
+      const { width, height } = targetTile();
       const landscape = width >= height;
       const wantLandscape = orientation === 'horizontal';
       if (landscape !== wantLandscape) {
@@ -1243,6 +1391,7 @@ export const useTileFlowStore = create<TileFlowState>()(
         planTool: 'room',
         wallStyle: { assemblyId: s.system === 'metric' ? 'interior-89' : 'interior-2x4', locationLine: 'centerline' },
         viewEpoch: s.viewEpoch + 1,
+        ...NO_RUNS,
       });
       commitPlan(emptyPlan(s.system), { history: false });
     },
@@ -1255,6 +1404,8 @@ export const useTileFlowStore = create<TileFlowState>()(
         weights: s.optimizationConfig.weights,
       });
       pushHistory(s.room);
+      // A new example is a new project: its walls are its own (undo brings these back).
+      set({ ...NO_RUNS });
       if (result.kind === 'plan') {
         set({
           activeRoomId: result.activeRoomId,
@@ -1286,6 +1437,18 @@ export const useTileFlowStore = create<TileFlowState>()(
           : { width: result.width, height: result.height },
         viewEpoch: s.viewEpoch + 1,
       });
+      // 014 — a wall example opens on its run. Part of the same undo step as the example.
+      if (result.walls) {
+        const run = buildRun(result.walls, s.system, s.optimizationConfig.weights, RUN_PRESETS.find((p) => p.id === result.walls)!.name);
+        if (result.walls === 'shower') {
+          // A niche over the back wall's centre and a valve on the right-hand wall, at typical heights.
+          const back = run.panels[1];
+          const side = run.panels[2];
+          back.features.push(defaultFeature('niche', back, s.system));
+          side.features.push(defaultFeature('valve', side, s.system));
+        }
+        set({ wallRuns: [run], activeRunId: run.id, view: 'walls' });
+      }
     },
 
     viewEpoch: 0,
@@ -1541,6 +1704,150 @@ export const useTileFlowStore = create<TileFlowState>()(
               : s.manualOffsets,
         };
       }),
+
+    // ── Wall runs (014) ──
+    wallRuns: [],
+    activeRunId: null,
+    view: 'floor',
+    runLayouts: {},
+    setView: (view) => {
+      const s = get();
+      if (view === 'walls' && !s.wallRuns.some((r) => r.id === s.activeRunId)) return;
+      set({ view, editMode: false, draft: null });
+    },
+    setActiveRun: (id) => {
+      if (id === null) return set({ activeRunId: null, view: 'floor' });
+      if (get().wallRuns.some((r) => r.id === id)) set({ activeRunId: id, view: 'walls', editMode: false, draft: null });
+    },
+    addRun: (preset) => {
+      const s = get();
+      if (s.wallRuns.length >= MAX_RUNS) return false;
+      const name = nextRunName(s.wallRuns, RUN_PRESETS.find((p) => p.id === preset)!.name);
+      const run = buildRun(preset, s.system, s.optimizationConfig.weights, name);
+      editRuns((runs) => [...runs, run]);
+      set({ activeRunId: run.id, view: 'walls', editMode: false, draft: null });
+      return true;
+    },
+    deleteRun: (id) => {
+      const s = get();
+      if (!s.wallRuns.some((r) => r.id === id)) return;
+      editRuns((runs) => runs.filter((r) => r.id !== id));
+      const { [id]: _gone, ...runLayouts } = get().runLayouts;
+      const next = get().wallRuns[0]?.id ?? null;
+      set({
+        runLayouts,
+        ...(s.activeRunId === id ? { activeRunId: next, view: next && s.view === 'walls' ? 'walls' : 'floor' } : {}),
+      });
+    },
+    renameRun: (id, name) => {
+      const n = name.trim().slice(0, 100);
+      if (n) editRun(id, (r) => ({ ...r, name: n }));
+    },
+    addPanel: (runId) => {
+      const run = get().wallRuns.find((r) => r.id === runId);
+      if (!run || run.panels.length >= MAX_PANELS) return false;
+      const last = run.panels[run.panels.length - 1];
+      editRun(runId, (r) => ({ ...r, panels: [...r.panels, { id: newId('p'), width: last.width, height: last.height, features: [] }] }));
+      return true;
+    },
+    removePanel: (runId, panelId) => {
+      const run = get().wallRuns.find((r) => r.id === runId);
+      // A run is one or more panels; the last one goes with the run.
+      if (!run || run.panels.length <= 1) return;
+      editRun(runId, (r) => ({ ...r, panels: r.panels.filter((p) => p.id !== panelId) }));
+    },
+    movePanel: (runId, panelId, by) => {
+      const run = get().wallRuns.find((r) => r.id === runId);
+      const i = run?.panels.findIndex((p) => p.id === panelId) ?? -1;
+      const j = i + by;
+      if (!run || i < 0 || j < 0 || j >= run.panels.length) return;
+      editRun(runId, (r) => {
+        const panels = [...r.panels];
+        [panels[i], panels[j]] = [panels[j], panels[i]];
+        return { ...r, panels };
+      });
+    },
+    updatePanel: (runId, panelId, patch) => {
+      const clean = { ...patch };
+      if (clean.width !== undefined && !(clean.width > 0)) delete clean.width;
+      if (clean.height !== undefined && !(clean.height > 0)) delete clean.height;
+      editRun(runId, (r) => mapPanel(r, panelId, (p) => ({ ...p, ...clean })));
+    },
+    addFeature: (runId, panelId, kind) => {
+      const s = get();
+      const p = s.wallRuns.find((r) => r.id === runId)?.panels.find((q) => q.id === panelId);
+      if (!p || p.features.length >= 30) return null;
+      const f = defaultFeature(kind, p, s.system);
+      editRun(runId, (r) => mapPanel(r, panelId, (q) => ({ ...q, features: [...q.features, f] })));
+      return f.id;
+    },
+    updateFeature: (runId, featureId, patch) => {
+      const run = get().wallRuns.find((r) => r.id === runId);
+      const p = run && panelOfFeature(run, featureId);
+      if (!p) return;
+      const clean = { ...patch };
+      if (clean.width !== undefined && !(clean.width > 0)) delete clean.width;
+      if (clean.height !== undefined && !(clean.height > 0)) delete clean.height;
+      editRun(runId, (r) =>
+        mapPanel(r, p.id, (q) => ({
+          ...q,
+          features: q.features.map((f) => {
+            if (f.id !== featureId) return f;
+            const next = { ...f, ...clean };
+            // A round feature is a circle: one size (AC-2.1).
+            return next.round ? { ...next, height: next.width } : next;
+          }),
+        }))
+      );
+    },
+    deleteFeature: (runId, featureId) => {
+      const run = get().wallRuns.find((r) => r.id === runId);
+      const p = run && panelOfFeature(run, featureId);
+      if (!p) return;
+      editRun(runId, (r) => mapPanel(r, p.id, (q) => ({ ...q, features: q.features.filter((f) => f.id !== featureId) })));
+    },
+    setStartHeight: (runId, mm) =>
+      editRun(runId, (r) => {
+        if (mm === null || !(mm >= 0)) {
+          const { startHeight: _s, ...rest } = r;
+          return rest;
+        }
+        return { ...r, startHeight: mm };
+      }),
+    setRunAnchor: (runId, anchor) =>
+      editRun(runId, (r) => {
+        if (!anchor) {
+          const { anchor: _a, ...rest } = r;
+          return rest;
+        }
+        return { ...r, anchor };
+      }),
+    setRunLayout: (runId, layout) =>
+      set((s) => {
+        const runLayouts = { ...s.runLayouts };
+        if (layout) runLayouts[runId] = layout;
+        else delete runLayouts[runId];
+        return { runLayouts, isComputing: false };
+      }),
+    addRunFromPlan: (roomId, wallIds) => {
+      const s = get();
+      if (!s.plan || !s.derived || s.wallRuns.length >= MAX_RUNS) return false;
+      const metric = s.system === 'metric';
+      const height = metric ? 2400 : 96 * MM_PER_INCH;
+      const panels = panelsFromPlan(s.derived, roomId, wallIds, height, () => newId('p'));
+      if (!panels) {
+        set({ planNotice: 'Pick walls that follow on from each other round the room.' });
+        return false;
+      }
+      const base = buildRun('shower', s.system, s.optimizationConfig.weights, 'x');
+      const roomName = s.plan.rooms.find((r) => r.id === roomId)?.name ?? 'Room';
+      const run: WallRun = { ...base, name: nextRunName(s.wallRuns, `${roomName} walls`), panels };
+      editRuns((runs) => [...runs, run]);
+      set({ activeRunId: run.id, view: 'walls', editMode: false, draft: null });
+      return true;
+    },
+    loadWallRuns: (runs) =>
+      set({ wallRuns: runs, activeRunId: runs[0]?.id ?? null, view: 'floor', runLayouts: {} }),
 
     // Project
     projectId: null,

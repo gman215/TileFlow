@@ -182,6 +182,28 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **Live Statistics** — A floating stats card on the canvas leads with two hero figures — **Order to buy (incl. 10%)** and **Waste %** (green ≤ 10%, red > 10%) — backed by a quiet secondary row of full / cut / total tile counts, room area, and compute time
 - **Project Persistence** — Save and load projects via a REST API backed by PostgreSQL
 
+### Wall Tiling — showers, tub surrounds, backsplashes
+
+- **Wall runs** — one or more walls laid side by side as you face them (unfolded), from a preset
+  (*Shower*, *Tub surround*, *Backsplash*, *Single wall*) or from a floor plan room's walls. Each run
+  has its own tile, pattern and layout, using every floor pattern
+- **Round the corners** — one pattern across the whole run, so vertical joints carry on round each
+  inside corner and a tile across a corner is cut into a piece on each wall; or *restart* the
+  pattern on the next wall. Courses are always level from wall to wall
+- **Ledger start height** — put the first full course on a level ledger; only the course below is
+  cut, and a sliver there is flagged with the start height that fixes it. *Least waste* slides the
+  layout along the wall and never moves the ledger
+- **Windows, niches, valves, outlets** — drag them on the elevation; anything that crosses a wall
+  edge or overlaps is shown red and left untiled. A valve that fits inside one tile is a **drilled
+  hole**, measured from the tile's edges, not a cut tile. A niche just off the grout lines gets
+  *Line up with the joints*
+- **Linked to the plan** — walls picked from a plan room take their width from the room's finish
+  face and their windows and doors from the plan, and follow every plan edit
+- **Counts and output** — the run's own card (order with 10 %, boxes, waste), cut list with the
+  walls each cut is on and the drilled holes (CSV too), and a set-out sheet page with the
+  elevation, ledger and a plumb line per wall. Wall tile shows as its own rows in plan totals and
+  the takeoff. The AI features cover floors only for now, and say so
+
 ### Installer Output — what you take to the job
 
 - **Dimensioned cut list** — **Cuts** on the stats card lists every cut piece measured along the
@@ -468,7 +490,7 @@ The client calls the API at the relative base `/api` (see `client/src/api/client
 
 | Model | Description |
 |---|---|
-| **Project** | Top-level entity with name and timestamps, an optional `plan` JSON (walls, nodes, assemblies, rooms, pattern groups), and optional `boxes` JSON (pieces per box by tile size). Rooms are stored as placement points and re-derived from the walls on load, so no stored geometry can disagree with them |
+| **Project** | Top-level entity with name and timestamps, an optional `plan` JSON (walls, nodes, assemblies, rooms, pattern groups), optional `boxes` JSON (pieces per box by tile size), and optional `walls` JSON (tiled wall runs: panels, features, tile, ledger). Rooms are stored as placement points and re-derived from the walls on load, so no stored geometry can disagree with them |
 | **Room** | 1:1 with Project — width, height (mm; the bounding box when an outline is drawn), display unit preference (`m` or `feet`), and an optional `shape` JSON holding the drawn outline, its cut-outs and reference wall |
 | **TileConfig** | 1:1 with Project — tile dimensions (mm), grout, pattern, α/β weights |
 | **SavedLayout** | Many per Project — serialized layout result, config snapshot, score, optional label |

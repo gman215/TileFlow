@@ -1,0 +1,135 @@
+import type { OptimizationWeights, TileConfig, WallFeature, WallFeatureKind, WallPanel, WallRun } from '@tileflow/geometry';
+import { MM_PER_INCH, newId } from '@tileflow/geometry';
+
+/**
+ * Wall runs (014): presets and pure edits. The store calls these and owns
+ * history; nothing here touches state.
+ */
+
+export type RunPresetId = 'shower' | 'tub' | 'backsplash' | 'single';
+
+export const RUN_PRESETS: { id: RunPresetId; name: string; blurb: string }[] = [
+  { id: 'shower', name: 'Shower', blurb: '3 walls to the ceiling' },
+  { id: 'tub', name: 'Tub surround', blurb: '3 walls above the tub' },
+  { id: 'backsplash', name: 'Backsplash', blurb: '1 wall, counter to cabinets' },
+  { id: 'single', name: 'Single wall', blurb: 'One full-height wall' },
+];
+
+/** Most runs a project holds (AC-1.4); the server enforces the same. */
+export const MAX_RUNS = 20;
+export const MAX_PANELS = 8;
+
+type System = 'imperial' | 'metric';
+const IN = MM_PER_INCH;
+/** Lengths as [inches, mm], so both systems open on round numbers (as 010's examples do). */
+const L = (system: System, inches: number, mm: number) => (system === 'metric' ? mm : inches * IN);
+
+function panel(width: number, height: number, corner?: WallPanel['corner']): WallPanel {
+  return { id: newId('p'), width, height, features: [], ...(corner ? { corner } : {}) };
+}
+
+export function buildRun(
+  preset: RunPresetId,
+  system: System,
+  weights: OptimizationWeights,
+  name: string
+): WallRun {
+  const m = (inches: number, mm: number) => L(system, inches, mm);
+  // Wall tile defaults: 12 × 24 in ⅓ offset (the 33 % rule, 013) for wet
+  // walls; 3 × 6 in subway in ½ offset for a backsplash.
+  const big: TileConfig = { width: m(24, 600), height: m(12, 300), grout: m(1 / 16, 2), pattern: 'offset-1/3' };
+  const subway: TileConfig = { width: m(6, 150), height: m(3, 75), grout: m(1 / 16, 2), pattern: 'offset-1/2' };
+  const base = { id: newId('run'), name, alignment: 'center-tile' as const, weights: { ...weights } };
+  switch (preset) {
+    case 'shower':
+      return {
+        ...base,
+        tileConfig: big,
+        panels: [panel(m(36, 900), m(96, 2400), 'inside'), panel(m(60, 1500), m(96, 2400), 'inside'), panel(m(36, 900), m(96, 2400))],
+      };
+    case 'tub':
+      return {
+        ...base,
+        tileConfig: big,
+        panels: [panel(m(30, 750), m(72, 1800), 'inside'), panel(m(60, 1500), m(72, 1800), 'inside'), panel(m(30, 750), m(72, 1800))],
+      };
+    case 'backsplash':
+      return { ...base, tileConfig: subway, panels: [panel(m(96, 2400), m(18, 450))] };
+    case 'single':
+      return { ...base, tileConfig: big, panels: [panel(m(96, 2400), m(96, 2400))] };
+  }
+}
+
+/** "Shower", then "Shower 2", … — the next free name for a preset. */
+export function nextRunName(runs: WallRun[], base: string): string {
+  const names = new Set(runs.map((r) => r.name));
+  if (!names.has(base)) return base;
+  for (let n = 2; ; n++) if (!names.has(`${base} ${n}`)) return `${base} ${n}`;
+}
+
+/**
+ * A new feature of a typical size (AC-2.1), centred across the panel at a
+ * typical height, lowered if the panel is short. It may still not fit; the
+ * layout then flags it rather than refusing to add it, so the user sees it.
+ */
+export function defaultFeature(kind: WallFeatureKind, p: WallPanel, system: System): WallFeature {
+  const m = (inches: number, mm: number) => L(system, inches, mm);
+  const size: Record<WallFeatureKind, { w: number; h: number; y: number; round?: boolean }> = {
+    valve: { w: m(7, 180), h: m(7, 180), y: m(44.5, 1130), round: true },
+    outlet: { w: m(2, 50), h: m(4, 100), y: m(6, 150) },
+    niche: { w: m(12, 300), h: m(24, 600), y: m(48, 1200) },
+    window: { w: m(24, 600), h: m(36, 900), y: m(48, 1200) },
+    'cut-out': { w: m(12, 300), h: m(12, 300), y: m(12, 300) },
+  };
+  const s = size[kind];
+  const y = Math.max(0, Math.min(s.y, p.height - s.h - m(2, 50)));
+  return {
+    id: newId('f'),
+    kind,
+    x: Math.max(0, (p.width - s.w) / 2),
+    y,
+    width: s.w,
+    height: s.h,
+    ...(s.round ? { round: true } : {}),
+  };
+}
+
+export const mapRun = (runs: WallRun[], id: string, fn: (r: WallRun) => WallRun): WallRun[] =>
+  runs.map((r) => (r.id === id ? fn(r) : r));
+
+export const mapPanel = (run: WallRun, panelId: string, fn: (p: WallPanel) => WallPanel): WallRun => ({
+  ...run,
+  panels: run.panels.map((p) => (p.id === panelId ? fn(p) : p)),
+});
+
+/** The panel holding a feature, or undefined. */
+export const panelOfFeature = (run: WallRun, featureId: string): WallPanel | undefined =>
+  run.panels.find((p) => p.features.some((f) => f.id === featureId));
+
+/**
+ * Drop an anchor that names something no longer in the run, so a deleted
+ * niche does not leave the layout set out from nowhere.
+ */
+export function pruneAnchor(run: WallRun): WallRun {
+  const a = run.anchor;
+  if (!a) return run;
+  const gone =
+    (a.kind === 'panel-centre' && !run.panels.some((p) => p.id === a.panelId)) ||
+    ((a.kind === 'feature-centre' || a.kind === 'feature-edge') && !a.featureId.startsWith('plan:') && !panelOfFeature(run, a.featureId));
+  if (!gone) return run;
+  const { anchor: _drop, ...rest } = run;
+  return rest;
+}
+
+/** The last panel never has a corner after it. */
+export function tidyCorners(run: WallRun): WallRun {
+  const n = run.panels.length;
+  return {
+    ...run,
+    panels: run.panels.map((p, i) => {
+      if (i < n - 1) return p.corner ? p : { ...p, corner: 'inside' };
+      const { corner: _c, continuity: _k, ...rest } = p;
+      return rest;
+    }),
+  };
+}

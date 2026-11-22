@@ -1,6 +1,7 @@
 import React from 'react';
 import type { AlignmentMode } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
+import { selectAlignment, selectWeights, selectWallsView } from '../../store/tileTarget';
 import { anchorIssue, fullTilesFromEdgeAxis } from '@tileflow/geometry';
 import { anchorLabel } from '../Canvas/anchorPick';
 import InfoTip from './InfoTip';
@@ -16,14 +17,15 @@ export const ALIGNMENTS: { value: AlignmentMode; label: string; blurb: string }[
  * optimizer's weights are for people who want them (010 R6).
  */
 export default function OptimizationPanel() {
-  const optimizationConfig = useTileFlowStore((s) => s.optimizationConfig);
+  const weights = useTileFlowStore(selectWeights);
+  const walls = useTileFlowStore(selectWallsView);
   const setAlpha = useTileFlowStore((s) => s.setAlpha);
   const setBeta = useTileFlowStore((s) => s.setBeta);
-  const alignment = useTileFlowStore((s) => s.alignment);
+  const alignment = useTileFlowStore(selectAlignment);
   const setAlignment = useTileFlowStore((s) => s.setAlignment);
 
   const anchored = useTileFlowStore((s) => Boolean(s.room.shape?.anchor ?? s.room.anchor));
-  const { alpha, beta } = optimizationConfig.weights;
+  const { alpha, beta } = weights;
   const current = ALIGNMENTS.find((a) => a.value === alignment) ?? ALIGNMENTS[0];
 
   return (
@@ -46,14 +48,21 @@ export default function OptimizationPanel() {
         ))}
       </div>
       <p className="text-[11px] leading-snug text-ink-muted">
-        {anchored && alignment !== 'optimize'
+        {walls
+          ? alignment === 'optimize'
+            ? 'Slides the pattern along the wall to the position that wastes least; a start height stays put.'
+            : alignment === 'center-tile'
+              ? 'A full tile sits on the set-out point (Walls step).'
+              : 'A grout joint runs through the set-out point (Walls step).'
+          : anchored && alignment !== 'optimize'
           ? alignment === 'center-tile'
             ? 'A full tile sits on the anchor below — the feature, not the room.'
             : 'A grout joint runs through the anchor below — the feature, not the room.'
           : current.blurb}
       </p>
 
-      <CentreOn />
+      {/* A wall run picks its set-out point in the Walls step. */}
+      {!walls && <CentreOn />}
 
       <details className="group">
         <summary className="cursor-pointer text-[11px] font-medium text-ink-secondary hover:text-ink">

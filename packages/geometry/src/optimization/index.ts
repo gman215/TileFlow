@@ -150,6 +150,17 @@ export function computeLayout(
 
 // ─── Hybrid Optimizer ─────────────────────────────────────────────────────────
 
+/**
+ * The values a `for (v = from; v < to (or ≤); v += step)` loop visits, by the
+ * same accumulation — so a search written with it tries exactly the offsets
+ * the loop did, bit for bit.
+ */
+export function steps(from: number, to: number, step: number, inclusive: boolean): number[] {
+  const out: number[] = [];
+  for (let v = from; inclusive ? v <= to : v < to; v += step) out.push(v);
+  return out;
+}
+
 export interface OptimizationResult {
   bestLayout: LayoutResult;
   candidatesEvaluated: number;
@@ -194,7 +205,8 @@ export function optimize(
   config: OptimizationConfig
 ): OptimizationResult {
   const { unitX, unitY } = getPatternUnit(tileConfig);
-  const { coarseStep, fineStep, refineRadius, weights } = config;
+  const { coarseStep, fineStep, refineRadius, weights, lockOffsetY } = config;
+  const locked = lockOffsetY !== undefined;
 
   // One pre-pass over the floor, reused by every candidate offset.
   const prepared = prepareClipShape(room);
@@ -204,7 +216,7 @@ export function optimize(
   let candidatesEvaluated = 0;
 
   // Price one candidate, then size the search to the budget.
-  const probe = computeLayout(room, tileConfig, 0, 0, weights, prepared);
+  const probe = computeLayout(room, tileConfig, 0, locked ? lockOffsetY : 0, weights, prepared);
   const { step: scaledCoarse, reduced: coarseReduced } = candidateStep(
     coarseStep,
     probe.tiles.length
@@ -224,7 +236,8 @@ export function optimize(
   const coarseDy = unitY * scaledCoarse;
 
   // Scan one full tile period in each direction
-  for (let oy = 0; oy < unitY; oy += coarseDy) {
+  const coarseYs = locked ? [lockOffsetY] : steps(0, unitY, coarseDy, false);
+  for (const oy of coarseYs) {
     for (let ox = 0; ox < unitX; ox += coarseDx) {
       const layout = computeLayout(room, tileConfig, ox, oy, weights, prepared);
       candidatesEvaluated++;
@@ -245,7 +258,8 @@ export function optimize(
   const fineDx = unitX * scaledFine;
   const fineDy = unitY * scaledFine;
 
-  for (let oy = bestOy - radiusY; oy <= bestOy + radiusY; oy += fineDy) {
+  const fineYs = locked ? [lockOffsetY] : steps(bestOy - radiusY, bestOy + radiusY, fineDy, true);
+  for (const oy of fineYs) {
     for (let ox = bestOx - radiusX; ox <= bestOx + radiusX; ox += fineDx) {
       const layout = computeLayout(room, tileConfig, ox, oy, weights, prepared);
       candidatesEvaluated++;

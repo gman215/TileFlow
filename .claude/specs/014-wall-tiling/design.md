@@ -70,7 +70,7 @@ export type RunAnchor =
 ```
 
 Features are referenced by **id**, not index (unlike 011's `hole` index): plan-sourced features are
-regenerated on every derive, and ids keep anchors stable through that (`planwin:<openingId>`).
+regenerated on every derive, and ids keep anchors stable through that (`plan:<openingId>`).
 
 Run-space y is **up** (an elevation); the engine's y is down. `runSurfaces` flips once
 (`yEngine = H − y`, H = tallest panel), and every consumer converts back with the same helper,
@@ -89,6 +89,13 @@ for panel in run.panels:
   x0 += w
 ```
 
+- *As built (T1):* each panel is handed over the way `toLayoutRoom` hands over a plan room — a
+  `Room` at the origin (y down from the panel top) plus `origin = (x0, H − height)` in run engine
+  space — so T2 lays every panel on one lattice by shifting a shared frame, exactly as pattern
+  groups do. Features are cut out with `polygon-clipping` difference, so one touching an edge (a
+  door from the floor) is a notch in the outline, not a hole on the boundary. A feature as wide or
+  as tall as its panel, or one that would split the panel in two with another, is refused with an
+  issue: a `Room` has one outline.
 - Outside corners add nothing between panels; inside corners likewise. The corner type matters
   only to the set-out sheet (which way to measure) and to the cut list's `corner` cut naming — the
   tile run length is the finish-face length in both cases. *Decision:* we do not model the
@@ -101,6 +108,15 @@ for panel in run.panels:
 - Openings: window → `{x: center − RW/2 − edgeStart, y: sillHeight, w: RW, h: RH − sill}`; door /
   cased → from 0 to `roughHeight`. Mirrored when the room is on the wall's right (the panel is
   seen from inside the room).
+
+*As built (T7):* linked panels are resolved on the client, not in `runSurfaces`:
+`resolveRun(run, plan, derived)` (`walls/plan.ts`) returns a plain run — widths from
+`planFace` (the room's finish ring, matched to walls by 008's `edgeWallsFor`, oriented left to
+right as you face the wall) and openings from `planFeatures` (`plan:<openingId>`, clipped to the
+panel) — and the worker, canvas and warnings all use it, so the engine never sees a link. The
+store keeps each linked panel's stored width in step on every plan commit (`syncRuns`), so a lost
+wall leaves the last width; a lost panel is unlinked when no drag is in progress, with one notice
+per edit (a room that is no longer enclosed is named once for the whole run).
 
 ## Layout (`walls/layout.ts`)
 
@@ -125,6 +141,14 @@ for panel in run.panels:
    `RunHole { panelId, featureId, tileId, size, fromLeft, fromBottom }`; the tile stays full. With
    grout, "inside one tile" means inside the tile face, not the joint.
 
+*As built (T2):* a run is laid through `optimizeGroup` / `layoutGroup` — its panels are a pattern
+group's members — so the search, scoring and budget are the group's. The ledger puts a course's
+**bottom edge** on the start height (the first full course sits on the board); the joint is
+below it. `coursesOf(tile)` gives the course pitch (tile + grout; basketweave: its block B) and
+`bottomCourse` the cut height of the course under the ledger (0 = ledger on the floor). With a
+start height, *full tiles from* a horizontal edge yields to the ledger. A restarted segment is set
+out about its own centre unless the anchor is on it.
+
 `optimize` gains `lockOffsetY?: number` in `OptimizationConfig`: the coarse and fine searches
 sample x only. Default absent → byte-identical to today (AC-8.1, proved by hash test).
 
@@ -140,13 +164,21 @@ export interface RunLayout {
 }
 ```
 
+*As built (T3):* holes are detected after the set-out is found and the panel is laid again at the
+same frame and offset with the feature left in (`runSurfaces(run, { drilled })`); the search
+itself saw the valve as a cut. `RunLayout.panels[i]` carries `setOut` and `offset` so the joint
+lattice can be rebuilt for the niche check.
+
 ## Niche on the joints (AC-2.4)
 
 For a niche (x, y, w, h) and courses at `offsetY + k·(th + g)`: distance from each of its left,
 right, bottom edges to the nearest joint centre line. If any is in (0, 0.25·tile) the helper
 `nicheSnap(run, layout, featureId)` returns the nearest position where left and bottom sit on
-joints; width is kept unless right then misses by more than 25 %, in which case width is rounded to
-whole tiles minus one grout and reported ("niche 12 in → 11⅞ in"). Pure, unit-tested.
+joints (joint centre lines); width is kept unless right then misses by more than 25 %, in which
+case width is rounded to whole pitches (joint centre to joint centre) and reported. Side snapping
+only for patterns with unbroken vertical joints (grid, checkerboard, basketweave); an offset bond
+snaps the bottom only. Warnings live in `walls/warnings.ts` (`runWarnings`) as data, worded by the
+client ("niche 12 in → 11⅞ in"). Pure, unit-tested.
 
 ## Cuts and set-out
 
@@ -154,8 +186,11 @@ whole tiles minus one grout and reported ("niche 12 in → 11⅞ in"). Pure, uni
   (the same size on two panels is still one cut group with a count — installers batch cuts).
 - `RunHole` rows: kind `hole`, size, *centre from tile left / bottom*.
 - Set-out per run: the ledger line (y = startHeight) on every panel, labelled with its height; one
-  plumb line per panel through the nearest continuous vertical joint to the panel's centre (reuse
-  `setOutLines` with the panel room and a vertical-only flag).
+  plumb line per panel through the nearest continuous vertical joint to the panel's centre.
+  *As built (T8):* not `setOutLines` — its candidates include joints past the outline, which no
+  tile crosses, so on a 36 in wall in a ⅓ bond the "unbroken" joint was off the wall. `runSetOut`
+  takes only joints inside the wall, prefers one no tile crosses, else the nearest. Holes are
+  labelled "Hole 1…", not H1 (cut letters run A–Z).
 
 ## Worker
 
@@ -192,7 +227,8 @@ persisted).
 
 ## Persistence
 
-- `server/prisma/schema.prisma`: `walls Json?` on `Project`; migration `add_wall_runs`.
+- `server/prisma/schema.prisma`: `walls Json?` on `Project`, applied with `prisma db push` like
+  every earlier column (the repo keeps no migrations).
 - `server/src/validation.ts`: `WallRunSchema` (ids, ≤ 8 panels, ≤ 30 features per panel, sizes
   1 mm–20 m, references: `source.wallId` and `roomId` exist in the plan when one is sent, anchor
   feature ids exist) and `walls: z.array(WallRunSchema).max(20).nullish()` on create/update.

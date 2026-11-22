@@ -278,6 +278,8 @@ function Turn({
  */
 export default function AssistantPanel() {
   const system = useTileFlowStore((s) => s.system);
+  // 014 AC-7.1 — its tools act on the floor (see `runToolCall`), so say so with a wall run open.
+  const wallsOpen = useTileFlowStore((s) => s.view === 'walls');
   const aiSnapshot = useTileFlowStore((s) => s.aiSnapshot);
   const undoAiChange = useTileFlowStore((s) => s.undoAiChange);
   const { turns, busy, send } = useAssistant();
@@ -320,6 +322,11 @@ export default function AssistantPanel() {
       </summary>
 
       <div className="mt-3 space-y-2">
+        {wallsOpen && (
+          <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800" data-testid="assistant-floors-only">
+            The assistant works on the floor — it does not change wall runs.
+          </p>
+        )}
         {/* Unconfigured is a fact about the deployment, not an error the user
             caused — stated once, quietly; every other panel is untouched (AC-6.3). */}
         {!loading && !configured && (

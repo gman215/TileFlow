@@ -397,6 +397,113 @@ export interface DerivedRoom {
   labelPoint?: Vec2;
 }
 
+// ─── Wall tiling (014) ────────────────────────────────────────────────────────
+
+export type WallFeatureKind = 'window' | 'niche' | 'valve' | 'outlet' | 'cut-out';
+
+/**
+ * Something on a wall that is not tiled. Elevation coordinates: x from the
+ * panel's left edge, y UP from the panel bottom (floor, tub deck, counter).
+ */
+export interface WallFeature {
+  id: string;
+  kind: WallFeatureKind;
+  /** Left edge from the panel's left, mm */
+  x: number;
+  /** Bottom from the panel bottom, mm */
+  y: number;
+  width: number;
+  height: number;
+  /** A circle of diameter `width` centred in the box (a valve trim plate) */
+  round?: boolean;
+}
+
+export interface WallPanel {
+  id: string;
+  /** mm; ignored while `source` resolves to a plan wall (T7) */
+  width: number;
+  /** Tiled height, mm */
+  height: number;
+  features: WallFeature[];
+  /** Corner with the NEXT panel; absent on the last */
+  corner?: 'inside' | 'outside';
+  /** Pattern continuity at that corner: wrap round it (default) or set out again */
+  continuity?: 'wrap' | 'restart';
+  /** Width and openings come from this plan wall, seen from this room */
+  source?: { wallId: string; roomId: string };
+}
+
+/**
+ * What a run's fixed layout is set out from. Features are named by id, not by
+ * index as a floor's cut-outs are: plan-sourced features are rebuilt on every
+ * derive, and an index would silently point at a different one.
+ */
+export type RunAnchor =
+  | { kind: 'run-centre' }
+  | { kind: 'panel-centre'; panelId: string }
+  | { kind: 'feature-centre'; featureId: string }
+  | {
+      kind: 'feature-edge';
+      featureId: string;
+      edge: 'left' | 'right' | 'bottom' | 'top';
+      fullTilesFromEdge?: boolean;
+    }
+  /** Run elevation coordinates: x along the unfolded run, y up */
+  | { kind: 'point'; at: Vec2 };
+
+/** A tiled wall surface: panels side by side as seen facing them (unfolded). */
+export interface WallRun {
+  id: string;
+  name: string;
+  /** 1..8, left to right */
+  panels: WallPanel[];
+  tileConfig: TileConfig;
+  alignment: AlignmentMode;
+  weights: OptimizationWeights;
+  /** A horizontal joint at this height above the panel bottom (the ledger); absent = by alignment */
+  startHeight?: number;
+  anchor?: RunAnchor;
+}
+
+export interface RunIssue {
+  panelId: string;
+  featureId?: string;
+  message: string;
+}
+
+/** A feature small enough to sit inside one tile: drilled, not cut round (AC-2.3). */
+export interface RunHole {
+  panelId: string;
+  featureId: string;
+  /** Tile id within that panel's layout */
+  tileId: number;
+  width: number;
+  height: number;
+  round: boolean;
+  /** Feature centre from the tile's left and bottom edges, mm */
+  fromLeft: number;
+  fromBottom: number;
+}
+
+/** A laid run. Derived, never stored. */
+export interface RunLayout {
+  runId: string;
+  panels: {
+    panelId: string;
+    x0: number;
+    /** The frame origin this panel was set out from, run engine space (y down) */
+    setOut: Vec2;
+    offset: { x: number; y: number };
+    result: LayoutResult;
+  }[];
+  holes: RunHole[];
+  /** Summed over the panels; `tiles` is empty — the panels hold them */
+  total: LayoutResult;
+  /** With a start height: the ledger and the cut height of the course below it */
+  ledger?: { height: number; bottomCourse: number };
+  issues: RunIssue[];
+}
+
 // ─── Obstacle (future-ready) ──────────────────────────────────────────────────
 
 export type ObstacleShape = 'circle' | 'square' | 'rect' | 'polygon';
@@ -475,6 +582,12 @@ export interface OptimizationConfig {
   fineStep: number;
   /** Radius around best coarse candidate to refine (in fraction of tile) */
   refineRadius: number;
+  /**
+   * Search x only, with offsetY fixed here (014: a wall's ledger is a physical
+   * board — the optimiser may slide the layout along it, never up or down).
+   * Absent: the usual two-axis search, unchanged.
+   */
+  lockOffsetY?: number;
 }
 
 export const DEFAULT_OPTIMIZATION_CONFIG: OptimizationConfig = {
@@ -568,9 +681,25 @@ export interface GroupResultResponse {
   candidatesEvaluated: number;
 }
 
-export type WorkerRequest = LayoutRequest | OptimizeRequest | OptimizeGroupRequest;
+/** 014 — lay one wall run; the worker builds its surfaces itself */
+export interface LayoutRunRequest {
+  type: 'layout-run';
+  run: WallRun;
+  optimizationConfig: OptimizationConfig;
+  requestId: string;
+}
+
+export interface RunResultResponse {
+  type: 'run-result';
+  layout: RunLayout;
+  requestId: string;
+  computeTimeMs: number;
+}
+
+export type WorkerRequest = LayoutRequest | OptimizeRequest | OptimizeGroupRequest | LayoutRunRequest;
 export type WorkerResponse =
   | LayoutResponse
   | OptimizeResponse
   | GroupResultResponse
+  | RunResultResponse
   | WorkerErrorResponse;
