@@ -110,13 +110,25 @@
       sides), leaving a ghost web over walls seen from behind — walls are now built one group each
       and hidden whole (with their labels) when the eye is behind them; the shared sprite quad was
       not freed on close. Suite 397/397; typechecks clean.*
-- [ ] **T6 — Camera and interaction.** Orbit / zoom / pan limits, presets as buttons, keys 0–9,
+- [x] **T6 — Camera and interaction.** Orbit / zoom / pan limits, presets as buttons, keys 0–9,
       double-click reset; hover tip with cut letter / size / hole, same-letter highlight; click
       selects the wall's sidebar row.
       *Verify:* in the browser — each preset's camera matches T3's; the camera cannot go under the
       floor; hovering a known cut shows the letter and size from the cut list and highlights all its
       pieces (count = the group's count); hovering the drilled tile shows the hole; a click scrolls to
       the right wall row. (AC-6.1–6.3, 7.1–7.3)
+      *Verified 2026-11-22 in headless Chromium (SwiftShader), 10 checks on the Shower example: the
+      Front, Wall 1–3, Corner and Overhead buttons put the camera exactly on T3's presets; keys 2 and
+      0 face Wall 2 and Front; a double-click from Overhead returns to Front; a hard downward orbit
+      and pan leave the eye ≥ 100 mm up and the target on or above the floor; hovering cut A on the
+      back wall shows "A — 17 15/16 × 12 in, straight · 6 pieces · Wall 2" and highlights all 6
+      pieces; clicking it rings and scrolls to Wall 2's sidebar row; Finish mode shows no tips; with
+      the layout set out on the valve, hovering its tile shows "Hole 1 — ⌀ 7 in, centre 12 / 6 ·
+      Wall 3". T4 (15) and T5 (14) re-run green. Screenshot reviewed. Fixed on the way: the orbit cap
+      just under level (90°) made the controls nudge every square-on wall preset off its position —
+      it is exactly level now (the eye can then never be below its target); a pan below the floor
+      dropped the eye too — the eye and target are lifted together, the eye kept ≥ 100 mm up.
+      Suite 397/397; typechecks clean.*
 - [ ] **T7 — Save image and sheet thumbnail.** PNG download; 3D thumbnail on the run's sheet page.
       *Verify:* in the browser — the PNG is 2× the canvas size and not blank; the sheet shows the
       thumbnail and still has no page or side-column overflow; with WebGL off the sheet is exactly
