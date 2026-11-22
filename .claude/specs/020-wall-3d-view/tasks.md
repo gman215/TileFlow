@@ -66,7 +66,7 @@
 
 ### App
 
-- [ ] **T4 — three.js, lazy chunk, switch.** Add `three` (pinned) to the client; `client/src/three/`
+- [x] **T4 — three.js, lazy chunk, switch.** Add `three` (pinned) to the client; `client/src/three/`
       scaffold; `WallRun3D` with renderer, lights, controls, on-demand render, resize, dispose;
       Flat / 3D switch in the wall view header (preference saved); WebGL check and fallback;
       "Loading 3D…".
@@ -75,6 +75,18 @@
       first switch; with `--disable-3d-apis` the switch explains itself and Flat still works; the
       preference survives a reload; leaving 3D frees the context (`renderer.info.memory` back to 0).
       (AC-1.1, 1.3, 1.4, 6.4, 9.2, 9.3)
+      *Verified 2026-11-22 in headless Chromium (SwiftShader WebGL), 15 checks: no 3D code is fetched
+      until 3D is opened, then the module and three.js are; a new visitor starts in Flat; the shower
+      draws (24 452 sampled non-background pixels; 776 triangles on the GPU = all the engine built,
+      5 geometries); an idle second draws no frame (6 → 6) and a drag redraws (6 → 12); the 3D
+      choice survives a reload; switching to Flat frees the GPU (geometries 0, context lost, canvas
+      gone) and Flat is back. With `--disable-3d-apis` the 3D button is off with the reason, a note
+      says the walls are shown flat, and the flat view works. No page errors either way.
+      Production build: main chunk 850 430 → 853 344 bytes (+2 914, limit 5 KB); `WallRun3D` is
+      its own 502 710-byte chunk (127.5 KB gzip). `three@0.169.0` and `@types/three@0.169.0`
+      pinned; `npm audit` lists nothing for three (its existing findings predate this spec).
+      Screenshot reviewed: the U-shaped shower with ⅓-offset courses round both corners.
+      Suite 395/395; client, server and api typechecks clean.*
 - [ ] **T5 — Tiles, features, floor, toggles.** Buckets as meshes (Cuts / Finish), backing with
       openings, niche recess, plates, refused outlines, ledger line, floor for linked and standalone
       runs, wall labels; live updates from the sidebar.
