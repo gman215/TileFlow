@@ -6,14 +6,24 @@
 
 ### Engine (pure, unit-tested)
 
-- [ ] **T1 — Folding.** `PanelFrame`, `foldRun`, `toWorld` in `packages/geometry/src/walls/fold.ts`;
+- [x] **T1 — Folding.** `PanelFrame`, `foldRun`, `toWorld` in `packages/geometry/src/walls/fold.ts`;
       `Vec3` type.
       *Verify:* unit tests — a 36/60/36 in shower with inside corners folds into a U open toward +z:
       side walls' normals face each other, the back wall's faces the opening; adjoining walls share
       their edge to 0.5 mm; an outside corner turns away; restart changes nothing; a run linked to
       the 12 × 10 ft test room stands on its finish faces (corners at the room's clear corners) and
       closes round it; every wall's bottom is at y = 0. (AC-2.1–2.4)
-- [ ] **T2 — Triangulation and mesh data.** `walls/triangulate.ts` (ear clipping), `walls/mesh.ts`
+      *Verified 2026-11-22: 8 tests in `walls-fold.test.ts` — the 36/60/36 in shower folds into a U
+      open toward +z (back wall faces +z, side walls face each other, 60 in apart and 36 in deep,
+      centred); every pair of walls meets at its bottom and top corners to < 0.5 mm, bottoms at
+      y = 0, axes horizontal; an 18 in backsplash's 12 in return stands at 12 in; an outside corner
+      turns the next wall's face along the first wall, an inside one back against it; restart
+      corners give identical frames; a single wall faces +z, centred. Linked to the 12 × 10 ft room,
+      all four walls stand on their finish faces (corners 2¼ in inside the centreline rectangle),
+      close round the room and face its centre; an unlinked wall after a linked one folds from it.
+      One fix on the way: rounding direction vectors to 1e-9 after the turn left a diagonal run's
+      axes 5e-10 short of unit — they are renormalised. Suite 364/364; typechecks clean.*
+- [x] **T2 — Triangulation and mesh data.** `walls/triangulate.ts` (ear clipping), `walls/mesh.ts`
       (`runMeshData`: buckets, backing with feature openings, niche boxes, plates, ledger segments,
       bounds, triangle → tile map).
       *Verify:* unit tests — triangulated area equals polygon area for convex, L, U, hexagon and
@@ -21,6 +31,20 @@
       that bucket (no piece added or lost) and every triangle maps back to a real piece; the backing
       area = panel area − openings; a niche yields a 5-face box 89 mm deep; a drilled valve is not an
       opening; 15 000-tile mosaic builds in < 300 ms in Node. (AC-3.1, 3.3, 4.1–4.4, 9.3)
+      *Verified 2026-11-22: 23 tests in `walls-mesh.test.ts` — triangles cover exactly the area of a
+      square, an L (notched tile), a U, a hexagon and a clockwise L with a collinear point; a wall
+      less a window and a round valve cut into bands adds up to wall − openings. On the 36/60/36 in
+      shower, for all nine patterns, the face triangles per colour bucket add up to the layout's
+      pieces of that colour, every piece is drawn once, and every triangle maps back to a tile of
+      its bucket; faces stand 8 mm off their wall and face the viewer. The backing is the walls
+      less a window and a niche; a niche is a 10-triangle box 89 mm deep (back + returns by area);
+      a drilled valve leaves the backing whole and is a plate; a refused niche is a 4-point outline
+      only; the ledger is a segment on each wall taller than it. A 20 mm mosaic over the whole
+      shower — 17 205 tiles, 172 050 triangles — builds in 61–98 ms. Two fixes: (1) the ear test was
+      strict, so an L whose inner corner lay on a diagonal came out a full square — touching now
+      blocks an ear; (2) drilled features were read from the caller's surfaces, which have none —
+      the drilled set now comes from the layout's holes, or the backing showed a hole behind a
+      whole tile. Suite 387/387; typechecks clean.*
 - [ ] **T3 — Camera presets.** `cameraPresets(frames, bounds)` in `walls/camera.ts`.
       *Verify:* unit tests — Front looks at the run's middle from the opening at 1600 mm; Wall k is on
       that wall's normal and sees all of it at fov 50; Corner bisects the first inside corner;

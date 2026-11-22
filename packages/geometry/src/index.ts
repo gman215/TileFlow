@@ -91,3 +91,7 @@ export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 export { nicheSnap, runWarnings, type RunWarning } from './walls/warnings';
 export { runCutList, runSetOut, type RunCutList, type RunCutPiece, type RunHoleRow, type RunSetOut, type PlumbLine } from './walls/cuts';
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
+// Wall runs in 3D (020)
+export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';
+export { runMeshData, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
+export { triangulate, bandsOf } from './walls/triangulate';
