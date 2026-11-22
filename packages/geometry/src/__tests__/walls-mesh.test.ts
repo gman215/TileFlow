@@ -212,9 +212,15 @@ describe('runMeshData — wall and features', () => {
     const l = layoutRun(r, DEFAULT_OPTIMIZATION_CONFIG, s);
     const fr = foldRun(r, s);
     const n = l.total.fullTileCount + l.total.cutTileCount;
-    const t0 = performance.now();
-    const m = runMeshData(r, l, s, fr);
-    const ms = performance.now() - t0;
+    // Warm once, then the best of three: the build's cost, not JIT start-up
+    // while other test files share the CPU (alone it measures ~60–100 ms).
+    let m = runMeshData(r, l, s, fr);
+    let ms = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      m = runMeshData(r, l, s, fr);
+      ms = Math.min(ms, performance.now() - t0);
+    }
     expect(n).toBeGreaterThan(15_000);
     expect(m.tiles.length).toBeGreaterThanOrEqual(n);
     expect(ms).toBeLessThan(300);

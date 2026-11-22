@@ -117,11 +117,12 @@ draw call per bucket.
   `dispose()`d. Rendering is on demand: `controls.addEventListener('change', render)` and after each
   rebuild (AC-6.4). Resize via `ResizeObserver`. On unmount: dispose everything,
   `renderer.forceContextLoss()` (AC-9.3).
-- **Camera** (`three/camera.ts`, pure math, unit-tested in geometry as `cameraPresets(frames,
-  bounds)`): Front = from the opening's centre at eye height 1600 mm, distance to fit the run;
+- **Camera** (*as built:* `walls/camera.ts` in the geometry package, `cameraPresets(frames)`): Front = from the opening's centre at eye height 1600 mm, distance to fit the run;
   Wall k = on `normal_k` from the panel centre, square on; Corner = 45° between the first inside
   corner's two normals; Overhead = above the bounds' centre. `OrbitControls.maxPolarAngle` keeps
-  the camera above the floor (AC-6.1).
+  the camera above the floor (AC-6.1). Materials cull back faces: a preset or an orbit that ends
+  up behind a wall sees through it — a dollhouse cutaway — while the wall being looked at is
+  always seen from its tiled side.
 - **Picking** (R7): `Raycaster` against the bucket meshes; `faceIndex` → `triTile` → `tiles[i]` →
   the 014 cut list (`buildRunCutList`'s `labelOf`, keyed `${panelId}:${tileId}:${piece}`). The
   highlight is a fifth material drawn over the matching triangles (index ranges cached per label).

@@ -45,10 +45,24 @@
       blocks an ear; (2) drilled features were read from the caller's surfaces, which have none —
       the drilled set now comes from the layout's holes, or the backing showed a hole behind a
       whole tile. Suite 387/387; typechecks clean.*
-- [ ] **T3 — Camera presets.** `cameraPresets(frames, bounds)` in `walls/camera.ts`.
+- [x] **T3 — Camera presets.** `cameraPresets(frames, bounds)` in `walls/camera.ts`.
       *Verify:* unit tests — Front looks at the run's middle from the opening at 1600 mm; Wall k is on
       that wall's normal and sees all of it at fov 50; Corner bisects the first inside corner;
       Overhead is above the centre; none is below the floor. (AC-6.2)
+      *Verified 2026-11-22: 8 tests in `walls-camera.test.ts` — the shower offers Front, Wall 1–3,
+      Corner and Overhead; Front stands on the open side beyond the side walls' front edges, square
+      to the opening, at ≥ 1600 mm, looking at the run's middle with every wall corner inside a 25°
+      cone (fits the fov-50 frustum at any aspect ≥ 1); each Wall k is straight out along its normal,
+      aimed at its middle, the whole wall in view; Corner aims at the first inside corner along the
+      bisector of the two walls' normals, both walls in view; Overhead is above the middle (< 5 %
+      off vertical) with everything in view; no preset is below the floor; a single wall or an
+      outside corner gets no Corner; a 96 × 18 in backsplash fits Front at eye height. A Wall k
+      view can stand beyond the opposite wall (a 36 in side wall needs ~2.9 m); the renderer culls
+      back faces, so the wall in the way is cut away (noted in camera.ts and the design). Fixed on
+      the way: Front's re-fit could sink below eye height on a short backsplash. The T2 mosaic
+      timing now warms up and takes the best of three — the first, cold build measured 335 ms
+      while the whole suite shared the CPU (alone, 61–98 ms). Suite 395/395 three runs in a row;
+      typechecks clean.*
 
 ### App
 
