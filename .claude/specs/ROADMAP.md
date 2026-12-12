@@ -58,6 +58,8 @@ other and can be built in any order; the order below is by demo impact.
 | 018 | on-site-use *(proposed)* | — | Proposed — tablet/phone layout, offline PWA | — | — |
 | 019 | visuals *(proposed)* | — | Proposed — tile images, grout colour, customer PDF quote, 3D later | — | — |
 | 020 | [wall-3d-view](020-wall-3d-view/) | `feat/020-wall-3d-view` | **Complete (9/9)** — wall runs folded into 3D from the run's own layout: Flat / 3D switch (lazy chunk, main +3.9 KB), cuts or finish, recessed niches, plates, the plan room's floor, whole-wall cutaway, camera presets and keys, cut tips with same-letter highlight, save image, sheet thumbnail; verified in the browser (SwiftShader), without a key, on slow 3G and without WebGL | — | — |
+| 021 | job-mode *(proposed)* | — | Proposed — tickable cut list on a phone, running joint measurements, phone sheet (see [IMPROVEMENT-PLAN](IMPROVEMENT-PLAN.md)) | — | — |
+| 022 | customer-proposal *(proposed)* | — | Proposed — options A/B/C, branded customer view and PDF, share link with accept / request changes (see [IMPROVEMENT-PLAN](IMPROVEMENT-PLAN.md)) | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
 them.
@@ -67,7 +69,11 @@ Every spec is built on its own branch, never on `main` — see
 matches the spec directory name, and each spec's **T0** creates and switches to it. `main`
 auto-deploys the live demo, so it stays clean.
 
-## Next: from the competitive analysis
+## Next: the improvement plan
+
+See [`IMPROVEMENT-PLAN.md`](IMPROVEMENT-PLAN.md) (2026-12-11) — wave 1: 015, 019, 021 in parallel; wave 2: 018, then 022.
+
+## Earlier: from the competitive analysis
 
 See [`COMPETITIVE-ANALYSIS.md`](COMPETITIVE-ANALYSIS.md) — 11 competing tools compared for tile
 installation. Recommended order: 011 → 012 → 013 → 014 → 015 → 016 → 017 → 018 → 019. 011–014 are done.
