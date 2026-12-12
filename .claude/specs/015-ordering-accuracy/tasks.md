@@ -71,7 +71,7 @@ every surface that reads it, then the AI inputs.
       second parameter, `map` would have passed the index as the percentage. All four now call
       `colourOrders(l, pct)`. `npm test` 410 + 18 + 4; `typecheck:api` clean; client build
       clean.*
-- [ ] **T3 — Saved with the project.** Prisma `Project.ordering Json?`, server Zod and routes,
+- [x] **T3 — Saved with the project.** Prisma `Project.ordering Json?`, server Zod and routes,
       `client/src/api/client.ts` DTO, `useProjectActions` save/load (legacy pin, set after the
       plan is accepted).
       *Verify:*
@@ -80,8 +80,21 @@ every surface that reads it, then the AI inputs.
       - client tests: a legacy herringbone project loads at 10 %, a 015 project follows the 15 %
         default, a rejected load leaves the settings alone;
       - `npx prisma validate`;
-      - against Postgres if reachable: save, then reload and load, keeps the overrides.
       (AC-5.1–5.4)
+      *Verified 2026-12-11:*
+      - *`server/test/ordering.test.ts`, 10 tests: a well-formed value parses; null and absent
+        are accepted; empty maps default and the pin is kept. A fractional buffer, one over 50 %,
+        a negative buffer, a non-product attic key, a third colour, a bad unit, zero stock, an
+        unknown field and 201 rooms each fail on `ordering`.*
+      - *`load-project.test.ts`, +3 tests and 1 extended. A pre-015 herringbone room → 10 %. A
+        015 one → 15 %, with its run override and attic stock. A save sends the settings pruned
+        to existing rooms and runs. A rejected plan leaves the settings untouched.*
+      - *`prisma validate` (dummy URL) valid, `prisma generate` OK, server `tsc` clean.*
+- [ ] **T3b — Postgres round trip.** `prisma db push`, then save, reload and load against a real
+      database, keeping overrides and attic stock; an old row loads pinned.
+      *Not done:* no database this agent may use. The dev database's credentials are in the main
+      checkout's `server/.env`, and reading them was refused. Run with `npm run db:push` and the
+      browser save/load.
 
 ### Surfaces
 

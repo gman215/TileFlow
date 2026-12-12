@@ -48,7 +48,7 @@ router.post(
   '/',
   validate(CreateProjectSchema),
   asyncHandler(async (req: Request, res: Response) => {
-    const { name, room, tileConfig, plan, boxes, walls } = req.body;
+    const { name, room, tileConfig, plan, boxes, walls, ordering } = req.body;
 
     const project = await prisma.project.create({
       data: {
@@ -57,6 +57,7 @@ router.post(
         plan: plan ?? Prisma.DbNull,
         boxes: boxes ?? Prisma.DbNull,
         walls: walls ?? Prisma.DbNull,
+        ordering: ordering ?? Prisma.DbNull,
         room: { create: room },
         tileConfig: { create: tileConfig },
       },
@@ -73,7 +74,7 @@ router.put(
   '/:id',
   validate(UpdateProjectSchema),
   asyncHandler(async (req: Request, res: Response) => {
-    const { name, room, tileConfig, plan, boxes, walls } = req.body;
+    const { name, room, tileConfig, plan, boxes, walls, ordering } = req.body;
 
     const project = await prisma.project.update({
       where: { id: req.params.id },
@@ -83,6 +84,7 @@ router.put(
         ...(plan !== undefined && { plan: plan ?? Prisma.DbNull }),
         ...(boxes !== undefined && { boxes: boxes ?? Prisma.DbNull }),
         ...(walls !== undefined && { walls: walls ?? Prisma.DbNull }),
+        ...(ordering !== undefined && { ordering: ordering ?? Prisma.DbNull }),
         ...(room && {
           room: {
             upsert: {

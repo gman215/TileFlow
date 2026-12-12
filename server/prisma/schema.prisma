@@ -29,6 +29,10 @@ model Project {
 
   /// Tiled wall runs (014): panels, features, tile and start height per run. Null = none.
   walls Json?
+
+  /// Ordering (015): buffer overrides per room and run, attic stock per product, and a pin
+  /// for older projects. Null = saved before 015 — every order is +10 %, as it was then.
+  ordering Json?
 }
 
 model Room {

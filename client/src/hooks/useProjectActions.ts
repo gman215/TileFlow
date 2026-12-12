@@ -3,6 +3,7 @@ import type { Unit } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { api } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
+import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
 
 /**
  * Save / load logic for the current project, shared by the header Save
@@ -59,6 +60,8 @@ export function useProjectActions() {
         boxes: Object.keys(boxSizes).length > 0 ? boxSizes : null,
         // 014 — wall runs; null clears runs the project used to have.
         walls: wallRuns.length > 0 ? wallRuns : null,
+        // 015 — always an object, so a project saved now is never read as pre-015.
+        ordering: prunedOrdering(plan?.rooms.map((r) => r.id) ?? [SINGLE_ROOM], wallRuns.map((r) => r.id)),
       };
 
       if (projectId) {
@@ -108,6 +111,8 @@ export function useProjectActions() {
           setTimeout(() => setMessage(''), 3000);
           return;
         }
+        // Only once the plan was accepted (AC-5.4).
+        useOrderStore.getState().load(parseOrderSettings(latest.ordering));
         setMessage(`Loaded: ${latest.name}`);
         setTimeout(() => setMessage(''), 3000);
         return;
@@ -115,6 +120,7 @@ export function useProjectActions() {
       setProjectId(project.projectId);
       setProjectName(project.projectName);
       useTileFlowStore.setState({ boxSizes: project.boxSizes });
+      useOrderStore.getState().load(parseOrderSettings(latest.ordering));
       store0.loadWallRuns(project.wallRuns);
 
       // A single-room project: leave any open plan first.
@@ -188,6 +194,13 @@ export function useProjectActions() {
     handleSave,
     handleLoad,
   };
+}
+
+/** 015 — the order settings to save, without overrides for rooms or runs that are gone. */
+function prunedOrdering(roomIds: string[], runIds: string[]) {
+  const s = orderSettingsOf(useOrderStore.getState());
+  const keep = (rec: Record<string, number>, ids: string[]) => Object.fromEntries(Object.entries(rec).filter(([k]) => ids.includes(k)));
+  return { ...s, rooms: keep(s.rooms, roomIds), runs: keep(s.runs, runIds) };
 }
 
 /** Keep only well-formed entries — a stored value is still outside input. */

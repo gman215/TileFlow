@@ -326,6 +326,30 @@ function checkWallRefs(data: { walls?: WallRunInput[] | null; plan?: PlanInput |
   });
 }
 
+// ─── Ordering (015) ───────────────────────────────────────────────────────────
+
+/** Whole percent overage, 0–50 */
+const Pct = z.number().int().min(0).max(50);
+/** The boxes key ("300x600", "hex200"), optionally per checkerboard colour ("|0", "|1") */
+const ProductKey = /^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)(\|[01])?$/;
+const most = (n: number) => (r: Record<string, unknown>) => Object.keys(r).length <= n;
+
+export const OrderingSchema = z
+  .object({
+    rooms: z.record(Id, Pct).refine(most(200), 'At most 200 room buffers').default({}),
+    runs: z.record(Id, Pct).refine(most(50), 'At most 50 run buffers').default({}),
+    attic: z
+      .record(
+        z.string().regex(ProductKey),
+        z.object({ count: z.number().int().min(1).max(10000), unit: z.enum(['tiles', 'boxes']) }).strict()
+      )
+      .refine(most(50), 'At most 50 attic stock entries')
+      .default({}),
+    /** A project first saved before 015, pinned at its old buffer */
+    fallback: Pct.optional(),
+  })
+  .strict();
+
 const ProjectFields = z.object({
   name: z.string().min(1).max(200),
   room: RoomSchema,
@@ -339,6 +363,8 @@ const ProjectFields = z.object({
     .nullish(),
   /** 014 — tiled wall runs; null clears */
   walls: z.array(WallRunSchema).max(20).nullish(),
+  /** 015 — order buffers and attic stock; null marks a pre-015 project */
+  ordering: OrderingSchema.nullish(),
 });
 
 export const CreateProjectSchema = ProjectFields.superRefine(checkWallRefs);
