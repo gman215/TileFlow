@@ -1,6 +1,6 @@
 # 021 — Job Mode · Requirements
 
-**Status:** In progress
+**Status:** Complete — verified 2026-12-11 (see tasks.md)
 **Depends on:** 012-installer-output (cut list, start lines, set-out sheet), 014-wall-tiling (wall-run
 cut lists, plumb lines, ledger), 013-patterns-and-shapes (every pattern the marks must handle)
 

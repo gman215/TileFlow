@@ -236,6 +236,23 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   tile size and the order reads in boxes, with the spare; in a floor plan, boxes are counted per
   product on the combined order of every room using it
 
+### Job Mode — on a phone at the saw
+
+- **Tick off the cuts** — **Job** on the stats card (or a wall run's card) opens a full-screen,
+  high-contrast view that works at phone width: one big row per lettered cut with its size as
+  marked on the tile, +1 / −1 to tick pieces off, and "23 / 41 cut" overall. Ticks are kept on the
+  device per project, room or run, and unit system; if the layout changes so the cut list differs,
+  they are refused as "for an older layout" rather than moved onto different cuts
+- **Where does it go?** — tap a row for a drawing of the room (or the unfolded walls) with that
+  letter's pieces lit
+- **Story pole marks** — every grout joint from each start line, and from the walls on both sides,
+  read off the placed tiles (never multiplied out, so nothing accumulates); offset bonds give their
+  staggered joints for one named course, a 45° diagonal along its own axes, herringbone and
+  hexagons say there is no straight joint. Wall runs give course heights from the floor and the
+  ledger, and joints across each wall from its plumb line
+- **The sheet on a phone** — the set-out essentials (start lines, order, cut list) in one column;
+  printing is unchanged
+
 ---
 
 ## Tech Stack

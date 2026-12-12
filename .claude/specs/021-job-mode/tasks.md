@@ -124,6 +124,11 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
       unaffected. Slow 3G (CDP, 400 ms / 400 kbps): opens in ~170 ms, ticks 2 / 28, tabs switch; the
       only request while open is an IBM Plex Mono woff2 the app's CSS links (AC-5.3 reworded to say
       so); no unhandled rejection, no page errors.*
-- [ ] **T10 — Close-out.** README feature line, ROADMAP row; review gate (`npm test`,
+- [x] **T10 — Close-out.** README feature line, ROADMAP row; review gate (`npm test`,
       `npm run typecheck:api`, `npm run build:client`, the key grep).
       *Verify:* the gate's commands are clean.
+      *Verified 2026-12-11: `npm test` 409 geometry + 17 client + 4 server (baseline 398 + 7 + 4; +11
+      engine, +10 client); `npm run typecheck:api` clean; `npm run build:client` built (main chunk
+      886 kB, as before plus Job mode); `git grep --untracked -iE "AIza|AQ\.Ab" -- . ':!*.lock'
+      ':!.claude/'` printed nothing (exit 1); branch `feat/021-job-mode`. Browser scripts T4–T9
+      re-run after the last change: all pass. README has a Job Mode section; ROADMAP row 021 updated.*

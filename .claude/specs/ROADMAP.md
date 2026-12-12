@@ -58,7 +58,7 @@ other and can be built in any order; the order below is by demo impact.
 | 018 | on-site-use *(proposed)* | — | Proposed — tablet/phone layout, offline PWA | — | — |
 | 019 | visuals *(proposed)* | — | Proposed — tile images, grout colour, customer PDF quote, 3D later | — | — |
 | 020 | [wall-3d-view](020-wall-3d-view/) | `feat/020-wall-3d-view` | **Complete (9/9)** — wall runs folded into 3D from the run's own layout: Flat / 3D switch (lazy chunk, main +3.9 KB), cuts or finish, recessed niches, plates, the plan room's floor, whole-wall cutaway, camera presets and keys, cut tips with same-letter highlight, save image, sheet thumbnail; verified in the browser (SwiftShader), without a key, on slow 3G and without WebGL | — | — |
-| 021 | job-mode *(proposed)* | — | Proposed — tickable cut list on a phone, running joint measurements, phone sheet (see [IMPROVEMENT-PLAN](IMPROVEMENT-PLAN.md)) | — | — |
+| 021 | [job-mode](021-job-mode/) | `feat/021-job-mode` | **Complete (11/11)** — full-screen phone-first Job mode from the stats and run cards: tick-off cut rows (+1 / −1, "23 / 41 cut", kept per project / scope / units, refused for an older layout), locate drawing, story-pole marks from each start line and per wall (`jointMarks` / `runJointMarks` in the engine; staggered joints per named course, none for herringbone / hexagon), one-column phone sheet; verified in the browser at 390 and 820 px, without a key and on slow 3G | — | — |
 | 022 | customer-proposal *(proposed)* | — | Proposed — options A/B/C, branded customer view and PDF, share link with accept / request changes (see [IMPROVEMENT-PLAN](IMPROVEMENT-PLAN.md)) | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
