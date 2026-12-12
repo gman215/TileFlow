@@ -90,11 +90,15 @@ every surface that reads it, then the AI inputs.
         015 one → 15 %, with its run override and attic stock. A save sends the settings pruned
         to existing rooms and runs. A rejected plan leaves the settings untouched.*
       - *`prisma validate` (dummy URL) valid, `prisma generate` OK, server `tsc` clean.*
-- [ ] **T3b — Postgres round trip.** `prisma db push`, then save, reload and load against a real
+- [x] **T3b — Postgres round trip.** `prisma db push`, then save, reload and load against a real
       database, keeping overrides and attic stock; an old row loads pinned.
-      *Not done:* no database this agent may use. The dev database's credentials are in the main
-      checkout's `server/.env`, and reading them was refused. Run with `npm run db:push` and the
-      browser save/load.
+      *Verified 2026-12-12 on `integrate/wave-1` (015 + 019 + 021 merged) against a disposable
+      Postgres 16 after `prisma db push` (both `ordering` and `finishes` columns created), in headless
+      Chromium, 10 checks: Bathroom → herringbone → buffer 20 %, attic 6 tiles, a tile colour →
+      Create stores `{"rooms":{"room":20},"attic":{"304.8x609.6":{"unit":"tiles","count":6}}}` and
+      the look; a fresh page → Load shows 20 %, attic 6 and the order; a pre-015/pre-019 payload
+      (no `ordering`, no `finishes`) saves 201 and a herringbone project loads pinned at
+      "10 % auto"; no page errors.*
 
 ### Surfaces
 
