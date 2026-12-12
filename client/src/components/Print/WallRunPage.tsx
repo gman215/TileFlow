@@ -3,7 +3,8 @@ import { hasWebGL } from '../../utils/webgl';
 import type { Polygon, RunLayout, WallRun } from '@tileflow/geometry';
 import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { colourTiles, layoutOrder, orderQuantity, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { useRunBuffer } from '../../hooks/useOrder';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { cutLength } from '../../hooks/useCutList';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
@@ -82,8 +83,9 @@ export default function WallRunPage({
   const f = (mm: number) => formatWithUnit(mm, wd);
   const tile = tileDisplay(system);
   const total = layout.total;
-  const colourOrders = colourTiles(total).map(orderQuantity);
-  const order = layoutOrder(total);
+  const buffer = useRunBuffer(run.id, run.tileConfig.pattern);
+  const colourOrders = colourOrdersOf(total, buffer.pct);
+  const order = colourOrders.reduce((s, n) => s + n, 0);
   const perBox = boxSizes[productKey(run.tileConfig)];
   const box = boxesForOrders(colourOrders, perBox);
 

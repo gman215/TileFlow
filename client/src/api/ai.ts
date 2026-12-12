@@ -50,8 +50,9 @@ const BASE = '/api/ai';
 
 // The order figure lives in `utils/order.ts` (pure, shared with the plan
 // helpers); re-exported here where the AI code and older callers look for it.
-export { ORDER_BUFFER, orderQuantity, layoutOrder } from '../utils/order';
+export { orderQuantity, layoutOrder } from '../utils/order';
 import { layoutOrder } from '../utils/order';
+import { currentScreenBuffer } from '../hooks/useOrder';
 
 // ─── Errors ───────────────────────────────────────────────────────────────────
 
@@ -358,7 +359,8 @@ export function statsDto(): LayoutStatsDTO | null {
   const summary = summarizeShape(room.shape ?? rectShape(room.width, room.height));
   const totalTiles = layout.fullTileCount + layout.cutTileCount;
   // Per colour for a checkerboard, so the brief quotes the card's figure.
-  const orderQty = layoutOrder(layout);
+  // 015 — the room's buffer, from the same resolver as the card (AC-3.1).
+  const orderQty = layoutOrder(layout, currentScreenBuffer().pct);
   const sys = system as MeasurementSystem;
   const room_ = roomDisplay(sys);
   const tile_ = tileDisplay(sys);

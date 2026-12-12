@@ -6,6 +6,7 @@ import { tileTotals, wallTotals } from '../../store/planHelpers';
 import { productBoxes } from '../../utils/boxes';
 import { formatDisplayFromMM, groutDisplay, roomDisplay, tileDisplay } from '../../utils/measurements';
 import { rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { useBufferOf } from '../../store/orderStore';
 import DimensionField from './DimensionField';
 import InfoTip from './InfoTip';
 
@@ -87,10 +88,11 @@ export default function PlanPanel() {
   // 014 AC-6.4 — wall runs as rows of their own, never summed with the floor.
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const bufferOf = useBufferOf();
   const totals = useMemo(
     () =>
       plan
-        ? [...tileTotals(plan, derived, roomLayouts), ...wallTotals(wallRuns, runLayouts)].map((t) => ({
+        ? [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf)].map((t) => ({
             ...t,
             label: `${formatDisplayFromMM(t.tileConfig.width, tileDims.unit, tileDims.imperialFormat)} × ${formatDisplayFromMM(
               t.tileConfig.height,
@@ -99,7 +101,7 @@ export default function PlanPanel() {
             )} · ${t.tileConfig.pattern}${t.walls ? ' · walls' : ''}`,
           }))
         : [],
-    [plan, derived, roomLayouts, wallRuns, runLayouts, tileDims.unit, tileDims.imperialFormat]
+    [plan, derived, roomLayouts, wallRuns, runLayouts, bufferOf, tileDims.unit, tileDims.imperialFormat]
   );
 
   if (!plan || !derived) return null;
@@ -377,7 +379,7 @@ function ProjectBoxes({
   rows,
   fmt,
 }: {
-  rows: { tileConfig: TileConfig; tiles: number; colours?: number[] }[];
+  rows: { tileConfig: TileConfig; units: number[] }[];
   fmt: (mm: number) => string;
 }) {
   const boxSizes = useTileFlowStore((s) => s.boxSizes);

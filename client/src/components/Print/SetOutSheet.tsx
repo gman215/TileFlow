@@ -17,7 +17,8 @@ import {
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
-import { colourTiles, layoutOrder, orderQuantity, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { useBufferOf } from '../../store/orderStore';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { buildCutList, cutLength, cutKindText, pieceKey, type CutList } from '../../hooks/useCutList';
@@ -446,8 +447,10 @@ function RoomPage({
 }) {
   const tile = tileDisplay(system);
   const total = r.layout.fullTileCount + r.layout.cutTileCount;
-  const colourOrders = colourTiles(r.layout).map(orderQuantity);
-  const order = layoutOrder(r.layout);
+  // 015 — this room's buffer (r.id is the plan room's, or the single room's key).
+  const bufferPct = useBufferOf()('room', r.id, r.tileConfig.pattern);
+  const colourOrders = colourOrdersOf(r.layout, bufferPct);
+  const order = colourOrders.reduce((s, n) => s + n, 0);
   const perBox = boxSizes[productKey(r.tileConfig)];
   const box = boxesForOrders(colourOrders, perBox);
   const hexagon = r.tileConfig.pattern === 'hexagon';
@@ -604,10 +607,11 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const bufferOf = useBufferOf();
   if (!plan) return null;
   const tile = tileDisplay(system);
   // 014 AC-6.4 — wall runs are rows of their own, boxed apart from the floor.
-  const rows = [...tileTotals(plan, derived, roomLayouts), ...wallTotals(wallRuns, runLayouts)];
+  const rows = [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf)];
   const boxesOf = (walls: boolean) =>
     productBoxes(rows.filter((t) => Boolean(t.walls) === walls).map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })), boxSizes).map((b) => ({ ...b, walls }));
   const boxes = [...boxesOf(false), ...boxesOf(true)];

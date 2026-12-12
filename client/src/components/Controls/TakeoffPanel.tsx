@@ -4,6 +4,7 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileTotals, wallTotals } from '../../store/planHelpers';
 import { formatDisplayFromMM, roomDisplay, tileDisplay } from '../../utils/measurements';
 import { rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { useBufferOf } from '../../store/orderStore';
 import { productBoxes } from '../../utils/boxes';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 
@@ -74,15 +75,16 @@ export default function TakeoffPanel() {
   // 014 AC-6.4 — wall tile is its own rows (whole project only), boxed apart from the floor's.
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const bufferOf = useBufferOf();
   const tiles = useMemo(
     () =>
       plan
         ? [
-            ...tileTotals(plan, derived, roomLayouts, scope === 'room' && activeRoomId ? new Set([activeRoomId]) : undefined),
-            ...(scope === 'room' ? [] : wallTotals(wallRuns, runLayouts)),
+            ...tileTotals(plan, derived, roomLayouts, bufferOf, scope === 'room' && activeRoomId ? new Set([activeRoomId]) : undefined),
+            ...(scope === 'room' ? [] : wallTotals(wallRuns, runLayouts, bufferOf)),
           ]
         : [],
-    [plan, derived, roomLayouts, scope, activeRoomId, wallRuns, runLayouts]
+    [plan, derived, roomLayouts, scope, activeRoomId, wallRuns, runLayouts, bufferOf]
   );
 
   // 012 AC-3.3 — boxes per product, on the combined order of its rows.

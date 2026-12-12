@@ -4,6 +4,7 @@ import { useTileFlowStore, type EstimatePriceKey } from '../../store/tileFlowSto
 import { useAiAvailability } from '../../hooks/useAiAvailability';
 import { ai, AiError, buildEstimateRequest } from '../../api/ai';
 import { layoutOrder } from '../../utils/order';
+import { useScreenBuffer } from '../../hooks/useOrder';
 import {
   buildEstimateView,
   effectivePrices,
@@ -57,6 +58,7 @@ export default function EstimatePanel() {
   const system = useTileFlowStore((s) => s.system);
   const wallsOpen = useTileFlowStore((s) => s.view === 'walls');
   const layout = useTileFlowStore((s) => s.layout);
+  const buffer = useScreenBuffer();
   const isComputing = useTileFlowStore((s) => s.isComputing);
   const typed = useTileFlowStore((s) => s.estimatePrices[s.system]);
   const tileUnit = useTileFlowStore((s) => s.estimateTileUnit);
@@ -101,7 +103,7 @@ export default function EstimatePanel() {
         : !configured
           ? reason
           : null;
-  const stale = result !== null && layout !== null && result.orderQuantity !== layoutOrder(layout);
+  const stale = result !== null && layout !== null && result.orderQuantity !== layoutOrder(layout, buffer.pct);
 
   async function estimate() {
     abortRef.current?.abort();

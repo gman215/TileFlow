@@ -3,7 +3,8 @@ import type { RunLayout, WallRun } from '@tileflow/geometry';
 import { runCutList, type RunCutList } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
-import { layoutOrder, colourTiles, orderQuantity, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { useRunBuffer } from '../../hooks/useOrder';
 import { formatArea, formatWaste, type MeasurementSystem } from '../../utils/measurements';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
@@ -36,6 +37,8 @@ export default function RunStatsPanel() {
   const perBox = useTileFlowStore((s) => (run ? s.boxSizes[productKey(run.tileConfig)] : undefined));
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // 015 — the run's buffer: its override, or its pattern's default.
+  const buffer = useRunBuffer(run?.id, run?.tileConfig.pattern);
   if (!run) return null;
 
   const total = layout?.total;
@@ -56,8 +59,8 @@ export default function RunStatsPanel() {
       </>
     );
   }
-  const colourOrders = colourTiles(total).map(orderQuantity);
-  const order = layoutOrder(total);
+  const colourOrders = colourOrdersOf(total, buffer.pct);
+  const order = colourOrders.reduce((s, n) => s + n, 0);
   const box = boxesForOrders(colourOrders, perBox);
   const waste = total.wastePercentage;
 

@@ -41,11 +41,13 @@ every surface that reads it, then the AI inputs.
 
 ### Order core and persistence
 
-- [ ] **T2 — One order module.** `client/src/utils/order.ts`: `PATTERN_BUFFER`, `bufferFor`,
+- [x] **T2 — One order module.** `client/src/utils/order.ts`: `PATTERN_BUFFER`, `bufferFor`,
       `orderQuantity(tiles, pct)`, `colourOrders`, `layoutOrder`, `rowOrders(units)`,
       `bufferLabel`, attic parse/arithmetic. `client/src/store/orderStore.ts`: settings,
-      setters, `bufferOf`, `useBufferOf`. `planHelpers.tileTotals`/`wallTotals` take `bufferOf`
-      and carry `units`/`buffers`.
+      setters, `bufferOf`, `useBufferOf`; `client/src/hooks/useOrder.ts`: the on-screen room's
+      and a run's buffer. `planHelpers.tileTotals`/`wallTotals` take `bufferOf` and carry
+      `units`/`buffers`. Every caller of the order functions passes the resolved buffer. The pct
+      argument is required, so the compiler finds them all. Labels are left to T4/T5.
       *Verify:* client unit tests (`client/tests/order.test.ts`):
       - `orderQuantity` equals exact integer math for 0…5000 tiles at 0, 7, 10, 15, 33 and 50 %;
       - defaults by pattern;
@@ -55,6 +57,20 @@ every surface that reads it, then the AI inputs.
       - attic parse ("1 box", "2 boxes", "10", "10 tiles", "", junk) and box arithmetic, with
         and without a box size.
       Then `npm test` and client `tsc --noEmit`. (AC-1.1, 1.3–1.5, 2.2, 2.4)
+      *Verified 2026-12-11: `client/tests/order.test.ts`, 11 tests, all passing:*
+      - *the 0…5000 × {0, 7, 10, 15, 33, 50} % sweep equals integer math;*
+      - *nine pattern defaults;*
+      - *override > legacy pin > default, with 12.5 and 99 ignored;*
+      - *checkerboard 51/50 at 15 % → 59 + 58;*
+      - *a 55 + 45 row at 10 % → 110 (per-room ceilings would give 111); at 10 % and 15 % →
+        113, labelled "10–15 %";*
+      - *attic parse and box/tile arithmetic, with and without a box size;*
+      - *a stored null reads as the legacy pin, and junk entries are dropped.*
+
+      *Found while wiring: four call sites did `colourTiles(x).map(orderQuantity)`. With a
+      second parameter, `map` would have passed the index as the percentage. All four now call
+      `colourOrders(l, pct)`. `npm test` 410 + 18 + 4; `typecheck:api` clean; client build
+      clean.*
 - [ ] **T3 — Saved with the project.** Prisma `Project.ordering Json?`, server Zod and routes,
       `client/src/api/client.ts` DTO, `useProjectActions` save/load (legacy pin, set after the
       plan is accepted).

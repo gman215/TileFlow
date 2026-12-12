@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { layoutOrder, colourTiles, orderQuantity, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { useScreenBuffer } from '../../hooks/useOrder';
 import { formatArea, formatWaste } from '../../utils/measurements';
 import { useAiAvailability } from '../../hooks/useAiAvailability';
 import BriefPanel from '../AI/BriefPanel';
@@ -45,6 +46,8 @@ export default function StatsPanel() {
   const isComputing = useTileFlowStore((s) => s.isComputing);
   const computeTimeMs = useTileFlowStore((s) => s.computeTimeMs);
   const perBox = useTileFlowStore((s) => s.boxSizes[productKey(s.tileConfig)]);
+  // 015 — the room's buffer: its override, or its pattern's default.
+  const buffer = useScreenBuffer();
   // One drawer at a time on the right: the brief or the cut list.
   const [drawerOpen, setDrawerOpen] = useState<'brief' | 'cuts' | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -126,9 +129,9 @@ export default function StatsPanel() {
   const totalTiles = layout.fullTileCount + layout.cutTileCount;
   // Shared with statsDto() so the figure shown here and the figure a model is
   // told are the same number.
-  // A checkerboard's two colours are ordered separately, each with its 10 %.
-  const colourOrders = colourTiles(layout).map(orderQuantity);
-  const buyCount = layoutOrder(layout);
+  // A checkerboard's two colours are ordered separately, each with the buffer.
+  const colourOrders = colourOrdersOf(layout, buffer.pct);
+  const buyCount = colourOrders.reduce((s, n) => s + n, 0);
   // 012 AC-3.2 — the same order, in boxes, once the box size is known.
   const box = boxesForOrders(colourOrders, perBox);
   // Shared with statsDto() for the same reason.
