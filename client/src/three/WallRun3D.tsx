@@ -13,7 +13,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RunLayout, WallRun } from '@tileflow/geometry';
 import { runSurfaces, foldRun, runMeshData, cameraPresets, floorMeshData, footprintSolid, toWorld, CAMERA_FOV } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
-import { buildRunObject, buildFloorObject, buildLabels, type RunObject, type FloorObject } from './scene';
+import { buildRunObject, buildFloorObject, buildLabels, type RunObject, type FloorObject, type Palette3D } from './scene';
+import { finishKey, resolveFinish, type ResolvedFinish } from '../utils/finish';
+import { useTextureImages } from '../hooks/useTextureImages';
+import { settingsOf } from '../store/planHelpers';
 import { describeHit, highlightMesh, labelIndex, type TileHit } from './interact';
 import { buildRunCutList } from '../components/Controls/RunStatsPanel';
 import type { CameraPreset } from '@tileflow/geometry';
@@ -48,6 +51,25 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   const roomLayout = useTileFlowStore((s) => (roomId ? s.roomLayouts[roomId] : undefined));
   const roomOrigin = useTileFlowStore((s) => (roomId ? s.roomOrigins[roomId] : undefined));
   const system = useTileFlowStore((s) => s.system);
+  // 019 — the run's own (wall) look, and the floor's: the room's product on a floor.
+  const finishes = useTileFlowStore((s) => s.finishes);
+  const looks = useMemo(() => {
+    const room = roomId && plan ? plan.rooms.find((r) => r.id === roomId) : undefined;
+    return {
+      wall: resolveFinish(finishes, finishKey(run.tileConfig, 'wall')),
+      floor: room && plan ? resolveFinish(finishes, finishKey(settingsOf(plan, room).tileConfig, 'floor')) : null,
+    };
+  }, [finishes, run.tileConfig, roomId, plan]);
+  const images = useTextureImages([looks.wall.light.image, looks.wall.dark.image, looks.floor?.light.image, looks.floor?.dark.image]);
+  const palettes = useMemo(() => {
+    const pal = (f: ResolvedFinish): Palette3D => ({
+      light: { color: f.light.color, image: f.light.image ? images.get(f.light.image) : undefined },
+      dark: { color: f.dark.color, image: f.dark.image ? images.get(f.dark.image) : undefined },
+      grout: f.grout,
+    });
+    const wall = pal(looks.wall);
+    return { wall, floor: looks.floor ? pal(looks.floor) : wall };
+  }, [looks, images]);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
 
   const boxRef = useRef<HTMLDivElement>(null);
@@ -80,8 +102,8 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   const cuts = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
   const labels = useMemo(() => labelIndex(cuts), [cuts]);
   // Latest values for the canvas listeners, which are bound once.
-  const live = useRef({ built, cuts, labels, layout, run, system, mode });
-  live.current = { built, cuts, labels, layout, run, system, mode };
+  const live = useRef({ built, cuts, labels, layout, run, system, mode, palettes });
+  live.current = { built, cuts, labels, layout, run, system, mode, palettes };
 
   /** Put the camera on a preset (AC-6.2). */
   function goTo(id: CameraPreset['id']) {
@@ -343,7 +365,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       (t.highlight.mesh.material as THREE.Material).dispose();
       t.highlight = undefined;
     }
-    const obj = buildRunObject(built.walls, useTileFlowStore.getState().look, useTileFlowStore.getState().wall3d.ledger);
+    const obj = buildRunObject(built.walls, useTileFlowStore.getState().look, live.current.palettes.wall, useTileFlowStore.getState().wall3d.ledger);
     t.scene.add(obj.group);
     t.run = obj;
     // Frame the run on first show, or when it becomes a different run; an
@@ -367,7 +389,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.floor?.group.removeFromParent();
     t.floor?.dispose();
     const tiled = roomLayout && roomOrigin ? floorMeshData(roomLayout, roomOrigin) : null;
-    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look);
+    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor);
     obj.group.visible = useTileFlowStore.getState().wall3d.floor;
     t.scene.add(obj.group);
     t.floor = obj;
@@ -384,12 +406,12 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   useEffect(() => {
     const t = three.current;
     if (!t?.run) return;
-    t.run.setMode(mode);
+    t.run.setLook(mode, palettes.wall);
     t.run.setLedger(ledgerOn);
-    t.floor?.setMode(mode);
+    t.floor?.setLook(mode, palettes.floor);
     if (t.floor) t.floor.group.visible = floorOn;
     t.render();
-  }, [mode, ledgerOn, floorOn]);
+  }, [mode, ledgerOn, floorOn, palettes]);
 
   const chip = (on: boolean) =>
     `rounded-full px-2.5 py-0.5 text-[11px] ${on ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`;
@@ -400,7 +422,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
         <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the flat view's colours">
           Cuts
         </button>
-        <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="One tile colour, as the wall will look">
+        <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="The tile colour or photo and the grout colour, as the wall will look">
           Finish
         </button>
         <span className="mx-1 h-4 w-px bg-white/15" />

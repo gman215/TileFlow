@@ -111,13 +111,24 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       toward it; on herringbone a striped photo fills 69/69 tiles at both orientations (45°, −45°),
       long side along each tile (screenshot reviewed); back in Cuts no photo is drawn.
       `npm test` 446; typechecks clean; build OK.*
-- [ ] **T6 — 3D Finish.** `packages/geometry/src/walls/mesh.ts` (UVs), `three/scene.ts`,
+- [x] **T6 — 3D Finish.** `packages/geometry/src/walls/mesh.ts` (UVs), `three/scene.ts`,
       `three/WallRun3D.tsx`, `three/thumbnail.ts`; mesh tests.
       *Verify:* unit tests — every face vertex has a UV in [0,1] (±1e-6) for all nine patterns and
       the floor; in headless Chromium (SwiftShader) — Finish shows the run's colour and grout on
       the backing, a photo maps onto tiles, switching repaints without a rebuild, the floor shows
       the room's look; leaving 3D frees every texture (`renderer.info.memory` back to 0).
       (AC-3.4, 6.3)
+      *Verified 2026-12-11: 10 new tests in `walls-mesh.test.ts` — for all nine patterns on the
+      shower every face vertex has a UV in [0,1] (±1e-6) and edges carry none; a full grid tile's
+      corners land on the four UV corners; the floor's faces carry UVs in range. In headless
+      Chromium (SwiftShader), 9 checks: Cuts faces keep `#8FB3D9`/`#E0A074` and the `#8A8680`
+      backing; Finish paints the faces the run's navy and the backing its `#ECEAE5` grout; switching
+      keeps the same run object and 854 triangles (no rebuild); 184 090 bluish pixels read back; a
+      red/green striped photo maps onto every face (map + uv; 58 475 red, 61 020 green pixels),
+      still no rebuild (screenshot reviewed); a run linked to the apartment's Bath stands on a floor
+      in the Bath's terracotta look; leaving 3D takes the renderer from 16 geometries / 4 textures
+      to 0 / 0. `npm test` 456 (418 + 21 + 17); geometry, client, api typechecks clean; build OK —
+      main 869.48 kB (the 3D code stays in the lazy `WallRun3D`/`scene` chunks).*
 - [ ] **T7 — The sheet in the finish look.** `Print/SetOutSheet.tsx`, `Print/WallRunPage.tsx`.
       *Verify:* in headless Chromium, `page.pdf()` with Finish look on and off: off is today's
       sheet; on fills tiles and grout, names the colours with the guide note, letters and start

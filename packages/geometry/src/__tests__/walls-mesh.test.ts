@@ -120,6 +120,33 @@ describe('runMeshData — tiles', () => {
     });
   }
 
+  // 019 — where a tile photo falls on each face.
+  const uvsInRange = (b: MeshBucket) => {
+    if (!b.positions.length) return;
+    expect(b.uvs).toBeDefined();
+    expect(b.uvs!.length).toBe((b.positions.length / 3) * 2);
+    for (const u of b.uvs!) {
+      expect(u).toBeGreaterThanOrEqual(-1e-6);
+      expect(u).toBeLessThanOrEqual(1 + 1e-6);
+    }
+  };
+  for (const [pattern, w, h] of PATTERNS) {
+    it(`${pattern}: every face vertex has a UV on its tile's photo (019)`, () => {
+      const { m } = meshOf(showerRun(pattern, w, h));
+      for (const b of BUCKETS) uvsInRange(m.faces[b]);
+      // Edges carry none.
+      for (const b of BUCKETS) expect(m.sides[b].uvs).toBeUndefined();
+    });
+  }
+  it('a full tile spans the whole photo (019)', () => {
+    const { m } = meshOf(showerRun('grid', 300, 300));
+    const uv = m.faces.full.uvs!;
+    // The first full piece's four corners land on the four UV corners.
+    const corners = new Set<string>();
+    for (let i = 0; i < 8; i += 2) corners.add(`${Math.round(uv[i])},${Math.round(uv[i + 1])}`);
+    expect([...corners].sort()).toEqual(['0,0', '0,1', '1,0', '1,1']);
+  });
+
   it('faces stand off the wall by the tile thickness and face the viewer', () => {
     const { fr, m } = meshOf(showerRun('grid', 300, 300));
     const fB = fr[1];
@@ -235,6 +262,13 @@ describe('the floor under a run', () => {
     const room = { width: 1524, height: 914.4 };
     const res = computeLayout(room, { width: 300, height: 300, grout: 2, pattern: 'grid' }, 0, 0, DEFAULT_OPTIMIZATION_CONFIG.weights);
     const f = floorMeshData(res, { x: 1000, y: 2000 });
+    // 019 — the floor's faces carry UVs too, inside each tile's photo.
+    for (const b of BUCKETS) {
+      const fb = f.faces[b];
+      if (!fb.positions.length) continue;
+      expect(fb.uvs!.length).toBe((fb.positions.length / 3) * 2);
+      for (const u of fb.uvs!) expect(u >= -1e-6 && u <= 1 + 1e-6).toBe(true);
+    }
     const total = BUCKETS.reduce((a, b) => a + area3D(f.faces[b]), 0);
     expect(total).toBeCloseTo(res.totalTileArea, 0);
     const P = f.faces.full.positions;

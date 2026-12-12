@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { DerivedFloors, LayoutResult, Plan, RunLayout, Vec2, WallRun } from '@tileflow/geometry';
 import { runSurfaces, foldRun, runMeshData, cameraPresets, floorMeshData, footprintSolid, CAMERA_FOV } from '@tileflow/geometry';
-import { buildRunObject, buildFloorObject } from './scene';
+import { buildRunObject, buildFloorObject, DEFAULT_PALETTE, type Palette3D } from './scene';
 
 export function renderThumbnail(
   run: WallRun,
@@ -14,7 +14,9 @@ export function renderThumbnail(
   plan: Plan | null,
   derived: DerivedFloors | null,
   floor: { layout: LayoutResult; origin: Vec2 } | null,
-  size = { width: 900, height: 600 }
+  size = { width: 900, height: 600 },
+  /** 019 AC-4.1 — drawn in the sheet's look: Cuts, or Finish with the run's and the floor's palettes */
+  look: { mode: 'cuts' | 'finish'; wall: Palette3D; floor: Palette3D } = { mode: 'cuts', wall: DEFAULT_PALETTE, floor: DEFAULT_PALETTE }
 ): string | null {
   const canvas = document.createElement('canvas');
   let renderer: THREE.WebGLRenderer | null = null;
@@ -39,10 +41,10 @@ export function renderThumbnail(
       frame,
       mesh: runMeshData(run, { ...layout, panels: layout.panels.filter((p) => p.panelId === frame.panelId) }, surfaces, [frame]),
     }));
-    // The sheet's own palette is the cut colours; the ledger is printed beside it.
-    const obj = buildRunObject(walls, 'cuts', false);
+    // The sheet's look (cut colours unless it prints the finish); the ledger is printed beside it.
+    const obj = buildRunObject(walls, look.mode, look.wall, false);
     scene.add(obj.group);
-    const fl = buildFloorObject(floor ? floorMeshData(floor.layout, floor.origin) : null, floor ? null : footprintSolid(frames), 'cuts');
+    const fl = buildFloorObject(floor ? floorMeshData(floor.layout, floor.origin) : null, floor ? null : footprintSolid(frames), look.mode, look.floor);
     scene.add(fl.group);
 
     const front = cameraPresets(frames)[0];
