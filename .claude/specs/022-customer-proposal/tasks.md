@@ -24,12 +24,19 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       box size and no price are gaps (null, counted, out of the sum); a checkerboard's two orders summed;
       two surfaces grouped, extras fixed / per area / optional off / on; ticking an optional item moves
       the total by exactly its amount. `npm test` 442 + 66 + 27; client `tsc --noEmit` clean.*
-- [ ] **T2 — Capture and snapshot.** `capture.ts` + `client/tests/proposal-capture.test.ts`.
+- [x] **T2 — Capture and snapshot.** `capture.ts` + `client/tests/proposal-capture.test.ts`.
       *Verify:* single room and plan rooms and runs give surfaces with the engine's counts, order
       equal to `layoutOrder(layout, bufferOf(...))`, boxes equal to `boxesForOrders`, checkerboard
       per colour; unfinished rooms skipped and counted; `geometrySig` changes with an area and not
       with a tile; `fingerprint` changes with a price and not with a picture; `buildSnapshot` drops
       `bufferPct` and installer-only fields and letters options A/B/C. `npm test`. (AC-1.2, 1.5, 3.3)
+      *Verified 2026-12-12: 8 tests in `proposal-capture.test.ts` pass — single room: 42 placed, order =
+      `layoutOrder(…, 10)`, boxes = `boxesForOrders(…, 8)`, default look; a 25 % override used; plan:
+      herringbone room at 015's 15 %, the open room skipped and counted, a checkerboard run ordered
+      [55, 55] with both colours; nothing tiled → no surfaces; signature equal for a new pattern, different
+      for a new area; fingerprint stable for pictures / capture time, changed by labour, tax or geometry;
+      canonical JSON key-order independent; snapshot letters A/B, Recommended on A, no `bufferPct`,
+      passes `SnapshotSchema`. `npm test` 442 + 74 + 27; client `tsc` clean.*
 
 ### Server and data
 

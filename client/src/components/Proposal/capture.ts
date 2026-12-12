@@ -1,0 +1,197 @@
+/**
+ * 022 R1 — an option is the current design, captured: per room and per wall
+ * run, the engine's figures at the moment the installer clicked. Nothing here
+ * computes a layout; it reads the layouts the worker already made, and the
+ * order through 015's one resolver, so a card cannot disagree with the stats
+ * card it was captured from (Constitution I).
+ *
+ * Also the snapshot a client is sent, and the fingerprint that tells the
+ * installer an acceptance was for an earlier version (AC-5.4). Pure.
+ */
+import type { DerivedFloors, LayoutResult, Plan, RunLayout, TileConfig, WallRun } from '@tileflow/geometry';
+import { settingsOf } from '../../store/planHelpers';
+import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
+import { colourOrders } from '../../utils/order';
+import { boxesForOrders, productKey } from '../../utils/boxes';
+import { finishKey, resolveFinish, type FinishState, type Surface } from '../../utils/finish';
+import { OPTION_LETTERS, type Business, type OptionSurface, type ProposalDraft, type ProposalSnapshot } from './types';
+
+/** The store fields a capture reads. */
+export interface CaptureState {
+  plan: Plan | null;
+  derived: DerivedFloors | null;
+  layout: LayoutResult | null;
+  tileConfig: TileConfig;
+  roomLayouts: Record<string, LayoutResult>;
+  wallRuns: WallRun[];
+  runLayouts: Record<string, RunLayout>;
+  boxSizes: Record<string, number>;
+  finishes: FinishState;
+}
+
+function surfaceOf(
+  id: string,
+  kind: 'floor' | 'wall',
+  name: string,
+  tile: TileConfig,
+  layout: LayoutResult,
+  pct: number,
+  s: CaptureState
+): OptionSurface {
+  const orders = colourOrders(layout, pct);
+  const product = productKey(tile);
+  const perBox = s.boxSizes[product] ?? null;
+  const box = boxesForOrders(orders, perBox ?? undefined);
+  const f = resolveFinish(s.finishes, finishKey(tile, kind as Surface));
+  return {
+    id,
+    kind,
+    name,
+    areaMm2: Math.round(layout.roomArea),
+    tile: { width: tile.width, height: tile.height, grout: tile.grout, pattern: tile.pattern },
+    product,
+    look: { color: f.light.color, ...(tile.pattern === 'checkerboard' ? { color2: f.dark.color } : {}), grout: f.grout },
+    placed: layout.fullTileCount + layout.cutTileCount,
+    orders,
+    bufferPct: pct,
+    perBox,
+    boxes: box ? box.boxes : null,
+    wastePct: Math.min(100, Math.max(0, Math.round(layout.wastePercentage * 10) / 10)),
+  };
+}
+
+/**
+ * Every tiled floor and wall run with a finished layout. `skipped` counts the
+ * ones left out (a room still computing, a run with no layout) so the panel can
+ * say so (AC-1.2).
+ */
+export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfaces: OptionSurface[]; skipped: number } {
+  const surfaces: OptionSurface[] = [];
+  let skipped = 0;
+  if (s.plan) {
+    for (const r of s.plan.rooms) {
+      const layout = s.roomLayouts[r.id];
+      if (!layout || s.derived?.rooms.get(r.id)?.status !== 'ok') {
+        skipped++;
+        continue;
+      }
+      const tile = settingsOf(s.plan, r).tileConfig;
+      surfaces.push(surfaceOf(r.id, 'floor', r.name, tile, layout, bufferOf(order, 'room', r.id, tile.pattern), s));
+    }
+  } else if (s.layout) {
+    surfaces.push(surfaceOf(SINGLE_ROOM, 'floor', 'Floor', s.tileConfig, s.layout, bufferOf(order, 'room', SINGLE_ROOM, s.tileConfig.pattern), s));
+  } else {
+    skipped++;
+  }
+  for (const run of s.wallRuns) {
+    const layout = s.runLayouts[run.id]?.total;
+    if (!layout) {
+      skipped++;
+      continue;
+    }
+    surfaces.push(surfaceOf(run.id, 'wall', run.name, run.tileConfig, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern), s));
+  }
+  return { surfaces, skipped };
+}
+
+/**
+ * What the options depend on that is not a tile choice: which rooms and runs
+ * there are and their areas. A moved wall changes it; a new pattern does not
+ * (that is the next option, not a stale one) (AC-1.5).
+ */
+export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaMm2'>[]): string {
+  return surfaces
+    .map((x) => `${x.kind[0]}:${x.id}:${Math.round(x.areaMm2)}`)
+    .sort()
+    .join('|');
+}
+
+/** JSON with object keys sorted, so equal data is equal text. */
+export function canonicalJson(v: unknown): string {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o)
+    .filter((k) => o[k] !== undefined)
+    .sort()
+    .map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`)
+    .join(',')}}`;
+}
+
+/** FNV-1a, 64 bit, as 16 hex characters. Not a security hash — a change detector. */
+export function fnv64(text: string): string {
+  let h = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  const mask = 0xffffffffffffffffn;
+  for (let i = 0; i < text.length; i++) {
+    h ^= BigInt(text.charCodeAt(i));
+    h = (h * prime) & mask;
+  }
+  return h.toString(16).padStart(16, '0');
+}
+
+/**
+ * The draft and the design it stands for, minus what does not change the offer
+ * (pictures, capture times). Equal fingerprints: the client saw this proposal.
+ */
+export function fingerprint(draft: ProposalDraft, currentGeometry: string): string {
+  const core = {
+    ...draft,
+    options: draft.options.map(({ pictures: _p, capturedAt: _c, ...o }) => o),
+    geometry: currentGeometry,
+  };
+  return fnv64(canonicalJson(core));
+}
+
+/** Options captured before the rooms or runs changed shape. */
+export const isStale = (option: { geometrySig: string }, currentGeometry: string | null) =>
+  currentGeometry !== null && option.geometrySig !== currentGeometry;
+
+/**
+ * What the client is sent (R3, R4): lettered options, the recommended flag,
+ * the business block — and no installer-only figure: the buffer % is dropped,
+ * and nothing about cuts or set-out was ever captured (AC-3.3).
+ */
+export function buildSnapshot(
+  draft: ProposalDraft,
+  business: Business,
+  meta: { projectName: string; system: 'metric' | 'imperial'; geometry: string; now?: Date }
+): ProposalSnapshot {
+  return {
+    v: 1,
+    issuedAt: (meta.now ?? new Date()).toISOString(),
+    business: { ...business },
+    client: { ...draft.client },
+    projectName: meta.projectName,
+    currency: draft.currency,
+    areaUnit: draft.areaUnit,
+    system: meta.system,
+    options: draft.options.map((o, i) => ({
+      id: o.id,
+      label: OPTION_LETTERS[i],
+      name: o.name,
+      note: o.note,
+      recommended: draft.recommended === o.id,
+      pictures: o.pictures,
+      surfaces: o.surfaces.map(({ bufferPct: _b, ...s }) => s),
+      prices: o.prices,
+    })),
+    extras: draft.extras,
+    taxPct: draft.taxPct,
+    depositPct: draft.depositPct,
+    included: draft.included.filter((x) => x.trim()),
+    excluded: draft.excluded.filter((x) => x.trim()),
+    allowances: draft.allowances.filter((x) => x.trim()),
+    timeline: draft.timeline.filter((t) => t.step.trim() || t.when.trim()),
+    validUntil: draft.validUntil,
+    notes: draft.notes,
+    fingerprint: fingerprint(draft, meta.geometry),
+  };
+}
+
+/** A short random id: 'o' + 8 hex for an option, 'e' + 8 hex for an extra. */
+export function newId(prefix: 'o' | 'e'): string {
+  const b = new Uint8Array(4);
+  crypto.getRandomValues(b);
+  return prefix + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
