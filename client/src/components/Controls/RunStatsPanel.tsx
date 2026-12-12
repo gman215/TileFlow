@@ -167,7 +167,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
   };
 
   return (
-    <aside aria-label="Wall cut list" className="absolute bottom-3 right-3 top-16 z-20 flex w-[400px] flex-col rounded-xl text-white" style={CARD_STYLE}>
+    <aside aria-label="Wall cut list" className="absolute bottom-3 right-3 top-16 z-20 flex w-[min(400px,calc(100%-24px))] flex-col rounded-xl text-white" style={CARD_STYLE}>
       <header className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
         <h3 className="text-[13px] font-semibold">
           Cut list <span className="font-normal text-white/55">· {run.name}</span>

@@ -88,13 +88,13 @@ export default function StartCard() {
 
   return (
     <div
-      className="absolute inset-0 z-40 flex items-center justify-center bg-black/40 p-6"
+      className="absolute inset-0 z-40 flex items-center justify-center bg-black/40 p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="start-title"
       onClick={(e) => e.target === e.currentTarget && close()}
     >
-      <div className="max-h-full w-full max-w-[640px] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="max-h-full w-full max-w-[640px] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between">
           <div>
             <h2 id="start-title" className="text-[18px] font-bold text-ink">
@@ -105,12 +105,12 @@ export default function StartCard() {
               Pick a way to start — you can change everything later.
             </p>
           </div>
-          <button onClick={close} aria-label="Close" className="px-2 text-[18px] text-ink-muted hover:text-ink">
+          <button onClick={close} aria-label="Close" className="px-2 text-[18px] text-ink-muted hover:text-ink coarse:min-h-12 coarse:min-w-12">
             ×
           </button>
         </div>
 
-        <div className="mt-5 flex gap-3">
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
           {choice(
             'Tile one room',
             'Type the room size, pick a tile and pattern. Draw an L-shape or add an island any time.',

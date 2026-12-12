@@ -29,7 +29,7 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       spread; the sheet rests at the nearest stop and flings one stop. `npm test` 442 + 67 + 27;
       client `tsc --noEmit` clean.*
 
-- [ ] **T2 — Responsive shell.** `useLayoutMode`, `useVisualViewport`, `Shell/*` (SidebarPanels,
+- [x] **T2 — Responsive shell.** `useLayoutMode`, `useVisualViewport`, `Shell/*` (SidebarPanels,
       TopBar, BottomSheet, Drawer, SettingsMenu), `store/siteStore.ts`, `App.tsx`, `index.html`
       viewport meta, `tailwind.config.js` `coarse` screen; StartCard / StatsPanel / RunStatsPanel fit.
       *Verify:* 1280 × 800 screenshots of the four baseline views equal the pre-018 ones outside the
@@ -38,6 +38,20 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       by tap and by drag, panels inside it; 820 × 1180: canvas full width, drawer opens/closes (scrim,
       Esc); start card and stats card inside 390 px; a mocked `visualViewport` shrink keeps the header
       and Save on screen. `npm test`, `build:client`. (AC-1.1–1.7)
+      *Verified 2026-12-12 in headless Chromium, 30 checks (`t2.cjs`, `t2b.cjs`): 1280 × 800 start card,
+      default room, L-shaped kitchen and Small apartment are pixel-identical to the pre-018 shots below
+      the header and in its left part (the only difference is the right group from x = 959, which gains
+      the ⚙ settings button); `[`, `?` and `F` work. 390 × 844 touch: `scrollWidth` 390 (was 489);
+      header 56 px, Save 48 px tall inside it; canvas 390 wide from y 56 to the tools bar; Controls
+      button 59 × 56; sheet closed → 30 % (216 / 719 px) by Controls → 90 % (647 px) by a tap on the
+      handle; a slow 400 px drag down rests at 30 %, a flick closes it; panels (room field) inside;
+      Save visible with the sheet at 90 %; the ⋯ menu holds units, help, sun and meter, inside the
+      screen; Small apartment and the Shower's cut list keep everything inside 390 px. A mocked
+      `visualViewport` (500 px at offset 300, a keyboard) moves the shell to 300–800 with Save at
+      303. 820 × 1180: canvas 820 wide; the drawer (400 px) opens from Panels and closes by scrim and
+      Esc; help, units and Save in the bar; 1023 px is the tablet shell, 1024 the desktop. `npm test`
+      442 + 67 + 27 (one geometry run had a transient failure under load; three re-runs and the full
+      suite pass — geometry is untouched by 018), `typecheck:api` clean, `build:client` built.*
 
 - [ ] **T3 — Touch canvas.** `TileCanvas.tsx` pointer events, `useCanvasGestures.ts`,
       `utils/device.ts`, hit areas in `RoomShapeLayer` / `PlanLayer` / `AnchorLayer`, phone tools bar,
