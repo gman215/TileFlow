@@ -198,11 +198,14 @@ every surface that reads it, then the AI inputs.
 
       *`typecheck:api` clean. `git grep -nE "10 ?%" api client/src` leaves only the V1–V3 prompt
       text and comments about pre-015 projects. `npm test` 410 + 27 + 14; client build clean.*
-- [ ] **T6b — A live brief and estimate quote the buffer.** With `GEMINI_API_KEY` set, for a
+- [x] **T6b — A live brief and estimate quote the buffer.** With `GEMINI_API_KEY` set, for a
       herringbone room: the brief says the order includes "15%", and the estimate's tile line is
       the engine's order with the attic line beneath it.
-      *Not done:* this agent has no API key; the key in the main checkout's `.env.local` is off
-      limits.
+      *Verified 2026-12-12 on `main` after the wave 1 merge, live on `gemini-3.5-flash-lite` through
+      the dev server, in headless Chromium: Bathroom → herringbone, attic 6 tiles → the card shows
+      30 at "15 % auto", "To buy 36 tiles"; the streamed brief quotes 15 % and never 10 %; the
+      estimate's tile line is "30 tiles — engine order quantity including 15% buffer", with
+      "Tile — attic stock · 6 tiles" beneath it; no page errors.*
 
 ### Close-out
 
