@@ -180,7 +180,7 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **Web Worker Computation** — Geometry engine runs off the main thread with debounced auto-recompute (150 ms) for a responsive UI
 - **Effort Scales to the Room** — The offset search is sized to a fixed clipping budget, and dragging a corner re-clips at the last offset instead of re-searching, so reshaping a busy floor stays live
 - **Live Statistics** — A floating stats card on the canvas leads with two hero figures — **Order to buy (incl. 10%)** and **Waste %** (green ≤ 10%, red > 10%) — backed by a quiet secondary row of full / cut / total tile counts, room area, and compute time
-- **Project Persistence** — Save and load projects via a REST API backed by PostgreSQL
+- **Save and load** — Projects are stored in PostgreSQL. If TileFlow rejects a saved plan, the current project stays open and **Save** still targets it. Opening a project starts a fresh undo history. Reopening the same plan recalculates its floor and wall layouts.
 
 ### Wall Tiling — showers, tub surrounds, backsplashes
 
@@ -300,7 +300,10 @@ score = (α × normalizedMinCutArea) − (β × wastePercentage)
 - `α` (default 0.7) — Prefers larger minimum cut pieces (easier to install)
 - `β` (default 0.3) — Penalizes material waste
 
-Tile slivers with <1% coverage ratio are automatically discarded.
+When a notch or cut-out splits one tile into several pieces, the optimizer scores the smallest
+individual piece after subtracting any holes in it. For example, pieces of 29,200 mm² and
+36,000 mm² from one tile count as one cut tile, with a smallest cut of 29,200 mm².
+The engine discards a tile when its total covered area is below 1% of its original area.
 
 ---
 
@@ -407,8 +410,9 @@ The model receives numbers and returns prose; it never returns a number that was
 Every figure arrives pre-formatted, and every yes/no that rests on arithmetic — is the smallest cut
 a sliver, does this tile fit herringbone — is decided by code first, so the model chooses how to say
 it, never whether it is true. An automated audit over a dozen generated briefs found no figure that
-was not in the input. A stream that dies mid-brief keeps its text, labelled incomplete, with a retry;
-a change to the layout marks the brief stale instead of silently refetching.
+was not in the input. If the stream fails mid-brief, the drawer keeps the text received so far,
+labels it incomplete and offers a retry. The local Vite server handles the interrupted response
+and cancels the upstream stream if the browser disconnects. Changing the layout marks the brief stale.
 
 ### Cost estimate
 
@@ -427,7 +431,7 @@ symbol, never converted.
 
 ### Prerequisites
 
-- Node.js ≥ 18
+- Node.js ≥ 20
 - PostgreSQL database
 
 ### Installation
@@ -467,14 +471,19 @@ with:
 
 ```bash
 curl localhost:5173/api/ai/health
-npm run typecheck:api
 ```
 
-### Build
+### Test and build
 
 ```bash
+npm test
+npm run typecheck:api
 npm run build
 ```
+
+The last verification passed all 409 workspace tests (398 geometry, 7 client, 4 server), the AI
+handler typecheck and the production build. A separate HTTP check against a disposable PostgreSQL
+database verified snapshot creation, retrieval and error responses.
 
 ---
 
@@ -526,6 +535,11 @@ The client calls the API at the relative base `/api` (see `client/src/api/client
 | `GET` | `/api/health` | Health check |
 
 All request bodies are validated with **Zod** schemas.
+
+To save a snapshot, send non-null `layoutData` and `configData`, a finite numeric `score`, and an
+optional string `label`. A successful save returns `201 Created` with the stored snapshot. An
+incomplete payload returns `400 Bad Request`. A valid payload for a missing project returns
+`404 Not Found`.
 
 ### AI routes
 

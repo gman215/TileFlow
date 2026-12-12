@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import type { IncomingMessage } from 'node:http';
 
 /**
@@ -34,7 +36,7 @@ const ROUTE_NAME = /^[a-z0-9-]+$/;
  * it is installed *ahead* of Vite's proxy middleware: `/api/ai/*` is handled
  * here, while `/api/projects*` still proxies to Express on :3001.
  */
-function aiDevServer(): Plugin {
+export function aiDevServer(): Plugin {
   const routesDir = path.resolve(__dirname, '../api/ai');
 
   return {
@@ -82,9 +84,11 @@ function aiDevServer(): Plugin {
 
           if (!response.body) return res.end();
           // Piped, never buffered — 004 streams its brief through here.
-          Readable.fromWeb(response.body as never).pipe(res);
+          await pipeline(Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>), res);
         } catch (err) {
           server.config.logger.error(`[ai-dev] ${String(err)}`);
+          // A failed stream may already have sent text or closed the socket.
+          if (res.destroyed || res.headersSent) return;
           send(500, { error: 'Internal server error', code: 'internal' });
         }
       });

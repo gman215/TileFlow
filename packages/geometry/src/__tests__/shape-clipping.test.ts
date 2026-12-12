@@ -236,6 +236,22 @@ describe('cut-outs are excluded', () => {
 });
 
 describe('tiles cut into more than one piece', () => {
+  it('scores the smallest individual piece after subtracting its cut-out', () => {
+    // The upper tile is whole. A notch splits the lower tile into two
+    // strips, and a 20 × 40 mm cut-out sits inside the narrower strip.
+    const room = roomFor(shapeOf(
+      poly([0, 0], [300, 0], [300, 600], [180, 600], [180, 300], [100, 300], [100, 600], [0, 600]),
+      [poly([20, 400], [40, 400], [40, 440], [20, 440])]
+    ));
+    const layout = computeLayout(room, tile(), -150, 0, { alpha: 1, beta: 0 });
+    const smallerPiece = 100 * 300 - 20 * 40;
+    expect(layout.fullTileCount).toBe(1);
+    expect(layout.cutTileCount).toBe(1);
+    expect(layout.totalTileArea).toBe(300 * 300 + 120 * 300 + smallerPiece);
+    expect(layout.smallestCutPiece).toBe(smallerPiece);
+    expect(layout.optimizationScore).toBeCloseTo(smallerPiece / (300 * 300));
+  });
+
   it('the U-shape neck splits tiles in two', () => {
     const room = roomFor(U_SHAPE);
     const config = tile({ width: 600, height: 600 });

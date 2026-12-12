@@ -70,7 +70,7 @@ export function computeLayout(
 
   for (let i = 0; i < tilePolygons.length; i++) {
     const original = tilePolygons[i];
-    const { pieces, clipped, area, isOutside, isFull } = clipTileToShape(
+    const { pieces, clipped, area, smallestPieceArea, isOutside, isFull } = clipTileToShape(
       original,
       clipShape
     );
@@ -108,9 +108,7 @@ export function computeLayout(
       fullTileCount++;
     } else {
       cutTileCount++;
-      if (clippedArea < smallestCutPiece) {
-        smallestCutPiece = clippedArea;
-      }
+      smallestCutPiece = Math.min(smallestCutPiece, smallestPieceArea);
     }
 
     totalTileArea += clippedArea;
