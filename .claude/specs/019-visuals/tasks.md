@@ -8,7 +8,7 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
 
 ### Pure
 
-- [ ] **T1 — Finish helpers and texture frame.** `client/src/utils/finish.ts` (palette, grout
+- [x] **T1 — Finish helpers and texture frame.** `client/src/utils/finish.ts` (palette, grout
       swatches, keys, resolve/set/prune, texture ids, average colour, `validFinishes`),
       `packages/geometry/src/finish/texture.ts` (`textureFrame`, `textureUV`, exported);
       `client/tests/finish.test.ts`, `packages/geometry/src/__tests__/finish-texture.test.ts`.
@@ -18,6 +18,17 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       drops bad keys/colours/non-JPEG/oversize; the frame of an axis-aligned, a 45° and a
       herringbone-turned rectangle runs along the long side, every corner maps to a UV corner,
       `v` is `u` turned a quarter; a hexagon maps into [0,1]². (AC-1.3, 1.5, 1.6, 2.1, 5.4)
+      *Verified 2026-12-11: 10 tests in `finish-texture.test.ts` — a 600 × 300 tile runs along its
+      long side whichever edge comes first; v = u turned a quarter; a 400 × 200 tile at 45° puts its
+      four corners on the four UV corners; for grid, herringbone, 45° diagonal, basketweave and ⅓
+      offset layouts of a 600 × 298.5 tile every tile's frame is 600 × 298.5, its corners on UV
+      corners and every cut piece inside [0,1]²; a hexagon's box touches all four sides. 12 tests
+      in `client/tests/finish.test.ts` — match darker than the tile, contrast dark on warm white and
+      light on black, mid grey neutral; floor/wall keys differ, turning the tile does not; defaults
+      fill a missing look; one photo on two products is stored once and pruned when both drop it;
+      bad colours ignored; `validFinishes` keeps a good payload and drops a bad key, a named colour,
+      a PNG data URL, an oversize photo and dangling ids. `npm test` 431 (408 + 19 + 4); client,
+      geometry and api typechecks clean; client build OK (main chunk 854.33 kB, the baseline).*
 
 ### Store and persistence
 

@@ -96,3 +96,5 @@ export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';
 export { runMeshData, floorMeshData, footprintSolid, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
 export { triangulate, bandsOf } from './walls/triangulate';
 export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPreset, type PresetId } from './walls/camera';
+// Tile photos on tiles (019)
+export { textureFrame, textureUV, type TextureFrame } from './finish/texture';
