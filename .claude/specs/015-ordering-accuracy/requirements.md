@@ -81,7 +81,8 @@ and the order settings, never from a literal.
 - **AC-3.2** The brief and the estimate receive the buffer as a formatted string
   (`formatted.orderBuffer`, "15%"). New prompt versions (`BRIEF_V4`, `ESTIMATE_V2`) tell the
   model to quote it; they never ask the model to compute with it (Constitution I, VI). The
-  server's demo brief and demo estimate quote the same string.
+  demo estimate quotes the same string beside the engine's quantity. The demo brief, which by
+  design carries no figures (004), drops its "10%" and points at the overage on the stats card.
 - **AC-3.3** The estimate's tile quantity is still the engine order, overridden client-side
   whatever the model says. Single-room attic stock adds a separate engine line ("Attic stock") in
   the client; the model never sees or prices it.

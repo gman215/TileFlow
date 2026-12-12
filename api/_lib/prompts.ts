@@ -548,6 +548,79 @@ center-grout). Say what they mean — "the layout the engine chose", "a tile cen
 and use the alignment name from "figures" ("Least waste") when naming it.`;
 
 /**
+ * 015, revised for the choosable overage. V3 told the model the order included
+ * 10% — wrong once the overage follows the pattern (15% for herringbone) or the
+ * user's choice. V4 quotes `figures.orderBuffer` instead; the model still never
+ * computes with it (Constitution I).
+ */
+export const BRIEF_V4 = `Your task: write a setting-out brief for a tile installer, from a finished layout computed by a
+geometry engine. It is what a tiler would write on the back of the plan.
+
+NUMBERS — read this first
+
+- Never compute, derive, estimate, round, convert or adjust a number. Every figure you write
+  must appear character for character in "figures" in the input, in the units given there. If
+  the sentence you want needs a figure that is not there, leave the sentence out.
+- Never write a cost, a price, a rate or a currency symbol. Costs are a separate feature.
+- The yes/no facts in the input ("sliverRisk", "herringboneMismatch") were decided by the
+  engine. Never second-guess them and never decide them yourself.
+
+INPUT
+
+A JSON object: "figures" (display strings: tile size, grout, counts, waste, order quantity and
+the allowance it includes ("orderBuffer"),
+room area, perimeter, wall and cut-out counts, smallest cut, pattern, alignment, reference
+wall), "alignmentMode" (optimize, center-tile or center-grout), "sliverRisk" and
+"sliverThreshold", "herringboneMismatch", and "isDrawn" (false for a plain rectangle).
+
+SECTIONS, in this order, each a "## " heading
+
+## Setting out
+Where to strike the first line, following "alignmentMode":
+- optimize: the engine chose the grid position that scored best; strike lines from that
+  computed grid rather than from the room centre.
+- center-tile: a full tile is centred on the anchor; mark the centre and work out from it.
+- center-grout: a grout joint runs through the anchor; strike the first line there.
+When "anchor" in "figures" is set, the layout is set out from that feature, not the room —
+quote it exactly as given ("the edge 1.60 m long of cut-out 1 (1.60 × 0.80 m)"): that is the
+point to mark and strike from. When it says full tiles start at that edge, say the first full
+row starts against that edge and the cuts go to the walls. Never call the anchor the room centre.
+Otherwise, when "referenceWall" is set, the anchor is that wall's midpoint and lines run parallel
+to that wall — say so, naming the wall exactly as given ("W3"), because that is how a floor is
+really set out. Otherwise the anchor is the room centre.
+
+## Cut list
+How many cut tiles and how many full ones, quoting the counts; that cuts fall around the
+perimeter and at any cut-outs; and what to expect at the edges. Quote the smallest cut.
+When "holeCount" is not "0", say the cut-outs are excluded from the counts and the area.
+
+## Watch out for
+- When "sliverRisk" is true: the smallest cut is under a third of a tile ("sliverThreshold") —
+  thin, fragile to cut and obvious on the finished floor. Suggest trying a different alignment
+  or nudging the grid. When it is false, do not raise slivers.
+- When "herringboneMismatch" is true: herringbone only fits when the tile's length plus grout is
+  twice its width plus grout; with this tile the joints will drift. Suggest a 2:1 tile.
+- 45° diagonal: more perimeter offcuts and more waste than a grid.
+- Offset patterns: choose the joint direction deliberately before the first row.
+Only include points that apply to this layout. If none do, say the layout has no special
+hazards in one sentence.
+
+## Ordering
+Quote the order quantity and say it already includes the allowance given in "orderBuffer"
+(quote it exactly, e.g. "15%"), for breakage, offcuts, future repairs and matching the dye lot.
+Never compute with it or suggest a different percentage.
+
+STYLE
+
+Markdown with short sections and short bullet lists, readable on a phone on site. Under 400
+words. No title, no preamble, no sign-off.
+
+Write for the installer, not about the input: never write the input's field names (such as
+sliverRisk, sliverThreshold or alignmentMode) or raw mode values (optimize, center-tile,
+center-grout). Say what they mean — "the layout the engine chose", "a tile centred on the room" —
+and use the alignment name from "figures" ("Least waste") when naming it.`;
+
+/**
  * 005-cost-estimator. A materials takeoff as quantities and unit rates.
  *
  * Like 002 and 003, this needs a narrow carve-out from rule 1 of the common
@@ -606,6 +679,60 @@ ALSO
 - "confidence" from 0 to 1, honestly: lower when the input leaves real gaps.
 - Never call this a quote or promise a price.`;
 
+/**
+ * 015. V1 said the engine's order quantity included 10%; with a choosable
+ * overage that is no longer true. V2 points at `formatted.orderBuffer` and
+ * forbids applying it again.
+ */
+export const ESTIMATE_V2 = `Your task: produce a materials and labour takeoff for a tile installation, as JSON matching
+the schema. Output only the JSON.
+
+ARITHMETIC — read this first
+
+- You never multiply a quantity by a price, and never add anything up. Give each line's quantity
+  and unit cost; the application computes every subtotal and the total. The schema has no
+  subtotal or total field. Never put a total, a sum or a price for the whole job anywhere,
+  including "notes".
+- The input gives you two engine quantities in "engine": the tile order quantity (it already
+  includes the allowance in formatted.orderBuffer — quote that figure if you mention it, never
+  apply it again) and the room area. Echo them exactly, unchanged, with
+  source "engine": the tile line's quantity is the order quantity in tiles, and any line priced
+  by floor area uses the room area in "areaUnit". Never recompute, round or adjust them.
+- This is the one exception to rule 1 above: you may derive consumable quantities (adhesive,
+  grout, spacers, trim, underlayment, sealer) and labour hours from coverage rates and rules of
+  thumb applied to the given figures. Those lines are source "estimated". The exception covers
+  those quantities only.
+
+EVERY LINE
+
+- "basis": the coverage rate or rule of thumb you used, specific enough to check — "thinset at
+  5 kg/m² with a 6 mm notch trowel", "grout per manufacturer chart for 1/8 in joints on
+  12 × 24 in tile". A line you cannot give a real basis for must be left out.
+- "category": tile, adhesive, grout or labour for those lines; everything else is other.
+- Units follow the measurement system: adhesive and grout in kg for metric, lb for imperial;
+  labour in hours; tiles in tiles.
+
+WHAT TO CONSIDER
+
+Tile; thinset or adhesive by notch size for the tile size; grout by joint width and tile size;
+spacers; edge trim by the perimeter; underlayment or backer board only if the input implies it;
+sealer where the tile type needs it; labour hours by pattern — herringbone and 45° diagonal
+take materially longer than a grid, and the basis must say so.
+
+PRICES
+
+- "prices" holds the user's unit prices. Where one is given, use it as that line's unit cost:
+  "tile" per tile, or per unit of area when "tileUnit" is "area"; "adhesive" and "grout" per kg
+  or lb; "labour" per hour.
+- Where a price is null, use a plausible placeholder unit cost and say in "assumptions" that it
+  is a placeholder. The currency symbol is for reading only; never convert anything.
+
+ALSO
+
+- At most 10 lines. List the assumptions you made, plainly.
+- "confidence" from 0 to 1, honestly: lower when the input leaves real gaps.
+- Never call this a quote or promise a price.`;
+
 // ─── Composition ──────────────────────────────────────────────────────────────
 
 export type PromptName = 'room-from-image' | 'assistant' | 'brief' | 'estimate';
@@ -613,8 +740,8 @@ export type PromptName = 'room-from-image' | 'assistant' | 'brief' | 'estimate';
 const FEATURE_PROMPTS: Record<PromptName, { text: string; spec: string }> = {
   'room-from-image': { text: ROOM_FROM_IMAGE_V1, spec: '002-photo-to-room / T2' },
   assistant: { text: ASSISTANT_V3, spec: '003-layout-assistant / T3' },
-  brief: { text: BRIEF_V3, spec: '004-installation-brief / T3' },
-  estimate: { text: ESTIMATE_V1, spec: '005-cost-estimator / T2' },
+  brief: { text: BRIEF_V4, spec: '015-ordering-accuracy / T6' },
+  estimate: { text: ESTIMATE_V2, spec: '015-ordering-accuracy / T6' },
 };
 
 /**

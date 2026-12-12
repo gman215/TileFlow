@@ -3,7 +3,9 @@ import type { EstimateDTO } from '@api/_lib/types';
 import { useTileFlowStore, type EstimatePriceKey } from '../../store/tileFlowStore';
 import { useAiAvailability } from '../../hooks/useAiAvailability';
 import { ai, AiError, buildEstimateRequest } from '../../api/ai';
-import { layoutOrder } from '../../utils/order';
+import { atticLine, layoutOrder } from '../../utils/order';
+import { useOrderStore } from '../../store/orderStore';
+import { productKey } from '../../utils/boxes';
 import { useScreenBuffer } from '../../hooks/useOrder';
 import {
   buildEstimateView,
@@ -29,7 +31,21 @@ function contextFrom(req: NonNullable<ReturnType<typeof buildEstimateRequest>>):
     roomAreaM2: stats.layout.roomAreaMm2 / 1_000_000,
     tileFaceArea: (stats.tile.widthMm * stats.tile.heightMm) / perUnitArea,
     pattern: stats.tile.pattern,
+    orderBuffer: stats.display.orderBuffer,
+    atticTiles: singleRoomAtticTiles(),
   };
+}
+
+/**
+ * 015 AC-3.3 — attic stock is the project's, per product: it belongs on an
+ * estimate only for a single room, and only when its tile count is known.
+ */
+function singleRoomAtticTiles(): number {
+  const { plan, tileConfig, boxSizes, layout } = useTileFlowStore.getState();
+  if (plan || !layout) return 0;
+  const key = productKey(tileConfig);
+  const line = atticLine(useOrderStore.getState().attic[key], boxSizes[key], layout.variantCounts ? layout.variantCounts.length : 1);
+  return line?.tiles ?? 0;
 }
 
 function messageFor(err: unknown): string {

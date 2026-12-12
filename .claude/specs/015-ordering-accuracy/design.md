@@ -229,7 +229,8 @@ also the smaller honest number: a box of tile does not know which room it goes t
   it already includes the allowance given in `orderBuffer` … Do not suggest a different
   percentage." `ESTIMATE_V2` = V1 with "(it already includes the allowance in
   formatted.orderBuffer)". Routes switch to V4 and V2. V1–V3 stay.
-- Demo brief (`api/ai/brief.ts`) and `demoEstimate` basis use `formatted.orderBuffer`.
+- `demoEstimate`'s basis quotes `formatted.orderBuffer`. The demo brief carries no figures by
+  design (004). It no longer says "10%" and refers to "the overage shown beside" the order.
 - Client `ai/estimate.ts`: `EstimateContext` gains `orderBuffer: string` and `atticTiles: number`.
   The engine tile line's basis says "including {orderBuffer}". When `atticTiles > 0` (single room,
   known tile count), `overrideEngineQuantities` appends an `Attic stock` tile line with source

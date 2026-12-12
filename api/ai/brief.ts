@@ -54,8 +54,8 @@ on the stats card.
 - Keep the grout joint consistent with spacers.
 
 ## Ordering
-The order figure on the stats card already includes 10% for breakage, future repairs and matching
-the dye lot.
+The order figure on the stats card already includes the overage shown beside it, for breakage,
+offcuts, future repairs and matching the dye lot.
 `;
 
 function textResponse(body: BodyInit, extra: Record<string, string> = {}): Response {

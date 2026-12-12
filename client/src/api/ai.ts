@@ -215,6 +215,7 @@ export function formatForBrief(stats: LayoutStatsDTO): BriefFormattedDTO {
     smallestCut: formatSmallArea(layout.smallestCutPieceMm2, system),
     waste: display.waste,
     orderQuantity: display.orderQuantity,
+    orderBuffer: display.orderBuffer,
     fullCount: display.fullTiles,
     cutCount: display.cutTiles,
     totalCount: display.totalTiles,
@@ -360,7 +361,8 @@ export function statsDto(): LayoutStatsDTO | null {
   const totalTiles = layout.fullTileCount + layout.cutTileCount;
   // Per colour for a checkerboard, so the brief quotes the card's figure.
   // 015 — the room's buffer, from the same resolver as the card (AC-3.1).
-  const orderQty = layoutOrder(layout, currentScreenBuffer().pct);
+  const bufferPct = currentScreenBuffer().pct;
+  const orderQty = layoutOrder(layout, bufferPct);
   const sys = system as MeasurementSystem;
   const room_ = roomDisplay(sys);
   const tile_ = tileDisplay(sys);
@@ -404,6 +406,7 @@ export function statsDto(): LayoutStatsDTO | null {
       tileSize: `${formatWithUnit(tileConfig.width, tile_)} × ${formatWithUnit(tileConfig.height, tile_)}`,
       grout: formatWithUnit(tileConfig.grout, groutDisplay(sys)),
       orderQuantity: String(orderQty),
+      orderBuffer: `${bufferPct}%`,
       waste: formatWaste(layout.wastePercentage),
       fullTiles: String(layout.fullTileCount),
       cutTiles: String(layout.cutTileCount),

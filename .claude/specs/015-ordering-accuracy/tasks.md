@@ -169,7 +169,7 @@ every surface that reads it, then the AI inputs.
 
 ### AI inputs
 
-- [ ] **T6 — The brief and the estimate quote the buffer.**
+- [x] **T6 — The brief and the estimate quote the buffer.**
       - `formatted.orderBuffer` in types, schemas and `statsDto`/`formatForBrief`;
       - `BRIEF_V4` and `ESTIMATE_V2`, with the routes switched to them;
       - demo brief and demo estimate;
@@ -180,10 +180,25 @@ every surface that reads it, then the AI inputs.
       - a unit test that `overrideEngineQuantities` adds the attic line and keeps the tile
         quantity;
       - `git grep -nE "10 ?%" api` matches only V1–V3 prompts;
-      - the demo brief (no key) quotes the room's buffer;
-      - with a key, a live brief quotes "15%" for herringbone. If no key is available, leave
-        that part unchecked and report it.
+      - the demo estimate quotes the buffer.
       (AC-3.2, 3.3, 6.2, 6.3)
+      *Verified 2026-12-11: `client/tests/ai-order.test.ts`, 6 tests, all passing.*
+      - *A herringbone room's brief request has `formatted.orderBuffer` "15%" and order 30
+        (⌈26 × 1.15⌉), and `BriefIn` accepts it. With a 20 % override the estimate request says
+        "20%" with order 32, and `EstimateIn` plus `demoEstimate` quote "20%" beside 32.*
+      - *A request without `orderBuffer` is refused.*
+      - *`systemInstruction('brief'|'estimate')` contains the new wording and not "includes a
+        10% allowance".*
+      - *`overrideEngineQuantities` puts "Tile — attic stock" (8, engine, the tile's unit cost)
+        after the tile line, keeps the tile at 30, and adds nothing at 0.*
+
+      *`typecheck:api` clean. `git grep -nE "10 ?%" api client/src` leaves only the V1–V3 prompt
+      text and comments about pre-015 projects. `npm test` 410 + 27 + 14; client build clean.*
+- [ ] **T6b — A live brief and estimate quote the buffer.** With `GEMINI_API_KEY` set, for a
+      herringbone room: the brief says the order includes "15%", and the estimate's tile line is
+      the engine's order with the attic line beneath it.
+      *Not done:* this agent has no API key; the key in the main checkout's `.env.local` is off
+      limits.
 
 ### Close-out
 
