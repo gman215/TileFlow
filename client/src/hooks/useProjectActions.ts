@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
 import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
 import { finishesPayload, validFinishes } from '../utils/finish';
+import { parseDraft, proposalPayload, useProposalStore } from '../store/proposalStore';
 
 /**
  * Save / load logic for the current project, shared by the header Save
@@ -66,6 +67,8 @@ export function useProjectActions() {
         ordering: prunedOrdering(plan?.rooms.map((r) => r.id) ?? [SINGLE_ROOM], wallRuns.map((r) => r.id)),
         // 019 — tile looks; null clears looks the project used to have.
         finishes: finishesPayload(finishes),
+        // 022 — the proposal's options, prices and terms; null for none.
+        proposal: proposalPayload(useProposalStore.getState()),
       };
 
       if (projectId) {
@@ -119,6 +122,7 @@ export function useProjectActions() {
         }
         // Only once the plan was accepted (AC-5.4).
         useOrderStore.getState().load(parseOrderSettings(latest.ordering));
+        useProposalStore.getState().load(parseDraft(latest.proposal));
         setMessage(`Loaded: ${latest.name}`);
         setTimeout(() => setMessage(''), 3000);
         return;
@@ -127,6 +131,7 @@ export function useProjectActions() {
       setProjectName(project.projectName);
       useTileFlowStore.setState({ boxSizes: project.boxSizes, finishes: project.finishes });
       useOrderStore.getState().load(parseOrderSettings(latest.ordering));
+      useProposalStore.getState().load(parseDraft(latest.proposal));
       store0.loadWallRuns(project.wallRuns);
 
       // A single-room project: leave any open plan first.

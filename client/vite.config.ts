@@ -143,8 +143,11 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
+        // Everything but /api/ai/* (served above) goes to Express. 022: the target
+        // can be moved for a second dev stack; no VITE_ prefix, so it never
+        // reaches the bundle.
         '/api': {
-          target: 'http://localhost:3001',
+          target: process.env.TILEFLOW_API_TARGET || 'http://localhost:3001',
           changeOrigin: true,
         },
       },

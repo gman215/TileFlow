@@ -76,12 +76,23 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       learnt body-parser statuses); missing project 404; invalid snapshot 400; `Project.proposal`
       PUT and read back; 11th write from one IP 429; deleting the project removes its links. Both
       tokens appear 0 times in the API log. Server `tsc` clean; `npm test` server 46.*
-- [ ] **T5 — Draft store and persistence.** `client/src/store/proposalStore.ts`,
+- [x] **T5 — Draft store and persistence.** `client/src/store/proposalStore.ts`,
       `client/src/api/client.ts` (`proposal`), `hooks/useProjectActions.ts` (save / load),
       `components/Proposal/business.ts`.
       *Verify:* client unit test of `parseDraft` (garbage dropped, caps kept); browser + Postgres:
       edit a price, Save, reload, Load → the price and options are back; a pre-022 project loads with
       an empty proposal. (AC-2.4, AC-3.1)
+      *Verified 2026-12-12: 6 client tests (`proposal-store.test.ts`) — null / absent → empty draft;
+      wrong version, a string tax, a non-object → empty (never half-applied); a good draft round-trips
+      through JSON, a dangling recommendation dropped; the store caps at 3 options, recommends the
+      first, moves, removes (recommendation moves on), sets / clears tile and labour prices; an
+      untouched draft saves as null; `parseBusiness` keeps well-formed fields, refuses an SVG logo,
+      caps lengths. Browser (`agent022/t5.cjs`, Vite :5291 → API :3049 → Postgres :5449), 8 / 8 PASS:
+      Bathroom → Create → no proposal; set tax 7.5 %, €, client, an extra → Save → the row's
+      `proposal` holds them; reset → Load → back; a project created without a proposal (pre-022)
+      loads empty; opening an example empties it; no page errors. Also: the Vite `/api` proxy target
+      reads `TILEFLOW_API_TARGET` (default :3001), and `tileFlowStore`'s two new-project actions reset
+      the proposal beside 015's order reset.*
 
 ### UI
 
