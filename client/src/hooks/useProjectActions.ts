@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { Unit } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
-import { api } from '../api/client';
+import { api, type ProjectDTO } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
 import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
 import { finishesPayload, validFinishes } from '../utils/finish';
+import { isNetworkFailure, markPending, markSynced } from '../offline/localProject';
 
 /**
  * Save / load logic for the current project, shared by the header Save
@@ -16,15 +17,6 @@ export function useProjectActions() {
   const projectName = useTileFlowStore((s) => s.projectName);
   const setProjectId = useTileFlowStore((s) => s.setProjectId);
   const setProjectName = useTileFlowStore((s) => s.setProjectName);
-  const room = useTileFlowStore((s) => s.room);
-  const system = useTileFlowStore((s) => s.system);
-  const tileConfig = useTileFlowStore((s) => s.tileConfig);
-  const optimizationConfig = useTileFlowStore((s) => s.optimizationConfig);
-  const alignment = useTileFlowStore((s) => s.alignment);
-  const plan = useTileFlowStore((s) => s.plan);
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
-  const wallRuns = useTileFlowStore((s) => s.wallRuns);
-  const finishes = useTileFlowStore((s) => s.finishes);
 
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -32,52 +24,29 @@ export function useProjectActions() {
   const handleSave = async () => {
     setSaving(true);
     setMessage('');
+    const data = projectPayload();
     try {
-      const data = {
-        name: projectName,
-        // Persist a representative unit for the chosen system (dims are in mm)
-        room: {
-          width: room.width,
-          height: room.height,
-          unit: system === 'imperial' ? 'feet' : 'm',
-          // null rather than undefined so saving a room that used to have an
-          // outline actually clears it server-side.
-          shape: room.shape ?? null,
-          // A point anchor on a plain rectangle (011); null clears an old one.
-          anchor: room.anchor ?? null,
-        },
-        tileConfig: {
-          width: tileConfig.width,
-          height: tileConfig.height,
-          grout: tileConfig.grout,
-          pattern: tileConfig.pattern,
-          alpha: optimizationConfig.weights.alpha,
-          beta: optimizationConfig.weights.beta,
-          alignment,
-        },
-        // In a plan, room/tileConfig above are the active room's; the plan is
-        // the source of truth. null clears a plan the project used to have.
-        plan: plan ?? null,
-        // 012 — pieces per box per tile product; null clears an old value.
-        boxes: Object.keys(boxSizes).length > 0 ? boxSizes : null,
-        // 014 — wall runs; null clears runs the project used to have.
-        walls: wallRuns.length > 0 ? wallRuns : null,
-        // 015 — always an object, so a project saved now is never read as pre-015.
-        ordering: prunedOrdering(plan?.rooms.map((r) => r.id) ?? [SINGLE_ROOM], wallRuns.map((r) => r.id)),
-        // 019 — tile looks; null clears looks the project used to have.
-        finishes: finishesPayload(finishes),
-      };
-
+      // 018 R5 — no network: keep it on this device, and say what happens next.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('offline');
       if (projectId) {
         await api.updateProject(projectId, data);
+        await markSynced(data, projectId);
         setMessage('Saved!');
       } else {
         const project = await api.createProject(data);
         setProjectId(project.id);
+        await markSynced(data, project.id);
         setMessage('Created!');
       }
     } catch (err: any) {
-      setMessage(`Error: ${err.message}`);
+      if (isNetworkFailure(err)) {
+        await markPending(data, projectId);
+        // An update is sent when the network is back; a new project is only
+        // ever created on the server by pressing Create (AC-5.6).
+        setMessage(projectId ? 'Offline — saved on this device; it syncs when you are back online.' : 'Offline — saved on this device. Press Create when you are back online.');
+      } else {
+        setMessage(`Error: ${err.message}`);
+      }
     } finally {
       setSaving(false);
       setTimeout(() => setMessage(''), 3000);
@@ -94,95 +63,13 @@ export function useProjectActions() {
       }
       // Load most recent project
       const latest = projects[0];
-      // Refuse before adopting its id: a later Save would otherwise overwrite
-      // a newer plan with whatever is open now.
-      if (latest.plan && ![1, 2].includes((latest.plan as { version?: unknown }).version as number)) {
-        setMessage('This project was saved by a newer version of TileFlow.');
+      const outcome = applyProject(latest);
+      if (!outcome.ok) {
+        setMessage(outcome.message);
         setTimeout(() => setMessage(''), 3000);
         return;
       }
-      const store0 = useTileFlowStore.getState();
-      const project = {
-        projectId: latest.id,
-        projectName: latest.name,
-        boxSizes: validBoxes(latest.boxes),
-        wallRuns: Array.isArray(latest.walls) ? latest.walls : [],
-        // A project saved before 019 has no looks: the defaults (AC-5.2).
-        finishes: validFinishes(latest.finishes),
-        system: latest.room ? systemForUnit(latest.room.unit as Unit) : store0.system,
-      };
-      if (latest.plan) {
-        if (!store0.loadPlan(latest.plan, project)) {
-          setMessage('This plan could not be opened.');
-          setTimeout(() => setMessage(''), 3000);
-          return;
-        }
-        // Only once the plan was accepted (AC-5.4).
-        useOrderStore.getState().load(parseOrderSettings(latest.ordering));
-        setMessage(`Loaded: ${latest.name}`);
-        setTimeout(() => setMessage(''), 3000);
-        return;
-      }
-      setProjectId(project.projectId);
-      setProjectName(project.projectName);
-      useTileFlowStore.setState({ boxSizes: project.boxSizes, finishes: project.finishes });
-      useOrderStore.getState().load(parseOrderSettings(latest.ordering));
-      store0.loadWallRuns(project.wallRuns);
-
-      // A single-room project: leave any open plan first.
-      if (store0.plan) useTileFlowStore.setState({ plan: null, derived: null, activeRoomId: null, roomLayouts: {}, roomOrigins: {} });
-
-      if (latest.room) {
-        // Server stores dimensions in mm
-        const store = useTileFlowStore.getState();
-        const shape = latest.room.shape;
-
-        // Guard the payload: an outline needs at least a triangle to be a room.
-        if (shape && (shape.boundary?.vertices?.length ?? 0) >= 3) {
-          store.setRoomShape({
-            boundary: shape.boundary,
-            holes: shape.holes ?? [],
-            referenceWall: shape.referenceWall,
-            ...(shape.anchor ? { anchor: shape.anchor } : {}),
-          });
-        } else {
-          // Back to a plain rectangle first — width/height are read-only while
-          // an outline is in place.
-          store.setRoomShape(undefined);
-          store.setRoomWidthMM(latest.room.width);
-          store.setRoomHeightMM(latest.room.height);
-          if (latest.room.anchor?.kind === 'point') {
-            const r = useTileFlowStore.getState().room;
-            useTileFlowStore.setState({ room: { ...r, anchor: latest.room.anchor } });
-          }
-        }
-        store.setSystem(project.system);
-      }
-      if (latest.tileConfig) {
-        const tc = latest.tileConfig;
-        useTileFlowStore.setState({
-          tileConfig: {
-            width: tc.width,
-            height: tc.height,
-            grout: tc.grout,
-            pattern: tc.pattern as any,
-          },
-        });
-        useTileFlowStore.getState().setAlpha(tc.alpha);
-        useTileFlowStore.getState().setBeta(tc.beta);
-        if (tc.alignment === 'optimize' || tc.alignment === 'center-tile' || tc.alignment === 'center-grout') {
-          useTileFlowStore.getState().setAlignment(tc.alignment);
-        }
-      }
-      useTileFlowStore.setState({
-        shapePast: [],
-        shapeFuture: [],
-        aiSnapshot: null,
-        shapeProposal: null,
-        manualOffsets: {},
-        layout: null,
-        viewEpoch: store0.viewEpoch + 1,
-      });
+      await markSynced(projectPayload(), latest.id);
       setMessage(`Loaded: ${latest.name}`);
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {
@@ -200,6 +87,148 @@ export function useProjectActions() {
     handleSave,
     handleLoad,
   };
+}
+
+// ─── 018 D12 — one payload, one loader ───────────────────────────────────────
+// Save and Load go through these, and so does the copy kept on this device
+// (offline/localProject.ts): a project restored from IndexedDB is opened by
+// exactly the code that opens one from the server.
+
+/** The open project, as it is saved — to the server or to this device. */
+export function projectPayload() {
+  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes } =
+    useTileFlowStore.getState();
+  return {
+    name: projectName,
+    // Persist a representative unit for the chosen system (dims are in mm)
+    room: {
+      width: room.width,
+      height: room.height,
+      unit: system === 'imperial' ? 'feet' : 'm',
+      // null rather than undefined so saving a room that used to have an
+      // outline actually clears it server-side.
+      shape: room.shape ?? null,
+      // A point anchor on a plain rectangle (011); null clears an old one.
+      anchor: room.anchor ?? null,
+    },
+    tileConfig: {
+      width: tileConfig.width,
+      height: tileConfig.height,
+      grout: tileConfig.grout,
+      pattern: tileConfig.pattern,
+      alpha: optimizationConfig.weights.alpha,
+      beta: optimizationConfig.weights.beta,
+      alignment,
+    },
+    // In a plan, room/tileConfig above are the active room's; the plan is
+    // the source of truth. null clears a plan the project used to have.
+    plan: plan ?? null,
+    // 012 — pieces per box per tile product; null clears an old value.
+    boxes: Object.keys(boxSizes).length > 0 ? boxSizes : null,
+    // 014 — wall runs; null clears runs the project used to have.
+    walls: wallRuns.length > 0 ? wallRuns : null,
+    // 015 — always an object, so a project saved now is never read as pre-015.
+    ordering: prunedOrdering(plan?.rooms.map((r) => r.id) ?? [SINGLE_ROOM], wallRuns.map((r) => r.id)),
+    // 019 — tile looks; null clears looks the project used to have.
+    finishes: finishesPayload(finishes),
+  };
+}
+
+export type ProjectPayload = ReturnType<typeof projectPayload>;
+
+/** A saved project, from the server or from this device (whose id may be null: never created). */
+export type LoadableProject = Omit<ProjectDTO, 'id' | 'createdAt' | 'updatedAt'> & { id: string | null };
+
+/**
+ * Open a saved project. Refuses — changing nothing — a plan from a newer
+ * version or one that does not validate.
+ */
+export function applyProject(latest: LoadableProject): { ok: true } | { ok: false; message: string } {
+    // Refuse before adopting its id: a later Save would otherwise overwrite
+    // a newer plan with whatever is open now.
+    if (latest.plan && ![1, 2].includes((latest.plan as { version?: unknown }).version as number)) {
+      return { ok: false, message: 'This project was saved by a newer version of TileFlow.' };
+    }
+    const store0 = useTileFlowStore.getState();
+    const project = {
+      projectId: latest.id,
+      projectName: latest.name,
+      boxSizes: validBoxes(latest.boxes),
+      wallRuns: Array.isArray(latest.walls) ? latest.walls : [],
+      // A project saved before 019 has no looks: the defaults (AC-5.2).
+      finishes: validFinishes(latest.finishes),
+      system: latest.room ? systemForUnit(latest.room.unit as Unit) : store0.system,
+    };
+    if (latest.plan) {
+      if (!store0.loadPlan(latest.plan, project)) {
+        return { ok: false, message: 'This plan could not be opened.' };
+      }
+      // Only once the plan was accepted (AC-5.4).
+      useOrderStore.getState().load(parseOrderSettings(latest.ordering));
+      return { ok: true };
+    }
+    store0.setProjectId(project.projectId);
+    store0.setProjectName(project.projectName);
+    useTileFlowStore.setState({ boxSizes: project.boxSizes, finishes: project.finishes });
+    useOrderStore.getState().load(parseOrderSettings(latest.ordering));
+    store0.loadWallRuns(project.wallRuns);
+
+    // A single-room project: leave any open plan first.
+    if (store0.plan) useTileFlowStore.setState({ plan: null, derived: null, activeRoomId: null, roomLayouts: {}, roomOrigins: {} });
+
+    if (latest.room) {
+      // Server stores dimensions in mm
+      const store = useTileFlowStore.getState();
+      const shape = latest.room.shape;
+
+      // Guard the payload: an outline needs at least a triangle to be a room.
+      if (shape && (shape.boundary?.vertices?.length ?? 0) >= 3) {
+        store.setRoomShape({
+          boundary: shape.boundary,
+          holes: shape.holes ?? [],
+          referenceWall: shape.referenceWall,
+          ...(shape.anchor ? { anchor: shape.anchor } : {}),
+        });
+      } else {
+        // Back to a plain rectangle first — width/height are read-only while
+        // an outline is in place.
+        store.setRoomShape(undefined);
+        store.setRoomWidthMM(latest.room.width);
+        store.setRoomHeightMM(latest.room.height);
+        if (latest.room.anchor?.kind === 'point') {
+          const r = useTileFlowStore.getState().room;
+          useTileFlowStore.setState({ room: { ...r, anchor: latest.room.anchor } });
+        }
+      }
+      store.setSystem(project.system);
+    }
+    if (latest.tileConfig) {
+      const tc = latest.tileConfig;
+      useTileFlowStore.setState({
+        tileConfig: {
+          width: tc.width,
+          height: tc.height,
+          grout: tc.grout,
+          pattern: tc.pattern as any,
+        },
+      });
+      useTileFlowStore.getState().setAlpha(tc.alpha);
+      useTileFlowStore.getState().setBeta(tc.beta);
+      if (tc.alignment === 'optimize' || tc.alignment === 'center-tile' || tc.alignment === 'center-grout') {
+        useTileFlowStore.getState().setAlignment(tc.alignment);
+      }
+    }
+    useTileFlowStore.setState({
+      shapePast: [],
+      shapeFuture: [],
+      aiSnapshot: null,
+      shapeProposal: null,
+      manualOffsets: {},
+      layout: null,
+      viewEpoch: store0.viewEpoch + 1,
+    });
+
+    return { ok: true };
 }
 
 /** 015 — the order settings to save, without overrides for rooms or runs that are gone. */

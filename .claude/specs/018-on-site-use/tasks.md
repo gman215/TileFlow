@@ -146,7 +146,7 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       under 640 px, unchanged above). The 3D view's own chips are still under 48 px on touch (020's
       overlay; noted for a follow-up). Desktop pixels as T2; `npm test` 442 + 68 + 27, `typecheck:api`.*
 
-- [ ] **T7 — Local copy, badge and sync.** `useProjectActions` split, `offline/localProject.ts`,
+- [x] **T7 — Local copy, badge and sync.** `useProjectActions` split, `offline/localProject.ts`,
       `useLocalAutosave.ts`, `sync.ts`, `Shell/SaveBadge`, `RestoredNotice`, `InstallHint`,
       `useAiAvailability` offline, `useOnline`.
       *Verify:* unit tests with the in-memory adapter (round trip, version, garbage ignored, pending
@@ -155,6 +155,23 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       back online → one PUT and Synced; a never-created project is not POSTed by sync; offline the AI
       panels show the offline line and online they recover without reload; iOS UA (emulated) shows the
       install hint once. (AC-5.3–5.8)
+      *Verified 2026-12-12: `local-project.test.ts`, 7 tests (apartment plan + wall run round trip
+      through `projectPayload`/`applyProject` is key-identical; single room; a newer-version plan is
+      refused changing nothing; malformed records ignored; local/synced/pending status and that only an
+      existing project is ever sent; mark pending/synced; adapter round trip). Browser, dev server with
+      `/api/*` stubbed (`t7.cjs`, 17 checks; `t7b.cjs`, 4): first visit shows the Start card and keeps
+      nothing until a real change (the untouched default is not saved); a change shows "On device"
+      within ~1 s and `navigator.storage.persist()` was called; reload brings back the same plan, run and
+      name with "Restored from this device" and no Start card; Create → one POST, Synced; edit → On
+      device; offline the AI line reads "You're offline — AI features need a connection." and Save sends
+      nothing and shows "Waiting · offline"; reload online, then an `online` event → one PUT and Synced;
+      AI recovers without reload; a PUT that fails at the network → Waiting, then `visibilitychange` →
+      sent with the latest name, Synced; desktop: the badge sits in the header, an offline Create says
+      "Press Create when you are back online" and nothing is ever POSTed by itself; iPhone UA shows the
+      Add to Home Screen hint, dismissal survives reload, Chromium UA shows none. `sync.ts` was folded into
+      `useLocalAutosave.ts` (one listener pair). The notice also goes when another project is opened.
+      Desktop below the header still pixel-identical (header right gains the badge after a change);
+      offline build check (`t6.cjs`) still passes. `npm test` 442 + 75 + 27, `typecheck:api`, build.*
 
 - [ ] **T8 — Sun mode.** `index.css` `html.sun`, settings toggle.
       *Verify:* screenshot with Sun on at 390 and 1280; computed colour of muted text is near-black and

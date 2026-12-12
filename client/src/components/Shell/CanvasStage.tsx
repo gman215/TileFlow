@@ -7,6 +7,8 @@ import StatsPanel from '../Controls/StatsPanel';
 import RunStatsPanel from '../Controls/RunStatsPanel';
 import { selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
+import RestoredNotice from './RestoredNotice';
+import InstallHint from './InstallHint';
 
 /** What sits on the stage, the same on every viewport (018 D2). */
 export default function CanvasStage() {
@@ -21,6 +23,8 @@ export default function CanvasStage() {
       {walls ? <RunStatsPanel /> : <StatsPanel />}
       {inPlan && elevationOpen && !walls && <ElevationView />}
       <StartCard />
+      <RestoredNotice />
+      <InstallHint />
     </>
   );
 }

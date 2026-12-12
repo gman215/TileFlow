@@ -11,6 +11,8 @@ import { useLayoutWorker } from './hooks/useLayoutWorker';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import LengthKeypad from './components/Keypad/LengthKeypad';
 import { registerServiceWorker } from './offline/registerSW';
+import { useLocalAutosave } from './offline/useLocalAutosave';
+import SaveBadge from './components/Shell/SaveBadge';
 
 // 018 R5 — the app shell and every chunk cached for offline use (production builds only).
 registerServiceWorker();
@@ -21,6 +23,8 @@ export default function App() {
 
   // 018: phone and tablet get their own shell; desktop is the layout below, unchanged.
   const mode = useLayoutMode();
+  // 018 R5: the open project kept on this device, restored on the next visit.
+  useLocalAutosave();
 
   const projectName = useTileFlowStore((s) => s.projectName);
   const setHelpOpen = useTileFlowStore((s) => s.setHelpOpen);
@@ -38,7 +42,7 @@ export default function App() {
   const saveLabel = projectId ? 'Save' : 'Create';
 
   if (mode !== 'desktop') {
-    return <CompactShell mode={mode} saveLabel={saveLabel} saving={saving} onSave={handleSave} />;
+    return <CompactShell mode={mode} saveLabel={saveLabel} saving={saving} onSave={handleSave} badge={<SaveBadge compact={mode === 'phone'} />} />;
   }
 
   return (
@@ -59,6 +63,7 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-3">
+          <SaveBadge />
           <button
             onClick={() => setHelpOpen(true)}
             title="How it works and keyboard shortcuts (?)"

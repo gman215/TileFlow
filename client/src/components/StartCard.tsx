@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { TEMPLATES, type TemplateId } from '../store/templates';
+import { useLocalStore } from '../offline/localProject';
 
 const SEEN_KEY = 'tileflow.startSeen';
 
@@ -48,8 +49,10 @@ export default function StartCard() {
   const loadTemplate = useTileFlowStore((s) => s.loadTemplate);
   const startEmptyPlan = useTileFlowStore((s) => s.startEmptyPlan);
   const [firstRun, setFirstRun] = useState(() => !seen());
+  // 018 — a project restored from this device is the user's own work, not a first visit.
+  const restored = useLocalStore((s) => s.restored);
 
-  const open = firstRun || helpOpen;
+  const open = (firstRun && !restored) || helpOpen;
   const close = () => {
     markSeen();
     setFirstRun(false);
