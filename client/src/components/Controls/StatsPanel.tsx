@@ -9,6 +9,7 @@ import { useAiAvailability } from '../../hooks/useAiAvailability';
 import BriefPanel from '../AI/BriefPanel';
 import CutListPanel from './CutListPanel';
 import SetOutSheet from '../Print/SetOutSheet';
+import JobMode from '../Job/JobMode';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 
 
@@ -58,6 +59,7 @@ export default function StatsPanel() {
   // One drawer at a time on the right: the brief or the cut list.
   const [drawerOpen, setDrawerOpen] = useState<'brief' | 'cuts' | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [jobOpen, setJobOpen] = useState(false);
   const { configured, loading, reason } = useAiAvailability();
 
   // Why the Brief button is off, or null when it is on (004 AC-4.1, AC-4.5). A
@@ -103,7 +105,23 @@ export default function StatsPanel() {
       Print
     </button>
   );
-  const sheet = sheetOpen && <SetOutSheet onClose={() => setSheetOpen(false)} />;
+  // 021 — Job mode: the cut list to tick off, joint marks, the sheet on a phone.
+  const jobButton = (
+    <button
+      onClick={() => setJobOpen(true)}
+      disabled={!layout}
+      title={layout ? 'Job mode — tick off cuts, joint marks, the sheet on a phone' : 'No layout yet.'}
+      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+    >
+      Job
+    </button>
+  );
+  const sheet = (
+    <>
+      {sheetOpen && <SetOutSheet onClose={() => setSheetOpen(false)} />}
+      {jobOpen && <JobMode scope="floor" onClose={() => setJobOpen(false)} />}
+    </>
+  );
   const drawer =
     drawerOpen === 'brief' ? (
       <BriefPanel onClose={() => setDrawerOpen(null)} />
@@ -279,6 +297,7 @@ export default function StatsPanel() {
           </React.Fragment>
         ))}
         <span className="ml-auto flex gap-1.5 pl-2">
+          {jobButton}
           {cutsButton}
           {printButton}
           {briefButton}

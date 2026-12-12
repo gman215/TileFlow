@@ -100,3 +100,5 @@ export { triangulate, bandsOf } from './walls/triangulate';
 export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPreset, type PresetId } from './walls/camera';
 // Tile photos on tiles (019)
 export { textureFrame, textureUV, type TextureFrame } from './finish/texture';
+// Running measurements — a story pole (021)
+export { jointMarks, runJointMarks, type JointMark, type LineMarks, type PanelMarks } from './cuts/joints';
