@@ -13,6 +13,8 @@ import type {
   RunLayout,
 } from '@tileflow/geometry';
 import { boundingBoxOf } from '@tileflow/geometry';
+import { layoutUnits } from '../utils/order';
+import type { BufferOf } from './orderStore';
 
 /**
  * Pure helpers for the store's floor-plan state. Kept out of the store body so
@@ -173,6 +175,20 @@ export interface TileTotal {
   colours?: number[];
   /** 014 — a wall run's tile: its own row, never summed with a floor's (AC-6.4) */
   walls?: boolean;
+  /**
+   * 015 — Σ tilesᵢ × (100 + bufferᵢ) per colour over the row's rooms or runs:
+   * exact, so `rowOrders` rounds once (AC-1.4)
+   */
+  units: number[];
+  /** 015 — the buffers of the rooms or runs in the row, for its label */
+  buffers: number[];
+}
+
+/** 015 — add one layout's units at its buffer to a row. */
+function addOrder(row: TileTotal, layout: LayoutResult, pct: number) {
+  const add = layoutUnits(layout, pct);
+  row.units = row.units.length ? row.units.map((n, i) => n + (add[i] ?? 0)) : add;
+  if (!row.buffers.includes(pct)) row.buffers.push(pct);
 }
 
 /**
@@ -183,6 +199,7 @@ export function tileTotals(
   plan: Plan,
   derived: DerivedFloors | null,
   roomLayouts: Record<string, LayoutResult>,
+  bufferOf: BufferOf,
   only?: Set<string>
 ): TileTotal[] {
   const rows = new Map<string, TileTotal>();
@@ -192,8 +209,9 @@ export function tileTotals(
     if (!layout || derived?.rooms.get(r.id)?.status !== 'ok') continue;
     const { tileConfig } = settingsOf(plan, r);
     const key = `${tileConfig.width.toFixed(3)}×${tileConfig.height.toFixed(3)}|${tileConfig.pattern}`;
-    const row = rows.get(key) ?? { key, tileConfig, tiles: 0, cuts: 0, area: 0, rooms: [] };
+    const row = rows.get(key) ?? { key, tileConfig, tiles: 0, cuts: 0, area: 0, rooms: [], units: [], buffers: [] };
     row.tiles += layout.fullTileCount + layout.cutTileCount;
+    addOrder(row, layout, bufferOf('room', r.id, tileConfig.pattern));
     if (layout.variantCounts) {
       const add = layout.variantCounts.map((c) => c.full + c.cut);
       row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
@@ -211,15 +229,16 @@ export function tileTotals(
  * beside the floor's: same size, different surface, so they are not added
  * together (combining them is 015). `rooms` holds the run names.
  */
-export function wallTotals(runs: WallRun[], runLayouts: Record<string, RunLayout>): TileTotal[] {
+export function wallTotals(runs: WallRun[], runLayouts: Record<string, RunLayout>, bufferOf: BufferOf): TileTotal[] {
   const rows = new Map<string, TileTotal>();
   for (const run of runs) {
     const layout = runLayouts[run.id]?.total;
     if (!layout) continue;
     const t = run.tileConfig;
     const key = `walls|${t.width.toFixed(3)}×${t.height.toFixed(3)}|${t.pattern}`;
-    const row = rows.get(key) ?? { key, tileConfig: t, tiles: 0, cuts: 0, area: 0, rooms: [], walls: true };
+    const row = rows.get(key) ?? { key, tileConfig: t, tiles: 0, cuts: 0, area: 0, rooms: [], walls: true, units: [], buffers: [] };
     row.tiles += layout.fullTileCount + layout.cutTileCount;
+    addOrder(row, layout, bufferOf('run', run.id, t.pattern));
     if (layout.variantCounts) {
       const add = layout.variantCounts.map((c) => c.full + c.cut);
       row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;

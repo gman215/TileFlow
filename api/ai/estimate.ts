@@ -36,7 +36,7 @@ const MAX_BODY_BYTES = 32 * 1024;
  * would put a made-up number on screen. Unit costs are the user's, or zero.
  */
 export function demoEstimate(body: EstimateInput): EstimateDTO {
-  const { engine, prices } = body;
+  const { engine, prices, formatted } = body;
   return {
     lineItems: [
       {
@@ -45,7 +45,7 @@ export function demoEstimate(body: EstimateInput): EstimateDTO {
         quantity: engine.orderQuantity,
         unit: 'tiles',
         unitCost: prices.tileUnit === 'tile' ? prices.tile ?? 0 : 0,
-        basis: 'Order quantity from the layout engine, including 10%.',
+        basis: `Order quantity from the layout engine, including ${formatted.orderBuffer}.`,
         source: 'engine',
       },
       {

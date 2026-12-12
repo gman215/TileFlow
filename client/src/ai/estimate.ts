@@ -34,8 +34,12 @@ import type {
 /** What the arithmetic needs to know about the layout — all engine figures. */
 export interface EstimateContext {
   system: MeasurementSystem;
-  /** The engine's order quantity, including 10%. */
+  /** The engine's order quantity, including the room's overage. */
   orderQuantity: number;
+  /** 015 — "15%", the overage the order includes, for the tile line's basis */
+  orderBuffer: string;
+  /** 015 — attic stock in tiles (single room, known count), a line of its own; 0 for none */
+  atticTiles: number;
   /** The engine's floor area in the user's area unit (ft² or m²), as shown on the stats card. */
   roomArea: number;
   areaUnit: 'ft²' | 'm²';
@@ -229,7 +233,16 @@ export function overrideEngineQuantities(lines: EstimateLineDTO[], ctx: Estimate
   if (!out.some((l) => l.category === 'tile')) {
     out.unshift({
       item: 'Tile', category: 'tile', quantity: ctx.orderQuantity, unit: 'tiles', unitCost: 0,
-      basis: 'Order quantity from the layout engine, including 10%.', source: 'engine',
+      basis: `Order quantity from the layout engine, including ${ctx.orderBuffer}.`, source: 'engine',
+    });
+  }
+  // 015 AC-3.3 — attic stock is the user's own figure: added here, never sent to
+  // or priced by the model; it takes the tile's price like the order does.
+  if (ctx.atticTiles > 0) {
+    const at = out.findIndex((l) => l.category === 'tile');
+    out.splice(at + 1, 0, {
+      item: 'Tile — attic stock', category: 'tile', quantity: ctx.atticTiles, unit: 'tiles', unitCost: out[at]?.unitCost ?? 0,
+      basis: 'Spare tile to leave with the owner, as entered in the Tile step.', source: 'engine',
     });
   }
   return out;

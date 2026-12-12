@@ -66,6 +66,7 @@ import {
 } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 import { buildTemplate, type TemplateId } from './templates';
+import { useOrderStore } from './orderStore';
 import {
   roomById,
   settingsOf,
@@ -1419,6 +1420,7 @@ export const useTileFlowStore = create<TileFlowState>()(
         viewEpoch: s.viewEpoch + 1,
         ...NO_RUNS,
       });
+      useOrderStore.getState().newProject(); // 015 — its overages are its own
       commitPlan(emptyPlan(s.system), { history: false });
     },
 
@@ -1432,6 +1434,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       pushHistory(s.room);
       // A new example is a new project: its walls are its own (undo brings these back).
       set({ ...NO_RUNS });
+      useOrderStore.getState().newProject(); // 015 — and its overages
       if (result.kind === 'plan') {
         set({
           activeRoomId: result.activeRoomId,

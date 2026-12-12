@@ -5,7 +5,8 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileTotals, wallTotals } from '../../store/planHelpers';
 import { productBoxes } from '../../utils/boxes';
 import { formatDisplayFromMM, groutDisplay, roomDisplay, tileDisplay } from '../../utils/measurements';
-import { rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { bufferLabel, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import DimensionField from './DimensionField';
 import InfoTip from './InfoTip';
 
@@ -87,10 +88,11 @@ export default function PlanPanel() {
   // 014 AC-6.4 — wall runs as rows of their own, never summed with the floor.
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const bufferOf = useBufferOf();
   const totals = useMemo(
     () =>
       plan
-        ? [...tileTotals(plan, derived, roomLayouts), ...wallTotals(wallRuns, runLayouts)].map((t) => ({
+        ? [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf)].map((t) => ({
             ...t,
             label: `${formatDisplayFromMM(t.tileConfig.width, tileDims.unit, tileDims.imperialFormat)} × ${formatDisplayFromMM(
               t.tileConfig.height,
@@ -99,7 +101,7 @@ export default function PlanPanel() {
             )} · ${t.tileConfig.pattern}${t.walls ? ' · walls' : ''}`,
           }))
         : [],
-    [plan, derived, roomLayouts, wallRuns, runLayouts, tileDims.unit, tileDims.imperialFormat]
+    [plan, derived, roomLayouts, wallRuns, runLayouts, bufferOf, tileDims.unit, tileDims.imperialFormat]
   );
 
   if (!plan || !derived) return null;
@@ -344,7 +346,7 @@ export default function PlanPanel() {
       {/* Project totals */}
       {totals.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] text-ink-muted">Project totals (order incl. 10%)</div>
+          <div className="text-[10px] text-ink-muted">Project totals (order incl. overage)</div>
           {totals.map((t) => (
             <div key={t.label} className="rounded-md bg-[#F0EFEB] px-2 py-1 text-[11px]">
               <div className="flex justify-between text-ink">
@@ -352,7 +354,7 @@ export default function PlanPanel() {
                 <span className="font-mono font-medium">{rowOrders(t).reduce((a, b) => a + b, 0)}</span>
               </div>
               <div className="text-[10px] text-ink-muted">
-                {t.rooms.join(', ')} · {t.tiles} tiles · {t.cuts} cut · {area(t.area)}
+                {t.rooms.join(', ')} · {t.tiles} tiles · {t.cuts} cut · {area(t.area)} · incl. {bufferLabel(t.buffers)}
               </div>
             </div>
           ))}
@@ -360,6 +362,7 @@ export default function PlanPanel() {
           {totals.some((t) => t.walls) && (
             <ProjectBoxes rows={totals.filter((t) => t.walls)} fmt={(mm) => formatDisplayFromMM(mm, tileDims.unit, tileDims.imperialFormat)} />
           )}
+          <ProjectAttic rows={totals} fmt={(mm) => formatDisplayFromMM(mm, tileDims.unit, tileDims.imperialFormat)} />
         </div>
       )}
 
@@ -372,12 +375,32 @@ export default function PlanPanel() {
   );
 }
 
+/** 015 AC-2.3 — attic stock once per product, after the order. */
+function ProjectAttic({ rows, fmt }: { rows: { tileConfig: TileConfig }[]; fmt: (mm: number) => string }) {
+  const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const attic = useOrderStore((s) => s.attic);
+  const lines = projectAttic(rows, boxSizes, attic);
+  if (lines.length === 0) return null;
+  return (
+    <div className="space-y-0.5" data-testid="project-attic">
+      {lines.map((a) => (
+        <div key={a.key} className="flex justify-between gap-2 rounded-md bg-[#F3EDE2] px-2 py-1 text-[11px] text-ink">
+          <span className="truncate">
+            Attic stock · {fmt(a.tile.width)} × {fmt(a.tile.height)}
+          </span>
+          <span className="shrink-0">+{a.text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** 012 AC-3.3 — boxes per tile product across the plan, on the combined order. */
 function ProjectBoxes({
   rows,
   fmt,
 }: {
-  rows: { tileConfig: TileConfig; tiles: number; colours?: number[] }[];
+  rows: { tileConfig: TileConfig; units: number[] }[];
   fmt: (mm: number) => string;
 }) {
   const boxSizes = useTileFlowStore((s) => s.boxSizes);

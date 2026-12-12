@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '../src/api/client';
 import { useProjectActions } from '../src/hooks/useProjectActions';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
+import { useOrderStore, bufferOf, EMPTY_ORDER, SINGLE_ROOM } from '../src/store/orderStore';
 
 const initialState = store.getState();
 
@@ -23,12 +24,14 @@ beforeEach(() => {
   store.getState().convertToPlan();
   store.getState().addRun('shower');
   store.setState({ projectId: 'current', projectName: 'Kitchen', boxSizes: { '100x100': 4 } });
+  useOrderStore.getState().load({ ...EMPTY_ORDER, rooms: { kept: 12 } });
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   store.setState(initialState, true);
+  useOrderStore.getState().load(EMPTY_ORDER);
 });
 
 it('keeps the open project and its save target when a saved plan is rejected', async () => {
@@ -48,6 +51,9 @@ it('keeps the open project and its save target when a saved plan is rejected', a
   expect(after.boxSizes).toBe(before.boxSizes);
   expect(after.roomLayouts).toBe(before.roomLayouts);
   expect(after.viewEpoch).toBe(before.viewEpoch);
+  // 015 AC-5.4 — nor its order settings.
+  expect(useOrderStore.getState().rooms).toEqual({ kept: 12 });
+  expect(useOrderStore.getState().fallback).toBeUndefined();
 });
 
 it('opens a legacy metric plan with its saved units and quantities', async () => {
@@ -91,4 +97,73 @@ it.each(['room', 'plan'])('starts fresh undo history after loading a %s project'
   loaded.undoAiChange();
   expect(store.getState().room).toBe(loaded.room);
   expect(store.getState().plan).toBe(loaded.plan);
+});
+
+// 015 AC-5.2 — a project saved before 015 keeps its 10 %; one saved since follows the defaults.
+const herringbone = { width: 300, height: 600, grout: 3, pattern: 'herringbone', alpha: 0.7, beta: 0.3 };
+it('loads a pre-015 herringbone room at 10 %', async () => {
+  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+    id: 'old', name: 'Old hall', createdAt: '', updatedAt: '',
+    room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: herringbone, plan: null,
+  }]);
+  await clickLoad();
+  expect(bufferOf(useOrderStore.getState(), 'room', SINGLE_ROOM, 'herringbone')).toBe(10);
+});
+
+it('loads a 015 herringbone room at its 15 % default, and its overrides and attic stock', async () => {
+  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+    id: 'new', name: 'New hall', createdAt: '', updatedAt: '',
+    room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: herringbone, plan: null,
+    ordering: { rooms: {}, runs: { r1: 20 }, attic: { '300x600': { count: 1, unit: 'boxes' } } },
+  }]);
+  await clickLoad();
+  const o = useOrderStore.getState();
+  expect(bufferOf(o, 'room', SINGLE_ROOM, 'herringbone')).toBe(15);
+  expect(bufferOf(o, 'run', 'r1', 'grid')).toBe(20);
+  expect(o.attic).toEqual({ '300x600': { count: 1, unit: 'boxes' } });
+});
+
+it('saves the order settings, pruned to rooms and runs that exist', async () => {
+  store.setState(initialState, true);
+  useOrderStore.getState().load({ rooms: { [SINGLE_ROOM]: 12, gone: 30 }, runs: { gone: 5 }, attic: { '300x600': { count: 2, unit: 'tiles' } } });
+  const create = vi.spyOn(api, 'createProject').mockResolvedValue({ id: 'saved' } as never);
+  let actions!: ReturnType<typeof useProjectActions>;
+  function Controls() {
+    actions = useProjectActions();
+    return null;
+  }
+  renderToString(createElement(Controls));
+  await actions.handleSave();
+  expect(create.mock.calls[0][0].ordering).toEqual({ rooms: { [SINGLE_ROOM]: 12 }, runs: {}, attic: { '300x600': { count: 2, unit: 'tiles' } } });
+});
+
+// 015 AC-5.2 — an old project's 10 % pin and its overrides do not follow the user into a new one.
+it('drops a legacy pin and overrides on a new example, keeps attic stock, and saves no pin', async () => {
+  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+    id: 'old', name: 'Old hall', createdAt: '', updatedAt: '',
+    room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: herringbone, plan: null,
+  }]);
+  await clickLoad();
+  useOrderStore.getState().setRoomBuffer(SINGLE_ROOM, 25);
+  useOrderStore.getState().setAttic('300x600', { count: 1, unit: 'boxes' });
+  store.getState().loadTemplate('bathroom');
+  store.getState().setPattern('herringbone');
+  const o = useOrderStore.getState();
+  expect(o.fallback).toBeUndefined();
+  expect(bufferOf(o, 'room', SINGLE_ROOM, 'herringbone')).toBe(15);
+  expect(o.attic).toEqual({ '300x600': { count: 1, unit: 'boxes' } });
+  const create = vi.spyOn(api, 'createProject').mockResolvedValue({ id: 'saved' } as never);
+  store.setState({ projectId: null });
+  let actions!: ReturnType<typeof useProjectActions>;
+  function Controls() {
+    actions = useProjectActions();
+    return null;
+  }
+  renderToString(createElement(Controls));
+  await actions.handleSave();
+  expect(create.mock.calls[0][0].ordering).not.toHaveProperty('fallback');
+  // An empty plan is a new project too.
+  useOrderStore.getState().load({ rooms: { x: 5 }, runs: {}, attic: {}, fallback: 10 });
+  store.getState().startEmptyPlan();
+  expect(useOrderStore.getState()).toMatchObject({ rooms: {}, fallback: undefined });
 });

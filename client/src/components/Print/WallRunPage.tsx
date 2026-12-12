@@ -3,7 +3,9 @@ import { hasWebGL } from '../../utils/webgl';
 import type { Polygon, RunLayout, WallRun } from '@tileflow/geometry';
 import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { colourTiles, layoutOrder, orderQuantity, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { useRunBuffer } from '../../hooks/useOrder';
+import { runReuse, reuseHeadline } from '../../utils/reuse';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { cutLength } from '../../hooks/useCutList';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
@@ -82,8 +84,9 @@ export default function WallRunPage({
   const f = (mm: number) => formatWithUnit(mm, wd);
   const tile = tileDisplay(system);
   const total = layout.total;
-  const colourOrders = colourTiles(total).map(orderQuantity);
-  const order = layoutOrder(total);
+  const buffer = useRunBuffer(run.id, run.tileConfig.pattern);
+  const colourOrders = colourOrdersOf(total, buffer.pct);
+  const order = colourOrders.reduce((s, n) => s + n, 0);
   const perBox = boxSizes[productKey(run.tileConfig)];
   const box = boxesForOrders(colourOrders, perBox);
 
@@ -188,9 +191,12 @@ export default function WallRunPage({
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row k="Tiles placed" v={`${total.fullTileCount + total.cutTileCount} (${total.fullTileCount} full, ${total.cutTileCount} cut)`} />
-                <Row k="Order" v={<b>{order} tiles incl. 10 %</b>} />
+                <Row k="Order" v={<b>{order} tiles incl. {buffer.pct} %</b>} />
                 {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')} />}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
+                {total.cutTileCount > 0 && (
+                  <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), total.fullTileCount + total.cutTileCount).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
+                )}
               </tbody>
             </table>
 
