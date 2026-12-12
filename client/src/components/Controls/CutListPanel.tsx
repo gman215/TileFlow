@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useCutList, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
+import { roomReuse, reuseHeadline, reuseRule } from '../../utils/reuse';
 import { COLOUR_NAMES } from '../../utils/order';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
@@ -13,6 +14,10 @@ import { CARD_STYLE } from './StatsPanel';
  */
 export default function CutListPanel({ onClose }: { onClose: () => void }) {
   const list = useCutList();
+  const layout = useTileFlowStore((s) => s.layout);
+  const tileConfig = useTileFlowStore((s) => s.tileConfig);
+  // 015 AC-4.5 — reported beside the list, never taken off the order.
+  const reuse = layout && list && list.groups.length > 0 ? roomReuse(layout, tileConfig) : null;
   const system = useTileFlowStore((s) => s.system);
   const plan = useTileFlowStore((s) => s.plan);
   const activeName = useTileFlowStore((s) => (s.plan && s.activeRoomId ? s.plan.rooms.find((r) => r.id === s.activeRoomId)?.name : null));
@@ -132,6 +137,12 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
         {list && list.groups.length > 0 && (
           <div className="text-white/70">
             {list.pieces} pieces from {list.tiles} cut tiles · {list.groups.length} sizes
+          </div>
+        )}
+        {reuse && layout && (
+          <div className="text-white/70" data-testid="reuse-line" title={reuseRule(reuse)}>
+            {reuseHeadline(reuse, layout.fullTileCount + layout.cutTileCount)}
+            <span className="text-white/45"> — {reuseRule(reuse)}</span>
           </div>
         )}
         Sizes along the tile's width × height, to the nearest {list?.precision ?? '1 mm'}. Notched and angled pieces show

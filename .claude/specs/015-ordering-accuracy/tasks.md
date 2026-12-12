@@ -131,7 +131,7 @@ every surface that reads it, then the AI inputs.
         and no "incl. 10%".*
 
       *Screenshot reviewed. `npm test` 410 + 21 + 14; client build clean.*
-- [ ] **T5 — Sheet and cut lists.**
+- [x] **T5 — Sheet and cut lists.**
       - `SetOutSheet` RoomPage order block and project order page;
       - `WallRunPage` order row;
       - `CutListPanel` and the run cut drawer reuse line.
@@ -143,6 +143,29 @@ every surface that reads it, then the AI inputs.
       - the reuse line equals `layoutOffcutReuse` for the layout;
       - `git grep -nE "10 ?%" client/src` finds no order label.
       (AC-2.3, 3.1, 4.5)
+      *Verified 2026-12-11 in headless Chromium (fresh Vite dev, no key), 16 checks, 0 page
+      errors.*
+
+      *Bathroom, herringbone, 26 tiles:*
+      - *the drawer's reuse line equals `layoutOffcutReuse` (no saving: every cut is angled) and
+        says the order is not reduced;*
+      - *the sheet reads "30 tiles incl. 15 %", "+1 box (8 tiles)", "To buy 38 tiles · 5
+        boxes", and an Offcuts row with no "incl. 10 %".*
+
+      *A centred grid room: the drawer shows "25 tiles (10 fewer)", equal to the engine.*
+
+      *Apartment, Bedroom at 20 %:*
+      - *the room page reads "114 tiles incl. 20 %";*
+      - *the project page's Overage column says 20 % for that row;*
+      - *the attic section shows "+12 tiles (2 boxes)" once, and no room page carries it.*
+
+      *Shower run at 18 %:*
+      - *the card shows 77 → 91 and the run page reads "incl. 18 %";*
+      - *the run drawer's reuse line equals `runOffcutReuse` (28 fewer across the walls).*
+
+      *`git grep -nE "10 ?%" client/src` leaves only comments about pre-015 projects and the
+      two estimate strings T6 replaces. Screenshot reviewed. `npm test` 410 + 21 + 14; client
+      build clean.*
 
 ### AI inputs
 

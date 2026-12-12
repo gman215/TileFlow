@@ -7,6 +7,7 @@ import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order'
 import { useRunBuffer } from '../../hooks/useOrder';
 import { useOrderStore } from '../../store/orderStore';
 import BufferControl from './BufferControl';
+import { runReuse, reuseHeadline, reuseRule } from '../../utils/reuse';
 import { formatArea, formatWaste, type MeasurementSystem } from '../../utils/measurements';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
@@ -241,6 +242,16 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
         <div className="text-white/70">
           {list.pieces.length} pieces · {list.groups.length} sizes{list.holes.length ? ` · ${list.holes.length} drilled` : ''}
         </div>
+        {list.groups.length > 0 && (() => {
+          // 015 AC-4.5 — across the run's walls, never taken off the order.
+          const reuse = runReuse(layout, run.tileConfig);
+          return (
+            <div className="text-white/70" data-testid="reuse-line">
+              {reuseHeadline(reuse, layout.total.fullTileCount + layout.total.cutTileCount)}
+              <span className="text-white/45"> — {reuseRule(reuse)}</span>
+            </div>
+          );
+        })()}
         A tile across an inside corner is two pieces, one on each wall. Holes are drilled through a whole tile; the centre is
         measured from the tile’s left and bottom edges.
       </footer>

@@ -17,8 +17,9 @@ import {
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
-import { colourOrders as colourOrdersOf, rowOrders, COLOUR_NAMES } from '../../utils/order';
-import { useBufferOf } from '../../store/orderStore';
+import { atticLine, bufferLabel, colourOrders as colourOrdersOf, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { useBufferOf, useOrderStore } from '../../store/orderStore';
+import { roomReuse, reuseHeadline } from '../../utils/reuse';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { buildCutList, cutLength, cutKindText, pieceKey, type CutList } from '../../hooks/useCutList';
@@ -453,6 +454,10 @@ function RoomPage({
   const order = colourOrders.reduce((s, n) => s + n, 0);
   const perBox = boxSizes[productKey(r.tileConfig)];
   const box = boxesForOrders(colourOrders, perBox);
+  // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
+  const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length);
+  const atticRow = isPlan ? null : attic;
+  const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
   const hexagon = r.tileConfig.pattern === 'hexagon';
   const longTile = overOffsetWarning(r.tileConfig);
   // Rows that fit beside the drawing depend on what else is in the column —
@@ -552,11 +557,18 @@ function RoomPage({
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row k="Tiles placed" v={`${total} (${r.layout.fullTileCount} full, ${r.layout.cutTileCount} cut)`} />
-                <Row k="Order" v={<b>{order} tiles incl. 10 %</b>} />
+                <Row k="Order" v={<b>{order} tiles incl. {bufferPct} %</b>} />
                 {colourOrders.length > 1 && (
                   <Row k="By colour" v={colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')} />
                 )}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
+                {atticRow && <Row k="Attic stock" v={`+${atticRow.text}`} />}
+                {atticRow && atticRow.tiles !== null && (
+                  <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />
+                )}
+                {reuse && (
+                  <Row k="Offcuts" v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
+                )}
               </tbody>
             </table>
 
@@ -608,6 +620,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
   const bufferOf = useBufferOf();
+  const atticStock = useOrderStore((s) => s.attic);
   if (!plan) return null;
   const tile = tileDisplay(system);
   // 014 AC-6.4 — wall runs are rows of their own, boxed apart from the floor.
@@ -615,6 +628,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const boxesOf = (walls: boolean) =>
     productBoxes(rows.filter((t) => Boolean(t.walls) === walls).map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })), boxSizes).map((b) => ({ ...b, walls }));
   const boxes = [...boxesOf(false), ...boxesOf(true)];
+  const attic = projectAttic(rows, boxSizes, atticStock);
   const size = (t: { width: number; height: number }) => `${formatWithUnit(t.width, tile)} × ${formatWithUnit(t.height, tile)}`;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
@@ -628,7 +642,8 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
             <th style={{ ...th, textAlign: 'right' }}>Area</th>
             <th style={{ ...th, textAlign: 'right' }}>Placed</th>
             <th style={{ ...th, textAlign: 'right' }}>Cut</th>
-            <th style={{ ...th, textAlign: 'right' }}>Order incl. 10 %</th>
+            <th style={{ ...th, textAlign: 'right' }}>Overage</th>
+            <th style={{ ...th, textAlign: 'right' }}>Order</th>
           </tr>
         </thead>
         <tbody>
@@ -643,6 +658,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
               <td style={{ ...td, textAlign: 'right' }}>{formatArea(t.area, system)}</td>
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.tiles}</td>
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.cuts}</td>
+              <td style={{ ...td, textAlign: 'right' }}>{bufferLabel(t.buffers)}</td>
               <td style={{ ...td, ...mono, textAlign: 'right', fontWeight: 700 }}>
                 {rowOrders(t).length > 1 ? rowOrders(t).map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' + ') : rowOrders(t)[0]}
               </td>
@@ -661,6 +677,18 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
                   k={size(b.tile) + (b.walls ? ' (walls)' : '') + (b.colour !== undefined ? ` ${COLOUR_NAMES[b.colour].toLowerCase()}` : '')}
                   v={<b>{`${b.boxes.boxes} boxes × ${b.perBox} = ${b.boxes.tiles} tiles (order ${b.order})`}</b>}
                 />
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {attic.length > 0 && (
+        <>
+          <div style={h3}>Attic stock — to leave with the owner</div>
+          <table style={{ width: '60%', borderCollapse: 'collapse' }}>
+            <tbody>
+              {attic.map((a) => (
+                <Row key={a.key} k={size(a.tile)} v={<b>{`+${a.text}`}</b>} />
               ))}
             </tbody>
           </table>
