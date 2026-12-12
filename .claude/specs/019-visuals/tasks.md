@@ -1,0 +1,75 @@
+# 019 — Visuals · Tasks
+
+Pure helpers first (tested), then the store and persistence, then each surface, then the sheet.
+
+- [x] **T0 — Branch.** `feat/019-visuals` from an up-to-date `main`. (Constitution VIII)
+      *Done 2026-12-11: cut from `main` at `ca9a93c`; baseline `npm test` 409 passing (398 geometry,
+      7 client, 4 server).*
+
+### Pure
+
+- [ ] **T1 — Finish helpers and texture frame.** `client/src/utils/finish.ts` (palette, grout
+      swatches, keys, resolve/set/prune, texture ids, average colour, `validFinishes`),
+      `packages/geometry/src/finish/texture.ts` (`textureFrame`, `textureUV`, exported);
+      `client/tests/finish.test.ts`, `packages/geometry/src/__tests__/finish-texture.test.ts`.
+      *Verify:* unit tests — match is darker than the tile, contrast is dark on white and light on
+      black, mid is grey; floor and wall keys differ for the same size; defaults fill a missing
+      finish; one photo used twice is stored once and pruned when both drop it; `validFinishes`
+      drops bad keys/colours/non-JPEG/oversize; the frame of an axis-aligned, a 45° and a
+      herringbone-turned rectangle runs along the long side, every corner maps to a UV corner,
+      `v` is `u` turned a quarter; a hexagon maps into [0,1]². (AC-1.3, 1.5, 1.6, 2.1, 5.4)
+
+### Store and persistence
+
+- [ ] **T2 — Store and save/load.** `tileFlowStore.ts` (`finishes`, `setFinish`, `look`/`setLook`
+      pref replacing `wall3d.mode`, `SavedPlanProject`), `WallRun3D.tsx` reads `look`;
+      Prisma `Project.finishes`, `server/src/validation.ts`, `routes/projects.ts`, `api/client.ts`,
+      `hooks/useProjectActions.ts`; `client/tests/load-project.test.ts`,
+      `server/test/finishes.test.ts`.
+      *Verify:* tests — a plan load and a room load restore finishes; a rejected plan load leaves
+      them; an old project loads with defaults; the schema accepts a good payload and refuses a bad
+      key, colour, PNG data URL, oversize texture and too many entries. Against a separate Postgres
+      database: save → load round trip keeps colours and a photo; a pre-019 payload saves (201).
+      (AC-1.5, 5.1–5.4)
+
+### Surfaces
+
+- [ ] **T3 — Look section.** `components/Controls/FinishPanel.tsx` (used from `TilePanel.tsx`),
+      `utils/finishImage.ts`.
+      *Verify:* in the browser — palette and picker set the colour; uploading a 1200 px PNG stores a
+      ≤ 256 px JPEG ≤ 100 000 chars whose average colour becomes the tile colour; Remove drops it; a
+      `.txt` renamed `.png` shows the message and changes nothing; checkerboard shows the dark tile
+      controls; grout swatches change with the tile colour and the chosen one is marked; the guide
+      note is shown; a colour change does not post to the layout worker. (AC-1.1, 1.2, 1.4, 2.1,
+      2.3, 6.1)
+- [ ] **T4 — Floor canvas Finish.** `TileCanvas.tsx` (switch, legend, fills, floor = grout, LOD),
+      `hooks/useTextureImages.ts`, `CutLabels.tsx` (halo).
+      *Verify:* in the browser — Cuts pixels equal today's build's; Finish samples a tile pixel in
+      the tile colour and a joint pixel in the grout colour on the bathroom example; a photo shows
+      on tiles zoomed in and flat colour zoomed out; plan rooms with different products show their
+      own looks; cut-outs still read as untiled; cut letters readable on a black tile; the choice
+      survives a reload; pan frame time on the apartment plan with a photo measured and reported.
+      (AC-2.2, 3.1, 3.2, 3.5, 6.3, 6.4)
+- [ ] **T5 — Wall elevation Finish.** `WallRunView.tsx`.
+      *Verify:* in the browser — the shower in Finish shows the wall's own look (not the floor's)
+      with grout between tiles and its photo turned with herringbone; Cuts unchanged. (AC-1.3,
+      1.5, 3.3)
+- [ ] **T6 — 3D Finish.** `packages/geometry/src/walls/mesh.ts` (UVs), `three/scene.ts`,
+      `three/WallRun3D.tsx`, `three/thumbnail.ts`; mesh tests.
+      *Verify:* unit tests — every face vertex has a UV in [0,1] (±1e-6) for all nine patterns and
+      the floor; in headless Chromium (SwiftShader) — Finish shows the run's colour and grout on
+      the backing, a photo maps onto tiles, switching repaints without a rebuild, the floor shows
+      the room's look; leaving 3D frees every texture (`renderer.info.memory` back to 0).
+      (AC-3.4, 6.3)
+- [ ] **T7 — The sheet in the finish look.** `Print/SetOutSheet.tsx`, `Print/WallRunPage.tsx`.
+      *Verify:* in headless Chromium, `page.pdf()` with Finish look on and off: off is today's
+      sheet; on fills tiles and grout, names the colours with the guide note, letters and start
+      lines still drawn with their halo; the wall page and its 3D thumbnail follow. (AC-4.1, 4.2)
+
+### Close-out
+
+- [ ] **T8 — Full verification.** Every AC; with `GEMINI_API_KEY` unset; slow 3G save with
+      photos; an `/api/ai/*` request body inspected for no colours or photos; `npm test`,
+      `npm run typecheck:api`, client and server typechecks, `npm run build:client` (main chunk
+      size against main's); key-leak grep; README features; ROADMAP status.
+      (AC-5.2, 6.1–6.5)
