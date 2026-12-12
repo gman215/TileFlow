@@ -52,12 +52,17 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
       clamps (−5 → 0, +99 → 5, all, none); progress caps over-ticks; ticks on a different list are
       stale with none applied, an untouched one is not; storage round-trips, drops garbage, and
       blocked / full storage never throws. `npm test` 408 + 17 + 4; client `tsc --noEmit` clean.*
-- [ ] **T4 — Overlay, entry and data.** `JobMode.tsx`, `useJobData.ts`; **Job** buttons in
+- [x] **T4 — Overlay, entry and data.** `JobMode.tsx`, `useJobData.ts`; **Job** buttons in
       `StatsPanel` and `RunStatsPanel`; `export` on `useSheetRooms`, `setOutLength`, `sideWord` in
       `SetOutSheet`.
       *Verify:* `npm run build:client`, `npm run typecheck:api`, `npm test`; in the browser the
       button opens a full-screen view, Exit and Esc close it, canvas shortcuts do not fire under it.
       (AC-5.1, AC-5.2)
+      *Verified 2026-12-11 in headless Chromium (Playwright, 1280 × 800), 9 checks: the L-shaped
+      kitchen's stats card has **Job**; it opens a dialog covering 0,0–1280×800; `[` pressed inside
+      does not toggle the sidebar; Esc and Exit close it; the Shower example's run card has **Job**
+      and opens "Shower · walls · 0 / 65 cut"; no page or console errors. Tabs render placeholders
+      until T5–T8. `typecheck:api` clean, `build:client` built, `npm test` 408 + 17 + 4.*
 - [ ] **T5 — Tick-off rows.** `CutRows.tsx`, progress, stale banner, reset.
       *Verify:* in the browser: rows match the cut drawer (letters, sizes, counts); +1/−1/All and
       progress "n / N cut"; a reload keeps ticks; a grout change shows the older-layout banner and

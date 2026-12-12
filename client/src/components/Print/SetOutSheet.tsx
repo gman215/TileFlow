@@ -50,7 +50,7 @@ export const SIDE = 82; // mm — the right-hand column
 export const FIRST_PAGE_ROWS = 18;
 export const MORE_ROWS = 34; // per column, two columns on a continuation page
 
-interface SheetRoom {
+export interface SheetRoom {
   id: string;
   name: string;
   room: Room;
@@ -69,12 +69,12 @@ interface SheetRoom {
 }
 
 /** Set-out distances: whole mm, or feet and inches to 1/16. */
-function setOutLength(mm: number, system: MeasurementSystem): string {
+export function setOutLength(mm: number, system: MeasurementSystem): string {
   return system === 'metric' ? `${Math.round(mm).toLocaleString('en-US').replace(/,/g, ' ')} mm` : formatImperialFeetInches(mm / 25.4);
 }
 
 /** Which way a direction points on the page (y down). */
-function sideWord(v: Vec2): string {
+export function sideWord(v: Vec2): string {
   return Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'bottom' : 'top';
 }
 
@@ -89,7 +89,7 @@ const rectPoly = (w: number, h: number): Polygon => ({
 });
 const pts = (p: Polygon) => p.vertices.map((v) => `${v.x},${v.y}`).join(' ');
 
-function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPlan: boolean } {
+export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPlan: boolean } {
   // Only what the sheet reads, so an unrelated store change (a hover, a
   // notice) does not re-measure every room.
   const system = useTileFlowStore((s) => s.system);

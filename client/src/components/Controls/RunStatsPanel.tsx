@@ -10,6 +10,7 @@ import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/u
 import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
 import SetOutSheet from '../Print/SetOutSheet';
+import JobMode from '../Job/JobMode';
 
 /** A run's cut list in the user's precision (014 AC-6.2). */
 export function buildRunCutList(layout: RunLayout, run: WallRun, system: MeasurementSystem): RunCutList {
@@ -36,6 +37,7 @@ export default function RunStatsPanel() {
   const perBox = useTileFlowStore((s) => (run ? s.boxSizes[productKey(run.tileConfig)] : undefined));
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [job, setJob] = useState(false);
   if (!run) return null;
 
   const total = layout?.total;
@@ -44,6 +46,7 @@ export default function RunStatsPanel() {
     <>
       {drawer && layout && <RunCutListPanel run={run} layout={layout} onClose={() => setDrawer(false)} />}
       {sheet && <SetOutSheet onClose={() => setSheet(false)} />}
+      {job && <JobMode scope="run" onClose={() => setJob(false)} />}
     </>
   );
   if (!total) {
@@ -104,6 +107,9 @@ export default function RunStatsPanel() {
           {/* 014 AC-7.1 — the brief is written from a floor's figures only, for now. */}
           <button disabled className={`ml-auto ${button}`} title="The installation brief covers floors only for now — open the floor to write one.">
             Brief
+          </button>
+          <button onClick={() => setJob(true)} className={button} title="Job mode — tick off cuts, joint marks, the sheet on a phone">
+            Job
           </button>
           <button onClick={() => setDrawer(!drawer)} className={button}>
             Cuts

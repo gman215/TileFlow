@@ -1,0 +1,221 @@
+import { useMemo } from 'react';
+import {
+  jointMarks,
+  runJointMarks,
+  runSetOut,
+  runSurfaces,
+  polygonCentroid,
+  type CutKind,
+  type LayoutResult,
+  type LineMarks,
+  type PanelMarks,
+  type Polygon,
+  type RunLayout,
+  type RunSetOut,
+  type RunSurfaces,
+  type TileConfig,
+  type TileVariant,
+  type Vec2,
+  type WallRun,
+} from '@tileflow/geometry';
+import { useTileFlowStore } from '../../store/tileFlowStore';
+import { useResolvedActiveRun } from '../../store/tileTarget';
+import { useSheetRooms, type SheetRoom } from '../Print/SetOutSheet';
+import { buildRunCutList, panelNames } from '../Controls/RunStatsPanel';
+import { colourTiles, layoutOrder, orderQuantity } from '../../utils/order';
+import { boxesForOrders, productKey, type BoxOrder } from '../../utils/boxes';
+import type { MeasurementSystem } from '../../utils/measurements';
+
+/**
+ * 021 — one shape for the job view, whatever is being tiled: the floor on
+ * screen (in a plan, the active room) or the open wall run. Every figure is
+ * read from what the set-out sheet and the cut drawers already use — the same
+ * `useSheetRooms` (frame, finish faces), `buildCutList` / `buildRunCutList`,
+ * `setOutLines` / `runSetOut` — so the phone and the paper never disagree.
+ */
+
+export type JobScope = 'floor' | 'run';
+
+export interface JobPiece {
+  /** In drawing coordinates (the room's layout space, or the run's engine space) */
+  poly: Polygon;
+  labelAt: Vec2;
+}
+
+export interface JobRow {
+  /** The cut letter, or "Hole 1" */
+  id: string;
+  kind: CutKind | 'hole';
+  variant?: TileVariant;
+  width: number;
+  height: number;
+  notch?: { width: number; height: number };
+  /** A drilled hole is round */
+  round?: boolean;
+  /** A hole's centre on its tile, from the left and bottom edges */
+  holeAt?: { fromLeft: number; fromBottom: number };
+  count: number;
+  /** Wall runs: "Wall 1, Wall 3" */
+  walls?: string;
+  pieces: JobPiece[];
+}
+
+export interface JobDrawing {
+  /** What is outlined: the room's walls, or each wall of a run */
+  outlines: Polygon[];
+  /** Cut-outs and features, drawn as gaps */
+  holes: Polygon[];
+  /** Every placed piece, full and cut */
+  tiles: Polygon[];
+}
+
+export interface JobOrder {
+  order: number;
+  colourOrders: number[];
+  box: BoxOrder | null;
+  perBox: number | undefined;
+}
+
+export interface JobData {
+  scope: JobScope;
+  /** Storage scope: 'floor', 'room:<id>' or 'run:<id>' */
+  scopeKey: string;
+  title: string;
+  tileConfig: TileConfig;
+  rows: JobRow[];
+  drawing: JobDrawing;
+  order: JobOrder;
+  /** Total pieces / tiles cut, for the footers */
+  precision: string;
+  floor?: { room: SheetRoom; isPlan: boolean; marks: [LineMarks, LineMarks] };
+  run?: { run: WallRun; layout: RunLayout; setOut: RunSetOut; surfaces: RunSurfaces; marks: PanelMarks[] };
+}
+
+const pieceOf = (layout: LayoutResult) => {
+  const byId = new Map(layout.tiles.map((t) => [t.id, t]));
+  return (tileId: number, piece: number): Polygon | null => {
+    const t = byId.get(tileId);
+    return t ? t.pieces?.[piece] ?? t.clipped : null;
+  };
+};
+const allPieces = (layout: LayoutResult, d: Vec2 = { x: 0, y: 0 }): Polygon[] =>
+  layout.tiles
+    .filter((t) => !t.isOutside)
+    .flatMap((t) => (t.pieces?.length ? t.pieces : [t.clipped]))
+    .map((p) => shift(p, d));
+const shift = (p: Polygon, d: Vec2): Polygon => (d.x === 0 && d.y === 0 ? p : { vertices: p.vertices.map((v) => ({ x: v.x + d.x, y: v.y + d.y })) });
+const rect = (x: number, y: number, w: number, h: number): Polygon => ({
+  vertices: [
+    { x, y },
+    { x: x + w, y },
+    { x: x + w, y: y + h },
+    { x, y: y + h },
+  ],
+});
+
+function orderOf(l: LayoutResult, perBox: number | undefined): JobOrder {
+  const colourOrders = colourTiles(l).map(orderQuantity);
+  return { order: layoutOrder(l), colourOrders, box: boxesForOrders(colourOrders, perBox), perBox };
+}
+
+export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string, number>): JobData {
+  const piece = pieceOf(r.layout);
+  const rows: JobRow[] = r.cuts.groups.map((g) => ({
+    id: g.label,
+    kind: g.kind,
+    ...(g.variant !== undefined ? { variant: g.variant } : {}),
+    width: g.width,
+    height: g.height,
+    ...(g.notch ? { notch: g.notch } : {}),
+    count: g.count,
+    pieces: g.pieces.flatMap((p) => {
+      const poly = piece(p.tileId, p.piece);
+      return poly ? [{ poly, labelAt: p.labelAt }] : [];
+    }),
+  }));
+  return {
+    scope: 'floor',
+    scopeKey: isPlan ? `room:${r.id}` : 'floor',
+    title: isPlan ? r.name : 'Floor',
+    tileConfig: r.tileConfig,
+    rows,
+    drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: allPieces(r.layout) },
+    order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)]),
+    precision: r.cuts.precision,
+    floor: { room: r, isPlan, marks: jointMarks(r.setOut, r.layout, r.tileConfig) },
+  };
+}
+
+export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSystem, boxSizes: Record<string, number>): JobData {
+  const surfaces = runSurfaces(run);
+  const setOut = runSetOut(run, layout, surfaces);
+  const list = buildRunCutList(layout, run, system);
+  const origin = new Map(surfaces.panels.map((p) => [p.panelId, p.origin]));
+  const pieceIn = new Map(layout.panels.map((p) => [p.panelId, pieceOf(p.result)]));
+  const tileIn = new Map(layout.panels.map((p) => [p.panelId, new Map(p.result.tiles.map((t) => [t.id, t]))]));
+  const at = (panelId: string) => origin.get(panelId) ?? { x: 0, y: 0 };
+
+  const rows: JobRow[] = list.groups.map((g) => ({
+    id: g.label,
+    kind: g.kind,
+    ...(g.variant !== undefined ? { variant: g.variant } : {}),
+    width: g.width,
+    height: g.height,
+    ...(g.notch ? { notch: g.notch } : {}),
+    count: g.count,
+    walls: panelNames(run, g.pieces.map((p) => p.panelId)),
+    pieces: g.pieces.flatMap((p) => {
+      const poly = pieceIn.get(p.panelId)?.(p.tileId, p.piece);
+      const d = at(p.panelId);
+      return poly ? [{ poly: shift(poly, d), labelAt: { x: p.labelAt.x + d.x, y: p.labelAt.y + d.y } }] : [];
+    }),
+  }));
+  // Drilled holes: a different tool, but still a piece of work to tick off.
+  for (const h of list.holes) {
+    const t = tileIn.get(h.panelId)?.get(h.tileId);
+    const d = at(h.panelId);
+    const poly = t ? shift(t.original, d) : null;
+    rows.push({
+      id: h.label,
+      kind: 'hole',
+      width: h.width,
+      height: h.height,
+      round: h.round,
+      holeAt: { fromLeft: h.fromLeft, fromBottom: h.fromBottom },
+      count: 1,
+      walls: panelNames(run, [h.panelId]),
+      pieces: poly ? [{ poly, labelAt: polygonCentroid(poly) }] : [],
+    });
+  }
+  return {
+    scope: 'run',
+    scopeKey: `run:${run.id}`,
+    title: run.name,
+    tileConfig: run.tileConfig,
+    rows,
+    drawing: {
+      outlines: surfaces.panels.map((p) => rect(p.origin.x, p.origin.y, p.width, p.height)),
+      holes: surfaces.panels.flatMap((p) => (p.room.shape?.holes ?? []).map((h) => shift(h, p.origin))),
+      tiles: layout.panels.flatMap((p) => allPieces(p.result, at(p.panelId))),
+    },
+    order: orderOf(layout.total, boxSizes[productKey(run.tileConfig)]),
+    precision: system === 'metric' ? '1 mm' : '1/16 in',
+    run: { run, layout, setOut, surfaces, marks: runJointMarks(run, layout, setOut, surfaces) },
+  };
+}
+
+/** The job for a scope, or null while there is no layout. */
+export function useJobData(scope: JobScope): JobData | null {
+  const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
+  const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
+  const { rooms, isPlan } = useSheetRooms();
+  const resolved = useResolvedActiveRun();
+  const run = resolved?.run;
+  const runLayout = useTileFlowStore((s) => (run ? s.runLayouts[run.id] : undefined));
+  return useMemo(() => {
+    if (scope === 'run') return run && runLayout ? runJob(run, runLayout, system, boxSizes) : null;
+    const r = isPlan ? rooms.find((x) => x.id === activeRoomId) : rooms[0];
+    return r ? floorJob(r, isPlan, boxSizes) : null;
+  }, [scope, run, runLayout, system, boxSizes, rooms, isPlan, activeRoomId]);
+}
