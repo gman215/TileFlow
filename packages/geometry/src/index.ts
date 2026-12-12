@@ -77,6 +77,8 @@ export {
   type SetOut,
   type SetOutLine,
 } from './cuts';
+// Offcut reuse (015)
+export { offcutReuse, layoutOffcutReuse, runOffcutReuse, DEFAULT_KERF_MM, type OffcutReuse, type OffcutMatch, type PieceRef } from './cuts/reuse';
 
 // Wall tiling (014)
 export {
@@ -96,3 +98,7 @@ export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';
 export { runMeshData, floorMeshData, footprintSolid, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
 export { triangulate, bandsOf } from './walls/triangulate';
 export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPreset, type PresetId } from './walls/camera';
+// Tile photos on tiles (019)
+export { textureFrame, textureUV, type TextureFrame } from './finish/texture';
+// Running measurements — a story pole (021)
+export { jointMarks, runJointMarks, type JointMark, type LineMarks, type PanelMarks } from './cuts/joints';

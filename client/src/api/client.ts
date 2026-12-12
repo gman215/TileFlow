@@ -14,6 +14,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 import type { Plan, RoomShape, WallRun } from '@tileflow/geometry';
+import type { OrderSettings } from '../store/orderStore';
+import type { FinishState } from '../utils/finish';
 
 export interface ProjectDTO {
   id: string;
@@ -45,6 +47,10 @@ export interface ProjectDTO {
   boxes?: Record<string, number> | null;
   /** 014 — tiled wall runs; absent on older projects */
   walls?: WallRun[] | null;
+  /** 015 — buffers and attic stock; null or absent on a project saved before 015 */
+  ordering?: OrderSettings | null;
+  /** 019 — tile looks; absent on older projects (checked with `validFinishes` on load) */
+  finishes?: unknown;
 }
 
 export const api = {
@@ -75,6 +81,8 @@ export const api = {
     plan?: Plan | null;
     boxes?: Record<string, number> | null;
     walls?: WallRun[] | null;
+    ordering?: OrderSettings;
+    finishes?: FinishState | null;
   }) =>
     request<ProjectDTO>('/projects', {
       method: 'POST',
@@ -106,6 +114,8 @@ export const api = {
       plan: Plan | null;
       boxes: Record<string, number> | null;
       walls: WallRun[] | null;
+      ordering: OrderSettings;
+      finishes: FinishState | null;
     }>
   ) =>
     request<ProjectDTO>(`/projects/${id}`, {

@@ -10,6 +10,7 @@ import type { RunSurfaces } from './surface';
 import { featureOutline } from './surface';
 import { toWorld, type PanelFrame, type Vec3 } from './fold';
 import { bandsOf, triangulate } from './triangulate';
+import { textureFrame, textureUV } from '../finish/texture';
 
 export type Bucket = 'full' | 'cut' | 'full-dark' | 'cut-dark';
 export const BUCKETS: Bucket[] = ['full', 'cut', 'full-dark', 'cut-dark'];
@@ -21,6 +22,11 @@ export interface MeshBucket {
   indices: Uint32Array;
   /** Per triangle: index into `RunMesh.tiles` (picking, R7) */
   triTile: Uint32Array;
+  /**
+   * 019 — two per vertex, where the tile's photo falls: (0,0)…(1,1) across the
+   * uncut tile in its own frame (`textureFrame`). Tile faces only.
+   */
+  uvs?: Float32Array;
 }
 
 /** Plain triangles, for things that are not tiles. */
@@ -74,6 +80,7 @@ class Builder {
   pos: number[] = [];
   idx: number[] = [];
   tri: number[] = [];
+  uv: number[] = [];
   vertex(p: Vec3): number {
     this.pos.push(p.x, p.y, p.z);
     return this.pos.length / 3 - 1;
@@ -84,12 +91,13 @@ class Builder {
    * come wound either way — polygon-clipping does not promise one — so the
    * winding is checked in 3D rather than assumed. Returns triangles added.
    */
-  polygon(poly: Polygon, map: (x: number, y: number) => Vec3, facing: Vec3, tag?: number): number {
+  polygon(poly: Polygon, map: (x: number, y: number) => Vec3, facing: Vec3, tag?: number, uvOf?: (x: number, y: number) => [number, number]): number {
     const tris = triangulate(poly);
     if (!tris.length) return 0;
     const base = this.pos.length / 3;
     const pts = poly.vertices.map((v) => map(v.x, v.y));
     for (const p of pts) this.vertex(p);
+    if (uvOf) for (const v of poly.vertices) this.uv.push(...uvOf(v.x, v.y));
     for (let t = 0; t < tris.length; t += 3) {
       const [a, b, c] = [pts[tris[t]], pts[tris[t + 1]], pts[tris[t + 2]]];
       const n = crossV(sub(b, a), sub(c, a));
@@ -106,7 +114,10 @@ class Builder {
     if (tag !== undefined) this.tri.push(tag, tag);
   }
   bucket(): MeshBucket {
-    return { positions: new Float32Array(this.pos), indices: new Uint32Array(this.idx), triTile: new Uint32Array(this.tri) };
+    const b: MeshBucket = { positions: new Float32Array(this.pos), indices: new Uint32Array(this.idx), triTile: new Uint32Array(this.tri) };
+    // Only a builder that gave every vertex a UV (the tile faces) carries them.
+    if (this.uv.length && this.uv.length * 3 === this.pos.length * 2) b.uvs = new Float32Array(this.uv);
+    return b;
   }
   solid(): Solid {
     return { positions: new Float32Array(this.pos), indices: new Uint32Array(this.idx) };
@@ -145,11 +156,13 @@ export function runMeshData(
     for (const tile of entry.result.tiles) {
       const b = bucketOf(tile.isFull, tile.variant);
       const pieces = tile.pieces?.length ? tile.pieces : [tile.clipped];
+      const tf = textureFrame(tile.original);
+      const uvOf = (x: number, y: number) => textureUV(tf, { x, y });
       pieces.forEach((poly, piece) => {
         if (poly.vertices.length < 3) return;
         const tag = tiles.length;
         tiles.push({ panelId: entry.panelId, tileId: tile.id, piece });
-        const n = faces[b].polygon(poly, (x, y) => toWorld(f, x, y, t), f.normal, tag);
+        const n = faces[b].polygon(poly, (x, y) => toWorld(f, x, y, t), f.normal, tag, uvOf);
         if (n === 0) {
           tiles.pop();
           return;
@@ -261,7 +274,7 @@ const UP_Y: Vec3 = { x: 0, y: 1, z: 0 };
  * (x, 0, y) — lifted `lift` mm so it never fights the floor plane.
  */
 export function floorMeshData(
-  result: { tiles: { id: number; isFull: boolean; variant?: 0 | 1; pieces?: Polygon[]; clipped: Polygon }[] },
+  result: { tiles: { id: number; isFull: boolean; variant?: 0 | 1; pieces?: Polygon[]; clipped: Polygon; original?: Polygon }[] },
   origin: { x: number; y: number },
   lift = 1
 ): { faces: Record<Bucket, MeshBucket>; tiles: { tileId: number; piece: number }[] } {
@@ -269,10 +282,12 @@ export function floorMeshData(
   const tiles: { tileId: number; piece: number }[] = [];
   for (const t of result.tiles) {
     const b = bucketOf(t.isFull, t.variant);
+    const tf = textureFrame(t.original ?? t.clipped);
+    const uvOf = (x: number, y: number) => textureUV(tf, { x, y });
     (t.pieces?.length ? t.pieces : [t.clipped]).forEach((poly, piece) => {
       if (poly.vertices.length < 3) return;
       const tag = tiles.length;
-      if (faces[b].polygon(poly, (x, y) => ({ x: x + origin.x, y: lift, z: y + origin.y }), UP_Y, tag)) tiles.push({ tileId: t.id, piece });
+      if (faces[b].polygon(poly, (x, y) => ({ x: x + origin.x, y: lift, z: y + origin.y }), UP_Y, tag, uvOf)) tiles.push({ tileId: t.id, piece });
     });
   }
   return { faces: Object.fromEntries(BUCKETS.map((k) => [k, faces[k].bucket()])) as Record<Bucket, MeshBucket>, tiles };

@@ -29,6 +29,13 @@ model Project {
 
   /// Tiled wall runs (014): panels, features, tile and start height per run. Null = none.
   walls Json?
+
+  /// Ordering (015): buffer overrides per room and run, attic stock per product, and a pin
+  /// for older projects. Null = saved before 015 — every order is +10 %, as it was then.
+  ordering Json?
+  /// Tile looks (019): { tiles: { "<w:>300x600": { color, texture?, color2?, texture2?, grout? } },
+  /// textures: { "<id>": "data:image/jpeg;base64,…" } }. Null = defaults.
+  finishes Json?
 }
 
 model Room {

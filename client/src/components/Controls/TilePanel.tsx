@@ -10,7 +10,10 @@ import {
 } from '@tileflow/geometry';
 import { groutDisplay, tileDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
+import FinishPanel from './FinishPanel';
 import { productKey, parseBoxSize, boxArea } from '../../utils/boxes';
+import { atticInput, atticText, parseAttic } from '../../utils/order';
+import { useOrderStore } from '../../store/orderStore';
 
 export const PATTERNS: { value: PatternType; label: string }[] = [
   { value: 'grid', label: 'Grid' },
@@ -232,6 +235,7 @@ export default function TilePanel() {
       )}
 
       <BoxField />
+      <AtticField />
 
       {/* Tile orientation — swaps W/H (e.g. 12×24 ↔ 24×12) */}
       {!hexagon && (
@@ -360,6 +364,9 @@ export default function TilePanel() {
           </div>
         </div>
       )}
+
+      {/* 019 — what it will look like */}
+      <FinishPanel />
     </div>
   );
 }
@@ -430,6 +437,71 @@ function BoxField() {
         />
         <span className="pr-2.5 pl-1 text-[10px] text-ink-muted select-none shrink-0">
           {perBox ? `pcs · ${boxArea(perBox, tileConfig, system === 'metric')}` : 'pcs'}
+        </span>
+      </div>
+      {note && <p className="px-1 text-[10px] text-ink-muted">{note}</p>}
+    </div>
+  );
+}
+
+/**
+ * 015 AC-2.1 — attic stock: spare tile left with the owner for repairs, a line
+ * of its own on the order. Whole tiles (`10`) or boxes (`1 box`); empty clears.
+ * Like the box size it belongs to the product, so it follows the tile size.
+ */
+function AtticField() {
+  const tileConfig = useTileFlowStore(selectTile);
+  const key = productKey(tileConfig);
+  const perBox = useTileFlowStore((s) => s.boxSizes[key]);
+  const stock = useOrderStore((s) => s.attic[key]);
+  const setAttic = useOrderStore((s) => s.setAttic);
+  const shown = atticInput(stock);
+  const [text, setText] = React.useState(shown);
+  const [note, setNote] = React.useState<string | null>(null);
+  React.useEffect(() => setText(shown), [shown]);
+  const checker = tileConfig.pattern === 'checkerboard';
+
+  const commit = () => {
+    const parsed = parseAttic(text);
+    if (parsed === 'invalid') {
+      setNote('Whole tiles (10) or boxes (1 box)');
+      setText(shown);
+      return;
+    }
+    setAttic(key, parsed);
+    setText(atticInput(parsed ?? undefined));
+    setNote(null);
+  };
+
+  return (
+    <div className="space-y-0.5">
+      <div
+        title="Spare tile to leave with the owner for repairs — on the order as its own line, apart from the overage"
+        className="flex items-center bg-[#F7F6F3] border border-hairline rounded-lg focus-within:border-accent focus-within:ring-1 focus-within:ring-accent transition-colors"
+      >
+        <span className="pl-2.5 pr-1.5 text-[10px] font-semibold text-ink-muted select-none shrink-0">Attic stock</span>
+        <input
+          type="text"
+          aria-label="Attic stock"
+          value={text}
+          placeholder="optional"
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            else if (e.key === 'Escape') {
+              setText(shown);
+              setNote(null);
+              e.currentTarget.blur();
+            }
+          }}
+          spellCheck={false}
+          className="w-full min-w-0 bg-transparent py-1.5 font-mono text-sm text-ink outline-none placeholder:font-sans placeholder:text-[11px] placeholder:text-ink-muted/70"
+        />
+        <span className="pr-2.5 pl-1 text-[10px] text-ink-muted select-none shrink-0">
+          {stock ? atticText(stock, perBox).replace(/^\d+ (tiles?|box(es)?)\s*/, '') || (stock.unit === 'boxes' ? 'boxes' : 'tiles') : 'tiles or boxes'}
+          {checker && stock ? ' · each colour' : ''}
         </span>
       </div>
       {note && <p className="px-1 text-[10px] text-ink-muted">{note}</p>}

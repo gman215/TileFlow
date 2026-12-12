@@ -3,6 +3,8 @@ import type { Unit } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { api } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
+import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
+import { finishesPayload, validFinishes } from '../utils/finish';
 
 /**
  * Save / load logic for the current project, shared by the header Save
@@ -22,6 +24,7 @@ export function useProjectActions() {
   const plan = useTileFlowStore((s) => s.plan);
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
+  const finishes = useTileFlowStore((s) => s.finishes);
 
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -59,6 +62,10 @@ export function useProjectActions() {
         boxes: Object.keys(boxSizes).length > 0 ? boxSizes : null,
         // 014 — wall runs; null clears runs the project used to have.
         walls: wallRuns.length > 0 ? wallRuns : null,
+        // 015 — always an object, so a project saved now is never read as pre-015.
+        ordering: prunedOrdering(plan?.rooms.map((r) => r.id) ?? [SINGLE_ROOM], wallRuns.map((r) => r.id)),
+        // 019 — tile looks; null clears looks the project used to have.
+        finishes: finishesPayload(finishes),
       };
 
       if (projectId) {
@@ -100,6 +107,8 @@ export function useProjectActions() {
         projectName: latest.name,
         boxSizes: validBoxes(latest.boxes),
         wallRuns: Array.isArray(latest.walls) ? latest.walls : [],
+        // A project saved before 019 has no looks: the defaults (AC-5.2).
+        finishes: validFinishes(latest.finishes),
         system: latest.room ? systemForUnit(latest.room.unit as Unit) : store0.system,
       };
       if (latest.plan) {
@@ -108,13 +117,16 @@ export function useProjectActions() {
           setTimeout(() => setMessage(''), 3000);
           return;
         }
+        // Only once the plan was accepted (AC-5.4).
+        useOrderStore.getState().load(parseOrderSettings(latest.ordering));
         setMessage(`Loaded: ${latest.name}`);
         setTimeout(() => setMessage(''), 3000);
         return;
       }
       setProjectId(project.projectId);
       setProjectName(project.projectName);
-      useTileFlowStore.setState({ boxSizes: project.boxSizes });
+      useTileFlowStore.setState({ boxSizes: project.boxSizes, finishes: project.finishes });
+      useOrderStore.getState().load(parseOrderSettings(latest.ordering));
       store0.loadWallRuns(project.wallRuns);
 
       // A single-room project: leave any open plan first.
@@ -188,6 +200,13 @@ export function useProjectActions() {
     handleSave,
     handleLoad,
   };
+}
+
+/** 015 — the order settings to save, without overrides for rooms or runs that are gone. */
+function prunedOrdering(roomIds: string[], runIds: string[]) {
+  const s = orderSettingsOf(useOrderStore.getState());
+  const keep = (rec: Record<string, number>, ids: string[]) => Object.fromEntries(Object.entries(rec).filter(([k]) => ids.includes(k)));
+  return { ...s, rooms: keep(s.rooms, roomIds), runs: keep(s.runs, runIds) };
 }
 
 /** Keep only well-formed entries — a stored value is still outside input. */

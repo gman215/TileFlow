@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+/**
+ * 021 R1 — ticks: how many pieces of each lettered cut are done.
+ *
+ * Kept per browser, per project, per scope (the floor, a plan room, a wall
+ * run) and per unit system — the letters depend on the grouping step (1 mm or
+ * 1/16 in), so each system has its own ticks and switching back loses nothing.
+ *
+ * Ticks are bound to the cut list they were made on by a signature of every
+ * row. A recompute that gives the same list keeps them; a different list
+ * makes them *stale*: they are not shown, and the view offers to clear them —
+ * never re-assigned to whatever now has that letter (AC-1.6).
+ */
+
+/** What a row contributes to the signature: everything that makes it a different cut. */
+export interface TickRow {
+  id: string;
+  kind: string;
+  variant?: number;
+  width: number;
+  height: number;
+  notch?: { width: number; height: number };
+  count: number;
+}
+
+export interface TickState {
+  sig: string;
+  ticks: Record<string, number>;
+}
+
+/** FNV-1a, 32-bit — a short, stable fingerprint; collisions only cost a missed "stale". */
+function fnv1a(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+/** Sizes to 0.1 mm: the rows are already rounded to the marking step, so this is exact enough. */
+const r = (mm: number) => Math.round(mm * 10);
+
+export function cutListSignature(rows: TickRow[]): string {
+  const text = rows
+    .map((row) => [row.id, row.kind, row.variant ?? '', r(row.width), r(row.height), row.notch ? `${r(row.notch.width)}x${r(row.notch.height)}` : '', row.count].join('|'))
+    .join(';');
+  return `${rows.length}-${fnv1a(text)}`;
+}
+
+/** Storage key: `tileflow.job.v1.<project>.<scope>.<system>`. */
+export function ticksKey(project: { id: string | null; name: string }, scope: string, system: string): string {
+  const p = project.id ?? `unsaved:${project.name}`;
+  return `tileflow.job.v1.${encodeURIComponent(p)}.${encodeURIComponent(scope)}.${system}`;
+}
+
+function storage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Stored ticks, or null when there are none or storage is unavailable or garbled. */
+export function readTicks(key: string, store: Storage | null = storage()): TickState | null {
+  try {
+    const raw = store?.getItem(key);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as unknown;
+    if (!v || typeof v !== 'object') return null;
+    const { sig, ticks } = v as Partial<TickState>;
+    if (typeof sig !== 'string' || !ticks || typeof ticks !== 'object') return null;
+    const clean: Record<string, number> = {};
+    for (const [k, n] of Object.entries(ticks)) if (Number.isInteger(n) && (n as number) > 0) clean[k] = n as number;
+    return { sig, ticks: clean };
+  } catch {
+    return null;
+  }
+}
+
+/** Saves; a full or blocked storage is not an error — ticks then last as long as the view. */
+export function writeTicks(key: string, state: TickState, store: Storage | null = storage()): void {
+  try {
+    if (Object.keys(state.ticks).length === 0) store?.removeItem(key);
+    else store?.setItem(key, JSON.stringify(state));
+  } catch {
+    /* preference only */
+  }
+}
+
+/** Stale when the stored ticks were made on a different cut list and any piece was ticked. */
+export function resolveTicks(stored: TickState | null, sig: string): { stale: boolean; ticks: Record<string, number> } {
+  if (!stored || stored.sig === sig) return { stale: false, ticks: stored?.ticks ?? {} };
+  const any = Object.values(stored.ticks).some((n) => n > 0);
+  return { stale: any, ticks: {} };
+}
+
+/** One more (+1), one fewer (−1), all, or none — always within [0, count]. */
+export function bump(ticks: Record<string, number>, row: { id: string; count: number }, change: number | 'all' | 'none'): Record<string, number> {
+  const now = ticks[row.id] ?? 0;
+  const next = change === 'all' ? row.count : change === 'none' ? 0 : Math.max(0, Math.min(row.count, now + change));
+  const out = { ...ticks };
+  if (next > 0) out[row.id] = next;
+  else delete out[row.id];
+  return out;
+}
+
+export function progress(rows: { id: string; count: number }[], ticks: Record<string, number>): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const row of rows) {
+    total += row.count;
+    done += Math.min(row.count, ticks[row.id] ?? 0);
+  }
+  return { done, total };
+}
+
+/**
+ * The ticks for one scope's cut list. `stale` → none are shown and `clear()`
+ * is the way on; `change` is refused while stale (it would mix two lists).
+ */
+export function useTicks(key: string, rows: TickRow[]) {
+  const sig = useMemo(() => cutListSignature(rows), [rows]);
+  const [stored, setStored] = useState<TickState | null>(() => readTicks(key));
+  // Another scope or system: read its own ticks.
+  useEffect(() => setStored(readTicks(key)), [key]);
+  const { stale, ticks } = resolveTicks(stored, sig);
+
+  const save = useCallback(
+    (next: TickState) => {
+      setStored(next);
+      writeTicks(key, next);
+    },
+    [key]
+  );
+  const change = useCallback(
+    (row: { id: string; count: number }, delta: number | 'all' | 'none') => {
+      if (stale) return;
+      save({ sig, ticks: bump(ticks, row, delta) });
+    },
+    [stale, save, sig, ticks]
+  );
+  const clear = useCallback(() => save({ sig, ticks: {} }), [save, sig]);
+  return { ticks, stale, change, clear, sig };
+}

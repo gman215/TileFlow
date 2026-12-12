@@ -17,7 +17,9 @@ import {
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
-import { colourTiles, layoutOrder, orderQuantity, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { atticLine, bufferLabel, colourOrders as colourOrdersOf, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { useBufferOf, useOrderStore } from '../../store/orderStore';
+import { roomReuse, reuseHeadline } from '../../utils/reuse';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { buildCutList, cutLength, cutKindText, pieceKey, type CutList } from '../../hooks/useCutList';
@@ -32,6 +34,7 @@ import {
 } from '../../utils/measurements';
 import { Markdown } from '../AI/markdown';
 import WallRunPage, { useSheetRuns } from './WallRunPage';
+import { FinishRows, SheetFinishContext, sheetTileFill, useSheetFinish } from './sheetLook';
 
 /**
  * 012 R2 — the set-out sheet: what an installer takes to the job. A preview
@@ -50,7 +53,7 @@ export const SIDE = 82; // mm — the right-hand column
 export const FIRST_PAGE_ROWS = 18;
 export const MORE_ROWS = 34; // per column, two columns on a continuation page
 
-interface SheetRoom {
+export interface SheetRoom {
   id: string;
   name: string;
   room: Room;
@@ -69,12 +72,12 @@ interface SheetRoom {
 }
 
 /** Set-out distances: whole mm, or feet and inches to 1/16. */
-function setOutLength(mm: number, system: MeasurementSystem): string {
+export function setOutLength(mm: number, system: MeasurementSystem): string {
   return system === 'metric' ? `${Math.round(mm).toLocaleString('en-US').replace(/,/g, ' ')} mm` : formatImperialFeetInches(mm / 25.4);
 }
 
 /** Which way a direction points on the page (y down). */
-function sideWord(v: Vec2): string {
+export function sideWord(v: Vec2): string {
   return Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'bottom' : 'top';
 }
 
@@ -89,7 +92,7 @@ const rectPoly = (w: number, h: number): Polygon => ({
 });
 const pts = (p: Polygon) => p.vertices.map((v) => `${v.x},${v.y}`).join(' ');
 
-function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPlan: boolean } {
+export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPlan: boolean } {
   // Only what the sheet reads, so an unrelated store change (a hover, a
   // notice) does not re-measure every room.
   const system = useTileFlowStore((s) => s.system);
@@ -191,6 +194,9 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
   const fs = 2.6 / k;
   const minLabel = 1.5 / k;
   const hair = 0.15 / k;
+  // 019 R4 — the finish look: tiles in their colour, grout between; labels haloed.
+  const look = useSheetFinish(r.tileConfig, 'floor');
+  const halo = look ? { stroke: '#fff', strokeWidth: fs * 0.22, paintOrder: 'stroke' as const } : {};
 
   // Wall lengths, outside each wall, kept upright.
   const walls = r.walls.vertices.map((a, i) => {
@@ -273,6 +279,7 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
     );
     return (
       <g key={l.id}>
+        {look && <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#fff" strokeWidth={hair * 8} />}
         <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#dc2626" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.8} ${fs * 0.4}`} />
         <line x1={neg.x} y1={neg.y} x2={pos.x} y2={pos.y} stroke="#b91c1c" strokeWidth={hair * 1.5} />
         {tick(neg, 'tn')}
@@ -312,15 +319,16 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
           <line x1={0} y1={0} x2={0} y2={fs} stroke="#a8a29e" strokeWidth={hair * 2} />
         </pattern>
       </defs>
-      <polygon points={pts(r.walls)} fill="#fafaf9" />
+      <polygon points={pts(r.walls)} fill={look ? look.grout : '#fafaf9'} />
       {r.layout.tiles.map((t) => {
         const polys = t.pieces?.length ? t.pieces : [t.clipped];
         return polys.map((poly, j) => (
           <polygon
             key={`${t.id}:${j}`}
             points={pts(poly)}
-            fill={t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? '#f5f5f4' : '#fde7c8'}
-            stroke="#a8a29e"
+            fill={look ? sheetTileFill(look, t.variant) : t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? '#f5f5f4' : '#fde7c8'}
+            // On paper a real joint is a fraction of a hairline; it is drawn as one, in the grout colour.
+            stroke={look ? look.grout : '#a8a29e'}
             strokeWidth={hair * 2}
           />
         ));
@@ -343,6 +351,7 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
               textAnchor="middle"
               dominantBaseline="central"
               fill="#7c2d12"
+              {...(look ? { ...halo, strokeWidth: size * 0.25 } : {})}
             >
               {g.label}
             </text>
@@ -351,6 +360,14 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
       )}
       {lines}
       <g>
+        {look && (
+          // A white ground under the set-out mark, so it reads on any tile colour.
+          <g stroke="#fff" strokeWidth={hair * 9} fill="none">
+            <circle cx={p.x} cy={p.y} r={fs * 0.55} />
+            <line x1={p.x - fs} y1={p.y} x2={p.x + fs} y2={p.y} />
+            <line x1={p.x} y1={p.y - fs} x2={p.x} y2={p.y + fs} />
+          </g>
+        )}
         <circle cx={p.x} cy={p.y} r={fs * 0.55} fill="none" stroke="#1d4ed8" strokeWidth={hair * 4} />
         <line x1={p.x - fs} y1={p.y} x2={p.x + fs} y2={p.y} stroke="#1d4ed8" strokeWidth={hair * 3} />
         <line x1={p.x} y1={p.y - fs} x2={p.x} y2={p.y + fs} stroke="#1d4ed8" strokeWidth={hair * 3} />
@@ -446,12 +463,19 @@ function RoomPage({
 }) {
   const tile = tileDisplay(system);
   const total = r.layout.fullTileCount + r.layout.cutTileCount;
-  const colourOrders = colourTiles(r.layout).map(orderQuantity);
-  const order = layoutOrder(r.layout);
+  // 015 — this room's buffer (r.id is the plan room's, or the single room's key).
+  const bufferPct = useBufferOf()('room', r.id, r.tileConfig.pattern);
+  const colourOrders = colourOrdersOf(r.layout, bufferPct);
+  const order = colourOrders.reduce((s, n) => s + n, 0);
   const perBox = boxSizes[productKey(r.tileConfig)];
   const box = boxesForOrders(colourOrders, perBox);
+  // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
+  const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length);
+  const atticRow = isPlan ? null : attic;
+  const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
   const hexagon = r.tileConfig.pattern === 'hexagon';
   const longTile = overOffsetWarning(r.tileConfig);
+  const look = useSheetFinish(r.tileConfig, 'floor');
   // Rows that fit beside the drawing depend on what else is in the column —
   // colours, boxes, a warning, a long anchor, wrapped notch text — so the
   // column is measured and rows move to the continuation page until it fits.
@@ -508,6 +532,7 @@ function RoomPage({
                   }
                 />
                 <Row k="Grout" v={formatWithUnit(r.tileConfig.grout, groutDisplay(system))} />
+                {look && <FinishRows f={look} checker={r.tileConfig.pattern === 'checkerboard'} Row={Row} />}
                 <Row k="Pattern" v={pattern} />
                 <Row k="Alignment" v={alignment} />
                 <Row k="Set out from" v={from} />
@@ -549,11 +574,18 @@ function RoomPage({
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row k="Tiles placed" v={`${total} (${r.layout.fullTileCount} full, ${r.layout.cutTileCount} cut)`} />
-                <Row k="Order" v={<b>{order} tiles incl. 10 %</b>} />
+                <Row k="Order" v={<b>{order} tiles incl. {bufferPct} %</b>} />
                 {colourOrders.length > 1 && (
                   <Row k="By colour" v={colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')} />
                 )}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
+                {atticRow && <Row k="Attic stock" v={`+${atticRow.text}`} />}
+                {atticRow && atticRow.tiles !== null && (
+                  <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />
+                )}
+                {reuse && (
+                  <Row k="Offcuts" v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
+                )}
               </tbody>
             </table>
 
@@ -604,13 +636,16 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const bufferOf = useBufferOf();
+  const atticStock = useOrderStore((s) => s.attic);
   if (!plan) return null;
   const tile = tileDisplay(system);
   // 014 AC-6.4 — wall runs are rows of their own, boxed apart from the floor.
-  const rows = [...tileTotals(plan, derived, roomLayouts), ...wallTotals(wallRuns, runLayouts)];
+  const rows = [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf)];
   const boxesOf = (walls: boolean) =>
     productBoxes(rows.filter((t) => Boolean(t.walls) === walls).map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })), boxSizes).map((b) => ({ ...b, walls }));
   const boxes = [...boxesOf(false), ...boxesOf(true)];
+  const attic = projectAttic(rows, boxSizes, atticStock);
   const size = (t: { width: number; height: number }) => `${formatWithUnit(t.width, tile)} × ${formatWithUnit(t.height, tile)}`;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
@@ -624,7 +659,8 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
             <th style={{ ...th, textAlign: 'right' }}>Area</th>
             <th style={{ ...th, textAlign: 'right' }}>Placed</th>
             <th style={{ ...th, textAlign: 'right' }}>Cut</th>
-            <th style={{ ...th, textAlign: 'right' }}>Order incl. 10 %</th>
+            <th style={{ ...th, textAlign: 'right' }}>Overage</th>
+            <th style={{ ...th, textAlign: 'right' }}>Order</th>
           </tr>
         </thead>
         <tbody>
@@ -639,6 +675,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
               <td style={{ ...td, textAlign: 'right' }}>{formatArea(t.area, system)}</td>
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.tiles}</td>
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.cuts}</td>
+              <td style={{ ...td, textAlign: 'right' }}>{bufferLabel(t.buffers)}</td>
               <td style={{ ...td, ...mono, textAlign: 'right', fontWeight: 700 }}>
                 {rowOrders(t).length > 1 ? rowOrders(t).map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' + ') : rowOrders(t)[0]}
               </td>
@@ -662,6 +699,18 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
           </table>
         </>
       )}
+      {attic.length > 0 && (
+        <>
+          <div style={h3}>Attic stock — to leave with the owner</div>
+          <table style={{ width: '60%', borderCollapse: 'collapse' }}>
+            <tbody>
+              {attic.map((a) => (
+                <Row key={a.key} k={size(a.tile)} v={<b>{`+${a.text}`}</b>} />
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
       <p style={{ fontSize: '7pt', color: '#78716c', marginTop: '4mm' }}>
         {boxes.length > 0
           ? 'Boxes are counted on the combined order of every room using that tile.'
@@ -679,6 +728,8 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
   // 014 AC-6.3 — a page per wall run, after the floor's pages.
   const runs = useSheetRuns();
   const paper = PAPER[system];
+  // 019 AC-4.1 — print the drawings as they will look; on when the canvas is in Finish.
+  const [finishLook, setFinishLook] = useState(() => useTileFlowStore.getState().look === 'finish');
 
   // While the sheet is up, the app's single-key shortcuts must not fire
   // underneath it; Esc closes. Ctrl/⌘ combos (print, zoom) pass through.
@@ -704,10 +755,14 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
           {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
           {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
         </span>
+        <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-[12px] text-white/80" title="Tiles in their colour and the grout colour between them; cut letters and start lines stay on">
+          <input type="checkbox" checked={finishLook} onChange={(e) => setFinishLook(e.target.checked)} data-testid="sheet-finish-look" />
+          Finish look
+        </label>
         <button
           onClick={() => window.print()}
           disabled={rooms.length === 0 && runs.length === 0}
-          className="ml-auto rounded-md bg-white px-3 py-1 text-[12px] font-semibold text-[#18181b] hover:bg-white/90 disabled:opacity-40"
+          className="rounded-md bg-white px-3 py-1 text-[12px] font-semibold text-[#18181b] hover:bg-white/90 disabled:opacity-40"
         >
           Print / Save PDF
         </button>
@@ -715,6 +770,7 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
           ×
         </button>
       </div>
+      <SheetFinishContext.Provider value={finishLook}>
       <div className="sheet-stack flex flex-col items-center gap-6 p-6">
         {rooms.length === 0 && runs.length === 0 ? (
           <p className="text-white/70">No tiled room to print yet.</p>
@@ -730,6 +786,7 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
+      </SheetFinishContext.Provider>
     </div>,
     document.body
   );

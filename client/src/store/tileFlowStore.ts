@@ -65,7 +65,9 @@ import {
   panelsFromPlan,
 } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
+import { EMPTY_FINISHES, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
 import { buildTemplate, type TemplateId } from './templates';
+import { useOrderStore } from './orderStore';
 import {
   roomById,
   settingsOf,
@@ -124,6 +126,7 @@ const RESIZER_WIDTH = 6;
 const SIDEBAR_WIDTH_KEY = 'tileflow.sidebarWidth';
 const SIDEBAR_HIDDEN_KEY = 'tileflow.sidebarHidden';
 const CUT_LABELS_KEY = 'tileflow.cutLabels';
+const LOOK_KEY = 'tileflow.look';
 const WALL_VIEW_KEY = 'tileflow.wallView';
 
 /** 020 — the wall view a visitor last used; Flat for a new one (AC-1.1). */
@@ -201,7 +204,7 @@ export interface ShapeProposal {
 /** Ring 0 is the room outline; 1.. are the cut-outs, in order. */
 export type RingIndex = number;
 
-type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'>;
+type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'> & Partial<Pick<TileFlowState, 'finishes'>>;
 
 export interface TileFlowState {
   // Room — all dimensions stored and set in mm
@@ -318,6 +321,20 @@ export interface TileFlowState {
   /** 012 AC-1.6 — each cut piece's letter on the canvas (per browser; off by default) */
   showCutLabels: boolean;
   setShowCutLabels: (on: boolean) => void;
+  /**
+   * 019 — every drawing in the installer's Cuts colours or the client's Finish
+   * look (canvas, elevation, 3D). Per browser; Cuts for a new visitor.
+   */
+  look: 'cuts' | 'finish';
+  setLook: (look: 'cuts' | 'finish') => void;
+  /**
+   * 019 — tile colours, photos and grout colours by product and surface
+   * (`finishKey`). A product fact like `boxSizes`: saved with the project,
+   * never undone, never in `tileConfig` (so never in a layout or AI request).
+   */
+  finishes: FinishState;
+  /** Patch one key's look; null resets it to the defaults */
+  setFinish: (key: string, patch: FinishPatch | null) => void;
   /**
    * 012 AC-2.5 — the last brief that finished, and the layout object it was
    * written for. The sheet prints it only while `layout` is still that object.
@@ -456,8 +473,8 @@ export interface TileFlowState {
   /** 020 — the open run drawn flat (unfolded) or folded in 3D; a per-browser preference */
   wallView: 'flat' | '3d';
   setWallView: (v: 'flat' | '3d') => void;
-  /** 020 — 3D display choices for this session */
-  wall3d: { mode: 'cuts' | 'finish'; floor: boolean; ledger: boolean };
+  /** 020 — 3D display choices for this session (Cuts / Finish is the shared `look`, 019) */
+  wall3d: { floor: boolean; ledger: boolean };
   setWall3d: (patch: Partial<TileFlowState['wall3d']>) => void;
   /** 014 R5 — a run of a plan room's walls, linked to them; false when they are not one stretch */
   addRunFromPlan: (roomId: string, wallIds: string[]) => boolean;
@@ -1207,6 +1224,13 @@ export const useTileFlowStore = create<TileFlowState>()(
       writePref(CUT_LABELS_KEY, on ? 1 : 0);
       set({ showCutLabels: on });
     },
+    look: readPref(LOOK_KEY, 0) === 1 ? 'finish' : 'cuts',
+    setLook: (look) => {
+      writePref(LOOK_KEY, look === 'finish' ? 1 : 0);
+      set({ look });
+    },
+    finishes: EMPTY_FINISHES,
+    setFinish: (key, patch) => set((s) => ({ finishes: setFinishIn(s.finishes, key, patch) })),
     lastBrief: null,
     setLastBrief: (brief) => set({ lastBrief: brief }),
     toggleSidebar: () => {
@@ -1419,6 +1443,7 @@ export const useTileFlowStore = create<TileFlowState>()(
         viewEpoch: s.viewEpoch + 1,
         ...NO_RUNS,
       });
+      useOrderStore.getState().newProject(); // 015 — its overages are its own
       commitPlan(emptyPlan(s.system), { history: false });
     },
 
@@ -1432,6 +1457,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       pushHistory(s.room);
       // A new example is a new project: its walls are its own (undo brings these back).
       set({ ...NO_RUNS });
+      useOrderStore.getState().newProject(); // 015 — and its overages
       if (result.kind === 'plan') {
         set({
           activeRoomId: result.activeRoomId,
@@ -1881,7 +1907,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       }
       set({ wallView: v });
     },
-    wall3d: { mode: 'cuts', floor: true, ledger: true },
+    wall3d: { floor: true, ledger: true },
     setWall3d: (patch) => set({ wall3d: { ...get().wall3d, ...patch } }),
     loadWallRuns: (runs) =>
       set({ wallRuns: runs, activeRunId: runs[0]?.id ?? null, view: 'floor', runLayouts: {} }),

@@ -78,7 +78,7 @@ export interface LayoutStatsDTO {
     /** Area of the smallest cut piece; 0 when nothing was cut. */
     smallestCutPieceMm2: number;
     roomAreaMm2: number;
-    /** Tiles to buy, including the 10% buffer — what StatsPanel shows. */
+    /** Tiles to buy, including the room's overage (015) — what StatsPanel shows. */
     orderQuantity: number;
   };
 
@@ -99,6 +99,8 @@ export interface LayoutStatsDTO {
     grout: string;
     /** The stats card's hero figures and counts. */
     orderQuantity: string;
+    /** 015 — "15%": the overage the order includes, as the stats card's control shows it. */
+    orderBuffer: string;
     waste: string;
     fullTiles: string;
     cutTiles: string;
@@ -237,8 +239,10 @@ export interface BriefFormattedDTO {
   smallestCut: string;
   /** "8.4%" */
   waste: string;
-  /** "143" — includes the 10% buffer, as the stats card's Order to buy. */
+  /** "143" — includes the overage in `orderBuffer`, as the stats card's Order to buy. */
   orderQuantity: string;
+  /** 015 — "15%": the overage the order includes, chosen per room (never the model's to compute). */
+  orderBuffer: string;
   fullCount: string;
   cutCount: string;
   totalCount: string;

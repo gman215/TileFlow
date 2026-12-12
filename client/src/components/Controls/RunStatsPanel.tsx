@@ -3,13 +3,18 @@ import type { RunLayout, WallRun } from '@tileflow/geometry';
 import { runCutList, type RunCutList } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
-import { layoutOrder, colourTiles, orderQuantity, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { useRunBuffer } from '../../hooks/useOrder';
+import { useOrderStore } from '../../store/orderStore';
+import BufferControl from './BufferControl';
+import { runReuse, reuseHeadline, reuseRule } from '../../utils/reuse';
 import { formatArea, formatWaste, type MeasurementSystem } from '../../utils/measurements';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
 import SetOutSheet from '../Print/SetOutSheet';
+import JobMode from '../Job/JobMode';
 
 /** A run's cut list in the user's precision (014 AC-6.2). */
 export function buildRunCutList(layout: RunLayout, run: WallRun, system: MeasurementSystem): RunCutList {
@@ -24,7 +29,7 @@ export function panelNames(run: WallRun, ids: string[]): string {
 
 /**
  * The open run's figures (014 AC-6.1), where the floor's stats card sits: the
- * order with the same 10 % and box rounding (`utils/order`, `utils/boxes`) as
+ * order with the same buffer resolver and box rounding (`utils/order`, `utils/boxes`) as
  * a floor, waste, smallest cut, and the run's cut list and sheet.
  */
 export default function RunStatsPanel() {
@@ -36,6 +41,10 @@ export default function RunStatsPanel() {
   const perBox = useTileFlowStore((s) => (run ? s.boxSizes[productKey(run.tileConfig)] : undefined));
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // 015 — the run's buffer: its override, or its pattern's default.
+  const buffer = useRunBuffer(run?.id, run?.tileConfig.pattern);
+  const setRunBuffer = useOrderStore((s) => s.setRunBuffer);
+  const [job, setJob] = useState(false);
   if (!run) return null;
 
   const total = layout?.total;
@@ -44,6 +53,7 @@ export default function RunStatsPanel() {
     <>
       {drawer && layout && <RunCutListPanel run={run} layout={layout} onClose={() => setDrawer(false)} />}
       {sheet && <SetOutSheet onClose={() => setSheet(false)} />}
+      {job && <JobMode scope="run" onClose={() => setJob(false)} />}
     </>
   );
   if (!total) {
@@ -56,8 +66,8 @@ export default function RunStatsPanel() {
       </>
     );
   }
-  const colourOrders = colourTiles(total).map(orderQuantity);
-  const order = layoutOrder(total);
+  const colourOrders = colourOrdersOf(total, buffer.pct);
+  const order = colourOrders.reduce((s, n) => s + n, 0);
   const box = boxesForOrders(colourOrders, perBox);
   const waste = total.wastePercentage;
 
@@ -69,7 +79,10 @@ export default function RunStatsPanel() {
             <div className="font-mono text-[32px] leading-none font-medium" data-testid="run-order">
               {order}
             </div>
-            <div className="mt-1.5 text-[11px] text-white/55">Order to buy (incl. 10%)</div>
+            <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/55">
+              Order to buy, incl.
+              <BufferControl pct={buffer.pct} override={buffer.override} auto={buffer.auto} onChange={(pct) => setRunBuffer(run.id, pct)} />
+            </div>
             {colourOrders.length > 1 && (
               <div className="mt-0.5 text-[11px] text-white/80">{colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')}</div>
             )}
@@ -104,6 +117,9 @@ export default function RunStatsPanel() {
           {/* 014 AC-7.1 — the brief is written from a floor's figures only, for now. */}
           <button disabled className={`ml-auto ${button}`} title="The installation brief covers floors only for now — open the floor to write one.">
             Brief
+          </button>
+          <button onClick={() => setJob(true)} className={button} title="Job mode — tick off cuts, joint marks, the sheet on a phone">
+            Job
           </button>
           <button onClick={() => setDrawer(!drawer)} className={button}>
             Cuts
@@ -232,6 +248,16 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
         <div className="text-white/70">
           {list.pieces.length} pieces · {list.groups.length} sizes{list.holes.length ? ` · ${list.holes.length} drilled` : ''}
         </div>
+        {list.groups.length > 0 && (() => {
+          // 015 AC-4.5 — across the run's walls, never taken off the order.
+          const reuse = runReuse(layout, run.tileConfig);
+          return (
+            <div className="text-white/70" data-testid="reuse-line">
+              {reuseHeadline(reuse, layout.total.fullTileCount + layout.total.cutTileCount)}
+              <span className="text-white/45"> — {reuseRule(reuse)}</span>
+            </div>
+          );
+        })()}
         A tile across an inside corner is two pieces, one on each wall. Holes are drilled through a whole tile; the centre is
         measured from the tile’s left and bottom edges.
       </footer>

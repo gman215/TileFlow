@@ -3,7 +3,8 @@ import { frameWalls, takeoff, MM_PER_FOOT } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileTotals, wallTotals } from '../../store/planHelpers';
 import { formatDisplayFromMM, roomDisplay, tileDisplay } from '../../utils/measurements';
-import { rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { bufferLabel, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import { productBoxes } from '../../utils/boxes';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 
@@ -74,15 +75,16 @@ export default function TakeoffPanel() {
   // 014 AC-6.4 — wall tile is its own rows (whole project only), boxed apart from the floor's.
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const bufferOf = useBufferOf();
   const tiles = useMemo(
     () =>
       plan
         ? [
-            ...tileTotals(plan, derived, roomLayouts, scope === 'room' && activeRoomId ? new Set([activeRoomId]) : undefined),
-            ...(scope === 'room' ? [] : wallTotals(wallRuns, runLayouts)),
+            ...tileTotals(plan, derived, roomLayouts, bufferOf, scope === 'room' && activeRoomId ? new Set([activeRoomId]) : undefined),
+            ...(scope === 'room' ? [] : wallTotals(wallRuns, runLayouts, bufferOf)),
           ]
         : [],
-    [plan, derived, roomLayouts, scope, activeRoomId, wallRuns, runLayouts]
+    [plan, derived, roomLayouts, scope, activeRoomId, wallRuns, runLayouts, bufferOf]
   );
 
   // 012 AC-3.3 — boxes per product, on the combined order of its rows.
@@ -92,6 +94,9 @@ export default function TakeoffPanel() {
       boxSizes
     ).map((b) => ({ ...b, walls }));
   const boxes = [...boxesOf(false), ...boxesOf(true)];
+  // 015 AC-2.3 — attic stock is the project's: with the whole plan only.
+  const atticStock = useOrderStore((s) => s.attic);
+  const attic = scope === 'plan' ? projectAttic(tiles, boxSizes, atticStock) : [];
   const sizeLabel = (t: { width: number; height: number }) =>
     `${formatDisplayFromMM(t.width, tileDims.unit, tileDims.imperialFormat)} × ${formatDisplayFromMM(t.height, tileDims.unit, tileDims.imperialFormat)} tile`;
 
@@ -115,12 +120,18 @@ export default function TakeoffPanel() {
     for (const r of result.sheathing) lines.push(['Exterior', r.material, sheetLabel(r.sheetWidth, r.sheetHeight), r.sheets, 'sheets'].map(q).join(','));
     for (const t of tiles) {
       const orders = rowOrders(t);
-      if (orders.length > 1) orders.forEach((o, i) => lines.push(['Tile', `${tileLabel(t)} — ${COLOUR_NAMES[i].toLowerCase()}`, area(t.area), o, 'tiles (incl. 10%)'].map(q).join(',')));
-      else lines.push(['Tile', tileLabel(t), area(t.area), orders[0], 'tiles (incl. 10%)'].map(q).join(','));
+      const unit = `tiles (incl. ${bufferLabel(t.buffers)})`;
+      if (orders.length > 1) orders.forEach((o, i) => lines.push(['Tile', `${tileLabel(t)} — ${COLOUR_NAMES[i].toLowerCase()}`, area(t.area), o, unit].map(q).join(',')));
+      else lines.push(['Tile', tileLabel(t), area(t.area), orders[0], unit].map(q).join(','));
     }
     for (const b of boxes) {
       const name = sizeLabel(b.tile) + (b.walls ? ' (walls)' : '') + (b.colour !== undefined ? ` — ${COLOUR_NAMES[b.colour].toLowerCase()}` : '');
       lines.push(['Tile', name, `${b.perBox} per box`, b.boxes.boxes, `boxes (${b.boxes.tiles} tiles)`].map(q).join(','));
+    }
+    for (const a of attic) {
+      const each = a.colours > 1 ? ' — each colour' : '';
+      if (a.tiles !== null) lines.push(['Tile', `Attic stock — ${sizeLabel(a.tile)}${each}`, '', a.tiles, 'tiles'].map(q).join(','));
+      if (a.boxes !== null) lines.push(['Tile', `Attic stock — ${sizeLabel(a.tile)}${each}`, '', a.boxes, 'boxes'].map(q).join(','));
     }
     return lines.join('\n');
   };
@@ -172,8 +183,9 @@ export default function TakeoffPanel() {
               <option value="plan">Whole plan</option>
               <option value="room">Active room's walls</option>
             </select>
-            <label className="flex items-center gap-1">
-              Waste
+            {/* The framing takeoff's waste on sheet goods — not tile; tile carries its own overage (015 AC-3.4). */}
+            <label className="flex items-center gap-1" title="Extra drywall and sheathing for offcuts — tile has its own overage">
+              Sheet waste
               <input
                 type="number"
                 min={0}
@@ -221,10 +233,12 @@ export default function TakeoffPanel() {
 
           {tiles.length > 0 && (
             <div className="space-y-0.5">
-              <div className="text-[10px] text-ink-muted">Tile (incl. 10%)</div>
+              <div className="text-[10px] text-ink-muted">Tile (incl. overage)</div>
               {tiles.map((t) => (
                 <div key={t.key} className="flex text-[11px]">
-                  <span className="flex-1 truncate text-ink">{tileLabel(t)}</span>
+                  <span className="flex-1 truncate text-ink">
+                    {tileLabel(t)} <span className="text-[10px] text-ink-muted">· {bufferLabel(t.buffers)}</span>
+                  </span>
                   <span className="w-10 text-right font-mono font-medium text-ink">{rowOrders(t).reduce((a, b) => a + b, 0)}</span>
                 </div>
               ))}
@@ -236,6 +250,12 @@ export default function TakeoffPanel() {
                     {b.colour !== undefined && ` ${COLOUR_NAMES[b.colour].toLowerCase()}`} · {b.perBox}/box
                   </span>
                   <span className="text-right font-mono font-medium text-ink">{b.boxes.boxes} boxes</span>
+                </div>
+              ))}
+              {attic.map((a) => (
+                <div key={`attic|${a.key}`} className="flex text-[11px]" data-testid="takeoff-attic">
+                  <span className="flex-1 truncate text-ink-secondary">Attic stock · {sizeLabel(a.tile)}</span>
+                  <span className="text-right font-mono font-medium text-ink">+{a.text}</span>
                 </div>
               ))}
             </div>

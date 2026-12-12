@@ -30,7 +30,7 @@ export interface BoxOrder {
   boxes: number;
   /** Tiles in those boxes */
   tiles: number;
-  /** Tiles beyond the order quantity (which already includes 10 %) */
+  /** Tiles beyond the order quantity (which already includes the overage) */
   spare: number;
 }
 

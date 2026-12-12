@@ -3,7 +3,9 @@ import { hasWebGL } from '../../utils/webgl';
 import type { Polygon, RunLayout, WallRun } from '@tileflow/geometry';
 import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { colourTiles, layoutOrder, orderQuantity, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { useRunBuffer } from '../../hooks/useOrder';
+import { runReuse, reuseHeadline } from '../../utils/reuse';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { cutLength } from '../../hooks/useCutList';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
@@ -12,6 +14,10 @@ import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { FEATURE_NAMES, wallDisplay } from '../Controls/WallRunPanel';
 import { buildRunCutList, panelNames } from '../Controls/RunStatsPanel';
 import { CutTable, Header, Row, th, td, mono, h3, PAD, SIDE, FIRST_PAGE_ROWS, MORE_ROWS } from './SetOutSheet';
+import { FinishRows, sheetTileFill, useSheetFinish } from './sheetLook';
+import { finishKey, resolveFinish, type ResolvedFinish } from '../../utils/finish';
+import { settingsOf } from '../../store/planHelpers';
+import { loadImage } from '../../hooks/useTextureImages';
 
 /** Height of the 3D view on the sheet, mm (020 AC-8.2) */
 const THUMB_H = 44;
@@ -60,12 +66,33 @@ export default function WallRunPage({
   // 020 AC-8.2 — a 3D view from Front, drawn when the sheet opens. The 3D code
   // is fetched only here and only with WebGL; without it the page is 014's.
   const [thumb, setThumb] = useState<string | null>(null);
+  // 019 AC-4.1 — in the finish look the 3D view is drawn in it too: the run's
+  // (wall) look, and the linked room's floor look.
+  const look = useSheetFinish(run.tileConfig, 'wall');
+  const finishes = useTileFlowStore((s) => s.finishes);
+  const floorLook = useMemo(() => {
+    const room = roomId && plan ? plan.rooms.find((r) => r.id === roomId) : undefined;
+    return look && room && plan ? resolveFinish(finishes, finishKey(settingsOf(plan, room).tileConfig, 'floor')) : look;
+  }, [look, finishes, roomId, plan]);
   useEffect(() => {
     if (!hasWebGL()) return;
     let live = true;
-    import('../../three/thumbnail')
-      .then((m) => {
-        const url = m.renderThumbnail(run, layout, plan, derived, roomLayout && roomOrigin ? { layout: roomLayout, origin: roomOrigin } : null);
+    // Photos decoded (once, shared with the app) before the off-screen render.
+    const palette = async (f: ResolvedFinish) => {
+      const img = async (u?: string) => (u ? await loadImage(u).catch(() => undefined) : undefined);
+      return { light: { color: f.light.color, image: await img(f.light.image) }, dark: { color: f.dark.color, image: await img(f.dark.image) }, grout: f.grout };
+    };
+    Promise.all([import('../../three/thumbnail'), look ? palette(look) : null, floorLook ? palette(floorLook) : null])
+      .then(([m, wall, floor]) => {
+        const url = m.renderThumbnail(
+          run,
+          layout,
+          plan,
+          derived,
+          roomLayout && roomOrigin ? { layout: roomLayout, origin: roomOrigin } : null,
+          undefined,
+          wall ? { mode: 'finish', wall, floor: floor ?? wall } : undefined
+        );
         if (live) setThumb(url);
       })
       .catch(() => {
@@ -74,7 +101,7 @@ export default function WallRunPage({
     return () => {
       live = false;
     };
-  }, [run, layout, plan, derived, roomLayout, roomOrigin]);
+  }, [run, layout, plan, derived, roomLayout, roomOrigin, look, floorLook]);
   const surfaces = useMemo(() => runSurfaces(run), [run]);
   const setOut = useMemo(() => runSetOut(run, layout, surfaces), [run, layout, surfaces]);
   const cuts = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
@@ -82,8 +109,9 @@ export default function WallRunPage({
   const f = (mm: number) => formatWithUnit(mm, wd);
   const tile = tileDisplay(system);
   const total = layout.total;
-  const colourOrders = colourTiles(total).map(orderQuantity);
-  const order = layoutOrder(total);
+  const buffer = useRunBuffer(run.id, run.tileConfig.pattern);
+  const colourOrders = colourOrdersOf(total, buffer.pct);
+  const order = colourOrders.reduce((s, n) => s + n, 0);
   const perBox = boxSizes[productKey(run.tileConfig)];
   const box = boxesForOrders(colourOrders, perBox);
 
@@ -147,6 +175,7 @@ export default function WallRunPage({
                 <Row k="Walls" v={run.panels.map((p, i) => `${i + 1}: ${f(p.width)} × ${f(p.height)}`).join(' · ')} />
                 <Row k="Tile" v={`${formatWithUnit(run.tileConfig.width, tile)} × ${formatWithUnit(run.tileConfig.height, tile)}`} />
                 <Row k="Grout" v={formatWithUnit(run.tileConfig.grout, groutDisplay(system))} />
+                {look && <FinishRows f={look} checker={run.tileConfig.pattern === 'checkerboard'} Row={Row} />}
                 <Row k="Pattern" v={pattern} />
                 <Row k="Alignment" v={alignment} />
                 <Row k="Set out from" v={from} />
@@ -188,9 +217,12 @@ export default function WallRunPage({
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row k="Tiles placed" v={`${total.fullTileCount + total.cutTileCount} (${total.fullTileCount} full, ${total.cutTileCount} cut)`} />
-                <Row k="Order" v={<b>{order} tiles incl. 10 %</b>} />
+                <Row k="Order" v={<b>{order} tiles incl. {buffer.pct} %</b>} />
                 {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')} />}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
+                {total.cutTileCount > 0 && (
+                  <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), total.fullTileCount + total.cutTileCount).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
+                )}
               </tbody>
             </table>
 
@@ -280,6 +312,8 @@ function Elevation({
   const hair = fs / 12;
   const origin = new Map(surfaces.panels.map((p) => [p.panelId, p.origin]));
   const holeTiles = new Set(layout.holes.map((h) => `${h.panelId}:${h.tileId}`));
+  // 019 R4 — the finish look, as on a floor's page.
+  const look = useSheetFinish(run.tileConfig, 'wall');
   return (
     <svg viewBox={`${-m} ${-m} ${vbW} ${vbH}`} width={`${vbW * k}mm`} height={`${vbH * k}mm`} style={{ display: 'block', margin: '0 auto' }} aria-label={`${run.name} elevation`}>
       <defs>
@@ -288,7 +322,7 @@ function Elevation({
         </pattern>
       </defs>
       {surfaces.panels.map((p) => (
-        <rect key={`bg${p.panelId}`} x={p.origin.x} y={p.origin.y} width={p.width} height={p.height} fill="#fafaf9" />
+        <rect key={`bg${p.panelId}`} x={p.origin.x} y={p.origin.y} width={p.width} height={p.height} fill={look ? look.grout : '#fafaf9'} />
       ))}
       {layout.panels.flatMap((lp) => {
         const o = origin.get(lp.panelId)!;
@@ -297,8 +331,8 @@ function Elevation({
             <polygon
               key={`${lp.panelId}:${t.id}:${j}`}
               points={pts(poly, o.x, o.y)}
-              fill={t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? (holeTiles.has(`${lp.panelId}:${t.id}`) ? '#dbeafe' : '#f5f5f4') : '#fde7c8'}
-              stroke="#a8a29e"
+              fill={look ? sheetTileFill(look, t.variant) : t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? (holeTiles.has(`${lp.panelId}:${t.id}`) ? '#dbeafe' : '#f5f5f4') : '#fde7c8'}
+              stroke={look ? look.grout : '#a8a29e'}
               strokeWidth={hair * 2}
             />
           ))
@@ -329,7 +363,7 @@ function Elevation({
           const o = origin.get(pc.panelId)!;
           const size = Math.max(fs * 0.45, Math.min(pc.labelSize * 0.7, fs * 1.1));
           return (
-            <text key={`${pc.panelId}:${pc.tileId}:${pc.piece}`} x={pc.labelAt.x + o.x} y={pc.labelAt.y + o.y} fontSize={size} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill="#7c2d12">
+            <text key={`${pc.panelId}:${pc.tileId}:${pc.piece}`} x={pc.labelAt.x + o.x} y={pc.labelAt.y + o.y} fontSize={size} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill="#7c2d12" {...(look ? { stroke: '#fff', strokeWidth: size * 0.25, paintOrder: 'stroke' as const } : {})}>
               {g.label}
             </text>
           );
@@ -342,7 +376,7 @@ function Elevation({
         const cx = b.reduce((t, v) => t + v.x, 0) / b.length + s.origin.x;
         const cy = b.reduce((t, v) => t + v.y, 0) / b.length + s.origin.y;
         return (
-          <text key={h.label} x={cx} y={cy - fs * 1.2} fontSize={fs * 0.9} fontWeight={700} textAnchor="middle" fill="#1d4ed8">
+          <text key={h.label} x={cx} y={cy - fs * 1.2} fontSize={fs * 0.9} fontWeight={700} textAnchor="middle" fill="#1d4ed8" {...(look ? { stroke: '#fff', strokeWidth: fs * 0.22, paintOrder: 'stroke' as const } : {})}>
             {h.label}
           </text>
         );
@@ -366,6 +400,7 @@ function Elevation({
         const s = surfaces.panels.find((p) => p.panelId === pl.panelId)!;
         return (
           <g key={`p${pl.panelId}`}>
+            {look && <line x1={pl.x} y1={s.origin.y} x2={pl.x} y2={H} stroke="#fff" strokeWidth={hair * 8} />}
             <line x1={pl.x} y1={s.origin.y} x2={pl.x} y2={H} stroke="#dc2626" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.8} ${fs * 0.4}`} />
             <circle cx={pl.x} cy={H + fs * 1.2} r={fs * 0.75} fill="#dc2626" />
             <text x={pl.x} y={H + fs * 1.2} fontSize={fs * 0.8} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill="#fff">
