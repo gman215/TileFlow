@@ -10,6 +10,10 @@ import { useProjectActions } from './hooks/useProjectActions';
 import { useLayoutWorker } from './hooks/useLayoutWorker';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import LengthKeypad from './components/Keypad/LengthKeypad';
+import { registerServiceWorker } from './offline/registerSW';
+
+// 018 R5 — the app shell and every chunk cached for offline use (production builds only).
+registerServiceWorker();
 
 export default function App() {
   // Initialize worker — auto-computes on state changes

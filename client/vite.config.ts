@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -96,6 +97,50 @@ export function aiDevServer(): Plugin {
   };
 }
 
+/**
+ * 018 D11 — writes `sw.js` from `src/offline/sw.template.js`, with every file of
+ * this build to precache (the layout worker and the lazy 3D chunk included) and
+ * a version that changes whenever a file does. No dependency: the rules the
+ * worker follows matter more than tooling, and they fit on one screen.
+ */
+export function tileflowServiceWorker(): Plugin {
+  const template = path.resolve(__dirname, 'src/offline/sw.template.js');
+  const publicDir = path.resolve(__dirname, 'public');
+  return {
+    name: 'tileflow-sw',
+    apply: 'build',
+    // After Vite's HTML plugin has emitted index.html into the bundle.
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const walk = (dir: string): string[] =>
+        fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
+          d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]
+        );
+      const publicFiles = fs.existsSync(publicDir) ? walk(publicDir) : [];
+      const hash = createHash('sha256');
+      // The version follows every byte shipped, so any change installs a new worker.
+      for (const [name, item] of Object.entries(bundle).sort(([a], [b]) => a.localeCompare(b))) {
+        hash.update(name).update(item.type === 'chunk' ? item.code : item.source);
+      }
+      for (const f of publicFiles.sort()) hash.update(f).update(fs.readFileSync(f));
+      const files = [
+        ...Object.keys(bundle),
+        ...publicFiles.map((f) => path.relative(publicDir, f).split(path.sep).join('/')),
+      ]
+        .filter((f) => f !== 'sw.js' && !f.endsWith('.map'))
+        .map((f) => `/${f}`);
+      // '/index.html' is the offline answer to every navigation: always listed.
+      const precache = ['/', ...[...new Set([...files, '/index.html'])].sort()];
+      const version = hash.digest('hex').slice(0, 12);
+      const source = fs
+        .readFileSync(template, 'utf8')
+        .replace('self.__VERSION__', JSON.stringify(version))
+        .replace('self.__PRECACHE__', JSON.stringify(precache));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
 /** Connect `IncomingMessage` → Web `Request`, the shape the handlers take. */
 function toWebRequest(req: IncomingMessage, rawUrl: string): Request {
   const headers = new Headers();
@@ -131,7 +176,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), aiDevServer()],
+    plugins: [react(), aiDevServer(), tileflowServiceWorker()],
     resolve: {
       alias: {
         '@tileflow/geometry': path.resolve(__dirname, '../packages/geometry/src/index.ts'),

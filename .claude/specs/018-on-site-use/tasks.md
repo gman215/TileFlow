@@ -125,12 +125,26 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       rounds and moves the keypad to H. `readSiteSettings` unit test (garbage → defaults). A real DISTO
       is in T10. `npm test` 442 + 68 + 27, `build:client`, T4 re-run, desktop pixels as T2.*
 
-- [ ] **T6 — PWA shell offline.** `public/manifest.webmanifest`, icons, `public/sw.js`, the
+- [x] **T6 — PWA shell offline.** `public/manifest.webmanifest`, icons, `public/sw.js`, the
       `tileflowServiceWorker()` Vite plugin, `offline/registerSW.ts`, `index.html` links, `vercel.json`.
       *Verify:* `build:client`; `dist/sw.js` lists every `dist/assets/*` file (worker and 3D chunk
       included); `vite preview`: SW active, then offline + reload → the app loads, an example lays out
       tiles (worker from cache), the 3D wall view opens; a `/api/projects` call made online is not in
       any cache; manifest parses with 192/512/maskable icons. (AC-5.1, AC-5.2)
+      *Verified 2026-12-12 against `vite preview` of a real build in headless Chromium (SwiftShader
+      WebGL), `t6.cjs`, 14 checks: the worker registers and activates, controls the page after a
+      reload; `dist/sw.js` lists all 6 `dist/assets` files (`layout.worker-…`, `WallRun3D-…`, `scene-…`
+      included) plus `/`, `/index.html`, the manifest and icons, and all 14 are in
+      `tileflow-shell-<version>`; an `/api/projects` call made online reached the (stubbed) network and
+      no cache holds any `/api/` URL; the manifest is standalone with 192, 512 and maskable 512 icons,
+      all served, and the head links it, the Apple touch icon and theme colour. With the context
+      offline: reload loads the app; the Bathroom example lays out tiles ("Order to buy", "Full n" —
+      the worker came from the cache); the Shower opens in 3D and renders (screenshot), its chunk is
+      read from the cache; no app file failed (only Google Fonts, which fall back to the system font).
+      Fixed on the way: index.html was missing from the precache list until the plugin ran after
+      Vite's HTML plugin; at 390 px the 3D view's camera chips sat on the look toggles (now below them
+      under 640 px, unchanged above). The 3D view's own chips are still under 48 px on touch (020's
+      overlay; noted for a follow-up). Desktop pixels as T2; `npm test` 442 + 68 + 27, `typecheck:api`.*
 
 - [ ] **T7 — Local copy, badge and sync.** `useProjectActions` split, `offline/localProject.ts`,
       `useLocalAutosave.ts`, `sync.ts`, `Shell/SaveBadge`, `RestoredNotice`, `InstallHint`,
