@@ -10,7 +10,7 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
 
 ### Engine
 
-- [ ] **T1 — Floor joint marks.** `packages/geometry/src/cuts/joints.ts`: `jointMarks`; one export
+- [x] **T1 — Floor joint marks.** `packages/geometry/src/cuts/joints.ts`: `jointMarks`; one export
       line in `src/index.ts`.
       *Verify:* `__tests__/joints.test.ts` — grid 3000 × 2000, centre-grout: line A/B marks are every
       joint between the walls, spaced exactly by tile + grout, `fromNeg + fromPos` = the room size,
@@ -19,11 +19,25 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
       basketweave lists block lines only and counts `broken`; diagonal-45 marks are spaced by
       (tile + grout) and flagged `diagonal`; herringbone and hexagon `none` with a reason; an L-room
       keeps marks within the walls. `npm test`. (AC-3.1–3.5, AC-3.7)
-- [ ] **T2 — Wall-run joint marks.** `runJointMarks` in the same file.
+      *Verified 2026-12-11: 7 floor tests in `joints.test.ts` pass — grid 3000 × 2000 gives 7 / 9
+      marks 303 apart, ascending, 0 included, `fromNeg + fromPos` = 2000 / 3000 and the 0 mark equals
+      `setOutLines`' distances; no placed tile crosses any mark (400 × 200, 2 mm grout); ½ offset rows
+      continuous, cross joints `course` beside line A with 0 included and 603 apart, none crossed by a
+      tile of that course; basketweave block lines 300 apart with `broken` > 0; diagonal 303 apart,
+      flagged, line at 45°; herringbone / hexagon `none` with the reason; L-room marks inside the walls.
+      Found while testing: the staggered course must be one in which the start line is itself a joint
+      (the line can sit on the far course's head joint) — `courseThrough` searches outwards for it.
+      `npm test` 408 + 7 + 4; geometry `tsc --noEmit` clean.*
+- [x] **T2 — Wall-run joint marks.** `runJointMarks` in the same file.
       *Verify:* unit tests — a grid run with a ledger: heights are every course joint, `fromLedger`
       0 at the ledger, ascending; across marks include the plumb at 0 and `fromLeft + fromRight` =
       the wall width; ⅓ bond across is `course` with `courseAt` on the ledger course; herringbone /
       hexagon / diagonal give `none` with reasons. `npm test`. (AC-3.6)
+      *Verified 2026-12-11: 3 wall tests pass — grid run (1000 + 1500 wide, ledger 400): heights 303
+      apart, the ledger course at 400 reads 0 from the ledger, across marks include the plumb at 0 and
+      `fromLeft + fromRight` = the wall; ⅓ bond (ledger 600): `course` at a course bottom 600 + k·303
+      (k < 3) with the plumb at 0, joints 603 apart; herringbone, hexagon and diagonal give `none` both
+      ways with reasons. Heights are course bottoms (what sits on a ledger), not joint centres.*
 
 ### Job view
 
