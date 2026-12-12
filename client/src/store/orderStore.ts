@@ -36,6 +36,12 @@ interface OrderState extends OrderSettings {
   setRunBuffer: (id: string, pct: number | null) => void;
   setAttic: (key: string, stock: AtticStock | null) => void;
   load: (s: OrderSettings) => void;
+  /**
+   * A new project (an example, an empty plan): overrides and an old project's
+   * 10 % pin are that project's and go. Attic stock stays, like box sizes, as
+   * a fact about the product.
+   */
+  newProject: () => void;
 }
 
 const put = <T,>(rec: Record<string, T>, key: string, v: T | null): Record<string, T> => {
@@ -51,6 +57,7 @@ export const useOrderStore = create<OrderState>()((set) => ({
   setRunBuffer: (id, pct) => set((s) => ({ runs: put(s.runs, id, pct !== null && validBuffer(pct) ? pct : null) })),
   setAttic: (key, stock) => set((s) => ({ attic: put(s.attic, key, stock && validAttic(stock) ? stock : null) })),
   load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, fallback: o.fallback }),
+  newProject: () => set({ rooms: {}, runs: {}, fallback: undefined }),
 }));
 
 export type BufferOf = (kind: 'room' | 'run', id: string, pattern: PatternType) => number;

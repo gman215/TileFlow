@@ -227,3 +227,8 @@ every surface that reads it, then the AI inputs.
       - *README: three feature bullets plus the `ordering` column. ROADMAP status updated.*
       - *Open: T3b (Postgres) and T6b (live model), each needing a credential this agent may
         not read.*
+      - *Found at review: the order settings outlived their project. After a legacy load, a new
+        example stayed pinned at 10 % and saved that pin. `loadTemplate` and `startEmptyPlan` now
+        call `useOrderStore.newProject()`, which drops overrides and the pin and keeps attic
+        stock. A test covers it: legacy load → example → herringbone 15 %, no `fallback` in the
+        save, and an empty plan clears too. Client tests 28.*

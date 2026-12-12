@@ -136,3 +136,34 @@ it('saves the order settings, pruned to rooms and runs that exist', async () => 
   await actions.handleSave();
   expect(create.mock.calls[0][0].ordering).toEqual({ rooms: { [SINGLE_ROOM]: 12 }, runs: {}, attic: { '300x600': { count: 2, unit: 'tiles' } } });
 });
+
+// 015 AC-5.2 — an old project's 10 % pin and its overrides do not follow the user into a new one.
+it('drops a legacy pin and overrides on a new example, keeps attic stock, and saves no pin', async () => {
+  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+    id: 'old', name: 'Old hall', createdAt: '', updatedAt: '',
+    room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: herringbone, plan: null,
+  }]);
+  await clickLoad();
+  useOrderStore.getState().setRoomBuffer(SINGLE_ROOM, 25);
+  useOrderStore.getState().setAttic('300x600', { count: 1, unit: 'boxes' });
+  store.getState().loadTemplate('bathroom');
+  store.getState().setPattern('herringbone');
+  const o = useOrderStore.getState();
+  expect(o.fallback).toBeUndefined();
+  expect(bufferOf(o, 'room', SINGLE_ROOM, 'herringbone')).toBe(15);
+  expect(o.attic).toEqual({ '300x600': { count: 1, unit: 'boxes' } });
+  const create = vi.spyOn(api, 'createProject').mockResolvedValue({ id: 'saved' } as never);
+  store.setState({ projectId: null });
+  let actions!: ReturnType<typeof useProjectActions>;
+  function Controls() {
+    actions = useProjectActions();
+    return null;
+  }
+  renderToString(createElement(Controls));
+  await actions.handleSave();
+  expect(create.mock.calls[0][0].ordering).not.toHaveProperty('fallback');
+  // An empty plan is a new project too.
+  useOrderStore.getState().load({ rooms: { x: 5 }, runs: {}, attic: {}, fallback: 10 });
+  store.getState().startEmptyPlan();
+  expect(useOrderStore.getState()).toMatchObject({ rooms: {}, fallback: undefined });
+});

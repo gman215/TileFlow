@@ -144,12 +144,14 @@ export interface OrderSettings {
   rooms: Record<string, number>;
   /** Buffer override by wall-run id */
   runs: Record<string, number>;
-  /** Attic stock by product key ("300x600", "hex200"), per colour for a checkerboard: "300x300|1" */
+  /** Attic stock by product key ("300x600", "hex200"); a checkerboard keeps that much of each colour */
   attic: Record<string, AtticStock>;
   /** Set on a pre-015 project: rooms and runs without an override use this, not the pattern default */
   fallback?: number;
 }
-useOrderStore: OrderSettings & { setRoomBuffer(id, pct|null); setRunBuffer(id, pct|null); setAttic(key, a|null); load(s: OrderSettings) }
+useOrderStore: OrderSettings & { setRoomBuffer(id, pct|null); setRunBuffer(id, pct|null); setAttic(key, a|null); load(s: OrderSettings); newProject() }
+// newProject() is called by tileFlowStore's loadTemplate and startEmptyPlan, the two "new project"
+// paths: overrides and the legacy pin go, attic stock stays (like boxSizes).
 
 /** The resolver every surface uses. */
 export function bufferOf(s: OrderSettings, kind: 'room' | 'run', id: string, pattern: PatternType): number;
@@ -200,7 +202,9 @@ also the smaller honest number: a box of tile does not know which room it goes t
     fallback: Pct.optional(),
   }).strict().nullish()
   ```
-  ProductKeyColour is the boxes key regex plus an optional `|0` / `|1`.
+  ProductKeyColour is the boxes key regex plus an optional `|0` / `|1`. Those keys are reserved
+  for a per-colour amount. The client writes one entry per product and multiplies it by the
+  colours (`atticLine`).
 - Client: `useProjectActions` always saves `ordering` as an object, never null, so a 015 save is
   marked. On load: `ordering` absent or null loads `{ rooms: {}, runs: {}, attic: {}, fallback: 10 }`
   (AC-5.2). Otherwise it loads the parsed value, dropping malformed entries as `validBoxes` does.

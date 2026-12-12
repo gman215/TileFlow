@@ -59,7 +59,7 @@ the user may override for that room or run.
 
 - **AC-2.1** The tile step has an **Attic stock** field under **Per box**: a whole number of tiles
   (`10`, `10 tiles`) or boxes (`1 box`, `2 boxes`). Empty clears it. It belongs to the product
-  (its size), like the box size; a checkerboard's attic stock is per colour.
+  (its size), like the box size. A checkerboard keeps that much of each colour.
 - **AC-2.2** The order shows it separately: "Attic stock +1 box (8 tiles)". Boxes for attic stock
   in boxes are that many boxes; attic stock in tiles is ⌈tiles ÷ per box⌉ boxes when the box size
   is known. **To buy** = order + attic stock, in tiles and in boxes.
@@ -116,7 +116,9 @@ the tiles needed with that reuse beside the tiles needed without it.
   nullable JSON column) and loaded with the project; server Zod refuses malformed values (400).
 - **AC-5.2** A project saved before 015 (`ordering` null) loads with every room and run at 10 % —
   its order does not change. A project saved after 015 keeps following the pattern defaults.
-- **AC-5.3** The settings are not part of shape undo history (like box sizes).
+- **AC-5.3** The settings are not part of shape undo history (like box sizes). A new project
+  (an example, an empty plan) drops the overrides and the legacy pin and keeps the attic stock,
+  which is a product fact like box sizes.
 - **AC-5.4** A rejected load (a plan from a newer version, a broken plan) changes no order
   setting.
 
