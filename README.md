@@ -279,6 +279,32 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **The sheet on a phone** — the set-out essentials (start lines, order, cut list) in one column;
   printing is unchanged
 
+### On Site — phone, tablet, offline
+
+- **Phone and tablet layouts** — under 640 px the canvas fills the screen, the panels live in a
+  bottom sheet (drag between peek, ~30 % and ~90 %), and the tools sit in a thumb-sized bar at the
+  bottom; from 640 to 1024 px the panels open as a drawer. Save stays in the top bar, which follows
+  the visible viewport, so an on-screen keyboard never covers it. The desktop layout is unchanged
+- **Touch canvas** — pinch to zoom about your fingers, two fingers (or one, on empty canvas) to pan;
+  draw rooms, walls, outlines and cut-outs with a finger, the snap preview following it; 48 px
+  targets, 56 px on the tools bar, and finger-size hit areas on corners and walls
+- **Feet-inch-fraction keypad** — on a touch device a length field opens a keypad: digits, ft, in,
+  ⅛ … ⅞ (and 16ths), backspace, Next and Done; metric gets m / cm / mm. Entries round to 1/16 in
+  (1/8 or 1/32 in the settings). A hardware keyboard still types into the field
+- **Laser meters** — a Bluetooth meter paired as a keyboard (Leica DISTO, Bosch GLM and the like)
+  types bare numbers: pick its unit in the settings (m, mm, decimal feet or inches) and each reading
+  lands in the wall's field, Enter or Tab moving on to the next wall
+- **Installable, works offline** — add it to the home screen (an iPhone gets a one-time hint how);
+  a service worker keeps the app and every chunk (the layout worker, 3D) so it opens and lays out
+  tile with no signal. It never caches `/api/*`
+- **Kept on this device** — the open project is saved to IndexedDB as you work and comes back on the
+  next visit ("Restored from this device"). A badge says *Synced*, *Saved on this device* or
+  *Waiting to sync*: a Save made offline is sent when the network is back or the app is shown again
+  (a project never saved to the server is only created there when you press Create). AI features
+  say "You're offline" instead of failing
+- **Sun mode** — in the ⚙ / ⋯ menu: near-black text, nothing under 13 px, opaque black canvas
+  chrome, for a screen in daylight
+
 ---
 
 ## Tech Stack
