@@ -140,7 +140,8 @@ look, no stroke in Finish.
 - A **Finish look** checkbox in the sheet's toolbar (session state, initialised from `look`).
 - On: room polygon / panel background filled with grout, tiles with the look colour (a photo's
   average colour — per-tile `<pattern>`s on a 2 000-tile room bloat the print DOM for little gain
-  on paper), stroke dropped; cut letters and start-line labels get a white halo
+  on paper), the tile outline drawn as today's hairline but in the grout colour (a true 3 mm joint
+  is 0.06 mm at 1:50, so without it the tiles would merge into one block); cut letters and start-line labels get a white halo
   (`stroke="#fff" paintOrder="stroke"`); settings rows "Tile colour" and "Grout colour" with
   swatches and the guide note. Off: unchanged.
 - The run's 3D thumbnail is rendered in the sheet's look.

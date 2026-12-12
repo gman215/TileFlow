@@ -129,10 +129,21 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       in the Bath's terracotta look; leaving 3D takes the renderer from 16 geometries / 4 textures
       to 0 / 0. `npm test` 456 (418 + 21 + 17); geometry, client, api typechecks clean; build OK —
       main 869.48 kB (the 3D code stays in the lazy `WallRun3D`/`scene` chunks).*
-- [ ] **T7 — The sheet in the finish look.** `Print/SetOutSheet.tsx`, `Print/WallRunPage.tsx`.
+- [x] **T7 — The sheet in the finish look.** `Print/SetOutSheet.tsx`, `Print/WallRunPage.tsx`.
       *Verify:* in headless Chromium, `page.pdf()` with Finish look on and off: off is today's
       sheet; on fills tiles and grout, names the colours with the guide note, letters and start
       lines still drawn with their halo; the wall page and its 3D thumbnail follow. (AC-4.1, 4.2)
+      *Verified 2026-12-11 in headless Chromium, 13 checks: with Finish look off, the bathroom's and
+      the shower's sheet markup equal `main`'s byte for byte (random ids normalised; WebGL off so
+      no thumbnail); the toggle starts off in Cuts and on in Finish; on, the bathroom drawing fills
+      the room `#ECEAE5` (grout) and tiles `#1F1F1F`, 16/16 cut letters haloed, both start lines on
+      a white ground, the settings name "Tile colour #1F1F1F" and "Grout colour #ECEAE5" with the
+      guide note, and `page.pdf()` prints the same page count as off; the shower's wall page fills
+      panels with the grout and tiles navy, its 3D thumbnail is drawn in Finish (96 104 navy px)
+      and back in cut colours when the toggle goes off (2 532); the shower PDF prints. Screenshots
+      reviewed — the drilled-hole label got a halo too after review. On paper a joint is drawn as
+      a hairline in the grout colour (a true 3 mm joint is 0.06 mm at 1:50).
+      `npm test` 456; typechecks clean; build OK.*
 
 ### Close-out
 
