@@ -32,7 +32,7 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
 
 ### Store and persistence
 
-- [ ] **T2 — Store and save/load.** `tileFlowStore.ts` (`finishes`, `setFinish`, `look`/`setLook`
+- [x] **T2 — Store and save/load.** `tileFlowStore.ts` (`finishes`, `setFinish`, `look`/`setLook`
       pref replacing `wall3d.mode`, `SavedPlanProject`), `WallRun3D.tsx` reads `look`;
       Prisma `Project.finishes`, `server/src/validation.ts`, `routes/projects.ts`, `api/client.ts`,
       `hooks/useProjectActions.ts`; `client/tests/load-project.test.ts`,
@@ -42,6 +42,18 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       key, colour, PNG data URL, oversize texture and too many entries. Against a separate Postgres
       database: save → load round trip keeps colours and a photo; a pre-019 payload saves (201).
       (AC-1.5, 5.1–5.4)
+      *Verified 2026-12-11: `client/tests/load-project.test.ts` (+2 cases, 2 extended) — a plan load
+      and a room load restore the saved looks (a malformed key dropped on the way); a rejected plan
+      leaves the open project's looks the same object; a pre-019 plan loads with the defaults.
+      `server/test/finishes.test.ts` (13) — a good payload parses unchanged; a pre-019 payload
+      validates; a bad key, a named colour, a 3-digit grout, an unknown field, a PNG data URL, a
+      `javascript:` URL, a 100 000-char photo, a bad photo id, a look pointing at a missing photo,
+      51 looks and 21 photos are each refused at `finishes`. Against Postgres (a private cluster on
+      :55419, database `tileflow_019`, `prisma db push`) and the Express server on :3019: create with
+      looks 201, GET returns them deep-equal, PUT replaces, PUT null clears, a pre-019 payload 201 with
+      `finishes: null`, a PNG photo 400. The 3D chips now set the shared `look` (was
+      `wall3d.mode`). `npm test` 446 (408 + 21 + 17); api, client, server typechecks clean; build OK
+      (main 856.50 kB, +2.2 kB). The browser save → reload → load is in T3's check.*
 
 ### Surfaces
 

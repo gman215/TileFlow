@@ -38,7 +38,8 @@ declare global {
 export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLayout }) {
   const plan = useTileFlowStore((s) => s.plan);
   const derived = useTileFlowStore((s) => s.derived);
-  const mode = useTileFlowStore((s) => s.wall3d.mode);
+  const mode = useTileFlowStore((s) => s.look);
+  const setLook = useTileFlowStore((s) => s.setLook);
   const ledgerOn = useTileFlowStore((s) => s.wall3d.ledger);
   const floorOn = useTileFlowStore((s) => s.wall3d.floor);
   const setWall3d = useTileFlowStore((s) => s.setWall3d);
@@ -342,7 +343,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       (t.highlight.mesh.material as THREE.Material).dispose();
       t.highlight = undefined;
     }
-    const obj = buildRunObject(built.walls, useTileFlowStore.getState().wall3d.mode, useTileFlowStore.getState().wall3d.ledger);
+    const obj = buildRunObject(built.walls, useTileFlowStore.getState().look, useTileFlowStore.getState().wall3d.ledger);
     t.scene.add(obj.group);
     t.run = obj;
     // Frame the run on first show, or when it becomes a different run; an
@@ -366,7 +367,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.floor?.group.removeFromParent();
     t.floor?.dispose();
     const tiled = roomLayout && roomOrigin ? floorMeshData(roomLayout, roomOrigin) : null;
-    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().wall3d.mode);
+    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look);
     obj.group.visible = useTileFlowStore.getState().wall3d.floor;
     t.scene.add(obj.group);
     t.floor = obj;
@@ -396,10 +397,10 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     <div ref={boxRef} className="absolute inset-0" data-testid="wall-3d">
       {/* 020 AC-3.2, 3.4, 5.3 — what the view shows */}
       <div className="absolute left-3 top-2 z-10 flex items-center gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" data-testid="wall-3d-toggles">
-        <button className={chip(mode === 'cuts')} onClick={() => setWall3d({ mode: 'cuts' })} title="Full and cut tiles in the flat view's colours">
+        <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the flat view's colours">
           Cuts
         </button>
-        <button className={chip(mode === 'finish')} onClick={() => setWall3d({ mode: 'finish' })} title="One tile colour, as the wall will look">
+        <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="One tile colour, as the wall will look">
           Finish
         </button>
         <span className="mx-1 h-4 w-px bg-white/15" />

@@ -29,6 +29,10 @@ model Project {
 
   /// Tiled wall runs (014): panels, features, tile and start height per run. Null = none.
   walls Json?
+
+  /// Tile looks (019): { tiles: { "<w:>300x600": { color, texture?, color2?, texture2?, grout? } },
+  /// textures: { "<id>": "data:image/jpeg;base64,…" } }. Null = defaults.
+  finishes Json?
 }
 
 model Room {
