@@ -147,8 +147,26 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
 
 ### Close-out
 
-- [ ] **T8 — Full verification.** Every AC; with `GEMINI_API_KEY` unset; slow 3G save with
+- [x] **T8 — Full verification.** Every AC; with `GEMINI_API_KEY` unset; slow 3G save with
       photos; an `/api/ai/*` request body inspected for no colours or photos; `npm test`,
       `npm run typecheck:api`, client and server typechecks, `npm run build:client` (main chunk
       size against main's); key-leak grep; README features; ROADMAP status.
       (AC-5.2, 6.1–6.5)
+      *Verified 2026-12-11. Every browser script re-run on the final code: T3 21/21, T4 12/12, T5
+      6/6, T6 9/9, T7 13/13, close-out 12/12. With `GEMINI_API_KEY` unset (no `.env.local` in the
+      worktree; `/api/ai/health` → `configured: false`) the Look section, the Finish canvas and the
+      finish sheet work. AI bodies: with health mocked as configured and every `/api/ai/*` POST
+      captured, the brief, estimate and assistant requests (4 bodies, 4 188 chars) carry no
+      colour, photo or `finishes` while a navy look with a photo is set (AC-6.2); colour changes
+      post nothing to the layout worker (T3, AC-6.1). Slow network: a save of the apartment with
+      three photos (107 KB body) held 8 s on the wire shows *Saving…*, the canvas keeps drawing
+      (62 frames in the first second) and the look switch works, then it completes; CDP throttling
+      at 400 kbit/s, 400 ms also saved (1.1 s — Chromium's emulation evidently did not slow the
+      localhost upload, hence the held-route test); offline, the sidebar Save shows "Error: Failed
+      to fetch" and the button returns; no page errors. Pre-019 payloads save and load (T2).
+      `npm test` 456 (418 geometry + 21 client + 17 server); `typecheck:api`, client, server and
+      geometry typechecks clean; `build:client` OK — main chunk 872.34 kB vs `main`'s 854.33 kB
+      (+18 kB: the Look panel, finish helpers, sheet look; the 3D changes stay in the lazy chunks);
+      the key-leak grep prints nothing. README gains *What it will look like*; ROADMAP status
+      updated. Not verified: pan smoothness on real GPU hardware (SwiftShader numbers in T4 are
+      relative only).*

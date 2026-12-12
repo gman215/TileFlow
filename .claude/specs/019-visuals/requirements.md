@@ -1,6 +1,6 @@
 # 019 — Visuals · Requirements
 
-**Status:** In progress (see tasks.md)
+**Status:** Complete — verified 2026-12-11 (see tasks.md); pan smoothness on real hardware to be checked by a person
 **Depends on:** 012-installer-output (product keys, the set-out sheet), 013-patterns-and-shapes
 (checkerboard's two colours), 014-wall-tiling (wall runs, the elevation), 020-wall-3d-view (the 3D
 view and its Cuts / Finish chips)
