@@ -1,0 +1,67 @@
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useTileFlowStore } from '../../store/tileFlowStore';
+import type { MeasurementSystem } from '../../utils/measurements';
+import OptionsTab from './OptionsTab';
+import PricesTab from './PricesTab';
+import { BusinessTab, TermsTab } from './TermsTab';
+
+type Tab = 'options' | 'prices' | 'terms' | 'business';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'options', label: 'Options' },
+  { id: 'prices', label: 'Prices' },
+  { id: 'terms', label: 'Client & terms' },
+  { id: 'business', label: 'Your business' },
+];
+
+/**
+ * 022 — the customer proposal, written over the app like the set-out sheet
+ * (012): options captured from the canvas, prices, terms, the installer's own
+ * details. Saved with the project by the usual Save.
+ */
+export default function ProposalPanel({ onClose }: { onClose: () => void }) {
+  const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
+  const [tab, setTab] = useState<Tab>('options');
+
+  // As the sheet: the app's single-key shortcuts must not fire underneath; Esc closes.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex flex-col bg-shell" role="dialog" aria-label="Customer proposal">
+      <div className="flex flex-wrap items-center gap-2 border-b border-hairline bg-white px-4 py-2">
+        <span className="mr-2 text-[14px] font-semibold">Customer proposal</span>
+        <nav className="flex flex-wrap gap-1" aria-label="Proposal steps">
+          {TABS.map((t) => (
+            <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined} className={`seg px-3 py-1 text-[12px] ${tab === t.id ? 'seg-active' : 'seg-idle'}`}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <span className="ml-auto text-[10px] text-ink-muted">Saved with the project when you Save.</span>
+        <button onClick={onClose} aria-label="Close proposal" className="rounded px-2 text-[20px] text-ink-muted hover:text-ink">
+          ×
+        </button>
+      </div>
+      <div className="flex-1 overflow-auto">
+        <div className="mx-auto max-w-5xl p-4">
+          {tab === 'options' && <OptionsTab system={system} />}
+          {tab === 'prices' && <PricesTab system={system} />}
+          {tab === 'terms' && <TermsTab />}
+          {tab === 'business' && <BusinessTab />}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

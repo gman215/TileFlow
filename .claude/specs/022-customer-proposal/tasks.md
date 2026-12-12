@@ -96,12 +96,25 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
 
 ### UI
 
-- [ ] **T6 — Proposal panel.** `ProposalButton.tsx` (one line in `App.tsx`), `ProposalPanel.tsx`,
+- [x] **T6 — Proposal panel.** `ProposalButton.tsx` (one line in `App.tsx`), `ProposalPanel.tsx`,
       `picture.ts`.
       *Verify (browser):* capture A on a plan with a wall run, change the pattern, capture B; cards
       show pictures, counts equal to the stats / run cards, Recommended moves; prices cost the
       options; capture refused while computing; moving a wall marks options stale; "Add lines from
       the cost estimate" without a key is disabled with a reason. (AC-1.1–1.6, AC-2.1–2.6)
+      *Verified 2026-12-12 (`agent022/t6.cjs`, headless Chromium with SwiftShader WebGL, Vite :5291),
+      17 / 17 PASS on the Shower example (a floor + a 3-wall run): the panel opens; capture A says
+      "Captured 1 floor and 1 wall run."; A has an 80 KB JPEG floor picture and one 3D wall picture;
+      tiles placed 599 = the store's floor 522 + run 77; A recommended by default; the run's pattern
+      changed to herringbone and B captured, named "Herringbone, 24 in × 12 in", placed = the engine's
+      count then; Recommended moves to B (A loses it); prices: A's two products at 4.50 / tile and 2 /
+      ft², labour 40, tax 8.25 % → $3,241.31, equal to the same sum done by hand in the test from the
+      captured orders and areas; B unpriced shows "No tile price" gaps, not $0; "Add lines from the
+      cost estimate" disabled with no estimate (no key here); an item added; widening the floor marks
+      both options stale; capture disabled with "Wait for the layout to finish computing."; no page
+      errors. `build:client`: the panel is its own 35 KB chunk; `npm test` 442 + 80 + 46.
+      The estimate panel now hands its costed non-tile lines to the proposal store (AC-2.5); with a
+      key that path is unit-free and untested live here — no Gemini key in this environment.*
 - [ ] **T7 — Customer view and PDF.** `ProposalDocument.tsx`, preview step in the panel.
       *Verify (browser):* preview at 390 px and 1280 px shows every AC-3.2 block and none of AC-3.3
       (no start-line letters, cut letters, buffer %); ticking an optional item changes the total by

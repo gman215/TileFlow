@@ -1,0 +1,200 @@
+/**
+ * 022 AC-1.4, 1.6 — the pictures an option carries: the floor in its Finish
+ * look, drawn flat on a 2D canvas, and up to two wall runs in 3D (020's
+ * off-screen renderer). Both are small JPEG data URLs, so a proposal with
+ * three options stays well under the share cap.
+ *
+ * The floor picture is for a client: tiles in their colours with the grout
+ * between, the room outline — no cut letters, start lines or set-out mark
+ * (AC-3.3). Browser-only.
+ */
+import { resolveRun, toLayoutRoom, type DerivedFloors, type LayoutResult, type Plan, type Polygon, type Room, type RunLayout, type TileConfig, type Vec2, type WallRun } from '@tileflow/geometry';
+import { settingsOf } from '../../store/planHelpers';
+import { finishKey, resolveFinish, type FinishState, type ResolvedFinish } from '../../utils/finish';
+import { hasWebGL } from '../../utils/webgl';
+import { loadImage } from '../../hooks/useTextureImages';
+import { MAX_PICTURE_CHARS } from './types';
+
+export interface PictureState {
+  plan: Plan | null;
+  derived: DerivedFloors | null;
+  layout: LayoutResult | null;
+  room: Room;
+  tileConfig: TileConfig;
+  roomLayouts: Record<string, LayoutResult>;
+  roomOrigins: Record<string, Vec2>;
+  wallRuns: WallRun[];
+  runLayouts: Record<string, RunLayout>;
+  finishes: FinishState;
+}
+
+interface Floor {
+  outline: Polygon;
+  holes: Polygon[];
+  layout: LayoutResult;
+  origin: Vec2;
+  look: ResolvedFinish;
+}
+
+const rect = (w: number, h: number): Polygon => ({ vertices: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }] });
+
+function floorsOf(s: PictureState): Floor[] {
+  const look = (t: TileConfig) => resolveFinish(s.finishes, finishKey(t, 'floor'));
+  if (!s.plan) {
+    if (!s.layout) return [];
+    return [{ outline: s.room.shape?.boundary ?? rect(s.room.width, s.room.height), holes: s.room.shape?.holes ?? [], layout: s.layout, origin: { x: 0, y: 0 }, look: look(s.tileConfig) }];
+  }
+  const out: Floor[] = [];
+  for (const r of s.plan.rooms) {
+    const d = s.derived?.rooms.get(r.id);
+    const layout = s.roomLayouts[r.id];
+    const lr = d ? toLayoutRoom(d, r) : null;
+    if (!lr || !layout) continue;
+    out.push({
+      outline: lr.room.shape?.boundary ?? rect(lr.room.width, lr.room.height),
+      holes: lr.room.shape?.holes ?? [],
+      layout,
+      origin: s.roomOrigins[r.id] ?? lr.origin,
+      look: look(settingsOf(s.plan, r).tileConfig),
+    });
+  }
+  return out;
+}
+
+function encode(canvas: HTMLCanvasElement): string | null {
+  for (const q of [0.82, 0.7, 0.55]) {
+    const url = canvas.toDataURL('image/jpeg', q);
+    if (url.startsWith('data:image/jpeg') && url.length <= MAX_PICTURE_CHARS) return url;
+  }
+  return null;
+}
+
+/** The floor(s) in the Finish look, ≤ `maxPx` on the long side; null when nothing is tiled. */
+export function planPicture(s: PictureState, maxPx = 900): string | null {
+  const floors = floorsOf(s);
+  if (floors.length === 0) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const f of floors) {
+    for (const v of f.outline.vertices) {
+      minX = Math.min(minX, v.x + f.origin.x);
+      minY = Math.min(minY, v.y + f.origin.y);
+      maxX = Math.max(maxX, v.x + f.origin.x);
+      maxY = Math.max(maxY, v.y + f.origin.y);
+    }
+  }
+  const w = maxX - minX, h = maxY - minY;
+  if (!(w > 0 && h > 0)) return null;
+  const margin = Math.max(w, h) * 0.04;
+  const k = maxPx / (Math.max(w, h) + 2 * margin);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round((w + 2 * margin) * k));
+  canvas.height = Math.max(1, Math.round((h + 2 * margin) * k));
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#FFFFFF';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  const path = (p: Polygon, o: Vec2) => {
+    g.beginPath();
+    p.vertices.forEach((v, i) => {
+      const x = (v.x + o.x - minX + margin) * k;
+      const y = (v.y + o.y - minY + margin) * k;
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    });
+    g.closePath();
+  };
+  for (const f of floors) {
+    // The grout colour under everything; the joints show through between tiles.
+    path(f.outline, f.origin);
+    g.fillStyle = f.look.grout;
+    g.fill();
+    const joint = Math.max(0.5, Math.min(2, k * 3));
+    for (const t of f.layout.tiles) {
+      if (t.isOutside) continue;
+      for (const piece of t.pieces?.length ? t.pieces : [t.clipped]) {
+        path(piece, f.origin);
+        g.fillStyle = t.variant === 1 ? f.look.dark.color : f.look.light.color;
+        g.fill();
+        g.lineWidth = joint;
+        g.strokeStyle = f.look.grout;
+        g.stroke();
+      }
+    }
+    for (const hole of f.holes) {
+      path(hole, f.origin);
+      g.fillStyle = '#FFFFFF';
+      g.fill();
+      g.lineWidth = 1.5;
+      g.strokeStyle = '#57534E';
+      g.stroke();
+    }
+    path(f.outline, f.origin);
+    g.lineWidth = 2.5;
+    g.strokeStyle = '#1C1917';
+    g.stroke();
+  }
+  return encode(canvas);
+}
+
+/** A PNG data URL (the 3D renderer's) as a smaller JPEG on white. */
+async function toJpeg(url: string, maxPx: number): Promise<string | null> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const k = Math.min(1, maxPx / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * k);
+  canvas.height = Math.round(img.height * k);
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#FFFFFF';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return encode(canvas);
+}
+
+/**
+ * Up to two wall runs in 3D, in the Finish look, with the linked room's floor.
+ * None without WebGL — the option keeps its plan picture and nothing is
+ * reported as wrong (AC-1.6).
+ */
+export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name: string; url: string }[]> {
+  const runs = s.wallRuns.filter((r) => s.runLayouts[r.id]).slice(0, maxRuns);
+  if (runs.length === 0 || !hasWebGL()) return [];
+  let m: typeof import('../../three/thumbnail');
+  try {
+    m = await import('../../three/thumbnail');
+  } catch {
+    return [];
+  }
+  const palette = async (f: ResolvedFinish) => {
+    const img = async (u?: string) => (u ? await loadImage(u).catch(() => undefined) : undefined);
+    return { light: { color: f.light.color, image: await img(f.light.image) }, dark: { color: f.dark.color, image: await img(f.dark.image) }, grout: f.grout };
+  };
+  const out: { name: string; url: string }[] = [];
+  for (const r of runs) {
+    try {
+      const run = resolveRun(r, s.plan, s.derived).run;
+      const roomId = run.panels.find((p) => p.source)?.source?.roomId ?? null;
+      const roomLayout = roomId ? s.roomLayouts[roomId] : undefined;
+      const roomOrigin = roomId ? s.roomOrigins[roomId] : undefined;
+      const planRoom = roomId && s.plan ? s.plan.rooms.find((x) => x.id === roomId) : undefined;
+      const wall = await palette(resolveFinish(s.finishes, finishKey(run.tileConfig, 'wall')));
+      const floor = planRoom && s.plan ? await palette(resolveFinish(s.finishes, finishKey(settingsOf(s.plan, planRoom).tileConfig, 'floor'))) : wall;
+      const png = m.renderThumbnail(
+        run,
+        s.runLayouts[r.id],
+        s.plan,
+        s.derived,
+        roomLayout && roomOrigin ? { layout: roomLayout, origin: roomOrigin } : null,
+        { width: 900, height: 600 },
+        { mode: 'finish', wall, floor }
+      );
+      const url = png ? await toJpeg(png, 900) : null;
+      if (url) out.push({ name: r.name, url });
+    } catch {
+      /* the option stands without this picture */
+    }
+  }
+  return out;
+}

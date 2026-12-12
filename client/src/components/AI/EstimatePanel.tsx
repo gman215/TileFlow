@@ -7,6 +7,7 @@ import { atticLine, layoutOrder } from '../../utils/order';
 import { useOrderStore } from '../../store/orderStore';
 import { productKey } from '../../utils/boxes';
 import { useScreenBuffer } from '../../hooks/useOrder';
+import { useProposalStore } from '../../store/proposalStore';
 import {
   buildEstimateView,
   effectivePrices,
@@ -109,6 +110,14 @@ export default function EstimatePanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [result, system, prices.tile, prices.tileUnit, prices.adhesive, prices.grout, prices.labour]
   );
+
+  // 022 AC-2.5 — the costed non-tile lines, offered to the proposal as items to
+  // edit. Quantities and unit costs only; the proposal does its own sums.
+  useEffect(() => {
+    useProposalStore
+      .getState()
+      .setEstimateLines(view ? view.lines.filter((l) => l.category !== 'tile' && l.source !== 'engine').map((l) => ({ item: l.item, quantity: l.quantity, unit: l.unit, unitCost: l.unitCost })) : null);
+  }, [view]);
 
   const blocked = !layout
     ? 'No layout to estimate yet.'

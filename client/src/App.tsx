@@ -18,6 +18,7 @@ import ProjectPanel from './components/Controls/ProjectPanel';
 import WallRunPanel from './components/Controls/WallRunPanel';
 import WallRunView from './components/Canvas/WallRunView';
 import RunStatsPanel from './components/Controls/RunStatsPanel';
+import ProposalButton from './components/Proposal/ProposalButton';
 import { selectWallsView } from './store/tileTarget';
 import { useTileFlowStore } from './store/tileFlowStore';
 import { useProjectActions } from './hooks/useProjectActions';
@@ -114,6 +115,7 @@ export default function App() {
             ?
           </button>
           <UnitToggle />
+          <ProposalButton />
           <button
             onClick={handleSave}
             disabled={saving}
