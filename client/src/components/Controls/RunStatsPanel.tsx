@@ -5,6 +5,8 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
 import { useRunBuffer } from '../../hooks/useOrder';
+import { useOrderStore } from '../../store/orderStore';
+import BufferControl from './BufferControl';
 import { formatArea, formatWaste, type MeasurementSystem } from '../../utils/measurements';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
@@ -25,7 +27,7 @@ export function panelNames(run: WallRun, ids: string[]): string {
 
 /**
  * The open run's figures (014 AC-6.1), where the floor's stats card sits: the
- * order with the same 10 % and box rounding (`utils/order`, `utils/boxes`) as
+ * order with the same buffer resolver and box rounding (`utils/order`, `utils/boxes`) as
  * a floor, waste, smallest cut, and the run's cut list and sheet.
  */
 export default function RunStatsPanel() {
@@ -39,6 +41,7 @@ export default function RunStatsPanel() {
   const [sheet, setSheet] = useState(false);
   // 015 — the run's buffer: its override, or its pattern's default.
   const buffer = useRunBuffer(run?.id, run?.tileConfig.pattern);
+  const setRunBuffer = useOrderStore((s) => s.setRunBuffer);
   if (!run) return null;
 
   const total = layout?.total;
@@ -72,7 +75,10 @@ export default function RunStatsPanel() {
             <div className="font-mono text-[32px] leading-none font-medium" data-testid="run-order">
               {order}
             </div>
-            <div className="mt-1.5 text-[11px] text-white/55">Order to buy (incl. 10%)</div>
+            <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/55">
+              Order to buy, incl.
+              <BufferControl pct={buffer.pct} override={buffer.override} auto={buffer.auto} onChange={(pct) => setRunBuffer(run.id, pct)} />
+            </div>
             {colourOrders.length > 1 && (
               <div className="mt-0.5 text-[11px] text-white/80">{colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')}</div>
             )}

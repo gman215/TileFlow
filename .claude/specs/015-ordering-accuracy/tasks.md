@@ -98,7 +98,7 @@ every surface that reads it, then the AI inputs.
 
 ### Surfaces
 
-- [ ] **T4 — Cards, tile step, plan totals, takeoff.**
+- [x] **T4 — Cards, tile step, plan totals, takeoff.**
       - `BufferControl.tsx` on `StatsPanel` and `RunStatsPanel`;
       - single-room attic and To-buy lines;
       - `TilePanel` Attic stock field;
@@ -113,6 +113,24 @@ every surface that reads it, then the AI inputs.
         exact sum;
       - the takeoff CSV says the same.
       (AC-1.2, 1.4–1.6, 2.1–2.4, 3.1, 3.4)
+      *Verified 2026-12-11 in headless Chromium (Vite dev, no key), 22 checks, 0 page errors.
+      Bathroom example:*
+      - *grid shows "10 % auto" with 24 → 27; herringbone shows "15 % auto" with 26 → 30;*
+      - *30 % → 34, without recomputing the layout (same `layout` object), stored as
+        `{room: 30}`; it survives a switch to diagonal, and Auto gives 15 % again;*
+      - *Per box 8 + "1 box" → "Attic stock +1 box (8 tiles)", "To buy 38 tiles · 5 boxes";*
+      - *"junk" is refused with the hint.*
+
+      *Apartment:*
+      - *Bath set to Living's 24 × 24 merges into one row; Bath at 15 % gives
+        "incl. 10–15 %" and 98 = ⌈(64·110 + 24·115)/100⌉;*
+      - *the override is keyed by Bath's id;*
+      - *2 boxes of attic stock show once in the plan totals;*
+      - *the takeoff says "Sheet waste" and has the attic row;*
+      - *the downloaded CSV has `"98","tiles (incl. 10–15 %)"`, attic rows in tiles and boxes,
+        and no "incl. 10%".*
+
+      *Screenshot reviewed. `npm test` 410 + 21 + 14; client build clean.*
 - [ ] **T5 — Sheet and cut lists.**
       - `SetOutSheet` RoomPage order block and project order page;
       - `WallRunPage` order row;

@@ -8,6 +8,7 @@
  * stock: spare tiles left with the owner, a line of its own.
  */
 import type { PatternType } from '@tileflow/geometry';
+import { productKey } from './boxes';
 
 /**
  * Default overage by pattern (015 AC-1.1; sources in the spec's design.md).
@@ -160,4 +161,60 @@ export function atticText(a: AtticStock, perBox?: number): string {
 export function atticInput(a: AtticStock | undefined): string {
   if (!a) return '';
   return a.unit === 'boxes' ? `${a.count} ${a.count === 1 ? 'box' : 'boxes'}` : String(a.count);
+}
+
+export interface AtticLine {
+  stock: AtticStock;
+  /** How many products it is kept of: 2 for a checkerboard's colours, else 1 */
+  colours: number;
+  /** Attic tiles in all, or null when in boxes without a box size */
+  tiles: number | null;
+  /** Attic boxes in all, or null when in tiles without a box size */
+  boxes: number | null;
+  /** "1 box (8 tiles)", "… each colour" */
+  text: string;
+}
+
+/** The attic line for one product (AC-2.2): a checkerboard keeps it of each colour. */
+export function atticLine(stock: AtticStock | undefined, perBox: number | undefined, colours = 1): AtticLine | null {
+  if (!stock) return null;
+  const t = atticTiles(stock, perBox);
+  const b = atticBoxes(stock, perBox);
+  return {
+    stock,
+    colours,
+    tiles: t === null ? null : t * colours,
+    boxes: b === null ? null : b * colours,
+    text: atticText(stock, perBox) + (colours > 1 ? ' of each colour' : ''),
+  };
+}
+
+export interface ProductAttic extends AtticLine {
+  key: string;
+  tile: { width: number; height: number; pattern?: PatternType };
+}
+
+/**
+ * A plan's attic stock: once per product used anywhere in the rows — never per
+ * room, never once per surface (AC-2.3). Kept of each colour when any row uses
+ * the product as a checkerboard.
+ */
+export function projectAttic(
+  rows: { tileConfig: { width: number; height: number; pattern: PatternType } }[],
+  boxSizes: Record<string, number>,
+  attic: Record<string, AtticStock>
+): ProductAttic[] {
+  const seen = new Map<string, { tile: ProductAttic['tile']; colours: number }>();
+  for (const r of rows) {
+    const key = productKey(r.tileConfig);
+    const colours = r.tileConfig.pattern === 'checkerboard' ? 2 : 1;
+    const prev = seen.get(key);
+    seen.set(key, { tile: prev?.tile ?? r.tileConfig, colours: Math.max(prev?.colours ?? 1, colours) });
+  }
+  const out: ProductAttic[] = [];
+  for (const [key, { tile, colours }] of seen) {
+    const line = atticLine(attic[key], boxSizes[key], colours);
+    if (line) out.push({ ...line, key, tile });
+  }
+  return out;
 }

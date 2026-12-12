@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { atticLine, colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { useOrderStore } from '../../store/orderStore';
+import BufferControl from './BufferControl';
 import { useScreenBuffer } from '../../hooks/useOrder';
 import { formatArea, formatWaste } from '../../utils/measurements';
 import { useAiAvailability } from '../../hooks/useAiAvailability';
@@ -48,6 +50,11 @@ export default function StatsPanel() {
   const perBox = useTileFlowStore((s) => s.boxSizes[productKey(s.tileConfig)]);
   // 015 — the room's buffer: its override, or its pattern's default.
   const buffer = useScreenBuffer();
+  const setRoomBuffer = useOrderStore((s) => s.setRoomBuffer);
+  // Attic stock is the project's, per product: on this card only in a single room (AC-2.3).
+  const isPlan = useTileFlowStore((s) => s.plan !== null);
+  const tileKey = useTileFlowStore((s) => productKey(s.tileConfig));
+  const attic = useOrderStore((s) => s.attic[tileKey]);
   // One drawer at a time on the right: the brief or the cut list.
   const [drawerOpen, setDrawerOpen] = useState<'brief' | 'cuts' | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -134,6 +141,10 @@ export default function StatsPanel() {
   const buyCount = colourOrders.reduce((s, n) => s + n, 0);
   // 012 AC-3.2 — the same order, in boxes, once the box size is known.
   const box = boxesForOrders(colourOrders, perBox);
+  const atticRow = isPlan ? null : atticLine(attic, perBox, colourOrders.length);
+  // To buy = order + attic stock, when both are countable (AC-2.2).
+  const buyTiles = atticRow ? (atticRow.tiles === null ? null : buyCount + atticRow.tiles) : null;
+  const buyBoxes = atticRow && box && atticRow.boxes !== null ? box.boxes + atticRow.boxes : null;
   // Shared with statsDto() for the same reason.
   const roomAreaDisplay = formatArea(layout.roomArea, system);
 
@@ -195,11 +206,17 @@ export default function StatsPanel() {
           <div className="font-mono text-[32px] leading-none font-medium">
             {buyCount}
           </div>
-          <div className="mt-1.5 text-[11px] text-white/55">
-            Order to buy (incl. 10%)
+          <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/55">
+            Order to buy, incl.
+            <BufferControl
+              pct={buffer.pct}
+              override={buffer.override}
+              auto={buffer.auto}
+              onChange={(pct) => setRoomBuffer(buffer.id, pct)}
+            />
           </div>
           {colourOrders.length > 1 && (
-            <div className="mt-0.5 text-[11px] text-white/80" title="Each colour is ordered on its own, 10 % each">
+            <div className="mt-0.5 text-[11px] text-white/80" title={`Each colour is ordered on its own, ${buffer.pct} % each`}>
               {colourOrders.map((n, i) => (
                 <span key={i}>
                   {i > 0 && ' · '}
@@ -216,6 +233,24 @@ export default function StatsPanel() {
               <span className="font-mono font-medium">{box.boxes}</span> {box.boxes === 1 ? 'box' : 'boxes'} ·{' '}
               <span className="font-mono">{box.tiles}</span> tiles
               {box.spare > 0 && <span className="text-white/50"> ({box.spare} spare)</span>}
+            </div>
+          )}
+          {atticRow && (
+            <div className="mt-0.5 text-[11px] text-white/80" data-testid="attic-line" title="Spare tile left with the owner for repairs — bought on top of the order">
+              Attic stock +{atticRow.text}
+            </div>
+          )}
+          {atticRow && (buyTiles !== null || buyBoxes !== null) && (
+            <div className="mt-0.5 text-[11px] text-white" data-testid="to-buy">
+              To buy{' '}
+              {buyTiles !== null && <span className="font-mono font-medium">{buyTiles}</span>}
+              {buyTiles !== null && ' tiles'}
+              {buyBoxes !== null && (
+                <>
+                  {buyTiles !== null && ' · '}
+                  <span className="font-mono font-medium">{buyBoxes}</span> {buyBoxes === 1 ? 'box' : 'boxes'}
+                </>
+              )}
             </div>
           )}
         </div>
