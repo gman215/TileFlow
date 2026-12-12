@@ -185,10 +185,20 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       reload. Screenshots looked over: the phone toolbar labels stay at 13 px and the stats card keeps its
       ▾ clear of the figures. Desktop compare with Sun off unchanged. 442 + 75 + 27, build.*
 
-- [ ] **T9 — Close-out.** README, ROADMAP status, review gate.
+- [x] **T9 — Close-out.** README, ROADMAP status, review gate.
       *Verify:* `npm test`, `typecheck:api`, `build:client`; key grep prints nothing; every viewport
       script re-run; desktop baseline comparison; no-key run (AI panels explain themselves); slow-3G
       run of the phone view (no wedged spinner).
+      *Verified 2026-12-12: `npm test` 442 + 75 + 27; `typecheck:api` clean; `build:client` OK; the key
+      grep printed nothing. Re-run in one pass: `t2` (30), `t3` (16), `t3desk` (12), `t4` (26), `t5` (15),
+      `t6` (14, production build, offline), `t7` (17), `t7b` (4), `t8` (16) — all pass. Desktop compare
+      against the 639ac8d build: identical below the header; the header's right group gains ⚙ and, after
+      a change, the badge. No key (this dev server's health says unconfigured, no database): on the
+      phone, Brief is disabled with "AI features are not configured on this deployment." and the sheet's
+      AI entries say the same; a Save that the server rejects ends and the badge stays "On device".
+      Slow 3G (400 ms, 500 kbit/s) at 390 touch: the production build shows the Start card in 6 s (the
+      unbundled dev server takes 104 s), an example lays out with no stuck "computing…", the sheet opens
+      without sideways scroll, and Save comes back.*
 
 - [ ] **T10 — On a real device (cannot be done here).** iPhone Safari: Add to Home Screen, standalone
       launch, the real keyboard never covers Save, `storage.persist()`; Android Chrome install
