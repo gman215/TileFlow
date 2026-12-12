@@ -137,8 +137,10 @@ function courseThrough(
       return l < mid && h > mid;
     });
     if (strip.length === 0) continue;
-    const joints = jointsAcross(strip, base, normal, grout, lo, hi)
-      .filter((j) => j.continuous)
+    // The line itself may sit on a wall (a full-tile start): widen the range
+    // just enough to find it, then keep only what is inside the walls.
+    const joints = jointsAcross(strip, base, normal, grout, Math.min(lo, -2 * SAME), Math.max(hi, 2 * SAME))
+      .filter((j) => j.continuous && ((j.s > lo && j.s < hi) || Math.abs(j.s) <= SAME))
       .map((j) => j.s);
     if (joints.some((s) => Math.abs(s) <= SAME)) return { joints, lo: a, hi: b };
   }
@@ -180,14 +182,16 @@ export function jointMarks(setOut: SetOut, result: LayoutResult, tile: TileConfi
       };
     }
     // Distances relative to the line: `from` lies on it.
-    const all = jointsAcross(placed, base, line.normal, g, -line.toNeg, line.toPos);
+    // The line's own joint says nothing about the others: on a wall (a
+    // full-tile start) nothing crosses it even in an offset bond.
+    const all = jointsAcross(placed, base, line.normal, g, -line.toNeg, line.toPos).filter((j) => Math.abs(j.s) > SAME);
     const continuous = all.filter((j) => j.continuous);
-    if (continuous.length > 0) {
+    if (continuous.length > 0 || all.length === 0) {
       return {
         id: line.id,
         status: 'continuous',
         marks: withLine(line, continuous.map((j) => j.s)),
-        broken: all.filter((j) => !j.continuous && Math.abs(j.s) > SAME).length,
+        broken: all.length - continuous.length,
         diagonal,
       };
     }
@@ -283,9 +287,9 @@ export function runJointMarks(run: WallRun, layout: RunLayout, setOut: RunSetOut
       const base = { x: plumb.fromLeft, y: 0 };
       const toMark = (d: number) => ({ fromPlumb: d, fromLeft: plumb.fromLeft + d, fromRight: plumb.fromRight - d });
       const list = (ds: number[]) => [...ds.filter((d) => Math.abs(d) > SAME), 0].sort((a, b) => a - b).map(toMark);
-      const all = jointsAcross(placed, base, { x: 1, y: 0 }, g, -plumb.fromLeft, plumb.fromRight);
+      const all = jointsAcross(placed, base, { x: 1, y: 0 }, g, -plumb.fromLeft, plumb.fromRight).filter((j) => Math.abs(j.s) > SAME);
       const continuous = all.filter((j) => j.continuous);
-      if (continuous.length > 0) {
+      if (continuous.length > 0 || all.length === 0) {
         across = { status: 'continuous', marks: list(continuous.map((j) => j.s)) };
       } else {
         // An offset bond: the course nearest the ledger (else the floor),

@@ -80,10 +80,22 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
       kitchen's A lights 6 pieces = its row's 6, the Shower's A lights 6 = 6 on the unfolded walls;
       screenshots reviewed (letters on the pieces, island and valve drawn). Below 768 px it opens
       under the row — checked at 390 px in T9.*
-- [ ] **T7 — Marks tab.** `MarksView.tsx`.
+- [x] **T7 — Marks tab.** `MarksView.tsx`.
       *Verify:* in the browser: the line distances shown equal the sheet's; imperial reads to 1/16;
       an offset bond names its course; herringbone says not available; a wall run shows heights and
       across per wall. (AC-3.1–3.7)
+      *Verified 2026-12-11 in headless Chromium, 15 checks: on the Bathroom example both lines'
+      distances read exactly as the printed sheet's ("4 ft 6 3/8 in from the top wall · 3 ft 5 5/8 in
+      from the bottom wall", "5 ft 4 7/16 in from the right wall · 0 ft 0 in from the left wall");
+      imperial marks are ft-in to 1/16; each line lists itself; Grid continuous ×2, ½ offset
+      continuous + a course "beside line A, on its bottom side", herringbone and hexagon "not
+      available", diagonal "along the pattern’s own axes", basketweave continuous; metric whole mm;
+      the Shower shows 3 wall cards each with heights and across tables; no page errors; screenshots
+      reviewed. Found and fixed here: the Bathroom's least-waste layout puts line B on the left wall,
+      where nothing crosses it even in a ⅓ bond — B read "continuous" with only itself, then "none".
+      The line's own joint no longer counts as evidence, and the course search may find the line on a
+      wall; a new unit test runs ½/⅓/¼ bonds in that room under all three alignments.
+      `npm test` 409 + 17 + 4.*
 - [ ] **T8 — Phone sheet.** `PhoneSheet.tsx`.
       *Verify:* in the browser: start-line distances, order and cut rows equal the printed sheet's;
       the print preview is unchanged. (AC-4.1, AC-4.2)

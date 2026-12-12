@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeLayout } from '../optimization';
+import { computeLayout, optimize } from '../optimization';
 import { computeAlignmentOffset } from '../patterns';
 import { setOutLines } from '../cuts';
 import { jointMarks, runJointMarks, type LineMarks } from '../cuts/joints';
@@ -102,6 +102,28 @@ describe('jointMarks — floors', () => {
       for (const t of course) {
         const d = t.original.vertices.map((v) => dot({ x: v.x - lineB.from.x, y: v.y - lineB.from.y }, lineB.normal) - m.at);
         expect(Math.min(...d) >= -0.5 || Math.max(...d) <= 0.5).toBe(true);
+      }
+    }
+  });
+
+  it('offset bonds always give their cross joints for a course — even when the line sits on a wall', () => {
+    // The Bathroom example: 5 × 8 ft, 12 × 24 in, ⅓ offset, least waste. The
+    // optimizer starts a full tile at the left wall, so line B lies on it.
+    const IN = 25.4;
+    const room = rect(60 * IN, 96 * IN);
+    for (const pattern of ['offset-1/2', 'offset-1/3', 'offset-1/4'] as const) {
+      const cfg = tile(pattern, 12 * IN, 24 * IN, 1.5875);
+      const layouts = [lay(room, cfg, 'center-tile'), lay(room, cfg, 'center-grout'), optimize(room, cfg, DEFAULT_OPTIMIZATION_CONFIG).bestLayout];
+      for (const result of layouts) {
+        const setOut = setOutLines(room, cfg, result);
+        const [A, B] = jointMarks(setOut, result, cfg);
+        expect(A.status).toBe('continuous');
+        expect(B.status).toBe('course');
+        expect(ats(B)).toContain(0);
+        for (const m of B.marks) {
+          expect(m.fromNeg).toBeGreaterThanOrEqual(-1e-9);
+          expect(m.fromPos).toBeGreaterThanOrEqual(-1e-9);
+        }
       }
     }
   });
