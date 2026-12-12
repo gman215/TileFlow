@@ -34,6 +34,7 @@ import {
 } from '../../utils/measurements';
 import { Markdown } from '../AI/markdown';
 import WallRunPage, { useSheetRuns } from './WallRunPage';
+import { FinishRows, SheetFinishContext, sheetTileFill, useSheetFinish } from './sheetLook';
 
 /**
  * 012 R2 — the set-out sheet: what an installer takes to the job. A preview
@@ -193,6 +194,9 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
   const fs = 2.6 / k;
   const minLabel = 1.5 / k;
   const hair = 0.15 / k;
+  // 019 R4 — the finish look: tiles in their colour, grout between; labels haloed.
+  const look = useSheetFinish(r.tileConfig, 'floor');
+  const halo = look ? { stroke: '#fff', strokeWidth: fs * 0.22, paintOrder: 'stroke' as const } : {};
 
   // Wall lengths, outside each wall, kept upright.
   const walls = r.walls.vertices.map((a, i) => {
@@ -275,6 +279,7 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
     );
     return (
       <g key={l.id}>
+        {look && <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#fff" strokeWidth={hair * 8} />}
         <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#dc2626" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.8} ${fs * 0.4}`} />
         <line x1={neg.x} y1={neg.y} x2={pos.x} y2={pos.y} stroke="#b91c1c" strokeWidth={hair * 1.5} />
         {tick(neg, 'tn')}
@@ -314,15 +319,16 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
           <line x1={0} y1={0} x2={0} y2={fs} stroke="#a8a29e" strokeWidth={hair * 2} />
         </pattern>
       </defs>
-      <polygon points={pts(r.walls)} fill="#fafaf9" />
+      <polygon points={pts(r.walls)} fill={look ? look.grout : '#fafaf9'} />
       {r.layout.tiles.map((t) => {
         const polys = t.pieces?.length ? t.pieces : [t.clipped];
         return polys.map((poly, j) => (
           <polygon
             key={`${t.id}:${j}`}
             points={pts(poly)}
-            fill={t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? '#f5f5f4' : '#fde7c8'}
-            stroke="#a8a29e"
+            fill={look ? sheetTileFill(look, t.variant) : t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? '#f5f5f4' : '#fde7c8'}
+            // On paper a real joint is a fraction of a hairline; it is drawn as one, in the grout colour.
+            stroke={look ? look.grout : '#a8a29e'}
             strokeWidth={hair * 2}
           />
         ));
@@ -345,6 +351,7 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
               textAnchor="middle"
               dominantBaseline="central"
               fill="#7c2d12"
+              {...(look ? { ...halo, strokeWidth: size * 0.25 } : {})}
             >
               {g.label}
             </text>
@@ -353,6 +360,14 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
       )}
       {lines}
       <g>
+        {look && (
+          // A white ground under the set-out mark, so it reads on any tile colour.
+          <g stroke="#fff" strokeWidth={hair * 9} fill="none">
+            <circle cx={p.x} cy={p.y} r={fs * 0.55} />
+            <line x1={p.x - fs} y1={p.y} x2={p.x + fs} y2={p.y} />
+            <line x1={p.x} y1={p.y - fs} x2={p.x} y2={p.y + fs} />
+          </g>
+        )}
         <circle cx={p.x} cy={p.y} r={fs * 0.55} fill="none" stroke="#1d4ed8" strokeWidth={hair * 4} />
         <line x1={p.x - fs} y1={p.y} x2={p.x + fs} y2={p.y} stroke="#1d4ed8" strokeWidth={hair * 3} />
         <line x1={p.x} y1={p.y - fs} x2={p.x} y2={p.y + fs} stroke="#1d4ed8" strokeWidth={hair * 3} />
@@ -460,6 +475,7 @@ function RoomPage({
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
   const hexagon = r.tileConfig.pattern === 'hexagon';
   const longTile = overOffsetWarning(r.tileConfig);
+  const look = useSheetFinish(r.tileConfig, 'floor');
   // Rows that fit beside the drawing depend on what else is in the column —
   // colours, boxes, a warning, a long anchor, wrapped notch text — so the
   // column is measured and rows move to the continuation page until it fits.
@@ -516,6 +532,7 @@ function RoomPage({
                   }
                 />
                 <Row k="Grout" v={formatWithUnit(r.tileConfig.grout, groutDisplay(system))} />
+                {look && <FinishRows f={look} checker={r.tileConfig.pattern === 'checkerboard'} Row={Row} />}
                 <Row k="Pattern" v={pattern} />
                 <Row k="Alignment" v={alignment} />
                 <Row k="Set out from" v={from} />
@@ -711,6 +728,8 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
   // 014 AC-6.3 — a page per wall run, after the floor's pages.
   const runs = useSheetRuns();
   const paper = PAPER[system];
+  // 019 AC-4.1 — print the drawings as they will look; on when the canvas is in Finish.
+  const [finishLook, setFinishLook] = useState(() => useTileFlowStore.getState().look === 'finish');
 
   // While the sheet is up, the app's single-key shortcuts must not fire
   // underneath it; Esc closes. Ctrl/⌘ combos (print, zoom) pass through.
@@ -736,10 +755,14 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
           {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
           {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
         </span>
+        <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-[12px] text-white/80" title="Tiles in their colour and the grout colour between them; cut letters and start lines stay on">
+          <input type="checkbox" checked={finishLook} onChange={(e) => setFinishLook(e.target.checked)} data-testid="sheet-finish-look" />
+          Finish look
+        </label>
         <button
           onClick={() => window.print()}
           disabled={rooms.length === 0 && runs.length === 0}
-          className="ml-auto rounded-md bg-white px-3 py-1 text-[12px] font-semibold text-[#18181b] hover:bg-white/90 disabled:opacity-40"
+          className="rounded-md bg-white px-3 py-1 text-[12px] font-semibold text-[#18181b] hover:bg-white/90 disabled:opacity-40"
         >
           Print / Save PDF
         </button>
@@ -747,6 +770,7 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
           ×
         </button>
       </div>
+      <SheetFinishContext.Provider value={finishLook}>
       <div className="sheet-stack flex flex-col items-center gap-6 p-6">
         {rooms.length === 0 && runs.length === 0 ? (
           <p className="text-white/70">No tiled room to print yet.</p>
@@ -762,6 +786,7 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
+      </SheetFinishContext.Provider>
     </div>,
     document.body
   );

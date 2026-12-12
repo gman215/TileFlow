@@ -210,7 +210,8 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   features are dragged) and the walls standing as they will be: folded at their corners, or, for
   walls taken from a plan room, where they stand in the plan on that room's tiled floor
 - **The same layout, not a new one** — every tile, cut and feature in 3D is the run's own layout;
-  *Cuts* shows full and cut tiles as the flat view does, *Finish* shows plain tile to judge the look.
+  *Cuts* shows full and cut tiles as the flat view does, *Finish* shows the tile's colour or photo
+  and the grout colour (see *What it will look like*).
   Niches are recessed, valves and outlets are plates, windows are panes
 - **Look round** — orbit, zoom and pan; *Front*, *Wall 1…n*, *Corner* and *Overhead* views (keys 0–9,
   double-click for Front); walls you are behind are cut away, dollhouse-style
@@ -218,6 +219,21 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   hole); every piece with that letter lights up; click to jump to the wall in the sidebar
 - **Take it away** — *Save image* (PNG at twice the size), and a 3D view on the run's set-out page
 - Loaded only when 3D is first opened (its own chunk); without WebGL the view stays flat and says so
+
+### What it will look like — for the client
+
+- **A tile's look** — under the tile size, pick a colour (picker or a palette of common tile
+  colours) or upload a photo of the tile; it is shrunk to 256 px in the browser, its average colour
+  becomes the tile colour, and it is drawn across each tile in the tile's own frame (turned with
+  herringbone and diagonals). A checkerboard gets a second look for its dark tiles. Looks belong to
+  the product — its size, on a floor or on a wall — and are saved with the project
+- **Grout colour** — *Match*, *Mid grey* and *Contrast* worked out from the tile colour, or any
+  colour; the joints are the real gaps the engine leaves, so grout width is always to scale
+- **Cuts / Finish** — one switch on the canvas: *Cuts* is the installer's blue and orange (the
+  default), *Finish* the client's look, on the floor plan, the wall elevation, in 3D and, with
+  *Finish look* on the set-out sheet, on paper (cut letters and start lines stay readable). Photos
+  are decoded once and drawn only where a tile is big enough on screen to show them. Colours on
+  screen are a guide — the app says so, and the printed sheet too
 
 ### Installer Output — what you take to the job
 

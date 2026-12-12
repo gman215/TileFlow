@@ -5,6 +5,10 @@ import { api } from '../src/api/client';
 import { useProjectActions } from '../src/hooks/useProjectActions';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { useOrderStore, bufferOf, EMPTY_ORDER, SINGLE_ROOM } from '../src/store/orderStore';
+import { EMPTY_FINISHES, setFinishIn } from '../src/utils/finish';
+
+const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+const looks = setFinishIn(EMPTY_FINISHES, '300x300', { color: '#2E3C5A', grout: '#ECEAE5', texture: photo });
 
 const initialState = store.getState();
 
@@ -23,7 +27,7 @@ beforeEach(() => {
   store.setState(initialState, true);
   store.getState().convertToPlan();
   store.getState().addRun('shower');
-  store.setState({ projectId: 'current', projectName: 'Kitchen', boxSizes: { '100x100': 4 } });
+  store.setState({ projectId: 'current', projectName: 'Kitchen', boxSizes: { '100x100': 4 }, finishes: setFinishIn(EMPTY_FINISHES, 'w:100x100', { color: '#B5603E' }) });
   useOrderStore.getState().load({ ...EMPTY_ORDER, rooms: { kept: 12 } });
 });
 
@@ -49,6 +53,7 @@ it('keeps the open project and its save target when a saved plan is rejected', a
   expect(after.plan).toBe(before.plan);
   expect(after.wallRuns).toBe(before.wallRuns);
   expect(after.boxSizes).toBe(before.boxSizes);
+  expect(after.finishes).toBe(before.finishes);
   expect(after.roomLayouts).toBe(before.roomLayouts);
   expect(after.viewEpoch).toBe(before.viewEpoch);
   // 015 AC-5.4 — nor its order settings.
@@ -75,6 +80,21 @@ it('opens a legacy metric plan with its saved units and quantities', async () =>
   expect(after.plan?.framingDefaults.spacing).toBe(400);
   expect(after.boxSizes).toEqual({ '300x300': 8 });
   expect(after.wallRuns).toEqual(wallRuns);
+  // Saved before 019: no looks, so the defaults (AC-5.2).
+  expect(after.finishes).toEqual(EMPTY_FINISHES);
+});
+
+it.each(['room', 'plan'])('restores the looks saved with a %s project (019 AC-5.1)', async (kind) => {
+  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+    id: 'looks', name: 'Bathroom', createdAt: '', updatedAt: '',
+    room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: null,
+    plan: kind === 'plan' ? store.getState().plan! : null,
+    // A stored value is outside input: the malformed entry is dropped.
+    finishes: JSON.parse(JSON.stringify({ ...looks, tiles: { ...looks.tiles, 'bad key': { color: '#000000' } } })),
+  }]);
+  await clickLoad();
+  expect(store.getState().projectId).toBe('looks');
+  expect(store.getState().finishes).toEqual(looks);
 });
 
 it.each(['room', 'plan'])('starts fresh undo history after loading a %s project', async (kind) => {

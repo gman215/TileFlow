@@ -14,14 +14,63 @@ export const CUT_COLOURS: Record<Bucket, number> = {
   'full-dark': 0x4e7299,
   'cut-dark': 0xb0703f,
 };
-// Finish: one tile colour (two for a checkerboard), as the wall will look.
-export const FINISH_COLOURS: Record<Bucket, number> = {
-  full: 0xf2efe9,
-  cut: 0xf2efe9,
-  'full-dark': 0x5f6368,
-  'cut-dark': 0x5f6368,
-};
 const GROUT = 0x8a8680;
+
+/**
+ * 019 — the Finish look for one surface: the light and dark tiles' colour (and
+ * photo, already decoded) and the grout colour, from `resolveFinish`.
+ */
+export interface Palette3D {
+  light: { color: string; image?: HTMLImageElement };
+  dark: { color: string; image?: HTMLImageElement };
+  grout: string;
+}
+/** 020's Finish palette, for callers with no look (and the default look, 019 AC-1.6). */
+export const DEFAULT_PALETTE: Palette3D = { light: { color: '#F2EFE9' }, dark: { color: '#5F6368' }, grout: '#8E8C88' };
+const isDark = (b: Bucket) => b === 'full-dark' || b === 'cut-dark';
+
+/**
+ * Photos as textures, one per image for the object's life, disposed with it
+ * (so `renderer.info.memory` returns to zero on close, 020 AC-9.3). A portrait
+ * photo turns a quarter so its long side runs along the tile's (`textureFrame`
+ * puts u on the tile's long side).
+ */
+class Textures {
+  private map = new Map<HTMLImageElement, THREE.Texture>();
+  get(img: HTMLImageElement): THREE.Texture {
+    let t = this.map.get(img);
+    if (!t) {
+      t = new THREE.Texture(img);
+      t.colorSpace = THREE.SRGBColorSpace;
+      if ((img.naturalHeight || img.height) > (img.naturalWidth || img.width)) {
+        t.center.set(0.5, 0.5);
+        t.rotation = Math.PI / 2;
+      }
+      t.needsUpdate = true;
+      this.map.set(img, t);
+    }
+    return t;
+  }
+  dispose() {
+    this.map.forEach((t) => t.dispose());
+    this.map.clear();
+  }
+}
+
+/** Paint a tile face (or edge) material for a look: Cuts colours, or the Finish colour/photo. */
+function paintTile(mat: THREE.MeshLambertMaterial, b: Bucket, look: 'cuts' | 'finish', pal: Palette3D, tex: Textures | null, shade = 1) {
+  const l = isDark(b) ? pal.dark : pal.light;
+  const map = look === 'finish' && tex && l.image ? tex.get(l.image) : null;
+  // A photo is shown as it is, not tinted by the colour.
+  if (map) mat.color.set(0xffffff);
+  else if (look === 'cuts') mat.color.setHex(CUT_COLOURS[b]);
+  else mat.color.set(l.color);
+  if (shade !== 1) mat.color.multiplyScalar(shade);
+  if (mat.map !== map) {
+    mat.map = map;
+    mat.needsUpdate = true;
+  }
+}
 const NICHE = 0x6b665e;
 const PANE = 0xcfe6ff;
 const PLATE = 0xc9ccd1;
@@ -32,8 +81,8 @@ export interface RunObject {
   group: THREE.Group;
   /** The tile face meshes, for picking (R7): mesh → its bucket and its wall's mesh data */
   faceMeshes: Map<THREE.Mesh, { bucket: Bucket; mesh: RunMesh }>;
-  /** Repaint the tiles for Cuts or Finish without rebuilding */
-  setMode: (mode: 'cuts' | 'finish') => void;
+  /** Repaint the tiles for Cuts or Finish (and a new look) without rebuilding */
+  setLook: (look: 'cuts' | 'finish', palette: Palette3D) => void;
   setLedger: (on: boolean) => void;
   /**
    * Hide every wall the camera is behind — tiles, edges, backing, features —
@@ -51,10 +100,11 @@ export interface WallMesh {
 }
 
 /** Every wall of a run, each its own group (see `cutaway`). */
-export function buildRunObject(walls: WallMesh[], mode: 'cuts' | 'finish', ledgerOn: boolean): RunObject {
+export function buildRunObject(walls: WallMesh[], look: 'cuts' | 'finish', palette: Palette3D, ledgerOn: boolean): RunObject {
   const group = new THREE.Group();
+  const textures = new Textures();
   const parts = walls.map((w) => {
-    const part = buildWallObject(w.mesh, mode, ledgerOn);
+    const part = buildWallObject(w.mesh, look, palette, textures, ledgerOn);
     part.group.name = `wall-${w.frame.panelId}`;
     group.add(part.group);
     return { part, frame: w.frame, mesh: w.mesh };
@@ -65,7 +115,7 @@ export function buildRunObject(walls: WallMesh[], mode: 'cuts' | 'finish', ledge
   return {
     group,
     faceMeshes,
-    setMode: (m) => parts.forEach(({ part }) => part.setMode(m)),
+    setLook: (l, pal) => parts.forEach(({ part }) => part.setLook(l, pal)),
     setLedger: (on) => parts.forEach(({ part }) => part.setLedger(on)),
     cutaway(camera) {
       camera.getWorldPosition(eye);
@@ -76,20 +126,25 @@ export function buildRunObject(walls: WallMesh[], mode: 'cuts' | 'finish', ledge
         part.group.visible = (eye.x - cx) * f.normal.x + (eye.z - cz) * f.normal.z > 0;
       }
     },
-    dispose: () => parts.forEach(({ part }) => part.dispose()),
+    dispose: () => {
+      parts.forEach(({ part }) => part.dispose());
+      textures.dispose();
+    },
   };
 }
 
-function geometryOf(b: Pick<MeshBucket, 'positions' | 'indices'> | Solid): THREE.BufferGeometry {
+function geometryOf(b: (Pick<MeshBucket, 'positions' | 'indices'> | Solid) & { uvs?: Float32Array }): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(b.positions, 3));
   g.setIndex(new THREE.BufferAttribute(b.indices, 1));
+  // 019 — tile faces carry where their photo falls.
+  if (b.uvs) g.setAttribute('uv', new THREE.BufferAttribute(b.uvs, 2));
   g.computeVertexNormals();
   return g;
 }
 
 /** One wall's triangles as a group (tiles, edges, backing, features, ledger). */
-function buildWallObject(mesh: RunMesh, mode: 'cuts' | 'finish', ledgerOn: boolean) {
+function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palette3D, textures: Textures, ledgerOn: boolean) {
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -103,11 +158,11 @@ function buildWallObject(mesh: RunMesh, mode: 'cuts' | 'finish', ledgerOn: boole
   const faceMats = new Map<Bucket, THREE.MeshLambertMaterial>();
   const sideMats = new Map<Bucket, THREE.MeshLambertMaterial>();
   const faceMeshes = new Map<THREE.Mesh, Bucket>();
-  const palette = mode === 'cuts' ? CUT_COLOURS : FINISH_COLOURS;
   for (const b of BUCKETS) {
     const face = mesh.faces[b];
     if (face.indices.length) {
-      const m = own(new THREE.MeshLambertMaterial({ color: palette[b], side: THREE.FrontSide }));
+      const m = own(new THREE.MeshLambertMaterial({ side: THREE.FrontSide }));
+      paintTile(m, b, look, palette, textures);
       faceMats.set(b, m);
       const obj = new THREE.Mesh(geo(face), m);
       obj.name = `tiles-${b}`;
@@ -117,7 +172,8 @@ function buildWallObject(mesh: RunMesh, mode: 'cuts' | 'finish', ledgerOn: boole
     const side = mesh.sides[b];
     if (side.indices.length) {
       // Edges a shade darker, and drawn from both sides: their winding follows the piece outline.
-      const m = own(new THREE.MeshLambertMaterial({ color: new THREE.Color(palette[b]).multiplyScalar(0.8), side: THREE.DoubleSide }));
+      const m = own(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
+      paintTile(m, b, look, palette, null, 0.8);
       sideMats.set(b, m);
       const obj = new THREE.Mesh(geo(side), m);
       obj.name = `edges-${b}`;
@@ -125,8 +181,11 @@ function buildWallObject(mesh: RunMesh, mode: 'cuts' | 'finish', ledgerOn: boole
     }
   }
 
+  // The wall behind the tiles is what shows in the joints: the grout colour in Finish.
+  let backingMat: THREE.MeshLambertMaterial | null = null;
   if (mesh.backing.indices.length) {
-    const obj = new THREE.Mesh(geo(mesh.backing), own(new THREE.MeshLambertMaterial({ color: GROUT, side: THREE.FrontSide })));
+    backingMat = own(new THREE.MeshLambertMaterial({ color: look === 'finish' ? palette.grout : GROUT, side: THREE.FrontSide }));
+    const obj = new THREE.Mesh(geo(mesh.backing), backingMat);
     obj.name = 'backing';
     group.add(obj);
   }
@@ -165,10 +224,13 @@ function buildWallObject(mesh: RunMesh, mode: 'cuts' | 'finish', ledgerOn: boole
   return {
     group,
     faceMeshes,
-    setMode(m: 'cuts' | 'finish') {
-      const pal = m === 'cuts' ? CUT_COLOURS : FINISH_COLOURS;
-      for (const [b, mat] of faceMats) mat.color.setHex(pal[b]);
-      for (const [b, mat] of sideMats) mat.color.setHex(pal[b]).multiplyScalar(0.8);
+    setLook(l: 'cuts' | 'finish', pal: Palette3D) {
+      for (const [b, mat] of faceMats) paintTile(mat, b, l, pal, textures);
+      for (const [b, mat] of sideMats) paintTile(mat, b, l, pal, null, 0.8);
+      if (backingMat) {
+        if (l === 'finish') backingMat.color.set(pal.grout);
+        else backingMat.color.setHex(GROUT);
+      }
     },
     setLedger(on: boolean) {
       ledger.visible = on;
@@ -187,7 +249,7 @@ const PLAIN_FLOOR = 0x3a3833;
 
 export interface FloorObject {
   group: THREE.Group;
-  setMode: (mode: 'cuts' | 'finish') => void;
+  setLook: (look: 'cuts' | 'finish', palette: Palette3D) => void;
   dispose: () => void;
 }
 
@@ -199,21 +261,23 @@ export interface FloorObject {
 export function buildFloorObject(
   floor: { faces: Record<Bucket, MeshBucket> } | null,
   plain: Solid | null,
-  mode: 'cuts' | 'finish'
+  look: 'cuts' | 'finish',
+  palette: Palette3D = DEFAULT_PALETTE
 ): FloorObject {
   const group = new THREE.Group();
   group.name = 'floor';
   const geometries: THREE.BufferGeometry[] = [];
   const mats = new Map<Bucket, THREE.MeshLambertMaterial>();
   const extra: THREE.Material[] = [];
-  const palette = mode === 'cuts' ? CUT_COLOURS : FINISH_COLOURS;
+  const textures = new Textures();
   if (floor) {
     for (const b of BUCKETS) {
       const f = floor.faces[b];
       if (!f.indices.length) continue;
       const g = geometryOf(f);
       geometries.push(g);
-      const m = new THREE.MeshLambertMaterial({ color: palette[b] });
+      const m = new THREE.MeshLambertMaterial();
+      paintTile(m, b, look, palette, textures);
       mats.set(b, m);
       const obj = new THREE.Mesh(g, m);
       obj.name = `floor-${b}`;
@@ -231,14 +295,14 @@ export function buildFloorObject(
   }
   return {
     group,
-    setMode(m) {
-      const pal = m === 'cuts' ? CUT_COLOURS : FINISH_COLOURS;
-      for (const [b, mat] of mats) mat.color.setHex(pal[b]);
+    setLook(l, pal) {
+      for (const [b, mat] of mats) paintTile(mat, b, l, pal, textures);
     },
     dispose() {
       geometries.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
       extra.forEach((m) => m.dispose());
+      textures.dispose();
       group.clear();
     },
   };

@@ -9,6 +9,9 @@ import { formatWithUnit } from '../../utils/measurements';
 import { snapGridMM } from '../../utils/snapping';
 import { wallDisplay, FEATURE_NAMES } from '../Controls/WallRunPanel';
 import { hasWebGL } from '../../utils/webgl';
+import { finishKey, resolveFinish } from '../../utils/finish';
+import { useTextureImages } from '../../hooks/useTextureImages';
+import { finishPaint, patternProps, MAX_TEXTURED_TILES, TEXTURE_MIN_PX } from './tilePaint';
 
 // 020 — three.js and the 3D view are their own chunk, fetched the first time 3D is opened (AC-1.3).
 const WallRun3D = lazy(() => import('../../three/WallRun3D'));
@@ -84,6 +87,15 @@ export default function WallRunView() {
   const show3d = wallView === '3d' && webgl;
 
   const surfaces = useMemo(() => (run ? runSurfaces(run) : null), [run]);
+  // 019 R3 — the run's own look (a wall surface, AC-1.5), photos decoded once.
+  const look = useTileFlowStore((s) => s.look);
+  const setLook = useTileFlowStore((s) => s.setLook);
+  const finishes = useTileFlowStore((s) => s.finishes);
+  const resolvedLook = useMemo(
+    () => (run && look === 'finish' ? resolveFinish(finishes, finishKey(run.tileConfig, 'wall')) : null),
+    [run, look, finishes]
+  );
+  const images = useTextureImages(resolvedLook ? [resolvedLook.light.image, resolvedLook.dark.image] : []);
   if (!run || !surfaces) return null;
 
   const d = wallDisplay(system);
@@ -100,6 +112,10 @@ export default function WallRunView() {
   const gridMM = snapGridMM(system);
   const font = 11;
   const ledger = run.startHeight;
+  const tileCount = layout?.panels.reduce((n, lp) => n + lp.result.tiles.length, 0) ?? 0;
+  const paint = resolvedLook
+    ? finishPaint(resolvedLook, images, Math.min(run.tileConfig.width, run.tileConfig.height) * scale >= TEXTURE_MIN_PX && tileCount <= MAX_TEXTURED_TILES)
+    : null;
 
   return (
     <div className="absolute inset-0 flex flex-col" style={{ background: BG }} data-testid="wall-run-view">
@@ -108,8 +124,24 @@ export default function WallRunView() {
         <span className="text-[11px] text-white/55">
           {run.panels.length} wall{run.panels.length > 1 ? 's' : ''} · {fmt(W)} {show3d ? 'round the corners' : 'unfolded'}
         </span>
+        {/* 019 R3 — the same Cuts / Finish switch as the floor (3D has its own chips) */}
+        {!show3d && (
+          <div className="ml-auto flex items-center gap-1" role="group" aria-label="Look" data-testid="wall-look-switch">
+            {(['cuts', 'finish'] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => setLook(v)}
+                aria-pressed={look === v}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] ${look === v ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
+              >
+                {v === 'cuts' ? 'Cuts' : 'Finish'}
+              </button>
+            ))}
+            <span className="mx-1 h-4 w-px bg-white/15" />
+          </div>
+        )}
         {/* 020 AC-1.1, 1.4 — Flat or 3D; 3D says why when the browser cannot draw it. */}
-        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Wall view">
+        <div className={`${show3d ? 'ml-auto ' : ''}flex items-center gap-1`} role="group" aria-label="Wall view">
           {(['flat', '3d'] as const).map((v) => (
             <button
               key={v}
@@ -143,27 +175,32 @@ export default function WallRunView() {
           <Stage width={size.width} height={size.height}>
             <Layer>
               {surfaces.panels.map((p) => (
-                <Rect key={`bg-${p.panelId}`} x={X(p.origin.x)} y={Y(p.origin.y)} width={p.width * scale} height={p.height * scale} fill={PANEL_FILL} listening={false} />
+                <Rect key={`bg-${p.panelId}`} x={X(p.origin.x)} y={Y(p.origin.y)} width={p.width * scale} height={p.height * scale} fill={paint ? paint.grout : PANEL_FILL} listening={false} />
               ))}
 
               {/* Tiles: every piece, in the panel's place along the run */}
               {layout?.panels.map((lp) => {
                 const s = surfaces.panels.find((q) => q.panelId === lp.panelId);
                 if (!s) return null;
-                return lp.result.tiles.map((t) =>
-                  (t.pieces.length ? t.pieces : [t.clipped]).map((piece, k) => (
+                return lp.result.tiles.map((t) => {
+                  // 019 — Finish: the run's colour or photo (in the tile's frame), grout showing between.
+                  const lookPaint = paint ? (t.variant === 1 ? paint.dark : paint.light) : null;
+                  const pattern = lookPaint?.image ? patternProps(t.original, lookPaint.image, scale, X(s.origin.x), Y(s.origin.y)) : undefined;
+                  return (t.pieces.length ? t.pieces : [t.clipped]).map((piece, k) => (
                     <Line
                       key={`${lp.panelId}-${t.id}-${k}`}
                       points={pts(piece, s.origin.x, s.origin.y)}
                       closed
-                      fill={t.isFull ? (t.variant === 1 ? FULL_DARK : FULL) : t.variant === 1 ? CUT_DARK : CUT}
-                      stroke={TILE_EDGE}
-                      strokeWidth={0.5}
+                      fill={lookPaint ? lookPaint.color : t.isFull ? (t.variant === 1 ? FULL_DARK : FULL) : t.variant === 1 ? CUT_DARK : CUT}
+                      {...pattern}
+                      stroke={lookPaint ? undefined : TILE_EDGE}
+                      strokeWidth={lookPaint ? 0 : 0.5}
+                      strokeEnabled={!lookPaint}
                       listening={false}
                       perfectDrawEnabled={false}
                     />
-                  ))
-                );
+                  ));
+                });
               })}
 
               {/* Corners between walls */}

@@ -349,6 +349,34 @@ export const OrderingSchema = z
     fallback: Pct.optional(),
   })
   .strict();
+// 019 — a tile's look, by product and surface ("w:" for a wall). Photos are
+// small JPEGs (≤ 256 px, downscaled in the browser), stored once by id; the
+// caps keep a project with every photo used near 2 MB.
+const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const textureRef = z.string().regex(/^[0-9a-f]{8}$/);
+export const FinishesSchema = z
+  .object({
+    tiles: z
+      .record(
+        z.string().regex(/^(w:)?(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/),
+        z
+          .object({ color: hexColour, texture: textureRef.optional(), color2: hexColour.optional(), texture2: textureRef.optional(), grout: hexColour.optional() })
+          .strict()
+      )
+      .refine((r) => Object.keys(r).length <= 50, 'At most 50 tile looks'),
+    textures: z
+      .record(textureRef, z.string().max(100_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/))
+      .refine((r) => Object.keys(r).length <= 20, 'At most 20 tile photos'),
+  })
+  .strict()
+  .superRefine((f, ctx) => {
+    for (const [k, t] of Object.entries(f.tiles)) {
+      for (const slot of ['texture', 'texture2'] as const) {
+        const id = t[slot];
+        if (id && !f.textures[id]) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['tiles', k, slot], message: 'Look refers to a missing photo' });
+      }
+    }
+  });
 
 const ProjectFields = z.object({
   name: z.string().min(1).max(200),
@@ -365,6 +393,8 @@ const ProjectFields = z.object({
   walls: z.array(WallRunSchema).max(20).nullish(),
   /** 015 — order buffers and attic stock; null marks a pre-015 project */
   ordering: OrderingSchema.nullish(),
+  /** 019 — tile colours, photos and grout colours; null clears */
+  finishes: FinishesSchema.nullish(),
 });
 
 export const CreateProjectSchema = ProjectFields.superRefine(checkWallRefs);

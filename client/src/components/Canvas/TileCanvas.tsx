@@ -32,8 +32,11 @@ import CutLabels from './CutLabels';
 import { anchorAtClick } from './anchorPick';
 import { sameTarget, type RectEdge, type WallPreview, type WallTarget } from './wallEdit';
 import { regionAt } from '@tileflow/geometry';
-import { planBounds } from '../../store/planHelpers';
+import { planBounds, settingsOf } from '../../store/planHelpers';
 import type { PlanTool } from '../../store/tileFlowStore';
+import { finishKey, resolveFinish } from '../../utils/finish';
+import { useTextureImages } from '../../hooks/useTextureImages';
+import { finishPaint, patternProps, MAX_TEXTURED_TILES, TEXTURE_MIN_PX, type FinishPaint } from './tilePaint';
 
 const FULL_TILE_COLOR = '#8FB3D9';
 const CUT_TILE_COLOR = '#E0A074';
@@ -115,12 +118,15 @@ const TileShape = React.memo(
     editMode,
     offset,
     onDragEnd,
+    finish,
   }: {
     tile: PlacedTile;
     scale: number;
     editMode: boolean;
     offset?: { dx: number; dy: number };
     onDragEnd?: (tileId: number, dx: number, dy: number) => void;
+    /** 019 — the Finish look; absent in Cuts, which draws exactly as before */
+    finish?: FinishPaint;
   }) => {
     const pieces = useMemo(() => {
       const polys = tile.pieces?.length ? tile.pieces : [tile.clipped];
@@ -128,7 +134,12 @@ const TileShape = React.memo(
     }, [tile.pieces, tile.clipped]);
 
     const dark = tile.variant === 1;
-    const color = tile.isFull ? (dark ? FULL_TILE_DARK : FULL_TILE_COLOR) : dark ? CUT_TILE_DARK : CUT_TILE_COLOR;
+    const lookPaint = finish ? (dark ? finish.dark : finish.light) : undefined;
+    const color = lookPaint ? lookPaint.color : tile.isFull ? (dark ? FULL_TILE_DARK : FULL_TILE_COLOR) : dark ? CUT_TILE_DARK : CUT_TILE_COLOR;
+    const image = lookPaint?.image;
+    const pattern = useMemo(() => (image ? patternProps(tile.original, image) : undefined), [tile.original, image]);
+    // In Finish the grout is the floor showing through the real joints (AC-2.2): no outline.
+    const stroked = editMode || !finish;
     const dx = offset?.dx ?? 0;
     const dy = offset?.dy ?? 0;
 
@@ -155,8 +166,10 @@ const TileShape = React.memo(
             points={points}
             closed
             fill={color}
-            stroke={editMode ? EDIT_COLOR : GROUT_COLOR}
-            strokeWidth={Math.max(0.5, (editMode ? 2 : 1) / scale)}
+            {...pattern}
+            stroke={stroked ? (editMode ? EDIT_COLOR : GROUT_COLOR) : undefined}
+            strokeWidth={stroked ? Math.max(0.5, (editMode ? 2 : 1) / scale) : 0}
+            strokeEnabled={stroked}
             perfectDrawEnabled={false}
             shadowColor={editMode ? EDIT_COLOR : undefined}
             shadowBlur={editMode ? 4 / scale : 0}
@@ -184,6 +197,10 @@ export default function TileCanvas() {
   const setRoomHeightMM = useTileFlowStore((s) => s.setRoomHeightMM);
   const system = useTileFlowStore((s) => s.system);
   const pattern = useTileFlowStore((s) => s.tileConfig.pattern);
+  const tileConfig = useTileFlowStore((s) => s.tileConfig);
+  const look = useTileFlowStore((s) => s.look);
+  const setLook = useTileFlowStore((s) => s.setLook);
+  const finishes = useTileFlowStore((s) => s.finishes);
   const editMode = useTileFlowStore((s) => s.editMode);
   const toggleEditMode = useTileFlowStore((s) => s.toggleEditMode);
   const manualOffsets = useTileFlowStore((s) => s.manualOffsets);
@@ -801,6 +818,47 @@ export default function TileCanvas() {
     [setManualOffset]
   );
 
+  // ─── 019 — the Finish look ─────────────────────────────────────────
+  // Each floor's look by its product (size + floor), resolved once per change;
+  // photos decoded once and drawn only where they read (AC-6.4).
+  const looks = useMemo(() => {
+    if (look !== 'finish') return null;
+    const byRoom = new Map<string, { finish: ReturnType<typeof resolveFinish>; minSide: number }>();
+    if (plan) {
+      for (const r of plan.rooms) {
+        const t = settingsOf(plan, r).tileConfig;
+        byRoom.set(r.id, { finish: resolveFinish(finishes, finishKey(t, 'floor')), minSide: Math.min(t.width, t.height) });
+      }
+    }
+    return { single: resolveFinish(finishes, finishKey(tileConfig, 'floor')), byRoom };
+  }, [look, finishes, plan, tileConfig]);
+  const textureUrls = useMemo(() => {
+    if (!looks) return [];
+    const all = [looks.single, ...[...looks.byRoom.values()].map((v) => v.finish)];
+    return all.flatMap((f) => [f.light.image, f.dark.image]);
+  }, [looks]);
+  const images = useTextureImages(textureUrls);
+  const tilesInView = plan ? Object.values(roomLayouts).reduce((n, l) => n + (l?.tiles.length ?? 0), 0) : layout?.tiles.length ?? 0;
+  // One boolean per floor, so zooming across the threshold re-renders once, not per tile.
+  const texturedAt = (minSide: number) => minSide * scale >= TEXTURE_MIN_PX && tilesInView <= MAX_TEXTURED_TILES;
+  const singleTextured = texturedAt(Math.min(tileConfig.width, tileConfig.height));
+  const singlePaint = useMemo(
+    () => (looks ? finishPaint(looks.single, images, singleTextured) : undefined),
+    [looks, images, singleTextured]
+  );
+  const roomTexturedKey = looks && plan ? plan.rooms.map((r) => (texturedAt(looks.byRoom.get(r.id)?.minSide ?? 0) ? 1 : 0)).join('') : '';
+  const roomPaints = useMemo(() => {
+    const m = new Map<string, FinishPaint>();
+    if (!looks || !plan) return m;
+    plan.rooms.forEach((r, i) => {
+      const l = looks.byRoom.get(r.id);
+      if (l) m.set(r.id, finishPaint(l.finish, images, roomTexturedKey[i] === '1'));
+    });
+    return m;
+  }, [looks, images, plan, roomTexturedKey]);
+  const floorFill = (roomId?: string) => (roomId ? roomPaints.get(roomId)?.grout : singlePaint?.grout) ?? ROOM_FILL_COLOR;
+  const legendFinish = looks ? (plan && activeRoomId ? looks.byRoom.get(activeRoomId)?.finish : looks.single) ?? looks.single : null;
+
   // Memoize tile rendering
   const tileElements = useMemo(() => {
     if (!layout) return null;
@@ -812,9 +870,10 @@ export default function TileCanvas() {
         editMode={editMode}
         offset={manualOffsets[tile.id]}
         onDragEnd={handleTileDragEnd}
+        finish={singlePaint}
       />
     ));
-  }, [layout, scale, editMode, manualOffsets, handleTileDragEnd]);
+  }, [layout, scale, editMode, manualOffsets, handleTileDragEnd, singlePaint]);
 
   // Every room's tiles, each shifted to where its room sits in the plan.
   const planTileElements = useMemo(() => {
@@ -841,12 +900,13 @@ export default function TileCanvas() {
               editMode={active && editMode}
               offset={active ? manualOffsets[tile.id] : undefined}
               onDragEnd={handleTileDragEnd}
+              finish={roomPaints.get(r.id)}
             />
           ))}
         </Group>
       );
     });
-  }, [plan, derived, roomLayouts, roomOrigins, activeRoomId, scale, editMode, manualOffsets, handleTileDragEnd]);
+  }, [plan, derived, roomLayouts, roomOrigins, activeRoomId, scale, editMode, manualOffsets, handleTileDragEnd, roomPaints]);
 
   const gripLength = Math.min(60 / scale, room.height / 3);
 
@@ -880,7 +940,40 @@ export default function TileCanvas() {
         style={PILL_STYLE}
       >
         <span className="text-[12px] font-medium text-white/90 select-none">{PATTERN_LABELS[pattern]}</span>
+        {/* 019 R3 — the installer's colours or the client's look, for every view */}
+        <span className="flex items-center rounded-full bg-white/10 p-0.5" role="group" aria-label="Look" data-testid="look-switch">
+          {(['cuts', 'finish'] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setLook(v)}
+              aria-pressed={look === v}
+              title={v === 'cuts' ? 'Full and cut tiles in the installer\'s colours' : 'The tile colour or photo and the grout colour, as it will look'}
+              className={`rounded-full px-2 py-0.5 text-[11px] ${look === v ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
+            >
+              {v === 'cuts' ? 'Cuts' : 'Finish'}
+            </button>
+          ))}
+        </span>
         <span className="h-4 w-px bg-white/15" />
+        {legendFinish ? (
+          <>
+            <span className="flex items-center gap-1.5 text-[11px] text-white/80" data-testid="legend-tile">
+              <span className="w-3 h-3 rounded-sm border border-white/20" style={{ background: legendFinish.light.color }} />
+              {pattern === 'checkerboard' ? 'Light' : 'Tile'}
+            </span>
+            {pattern === 'checkerboard' && (
+              <span className="flex items-center gap-1.5 text-[11px] text-white/80">
+                <span className="w-3 h-3 rounded-sm border border-white/20" style={{ background: legendFinish.dark.color }} />
+                Dark
+              </span>
+            )}
+            <span className="flex items-center gap-1.5 text-[11px] text-white/80" data-testid="legend-grout">
+              <span className="w-3 h-3 rounded-sm border border-white/20" style={{ background: legendFinish.grout }} />
+              Grout
+            </span>
+          </>
+        ) : (
+        <>
         <span className="flex items-center gap-1.5 text-[11px] text-white/80">
           <span className="w-3 h-3 rounded-sm" style={{ background: FULL_TILE_COLOR }} />
           Full
@@ -897,6 +990,8 @@ export default function TileCanvas() {
             </span>
             Dark
           </span>
+        )}
+        </>
         )}
         {isComputing && <span className="text-[11px] text-white/60 animate-pulse select-none">computing…</span>}
       </div>
@@ -1103,7 +1198,7 @@ export default function TileCanvas() {
                     key={`floor-${r.id}`}
                     points={polyToFlatPoints(d.finishBoundary)}
                     closed
-                    fill={ROOM_FILL_COLOR}
+                    fill={floorFill(r.id)}
                     stroke={r.id === activeRoomId ? 'rgba(255,255,255,0.5)' : undefined}
                     strokeWidth={2 / scale}
                     listening={planEditing}
@@ -1124,7 +1219,7 @@ export default function TileCanvas() {
             <Line
               points={polyToFlatPoints(room.shape.boundary)}
               closed
-              fill={ROOM_FILL_COLOR}
+              fill={floorFill()}
               listening={false}
               perfectDrawEnabled={false}
             />
@@ -1134,7 +1229,7 @@ export default function TileCanvas() {
               y={0}
               width={room.width}
               height={room.height}
-              fill={ROOM_FILL_COLOR}
+              fill={floorFill()}
               stroke={ROOM_BORDER_COLOR}
               strokeWidth={2 / scale}
             />
