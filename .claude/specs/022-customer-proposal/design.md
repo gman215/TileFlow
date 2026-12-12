@@ -212,3 +212,16 @@ the bundle), default `http://localhost:3001`.
 | 429 | "Too many attempts — try again in N minutes" |
 | No WebGL | Option without 3D picture; nothing reported as an error |
 | Slow network | Buttons show "Sending…", disabled; no spinner without an end; every fetch has a timeout |
+
+## Merge notes
+
+- `client/src/main.tsx` now lazy-loads `App` and the public page. 018 (PWA) registers its service
+  worker here too, and its navigation fallback must leave `/p/<token>` to the network (or serve
+  `index.html` for it) — a cached planner shell would still route correctly, since the switch is in
+  `main.tsx`, but `/api/proposals/*` must never be served from a cache.
+- `client/src/App.tsx`: one import and one `<ProposalButton />` in the header, beside the unit
+  toggle.
+- `client/src/store/tileFlowStore.ts`: one import and two `useProposalStore.getState().reset()`
+  lines beside 015's `useOrderStore.getState().newProject()`.
+- `server/src/index.ts` → `server/src/app.ts` (the app) + `index.ts` (listen only).
+- `client/vite.config.ts`: the `/api` proxy target reads `TILEFLOW_API_TARGET`.

@@ -173,7 +173,22 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
 
 ### Close-out
 
-- [ ] **T10 — Review gate.** README (feature, endpoints, `db:push`), ROADMAP row.
+- [x] **T10 — Review gate.** README (feature, endpoints, `db:push`), ROADMAP row.
       *Verify:* every AC traced; `npm test`, `npm run typecheck:api`, `npm run build:client`, server
       `tsc`; key grep empty; planner and proposal with no Gemini key; share and accept on slow 3G —
       no wedged buttons.
+      *Verified 2026-12-12: README (Customer Proposal feature, six endpoints, limits, the `Proposal`
+      model, a **run `npm run db:push`** note, deployment note on share links needing the Express API)
+      and the ROADMAP row. Every AC traced to a ticked task above; AC-2.5 with a live estimate is the
+      one path not run end to end (no Gemini key here — the hand-over was driven through the store).
+      `npm test` 442 + 80 + 46 = 568; `typecheck:api` exit 0; server `tsc --noEmit` clean;
+      `build:client` clean; the key grep prints nothing (exit 1). No key: `/api/ai/health` reports
+      `configured: false` and every browser run (T5–T10) was without one. `agent022/t10.cjs`: offline
+      share → "Could not reach the server", button usable again; slow 3G (2 s latency, 400 kbps)
+      share shows "Sharing…" disabled and completes in 6.5 s (share timeout 120 s, others 20 s); the
+      client page from the production build (`vite preview`) loads on slow 3G in 13.9 s (491 KB with
+      the pictures), accept shows "Sending…" and completes; offline request-changes → a plain message,
+      button usable again; no page errors (the only console line is the browser's own
+      `ERR_INTERNET_DISCONNECTED` for the offline fetch). `agent022/t10b.cjs` with WebGL disabled:
+      capture keeps the plan picture only and says "No 3D picture: this browser has no WebGL";
+      recapture keeps the name, move left and delete work.*

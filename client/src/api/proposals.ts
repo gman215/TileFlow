@@ -18,14 +18,16 @@ export class ProposalError extends Error {
 }
 
 const TIMEOUT_MS = 20_000;
+/** A share carries pictures (up to ~3 MB): on a slow 3G uplink that is over a minute. */
+const SHARE_TIMEOUT_MS = 120_000;
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(path: string, init?: RequestInit, timeoutMs = TIMEOUT_MS): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       ...init,
       headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
     const slow = err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError');
@@ -96,7 +98,7 @@ export interface PublicProposalDTO {
 
 export const proposalsApi = {
   share: (projectId: string, snapshot: ProposalSnapshot) =>
-    call<Shared>(`/projects/${encodeURIComponent(projectId)}/proposals`, { method: 'POST', body: JSON.stringify({ snapshot }) }),
+    call<Shared>(`/projects/${encodeURIComponent(projectId)}/proposals`, { method: 'POST', body: JSON.stringify({ snapshot }) }, SHARE_TIMEOUT_MS),
   list: (projectId: string) => call<SharedVersion[]>(`/projects/${encodeURIComponent(projectId)}/proposals`),
   one: (projectId: string, id: string) => call<SharedVersion & { snapshot: unknown }>(`/projects/${encodeURIComponent(projectId)}/proposals/${encodeURIComponent(id)}`),
   read: (token: string) => call<PublicProposalDTO>(`/proposals/${token}`),

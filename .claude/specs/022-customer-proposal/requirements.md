@@ -1,6 +1,6 @@
 # 022 — Customer Proposal · Requirements
 
-**Status:** In progress (see tasks.md)
+**Status:** Complete — verified 2026-12-12 (see tasks.md)
 **Depends on:** 005-cost-estimator (prices, Constitution I arithmetic), 012-installer-output (printing
 via the browser), 015-ordering-accuracy (buffer per room/run, boxes, `utils/order.ts`), 019-visuals
 (tile looks, Finish view), 020-wall-3d-view (off-screen 3D picture of a run)

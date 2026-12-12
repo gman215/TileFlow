@@ -235,6 +235,31 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   are decoded once and drawn only where a tile is big enough on screen to show them. Colours on
   screen are a guide — the app says so, and the printed sheet too
 
+### Customer Proposal — options, a price and a link for the client
+
+- **Options A / B / C** — *Proposal* in the top bar. *Capture current design* keeps every tiled floor
+  and wall run as it is now: the engine's tiles laid, the order with its overage, boxes, waste, a
+  Finish picture of the floor and a 3D picture of up to two wall runs. Change the pattern, tile or
+  colours and capture the next one; mark one *Recommended*. An option captured before a wall moved
+  says so
+- **Prices, saved with the project** — per option a tile price per product (per tile, per m²/ft²
+  or per box) and a labour rate; extra items, included or *optional* for the client to tick; tax and
+  deposit as percentages. Every amount is worked out in the browser in whole cents (the engine
+  counts, you price — no model does sums). *Add lines from the cost estimate* copies the AI
+  estimate's adhesive, grout and labour lines in as items you can edit
+- **Preview as client / Print** — the client's page: your name, logo and contact (kept in this
+  browser), the client's name and address, the options side by side with pictures and totals, line
+  items by room and wall, tax, total and deposit, included / not included / allowances, a timeline,
+  valid-until, and "colours are a guide". No start lines, cut letters or overage. *Print / Save PDF*
+  prints every option
+- **Share with client** — saves a fixed copy on the server and gives a link, `/p/<token>`
+  (192-bit random token, `noindex`). The page is built for a phone and loads none of the planner.
+  The client picks an option, ticks optional items, types their name and accepts — an acceptance
+  record, not a legal e-signature — or asks for changes. Sharing again makes a new version; an older
+  link says it has been updated. *Shared & status* shows sent / viewed / changes requested /
+  accepted, and an acceptance of a proposal you have since changed as *for an earlier version*.
+  No payments, accounts or email
+
 ### Installer Output — what you take to the job
 
 - **Dimensioned cut list** — **Cuts** on the stats card lists every cut piece measured along the
@@ -549,7 +574,7 @@ plain variable, never `VITE_`-prefixed, since Vite inlines those into the browse
 the deployment still builds and the planner still works; `/api/ai/health` simply reports
 `configured: false`.
 
-The client calls the API at the relative base `/api` (see `client/src/api/client.ts`), so project Save/Load works only when `/api/*` is routed to a running Express server — e.g. a Vercel rewrite to the deployed backend. Database-backed persistence also requires the server's `DATABASE_URL` to be set and reachable. The layout/optimization engine itself runs entirely client-side in a Web Worker, so the planner works without a backend.
+Proposal links (`/p/<token>`) are rewritten to the app in `vercel.json` and sent with `X-Robots-Tag: noindex`; the page itself calls `/api/proposals/*`, so like Save / Load it needs the Express API reachable at `/api`. The client calls the API at the relative base `/api` (see `client/src/api/client.ts`), so project Save/Load works only when `/api/*` is routed to a running Express server — e.g. a Vercel rewrite to the deployed backend. Database-backed persistence also requires the server's `DATABASE_URL` to be set and reachable. The layout/optimization engine itself runs entirely client-side in a Web Worker, so the planner works without a backend.
 
 ---
 
@@ -561,6 +586,10 @@ The client calls the API at the relative base `/api` (see `client/src/api/client
 | **Room** | 1:1 with Project — width, height (mm; the bounding box when an outline is drawn), display unit preference (`m` or `feet`), and an optional `shape` JSON holding the drawn outline, its cut-outs and reference wall |
 | **TileConfig** | 1:1 with Project — tile dimensions (mm), grout, pattern, α/β weights |
 | **SavedLayout** | Many per Project — serialized layout result, config snapshot, score, optional label |
+| **Proposal** | Many per Project (022) — a shared customer proposal: version, random `token`, the immutable `snapshot` JSON and its SHA-256, status (`sent` / `viewed` / `accepted` / `changes_requested`), the acceptance record (option, typed name, time, optional items, hash) and any change request. `Project.proposal` holds the draft (options, prices, terms) |
+
+> **After pulling 022, run `npm run db:push`** on every database — it adds the `Proposal` table and
+> the `Project.proposal` column. Until then saving a project fails on the missing column.
 
 ---
 
@@ -576,6 +605,16 @@ The client calls the API at the relative base `/api` (see `client/src/api/client
 | `GET` | `/api/projects/:id/layouts` | List saved layouts for a project |
 | `POST` | `/api/projects/:id/layouts` | Save a layout snapshot |
 | `GET` | `/api/health` | Health check |
+| `POST` | `/api/projects/:id/proposals` | Share a proposal snapshot (≤ 3 MB) → `{ token, version, url: "/p/<token>" }` |
+| `GET` | `/api/projects/:id/proposals` | Shared versions and their status, without snapshots |
+| `GET` | `/api/projects/:id/proposals/:proposalId` | One shared version with its snapshot |
+| `GET` | `/api/proposals/:token` | Public: the snapshot, status, acceptance and a link to the latest version — nothing else. `noindex`, `no-store` |
+| `POST` | `/api/proposals/:token/accept` | Public: `{ accept: true, name, option, optional[] }` → acceptance record; 409 if accepted or superseded |
+| `POST` | `/api/proposals/:token/changes` | Public: `{ message }` → change request; 409 if accepted or superseded |
+
+The public proposal routes take bodies of at most 8 KB and are rate-limited per IP (reads 120 / min,
+answers 10 / 10 min, shares 20 / 10 min) with an in-memory window; behind a proxy set Express's
+`trust proxy` so the limiter sees the client's address.
 
 All request bodies are validated with **Zod** schemas.
 
