@@ -9,6 +9,7 @@ import { useTileFlowStore } from './store/tileFlowStore';
 import { useProjectActions } from './hooks/useProjectActions';
 import { useLayoutWorker } from './hooks/useLayoutWorker';
 import { useLayoutMode } from './hooks/useLayoutMode';
+import LengthKeypad from './components/Keypad/LengthKeypad';
 
 export default function App() {
   // Initialize worker — auto-computes on state changes
@@ -37,7 +38,9 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-shell">
+    // A touch laptop or a landscape iPad is "desktop": its keypad shortens the app too (018).
+    <div className="flex flex-col h-screen bg-shell" style={{ height: 'calc(100vh - var(--keypad-h, 0px))' }}>
+      <LengthKeypad />
       {/* App bar */}
       <header className="flex items-center justify-between h-14 px-4 bg-white border-b border-hairline shrink-0">
         <div className="flex items-center gap-2.5">

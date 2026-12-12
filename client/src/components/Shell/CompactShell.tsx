@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import LengthKeypad from '../Keypad/LengthKeypad';
+import { useKeypadStore } from '../../store/keypadStore';
 import TopBar from './TopBar';
 import BottomSheet from './BottomSheet';
 import Drawer from './Drawer';
@@ -32,11 +34,20 @@ export default function CompactShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
 
+  // A field in the sheet opening the keypad: the sheet goes to its top stop,
+  // so the field shows between the bar and the keypad.
+  const sheetBox = useRef<HTMLDivElement>(null);
+  const keypadField = useKeypadStore((s) => s.field);
+  useEffect(() => {
+    if (phone && keypadField && sheetBox.current?.contains(keypadField.input)) setStop((s) => Math.max(s, 2));
+  }, [phone, keypadField]);
+
   return (
     <ShellContext.Provider value={{ mode, toolsSlot }}>
       <div
         className="fixed inset-x-0 flex flex-col overflow-hidden bg-shell"
-        style={{ top: 'var(--vv-top, 0px)', height: 'var(--vv-height, 100dvh)' }}
+        // Above the keypad, when it is up (018 R3): it covers nothing.
+        style={{ top: 'var(--vv-top, 0px)', height: 'calc(var(--vv-height, 100dvh) - var(--keypad-h, 0px))' }}
         data-testid={`shell-${mode}`}
       >
         <TopBar
@@ -52,10 +63,13 @@ export default function CompactShell({
           <main className="absolute inset-0 overflow-hidden bg-stage">
             <CanvasStage />
           </main>
+          <LengthKeypad />
           {phone ? (
-            <BottomSheet stop={stop} onStop={setStop}>
-              <SidebarPanels />
-            </BottomSheet>
+            <div ref={sheetBox} className="contents">
+              <BottomSheet stop={stop} onStop={setStop}>
+                <SidebarPanels />
+              </BottomSheet>
+            </div>
           ) : (
             <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
               <SidebarPanels />

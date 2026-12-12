@@ -83,7 +83,7 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       (a filled hit disc on touch instead); `PlanLayer` corners and openings had no `onTap`. Desktop
       pixel comparison unchanged from T2; `npm test` 442 + 67 + 27, `typecheck:api`, `build:client`.*
 
-- [ ] **T4 — Keypad.** `Keypad/LengthKeypad.tsx`, `store/keypadStore.ts`, `DimensionField.tsx`,
+- [x] **T4 — Keypad.** `Keypad/LengthKeypad.tsx`, `store/keypadStore.ts`, `DimensionField.tsx`,
       `WallLengthEditor.tsx`, the draw length box.
       *Verify:* at 390 × 844 touch: tapping the room width opens the keypad (no `inputmode` keyboard:
       `inputmode="none"`), `9 ft 2 3/4 in` by keys commits 9 ft 2 3/4 in; Next moves to height; metric
@@ -91,6 +91,22 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       still reaches it; a tapped wall's field opens the keypad and Next goes to the next wall; the
       edited field is above the keypad; keys ≥ 48 px. At 1280 × 800: no keypad, typing as before.
       (AC-3.1–3.6)
+      *Verified 2026-12-12 in headless Chromium (`t4.cjs`, 26 checks): at 390 × 844 touch the room
+      width has `inputmode="none"`; a tap opens the keypad; 9 · ft · 2 · 3/4 · in reads
+      "9 ft 2 3/4 in" and previews "= 9 ft 2 3/4 in"; the field keeps focus throughout; the field
+      (y 178–210) is above the keypad (top 431) and the shell — bar, Save, tools bar — shrank above
+      it; every key ≥ 52 px tall; Next commits 2813.05 mm and moves to H with the keypad still up;
+      `keyboard.type('7 ft 1 in')` with the keypad open lands in H and shows on the keypad; Done
+      commits 85 in and closes; 100.02 by keys rounds to 100 in; the 16ths row and ⌫ give
+      "12 3/16"; metric shows m / cm / mm, 2.45 → 2450 mm, 245 cm → 2450 mm; on the L-shaped kitchen
+      a tapped wall opens "Keypad — W1" with its field above the keypad, Next goes to W2 and 8 ft by
+      keys sets W2 to 2438.4 mm; the draw length box opens it. 1280 × 800: no keypad, no inputmode,
+      the text selected, typing + Enter commits and leaves the field. Fixed on the way: the keypad's
+      Next/Done on a canvas wall committed the text of the moment it opened (now through a ref), and
+      Next keeps the same input focused, so the keypad is handed to the next wall explicitly. A React
+      "setState while rendering" warning on closing a wall's field is pre-existing (the pre-018 build
+      logs it too, on desktop). T2, T3 and desktop scripts re-run, all pass; desktop pixels as T2;
+      `npm test` 442 + 67 + 27, `typecheck:api`, `build:client`.*
 
 - [ ] **T5 — Laser meter.** Settings entry, `parseFieldInput` wiring, Enter/Tab advance.
       *Verify:* meter Off: `3.124` + Enter in the room width reads as before (inches) and blurs;

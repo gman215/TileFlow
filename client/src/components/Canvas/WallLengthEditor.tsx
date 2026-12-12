@@ -1,6 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { formatDisplayFromMM, parseDisplayToMM, roomDisplay } from '../../utils/measurements';
+import { formatDisplayFromMM, parseFieldInput, roomDisplay } from '../../utils/measurements';
+import { TOUCH } from '../../utils/device';
+import { useKeypadStore } from '../../store/keypadStore';
+import { useSiteStore } from '../../store/siteStore';
 import {
   commitWall,
   editableWall,
@@ -50,6 +53,11 @@ export default function WallLengthEditor({
   const [text, setText] = useState(() => (wall ? format(wall.lengthMM) : ''));
   const [issue, setIssue] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const meterUnit = useSiteStore((s) => s.meterUnit);
+  const roundTo = useSiteStore((s) => s.roundTo);
+  const keypadId = `wall:${JSON.stringify(target)}`;
+  useEffect(() => useKeypadStore.getState().sync(keypadId, text), [keypadId, text]);
+  useEffect(() => () => useKeypadStore.getState().release(keypadId), [keypadId]);
 
   // A new wall (click or Tab): its current length, selected, ready to overtype.
   const key = JSON.stringify(target);
@@ -58,14 +66,24 @@ export default function WallLengthEditor({
     setText(format(wall.lengthMM));
     setIssue(null);
     onPreview(null);
-    requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); });
+    requestAnimationFrame(() => {
+      const already = document.activeElement === input.current;
+      input.current?.focus();
+      input.current?.select();
+      // Same input, new wall: no focus event, so hand the keypad over here (018).
+      if (already) openRef.current?.();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useEffect(() => () => onPreview(null), [onPreview]);
+  const openRef = useRef<(() => void) | null>(null);
+  const keysRef = useRef({ next: () => {}, done: () => {} });
 
   if (!wall) return null;
 
-  const parse = (raw: string) => parseDisplayToMM(raw, display.unit, display.imperialFormat);
+  // 018: keypad entries rounded, a laser meter's bare number in its unit (R3, R4).
+  const parse = (raw: string) =>
+    parseFieldInput(raw, display, { meterUnit, roundTo: TOUCH || meterUnit !== 'off' ? roundTo : undefined });
   const update = (raw: string) => {
     setText(raw);
     const mm = parse(raw);
@@ -90,6 +108,39 @@ export default function WallLengthEditor({
     return true;
   };
 
+  // 018 R3 — on a touch device the keypad types here. Opened on focus, and
+  // again when Tab / Next moves this same field on to another wall (the input
+  // keeps its focus, so no focus event fires).
+  const openKeypad = () => {
+    const el = input.current;
+    if (!TOUCH || !el) return;
+    useKeypadStore.getState().open(
+      {
+        id: keypadId,
+        label: wall.label,
+        display,
+        input: el,
+        setText: update,
+        // Through the ref: the keypad holds these across renders, and the
+        // text they commit is the latest one.
+        next: () => keysRef.current.next(),
+        done: () => keysRef.current.done(),
+      },
+      text
+    );
+  };
+  openRef.current = openKeypad;
+  // The same path as Tab: commit, then the next wall's field.
+  keysRef.current = {
+    next: () => {
+      const n = neighbourWall(target, 1);
+      if (commit() && n) onNavigate(n);
+    },
+    done: () => {
+      if (commit()) onClose();
+    },
+  };
+
   // Where it sits: the wall's midpoint, pushed off the wall, kept on screen.
   const mx = (wall.a.x + wall.b.x) / 2;
   const my = (wall.a.y + wall.b.y) / 2;
@@ -111,6 +162,9 @@ export default function WallLengthEditor({
           value={text}
           aria-label={`${wall.label} length`}
           onChange={(e) => update(e.target.value)}
+          inputMode={TOUCH ? 'none' : undefined}
+          onFocus={() => openKeypad()}
+          onBlur={() => useKeypadStore.getState().release(keypadId)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); if (commit()) onClose(); }
             else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
@@ -120,7 +174,7 @@ export default function WallLengthEditor({
               if (commit() && next) onNavigate(next);
             }
           }}
-          className="w-[92px] rounded bg-white/10 px-1.5 py-0.5 font-mono text-[12px] text-white outline-none focus:bg-white/15"
+          className="w-[92px] rounded bg-white/10 px-1.5 py-0.5 font-mono text-[12px] text-white outline-none focus:bg-white/15 coarse:min-h-12 coarse:w-[140px] coarse:text-[16px]"
         />
       </div>
       {issue && <div className="mt-1 max-w-[220px] rounded bg-red-500/90 px-2 py-0.5 text-[10px] text-white">{issue}</div>}

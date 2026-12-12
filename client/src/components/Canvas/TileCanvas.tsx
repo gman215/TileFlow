@@ -19,7 +19,7 @@ import type {
 } from '@tileflow/geometry';
 import {
   formatDisplayFromMM,
-  parseDisplayToMM,
+  parseFieldInput,
   roomDisplay,
 } from '../../utils/measurements';
 import { snapPoint, snapGridMM } from '../../utils/snapping';
@@ -42,6 +42,8 @@ import { finishPaint, patternProps, MAX_TEXTURED_TILES, TEXTURE_MIN_PX, type Fin
 import { useShell } from '../Shell/ShellContext';
 import { TOUCH, hit } from '../../utils/device';
 import { useCanvasGestures } from './useCanvasGestures';
+import { useKeypadStore } from '../../store/keypadStore';
+import { useSiteStore } from '../../store/siteStore';
 
 // 018 D6 — with fingers, keep hit-testing during a drag so a second finger is seen.
 if (TOUCH) Konva.hitOnDragEnabled = true;
@@ -466,12 +468,20 @@ export default function TileCanvas() {
 
   const gridMM = snapGridMM(system);
 
+  // 018: the keypad's text and a laser meter's number read as in any length field.
+  const meterUnit = useSiteStore((s) => s.meterUnit);
+  const roundTo = useSiteStore((s) => s.roundTo);
+  useEffect(() => useKeypadStore.getState().sync('draw-length', lengthText), [lengthText]);
+
   /** A typed wall length, in mm, or null when the box is empty/unparseable. */
   const lockedLengthMM = useMemo(() => {
     if (!lengthText.trim()) return null;
-    const mm = parseDisplayToMM(lengthText, roomUnit.unit, roomUnit.imperialFormat);
+    const mm = parseFieldInput(lengthText, roomUnit, {
+      meterUnit,
+      roundTo: TOUCH || meterUnit !== 'off' ? roundTo : undefined,
+    });
     return mm !== null && mm > 0 ? mm : null;
-  }, [lengthText, roomUnit.unit, roomUnit.imperialFormat]);
+  }, [lengthText, roomUnit.unit, roomUnit.imperialFormat, meterUnit, roundTo]);
 
   /** Where the next corner would land, with snapping applied. */
   const snapAt = useCallback((pointerMM: Vec2 | null) => {
@@ -1295,6 +1305,17 @@ export default function TileCanvas() {
                 onChange={(e) => setLengthText(e.target.value)}
                 placeholder={roomUnit.unit === 'feet' ? '12 ft 6 in' : '4.2'}
                 aria-label="Length of the next wall"
+                inputMode={TOUCH ? 'none' : undefined}
+                onFocus={(e) => {
+                  if (!TOUCH) return;
+                  const el = e.currentTarget;
+                  // Typed, then a finger on the canvas gives the direction (018 R3).
+                  useKeypadStore.getState().open(
+                    { id: 'draw-length', label: 'Next wall', display: roomUnit, input: el, setText: setLengthText, next: () => el.blur(), done: () => el.blur() },
+                    lengthText
+                  );
+                }}
+                onBlur={() => useKeypadStore.getState().release('draw-length')}
                 className="w-28 rounded-md bg-white/10 px-2 py-1 text-[12px] font-mono text-white
                            placeholder-white/30 outline-none focus:bg-white/15 coarse:min-h-12 coarse:text-[15px]"
               />

@@ -222,6 +222,7 @@ export default function ShapePanel() {
                     imperialFormat={display.imperialFormat}
                     onChangeMM={(mm) => setShapeWallLength(wall.index, mm)}
                     minMM={10}
+                    keypadLabel={`W${wall.index + 1}`}
                     className="flex-1"
                     title={
                       imperial

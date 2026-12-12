@@ -3,9 +3,14 @@ import { UNIT_LABELS, type Unit } from '@tileflow/geometry';
 import {
   formatDisplayFromMM,
   isImperialUnit,
+  isLengthDisplay,
   parseDisplayToMM,
+  parseFieldInput,
   type ImperialFormat,
 } from '../../utils/measurements';
+import { TOUCH } from '../../utils/device';
+import { nextLengthField, useKeypadStore } from '../../store/keypadStore';
+import { useSiteStore } from '../../store/siteStore';
 
 /** Default arrow-key step per unit, in mm. */
 const DEFAULT_STEP_MM: Record<Unit, number> = {
@@ -35,6 +40,7 @@ export default function DimensionField({
   placeholder,
   title,
   className = '',
+  keypadLabel,
 }: {
   label: string;
   mm: number;
@@ -46,6 +52,8 @@ export default function DimensionField({
   placeholder?: string;
   title?: string;
   className?: string;
+  /** 018 — what the keypad calls this field when the visible label is empty (a wall row). */
+  keypadLabel?: string;
 }) {
   const formatted = formatDisplayFromMM(mm, unit, imperialFormat);
   const [text, setText] = React.useState(formatted);
@@ -63,14 +71,30 @@ export default function DimensionField({
     [minMM, onChangeMM, unit, imperialFormat]
   );
 
+  // 018: what a field on site reads — keypad entries rounded (R3), a laser
+  // meter's bare number in its unit (R4). With a mouse and the meter off this
+  // is exactly `parseDisplayToMM`.
+  const meterUnit = useSiteStore((s) => s.meterUnit);
+  const roundTo = useSiteStore((s) => s.roundTo);
+  const display = React.useMemo(() => ({ unit, imperialFormat }), [unit, imperialFormat]);
+  const length = isLengthDisplay(display);
+  const parse = React.useCallback(
+    (raw: string) =>
+      parseFieldInput(raw, display, {
+        meterUnit,
+        roundTo: length && (TOUCH || meterUnit !== 'off') ? roundTo : undefined,
+      }),
+    [display, meterUnit, roundTo, length]
+  );
+
   const commit = React.useCallback(() => {
-    const parsed = parseDisplayToMM(text, unit, imperialFormat);
+    const parsed = parse(text);
     if (parsed !== null) {
       commitMM(parsed);
     } else {
       setText(formatted);
     }
-  }, [text, unit, imperialFormat, commitMM, formatted]);
+  }, [text, parse, commitMM, formatted]);
 
   const nudge = React.useCallback(
     (dir: 1 | -1, big: boolean) => {
@@ -97,6 +121,29 @@ export default function DimensionField({
     }
   };
 
+  // ─── 018 R3 — the keypad, on a touch device ───────────────────────────
+  const id = React.useId();
+  React.useEffect(() => useKeypadStore.getState().sync(id, text), [id, text]);
+  React.useEffect(() => () => useKeypadStore.getState().release(id), [id]);
+  const openKeypad = (el: HTMLInputElement) =>
+    useKeypadStore.getState().open(
+      {
+        id,
+        label: label || keypadLabel || title || 'Length',
+        display,
+        input: el,
+        setText,
+        next: () => {
+          // Focus moving on commits this field (onBlur); the last one just commits.
+          const after = nextLengthField(el);
+          if (after) after.focus();
+          else el.blur();
+        },
+        done: () => el.blur(),
+      },
+      text
+    );
+
   // Imperial formats embed "ft"/"in" in the text itself.
   const suffix = isImperialUnit(unit) ? null : UNIT_LABELS[unit];
 
@@ -114,9 +161,19 @@ export default function DimensionField({
         type="text"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onBlur={commit}
+        onBlur={() => {
+          commit();
+          useKeypadStore.getState().release(id);
+        }}
         onKeyDown={handleKeyDown}
-        onFocus={(e) => e.target.select()}
+        onFocus={(e) => {
+          // Selected, so a laser meter's number replaces the value (the keypad's
+          // first key does the same).
+          e.target.select();
+          if (TOUCH) openKeypad(e.target);
+        }}
+        inputMode={TOUCH ? 'none' : undefined}
+        data-length-field=""
         placeholder={placeholder}
         spellCheck={false}
         className="w-full min-w-0 bg-transparent py-1.5 font-mono text-sm text-ink outline-none"
