@@ -100,10 +100,17 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       flat) — Cuts 1 017 ms, Finish 217 ms (no strokes). Finish with photos is never slower than
       Cuts at the same view. Smoothness on real hardware is left for a human check.
       `npm test` 446; typechecks clean; build OK (main 868.30 kB).*
-- [ ] **T5 — Wall elevation Finish.** `WallRunView.tsx`.
+- [x] **T5 — Wall elevation Finish.** `WallRunView.tsx`.
       *Verify:* in the browser — the shower in Finish shows the wall's own look (not the floor's)
       with grout between tiles and its photo turned with herringbone; Cuts unchanged. (AC-1.3,
       1.5, 3.3)
+      *Verified 2026-12-11 in headless Chromium, 6 checks: the shower's Cuts elevation hashes
+      identical to `main`'s; the flat wall view has its own Cuts / Finish switch (3D keeps its
+      chips); with the floor's 12 × 24 set to terracotta and the wall's to navy, a wall tile reads
+      `#2E3C5A`, panels are filled with the wall's grout `#ECEAE5` and the sub-pixel joint blends
+      toward it; on herringbone a striped photo fills 69/69 tiles at both orientations (45°, −45°),
+      long side along each tile (screenshot reviewed); back in Cuts no photo is drawn.
+      `npm test` 446; typechecks clean; build OK.*
 - [ ] **T6 — 3D Finish.** `packages/geometry/src/walls/mesh.ts` (UVs), `three/scene.ts`,
       `three/WallRun3D.tsx`, `three/thumbnail.ts`; mesh tests.
       *Verify:* unit tests — every face vertex has a UV in [0,1] (±1e-6) for all nine patterns and
