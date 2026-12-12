@@ -154,11 +154,22 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       `App` chunk. `vercel.json` rewrites `/p/:token` to `/index.html` with `X-Robots-Tag: noindex`,
       `Referrer-Policy: no-referrer`, `no-store` (config only — not deployable from here).
       `npm test`, `typecheck:api`, `build:client` clean.*
-- [ ] **T9 — Accept, request changes, installer status.** Public form; status list in the panel.
+- [x] **T9 — Accept, request changes, installer status.** Public form; status list in the panel.
       *Verify (browser + Postgres):* request changes → panel shows "changes requested" with the
       text; accept option B with a name → record on the page labelled not a legal e-signature;
       panel shows accepted B, name, time, total; edit a price → "for an earlier version (v2)".
       (AC-5.1–5.4)
+      *Verified 2026-12-12 (`agent022/t9.cjs`, client page at 390 px with touch, API restarted so the
+      limiter starts empty), 16 / 16 PASS: Request changes → "You asked for changes … darker grout";
+      the app's Shared & status → v1 "Changes requested" with the text; Accept disabled with no name,
+      and with a name but no tick; B tapped, the $600 optional ticked, "Accept option B" → the record
+      "Option B — Herringbone … — $7,927.52 by Sam Client on …", "an acceptance record, not a legal
+      e-signature", ref. = the snapshot hash; options and ticks locked; the record survives a reload;
+      the installer sees "Accepted option B … by Sam Client … total $7,927.52 · with 1 optional item"
+      (the same total, recomputed from the stored snapshot); no "earlier version" flag until option A's
+      labour goes 40 → 41 → "Accepted for an earlier version (v1)"; back to 40 clears it; widening the
+      floor raises it again; no page errors on either side. Server-side refusals (accept twice,
+      changes after accept, superseded) are T4's round trip.*
 
 ### Close-out
 
