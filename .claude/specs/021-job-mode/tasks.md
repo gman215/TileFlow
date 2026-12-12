@@ -41,11 +41,17 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
 
 ### Job view
 
-- [ ] **T3 — Ticks.** `client/src/components/Job/ticks.ts` + `client/tests/job-ticks.test.ts`.
+- [x] **T3 — Ticks.** `client/src/components/Job/ticks.ts` + `client/tests/job-ticks.test.ts`.
       *Verify:* client unit tests — signature changes with a size, count or letter change and not
       with object identity; key carries project, scope and system; bump clamps to [0, count];
       stale ticks are detected and not applied; storage failures do not throw. `npm test`.
       (AC-1.3, AC-1.5, AC-1.6)
+      *Verified 2026-12-11: 10 tests in `client/tests/job-ticks.test.ts` pass — equal lists built
+      afresh share a signature; each of size, count, letter, kind, colour, notch and row removal
+      changes it; keys differ by project / scope / system and fall back to the unsaved name; bump
+      clamps (−5 → 0, +99 → 5, all, none); progress caps over-ticks; ticks on a different list are
+      stale with none applied, an untouched one is not; storage round-trips, drops garbage, and
+      blocked / full storage never throws. `npm test` 408 + 17 + 4; client `tsc --noEmit` clean.*
 - [ ] **T4 — Overlay, entry and data.** `JobMode.tsx`, `useJobData.ts`; **Job** buttons in
       `StatsPanel` and `RunStatsPanel`; `export` on `useSheetRooms`, `setOutLength`, `sideWord` in
       `SetOutSheet`.
