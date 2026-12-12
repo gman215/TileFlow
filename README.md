@@ -40,7 +40,7 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **9 Tile Patterns** — Grid, Checkerboard, ½ Offset (brick bond), ⅓ Offset, ¼ Offset, Herringbone,
   Basketweave, 45° Diagonal and Hexagon
 - **Checkerboard in two colours** — the same tile in light and dark; the stats card, cut list,
-  set-out sheet and boxes count and order each colour on its own (each with its 10 %)
+  set-out sheet and boxes count and order each colour on its own (each with the room's overage)
 - **Hexagon tiles** — regular hexagons sized across the flats, even grout on every edge; waste and
   the smallest cut are measured against the hexagon's own area, and *Centre a joint* puts the point
   where three tiles meet on the anchor
@@ -78,8 +78,8 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   changes made through the same store actions the buttons call, each shown as a chip, all undone by
   one **Undo AI change**
 - **Installation brief** — a **Brief** button on the stats card streams a setting-out brief for the
-  installer: where to strike the first line, the cut list, sliver and herringbone warnings, and why
-  the order includes 10%. Every figure in it is the stats card's
+  installer: where to strike the first line, the cut list, sliver and herringbone warnings, and the
+  overage the order includes. Every figure in it is the stats card's
 - **Cost estimate** — a materials and labour takeoff where the model supplies quantities and rates
   with a stated basis, and the app does every multiplication; edit a price and the total updates
   with no new request
@@ -179,7 +179,7 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **Tunable Weights** — Two sliders, **Prefer larger cuts** (α) and **Penalize waste** (β)
 - **Web Worker Computation** — Geometry engine runs off the main thread with debounced auto-recompute (150 ms) for a responsive UI
 - **Effort Scales to the Room** — The offset search is sized to a fixed clipping budget, and dragging a corner re-clips at the last offset instead of re-searching, so reshaping a busy floor stays live
-- **Live Statistics** — A floating stats card on the canvas leads with two hero figures — **Order to buy (incl. 10%)** and **Waste %** (green ≤ 10%, red > 10%) — backed by a quiet secondary row of full / cut / total tile counts, room area, and compute time
+- **Live Statistics** — A floating stats card on the canvas leads with two hero figures — **Order to buy (incl. N %)**, where N is the room's overage and **Waste %** (green ≤ 10%, red > 10%) — backed by a quiet secondary row of full / cut / total tile counts, room area, and compute time
 - **Save and load** — Projects are stored in PostgreSQL. If TileFlow rejects a saved plan, the current project stays open and **Save** still targets it. Opening a project starts a fresh undo history. Reopening the same plan recalculates its floor and wall layouts.
 
 ### Wall Tiling — showers, tub surrounds, backsplashes
@@ -199,7 +199,7 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   *Line up with the joints*
 - **Linked to the plan** — walls picked from a plan room take their width from the room's finish
   face and their windows and doors from the plan, and follow every plan edit
-- **Counts and output** — the run's own card (order with 10 %, boxes, waste), cut list with the
+- **Counts and output** — the run's own card (order with its overage, boxes, waste), cut list with the
   walls each cut is on and the drilled holes (CSV too), and a set-out sheet page with the
   elevation, ledger and a plumb line per wall. Wall tile shows as its own rows in plan totals and
   the takeoff. The AI features cover floors only for now, and say so
@@ -235,6 +235,16 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **Order by the box** — type the pieces per box (or the area on the box, `15.5 ft²`) under the
   tile size and the order reads in boxes, with the spare; in a floor plan, boxes are counted per
   product on the combined order of every room using it
+- **Overage by pattern** — the order's overage follows the pattern: 10 % for a straight lay or
+  offset, 15 % for diagonal, herringbone, basketweave and hexagon. You can choose 0–50 % per room
+  or wall run on its card. Every surface reads the same figure: the card, plan totals, takeoff and
+  CSV, set-out sheet, brief and estimate. Projects saved before this keep 10 %
+- **Attic stock** — spare tiles or boxes to leave with the owner for repairs, entered under the
+  box size. The order shows it as its own line, with *To buy* = order + attic stock
+- **Offcut reuse** — the cut list counts how many cuts could come from another cut's strip (a 3 mm
+  saw kerf, straight and two-cut pieces of the same tile and colour, one piece per strip) and
+  shows "tiles with offcut reuse" beside the order. The count is conservative and never taken off
+  the order
 
 ---
 
@@ -514,7 +524,7 @@ The client calls the API at the relative base `/api` (see `client/src/api/client
 
 | Model | Description |
 |---|---|
-| **Project** | Top-level entity with name and timestamps, an optional `plan` JSON (walls, nodes, assemblies, rooms, pattern groups), optional `boxes` JSON (pieces per box by tile size), and optional `walls` JSON (tiled wall runs: panels, features, tile, ledger). Rooms are stored as placement points and re-derived from the walls on load, so no stored geometry can disagree with them |
+| **Project** | Top-level entity with name and timestamps, an optional `plan` JSON (walls, nodes, assemblies, rooms, pattern groups), optional `boxes` JSON (pieces per box by tile size), and optional `walls` JSON (tiled wall runs: panels, features, tile, ledger), and optional `ordering` JSON (overage per room and run, attic stock per product; null on a project saved before 015, which keeps 10 %). Rooms are stored as placement points and re-derived from the walls on load, so no stored geometry can disagree with them |
 | **Room** | 1:1 with Project — width, height (mm; the bounding box when an outline is drawn), display unit preference (`m` or `feet`), and an optional `shape` JSON holding the drawn outline, its cut-outs and reference wall |
 | **TileConfig** | 1:1 with Project — tile dimensions (mm), grout, pattern, α/β weights |
 | **SavedLayout** | Many per Project — serialized layout result, config snapshot, score, optional label |

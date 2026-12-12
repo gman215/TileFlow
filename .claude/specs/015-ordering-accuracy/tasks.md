@@ -202,10 +202,28 @@ every surface that reads it, then the AI inputs.
 
 ### Close-out
 
-- [ ] **T7 — Full verification.**
+- [x] **T7 — Full verification.**
       - every AC;
       - `npm test`, `npm run typecheck:api`, client and server builds;
       - the key-leak grep;
       - with `GEMINI_API_KEY` unset, the order surfaces work (AC-6.3);
       - slow 3G (this spec adds no request beyond saving one more field);
       - README features and ROADMAP status.
+      *Verified 2026-12-11:*
+      - *`npm test`: 410 geometry + 27 client + 14 server = 451, up from 409. `typecheck:api`,
+        client and server `tsc`, the client and server builds are all clean.*
+      - *The key-leak grep prints nothing.*
+      - *Headless Chromium, Vite dev with no key, the whole session throttled to slow 3G (400 ms,
+        500 kbit/s; the dev bundle loads in 94 s):*
+        - *the Bathroom example lays out;*
+        - *the buffer control sets 20 % with no request;*
+        - *Brief is disabled with "AI features are not configured on this deployment.";*
+        - *the sheet reads "incl. 20 %";*
+        - *no spinner is left and there are 0 page errors.*
+      - *This spec adds no network request beyond one more field on save.*
+      - *ACs by task: R1 (T2, T4), R2 (T2, T4, T5), R3 (T4–T6), R4 (T1, T5), R5 (T3, apart from
+        the database round trip in T3b), R6 (all 398 pre-015 geometry tests unchanged and
+        passing; V1–V3 prompts untouched; no-key run above).*
+      - *README: three feature bullets plus the `ordering` column. ROADMAP status updated.*
+      - *Open: T3b (Postgres) and T6b (live model), each needing a credential this agent may
+        not read.*
