@@ -1,0 +1,80 @@
+# 022 — Customer Proposal · Tasks
+
+Pure modules first (tested), then the server and data, then the UI, then the public page.
+`npm test` runs every workspace (geometry vitest, client vitest, server node:test).
+
+- [x] **T0 — Branch and spec.** `feat/022-customer-proposal` from local `main` (639ac8d);
+      requirements, design, tasks.
+      *Verify:* `git rev-parse --abbrev-ref HEAD` prints `feat/022-customer-proposal`; `npm test`
+      baseline.
+      *Verified 2026-12-12: branch `feat/022-customer-proposal` at 639ac8d; baseline `npm test` =
+      442 geometry + 52 client + 27 server = 521 passing.*
+
+### Pure modules
+
+- [ ] **T1 — Arithmetic.** `client/src/components/Proposal/types.ts`, `math.ts`,
+      `client/tests/proposal-math.test.ts`.
+      *Verify:* tile per tile / per area / per box, box price without a box size → not costed,
+      labour per area, fixed and per-area extras, optional off / on, tax and deposit rounding in
+      integer cents (0.1 + 0.2 style cases), m² and ft², a missing price leaves the line out of the
+      sum. `npm test`. (AC-2.1–2.3, AC-2.6)
+- [ ] **T2 — Capture and snapshot.** `capture.ts` + `client/tests/proposal-capture.test.ts`.
+      *Verify:* single room and plan rooms and runs give surfaces with the engine's counts, order
+      equal to `layoutOrder(layout, bufferOf(...))`, boxes equal to `boxesForOrders`, checkerboard
+      per colour; unfinished rooms skipped and counted; `geometrySig` changes with an area and not
+      with a tile; `fingerprint` changes with a price and not with a picture; `buildSnapshot` drops
+      `bufferPct` and installer-only fields and letters options A/B/C. `npm test`. (AC-1.2, 1.5, 3.3)
+
+### Server and data
+
+- [ ] **T3 — Schema and validation.** `server/prisma/schema.prisma` (`Proposal`, `Project.proposal`),
+      `server/src/validation.ts` (draft, snapshot, accept, changes), `server/src/app.ts` split from
+      `index.ts`, `server/test/proposal.test.ts`.
+      *Verify:* server tests — good draft / snapshot pass; oversize picture, bad data URL, 4 options,
+      unknown field, 3 MB+ snapshot, bad accept / changes bodies refused. `npm run db:generate`,
+      server `tsc`. (AC-2.4, AC-6.1)
+- [ ] **T4 — Routes.** `server/src/routes/proposals.ts`, `server/src/rateLimit.ts`,
+      `server/src/proposalCore.ts` (token, canonical hash, projection), tests.
+      *Verify:* unit tests for token format / entropy, canonical hash key-order independence,
+      projection whitelist, limiter window. DB round trip on a disposable Postgres (`db push`):
+      share → v1 token 32 chars; GET public → `viewed`, `noindex` header, no `projectId`; reshare
+      → v2, v1 shows `latest`; accept v1 → 409; accept v2 → recorded with hash; accept again → 409;
+      changes after accept → 409; bad token → 404; 11th accept POST from one IP → 429; 9 KB body →
+      413; the server log holds no token. (AC-4.1–4.5, AC-5.1–5.3, AC-6.1–6.3)
+- [ ] **T5 — Draft store and persistence.** `client/src/store/proposalStore.ts`,
+      `client/src/api/client.ts` (`proposal`), `hooks/useProjectActions.ts` (save / load),
+      `components/Proposal/business.ts`.
+      *Verify:* client unit test of `parseDraft` (garbage dropped, caps kept); browser + Postgres:
+      edit a price, Save, reload, Load → the price and options are back; a pre-022 project loads with
+      an empty proposal. (AC-2.4, AC-3.1)
+
+### UI
+
+- [ ] **T6 — Proposal panel.** `ProposalButton.tsx` (one line in `App.tsx`), `ProposalPanel.tsx`,
+      `picture.ts`.
+      *Verify (browser):* capture A on a plan with a wall run, change the pattern, capture B; cards
+      show pictures, counts equal to the stats / run cards, Recommended moves; prices cost the
+      options; capture refused while computing; moving a wall marks options stale; "Add lines from
+      the cost estimate" without a key is disabled with a reason. (AC-1.1–1.6, AC-2.1–2.6)
+- [ ] **T7 — Customer view and PDF.** `ProposalDocument.tsx`, preview step in the panel.
+      *Verify (browser):* preview at 390 px and 1280 px shows every AC-3.2 block and none of AC-3.3
+      (no start-line letters, cut letters, buffer %); ticking an optional item changes the total by
+      its amount; print emulation hides chrome and shows every option's lines; PDF written via
+      `page.pdf`. (AC-3.1–3.5)
+- [ ] **T8 — Share link and public page.** `api/proposals.ts`, `PublicProposal.tsx`, `main.tsx`
+      route switch, `vercel.json`, `vite.config.ts` proxy target.
+      *Verify (browser + Postgres):* share from the preview → link; open `/p/<token>` in a fresh
+      context at 390 px: single column, sticky total, `noindex` meta, no planner chunk requested;
+      reshare → old link shows the updated banner with a working link. (AC-4.1–4.5, AC-7.1)
+- [ ] **T9 — Accept, request changes, installer status.** Public form; status list in the panel.
+      *Verify (browser + Postgres):* request changes → panel shows "changes requested" with the
+      text; accept option B with a name → record on the page labelled not a legal e-signature;
+      panel shows accepted B, name, time, total; edit a price → "for an earlier version (v2)".
+      (AC-5.1–5.4)
+
+### Close-out
+
+- [ ] **T10 — Review gate.** README (feature, endpoints, `db:push`), ROADMAP row.
+      *Verify:* every AC traced; `npm test`, `npm run typecheck:api`, `npm run build:client`, server
+      `tsc`; key grep empty; planner and proposal with no Gemini key; share and accept on slow 3G —
+      no wedged buttons.
