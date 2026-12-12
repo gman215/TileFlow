@@ -303,6 +303,8 @@ export interface ShapeClipResult {
   clipped: Polygon;
   /** Area of all pieces, cut-outs already subtracted, in mm² */
   area: number;
+  /** Net area of the smallest individual piece in mm², or zero when outside */
+  smallestPieceArea: number;
   isOutside: boolean;
   isFull: boolean;
 }
@@ -326,15 +328,17 @@ export function clipTileToShape(tile: Polygon, cs: ClipShape): ShapeClipResult {
   const tileBB = boundingBox(tile);
 
   if (!bboxOverlaps(tileBB, cs.bbox)) {
-    return { pieces: [], clipped: EMPTY, area: 0, isOutside: true, isFull: false };
+    return { pieces: [], clipped: EMPTY, area: 0, smallestPieceArea: 0, isOutside: true, isFull: false };
   }
 
   if (cs.isRect) {
     const { clipped, isOutside, isFull } = clipTileToRoom(tile, cs.width, cs.height);
+    const area = isOutside ? 0 : polygonArea(clipped);
     return {
       pieces: isOutside ? [] : [clipped],
       clipped,
-      area: isOutside ? 0 : polygonArea(clipped),
+      area,
+      smallestPieceArea: area,
       isOutside,
       isFull,
     };
@@ -342,15 +346,17 @@ export function clipTileToShape(tile: Polygon, cs: ClipShape): ShapeClipResult {
 
   if (!touchesAnyEdge(cs, tileBB)) {
     const inside = pointInShape(polygonCentroid(tile), cs.shape);
+    const area = inside ? polygonArea(tile) : 0;
     return inside
       ? {
           pieces: [tile],
           clipped: tile,
-          area: polygonArea(tile),
+          area,
+          smallestPieceArea: area,
           isOutside: false,
           isFull: true,
         }
-      : { pieces: [], clipped: EMPTY, area: 0, isOutside: true, isFull: false };
+      : { pieces: [], clipped: EMPTY, area: 0, smallestPieceArea: 0, isOutside: true, isFull: false };
   }
 
   const result = booleanIntersection([polygonToRing(tile)], cs.geom);
@@ -359,6 +365,7 @@ export function clipTileToShape(tile: Polygon, cs: ClipShape): ShapeClipResult {
   let area = 0;
   let largest = EMPTY;
   let largestArea = 0;
+  let smallestPieceArea = Infinity;
 
   for (const poly of result) {
     if (poly.length === 0) continue;
@@ -373,8 +380,10 @@ export function clipTileToShape(tile: Polygon, cs: ClipShape): ShapeClipResult {
       netArea -= polygonArea(ringToPolygon(poly[i]));
     }
 
+    if (netArea <= 0) continue;
     pieces.push(outer);
-    area += Math.max(0, netArea);
+    area += netArea;
+    smallestPieceArea = Math.min(smallestPieceArea, netArea);
     if (outerArea > largestArea) {
       largestArea = outerArea;
       largest = outer;
@@ -382,14 +391,14 @@ export function clipTileToShape(tile: Polygon, cs: ClipShape): ShapeClipResult {
   }
 
   if (pieces.length === 0 || area <= 0) {
-    return { pieces: [], clipped: EMPTY, area: 0, isOutside: true, isFull: false };
+    return { pieces: [], clipped: EMPTY, area: 0, smallestPieceArea: 0, isOutside: true, isFull: false };
   }
 
   const originalArea = polygonArea(tile);
   const isFull =
     pieces.length === 1 && originalArea > 0 && area >= originalArea * (1 - 1e-9);
 
-  return { pieces, clipped: largest, area, isOutside: false, isFull };
+  return { pieces, clipped: largest, area, smallestPieceArea, isOutside: false, isFull };
 }
 
 /**

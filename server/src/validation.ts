@@ -354,9 +354,13 @@ export const UpdateProjectSchema = ProjectFields.partial().superRefine((data, ct
   }
 });
 
+// Layout versions may carry different JSON fields. Both snapshot values must
+// be present before attempting to write the required database columns.
+const SnapshotValue = z.unknown().refine((value) => value != null, 'Snapshot data is required');
+
 export const SaveLayoutSchema = z.object({
-  layoutData: z.any(),
-  configData: z.any(),
-  score: z.number(),
+  layoutData: SnapshotValue,
+  configData: SnapshotValue,
+  score: z.number().finite(),
   label: z.string().optional(),
 });

@@ -125,7 +125,7 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const layout = await prisma.savedLayout.create({
       data: {
-        projectId: req.params.id,
+        project: { connect: { id: req.params.id } },
         ...req.body,
       },
     });

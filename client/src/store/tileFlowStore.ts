@@ -201,6 +201,8 @@ export interface ShapeProposal {
 /** Ring 0 is the room outline; 1.. are the cut-outs, in order. */
 export type RingIndex = number;
 
+type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'>;
+
 export interface TileFlowState {
   // Room — all dimensions stored and set in mm
   room: Room;
@@ -377,8 +379,8 @@ export interface TileFlowState {
   roomOrigins: Record<string, Vec2>;
 
   convertToPlan: () => void;
-  /** Open a saved plan; false when it is from a newer version of the app */
-  loadPlan: (plan: Plan) => boolean;
+  /** Adopt the project and its plan together once the plan can be opened. */
+  loadPlan: (plan: Plan, project: SavedPlanProject) => boolean;
   setPlanTool: (tool: PlanTool) => void;
   setActiveRoom: (id: string | null) => void;
   selectWall: (id: string | null) => void;
@@ -555,13 +557,12 @@ export const useTileFlowStore = create<TileFlowState>()(
      * their walls, and refresh the active-room view. Refuses (returning false,
      * with a notice) a plan the derivation could not make sense of.
      */
-    const commitPlan = (next: Plan, opts: { history?: boolean } = {}): boolean => {
+    const commitPlan = (next: Plan, opts: { history?: boolean; project?: SavedPlanProject } = {}): boolean => {
       const issues = validatePlan(next);
       if (issues.length > 0) {
         set({ planNotice: issues[0].message });
         return false;
       }
-      if (opts.history !== false && !get().interacting) pushHistory(get().room);
 
       const derived = deriveFloors(next);
       // Placement points stay put unless a wall reaches them — except mid-drag,
@@ -579,7 +580,7 @@ export const useTileFlowStore = create<TileFlowState>()(
 
       const s = get();
       const activeRoomId =
-        s.activeRoomId && plan.rooms.some((r) => r.id === s.activeRoomId)
+        !opts.project && s.activeRoomId && plan.rooms.some((r) => r.id === s.activeRoomId)
           ? s.activeRoomId
           : plan.rooms[0]?.id ?? null;
       const roomOrigins: Record<string, Vec2> = {};
@@ -588,14 +589,33 @@ export const useTileFlowStore = create<TileFlowState>()(
         const lr = d && toLayoutRoom(d, r);
         if (lr) roomOrigins[r.id] = lr.origin;
       }
+      const roomLayouts = opts.project ? {} : s.roomLayouts;
+      const view = activeView(plan, derived, activeRoomId, roomLayouts, s);
+      const runs = syncRuns(plan, derived, opts.project?.wallRuns ?? s.wallRuns);
+      if (opts.history !== false && !s.interacting) pushHistory(s.room);
       set({
+        ...(opts.project && {
+          ...opts.project,
+          shapePast: [],
+          shapeFuture: [],
+          aiSnapshot: null,
+          shapeProposal: null,
+          manualOffsets: {},
+          activeRunId: opts.project.wallRuns[0]?.id ?? null,
+          view: 'floor' as const,
+          runLayouts: {},
+          roomLayouts,
+          selectedWallId: null,
+          draft: null,
+          viewEpoch: s.viewEpoch + 1,
+        }),
         plan,
         derived,
         activeRoomId,
         roomOrigins,
         planNotice: null,
-        ...activeView(plan, derived, activeRoomId, s.roomLayouts, s),
-        ...syncRuns(plan, derived),
+        ...view,
+        ...runs,
       });
       return true;
     };
@@ -606,8 +626,7 @@ export const useTileFlowStore = create<TileFlowState>()(
      * or room is gone is unlinked, said once. Mid-drag a room can open for a
      * moment, so nothing is unlinked until the drag is over.
      */
-    const syncRuns = (plan: Plan, derived: DerivedFloors): Partial<TileFlowState> => {
-      const runs = get().wallRuns;
+    const syncRuns = (plan: Plan, derived: DerivedFloors, runs: WallRun[]): Partial<TileFlowState> => {
       if (!runs.some((r) => r.panels.some((p) => p.source))) return {};
       const dragging = get().interacting;
       let changed = false;
@@ -1340,18 +1359,9 @@ export const useTileFlowStore = create<TileFlowState>()(
       commitPlan(plan, { history: false });
     },
 
-    loadPlan: (plan) => {
-      // A v1 plan (saved before framing existed) is brought up to date here.
-      const loaded = upgradePlan(plan, get().system);
-      if (!loaded) return false;
-      set({
-        activeRoomId: loaded.rooms[0]?.id ?? null,
-        roomLayouts: {},
-        selectedWallId: null,
-        draft: null,
-        viewEpoch: get().viewEpoch + 1,
-      });
-      return commitPlan(loaded);
+    loadPlan: (plan, project) => {
+      const loaded = upgradePlan(plan, project.system);
+      return loaded !== null && commitPlan(loaded, { project, history: false });
     },
 
     setPlanTool: (tool) =>

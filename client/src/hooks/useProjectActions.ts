@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Unit } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { api } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
@@ -93,26 +94,29 @@ export function useProjectActions() {
         setTimeout(() => setMessage(''), 3000);
         return;
       }
-      setProjectId(latest.id);
-      setProjectName(latest.name);
-
-      // A project saved before 012 has no box sizes: tiles only (AC-3.4).
-      useTileFlowStore.setState({ boxSizes: validBoxes(latest.boxes) });
-      // A project saved before 014 has no wall runs (AC-8.2).
-      useTileFlowStore.getState().loadWallRuns(Array.isArray(latest.walls) ? latest.walls : []);
-
       const store0 = useTileFlowStore.getState();
+      const project = {
+        projectId: latest.id,
+        projectName: latest.name,
+        boxSizes: validBoxes(latest.boxes),
+        wallRuns: Array.isArray(latest.walls) ? latest.walls : [],
+        system: latest.room ? systemForUnit(latest.room.unit as Unit) : store0.system,
+      };
       if (latest.plan) {
-        if (!store0.loadPlan(latest.plan)) {
+        if (!store0.loadPlan(latest.plan, project)) {
           setMessage('This plan could not be opened.');
           setTimeout(() => setMessage(''), 3000);
           return;
         }
-        if (latest.room) store0.setSystem(systemForUnit(latest.room.unit as any));
         setMessage(`Loaded: ${latest.name}`);
         setTimeout(() => setMessage(''), 3000);
         return;
       }
+      setProjectId(project.projectId);
+      setProjectName(project.projectName);
+      useTileFlowStore.setState({ boxSizes: project.boxSizes });
+      store0.loadWallRuns(project.wallRuns);
+
       // A single-room project: leave any open plan first.
       if (store0.plan) useTileFlowStore.setState({ plan: null, derived: null, activeRoomId: null, roomLayouts: {}, roomOrigins: {} });
 
@@ -140,7 +144,7 @@ export function useProjectActions() {
             useTileFlowStore.setState({ room: { ...r, anchor: latest.room.anchor } });
           }
         }
-        store.setSystem(systemForUnit(latest.room.unit as any));
+        store.setSystem(project.system);
       }
       if (latest.tileConfig) {
         const tc = latest.tileConfig;
@@ -158,6 +162,15 @@ export function useProjectActions() {
           useTileFlowStore.getState().setAlignment(tc.alignment);
         }
       }
+      useTileFlowStore.setState({
+        shapePast: [],
+        shapeFuture: [],
+        aiSnapshot: null,
+        shapeProposal: null,
+        manualOffsets: {},
+        layout: null,
+        viewEpoch: store0.viewEpoch + 1,
+      });
       setMessage(`Loaded: ${latest.name}`);
       setTimeout(() => setMessage(''), 3000);
     } catch (err: any) {

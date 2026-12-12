@@ -181,7 +181,22 @@ export function useLayoutWorker() {
 
     workerRef.current = worker;
 
+    // Project loads replace the result maps, even when the new inputs match
+    // the previous project. Its queued work and completed-job cache expire together.
+    const resetJobs = () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      latestRequestIdRef.current.clear();
+      fingerprintsRef.current.clear();
+      runPrintsRef.current.clear();
+    };
+    const unsubscribe = useTileFlowStore.subscribe((s) => s.viewEpoch, () => {
+      resetJobs();
+      setIsComputing(false);
+    });
+
     return () => {
+      unsubscribe();
+      resetJobs();
       worker.terminate();
       workerRef.current = null;
     };
@@ -195,7 +210,7 @@ export function useLayoutWorker() {
       optimizationConfig: OptimizationConfig,
       alignment: AlignmentMode
     ) => {
-      if (!workerRef.current) return;
+      if (!workerRef.current || useTileFlowStore.getState().plan) return;
 
       const requestId = `${SINGLE}::${++requestCounter}`;
       latestRequestIdRef.current.set(SINGLE, requestId);
@@ -327,6 +342,8 @@ export function useLayoutWorker() {
   useEffect(() => {
     const unsub = useTileFlowStore.subscribe(
       (state) => ({
+        viewEpoch: state.viewEpoch,
+        inPlan: Boolean(state.plan),
         room: state.room,
         tileConfig: state.tileConfig,
         optimizationConfig: state.optimizationConfig,
@@ -376,7 +393,7 @@ export function useLayoutWorker() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsub = useTileFlowStore.subscribe(
-      (state) => ({ runs: state.wallRuns, derived: state.derived, interacting: state.interacting }),
+      (state) => ({ viewEpoch: state.viewEpoch, runs: state.wallRuns, derived: state.derived, interacting: state.interacting }),
       ({ interacting }) => {
         // Mid-drag, throttle rather than debounce: mouse moves come faster
         // than 40 ms, and a timer reset on every one would never fire — the
@@ -388,7 +405,7 @@ export function useLayoutWorker() {
           dispatchRuns();
         }, interacting ? 40 : 150);
       },
-      { equalityFn: (a, b) => a.runs === b.runs && a.derived === b.derived && a.interacting === b.interacting }
+      { equalityFn: (a, b) => a.viewEpoch === b.viewEpoch && a.runs === b.runs && a.derived === b.derived && a.interacting === b.interacting }
     );
     return () => {
       unsub();
@@ -398,10 +415,11 @@ export function useLayoutWorker() {
 
   // Trigger initial computation
   useEffect(() => {
-    const { room, tileConfig, optimizationConfig, alignment } =
-      useTileFlowStore.getState();
-    dispatch(room, tileConfig, optimizationConfig, alignment);
-  }, [dispatch]);
+    const { plan, room, tileConfig, optimizationConfig, alignment } = useTileFlowStore.getState();
+    if (plan) dispatchPlan();
+    else dispatch(room, tileConfig, optimizationConfig, alignment);
+    dispatchRuns();
+  }, [dispatch, dispatchPlan, dispatchRuns]);
 
   return { dispatch, debouncedDispatch };
 }
