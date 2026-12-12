@@ -16,6 +16,8 @@ const MIN_PX = 7;
  */
 export default function CutLabels({ scale }: { scale: number }) {
   const show = useTileFlowStore((s) => s.showCutLabels);
+  // 019 AC-3.5 — on a tile of any colour, a light halo keeps the letter readable.
+  const halo = useTileFlowStore((s) => s.look === 'finish');
   const manualOffsets = useTileFlowStore((s) => s.manualOffsets);
   const origin = useTileFlowStore((s) => (s.plan && s.activeRoomId ? s.roomOrigins[s.activeRoomId] : null));
   const list = useCutList();
@@ -42,6 +44,7 @@ export default function CutLabels({ scale }: { scale: number }) {
           fontStyle="bold"
           fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
           fill="#5B2A0E"
+          {...(halo ? { stroke: '#FFFFFF', strokeWidth: size * 0.22, fillAfterStrokeEnabled: true, lineJoin: 'round' as const } : {})}
           listening={false}
           perfectDrawEnabled={false}
         />

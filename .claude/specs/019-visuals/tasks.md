@@ -77,7 +77,7 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       restores colours, grout and the photo deep-equal. Panel screenshot reviewed; the default grout
       became the Mid grey swatch (`#8E8C88`) so a fresh look has a marked grout choice.
       `npm test` 446; client/api typechecks clean; build OK (main 863.35 kB).*
-- [ ] **T4 — Floor canvas Finish.** `TileCanvas.tsx` (switch, legend, fills, floor = grout, LOD),
+- [x] **T4 — Floor canvas Finish.** `TileCanvas.tsx` (switch, legend, fills, floor = grout, LOD),
       `hooks/useTextureImages.ts`, `CutLabels.tsx` (halo).
       *Verify:* in the browser — Cuts pixels equal today's build's; Finish samples a tile pixel in
       the tile colour and a joint pixel in the grout colour on the bathroom example; a photo shows
@@ -85,6 +85,21 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       own looks; cut-outs still read as untiled; cut letters readable on a black tile; the choice
       survives a reload; pan frame time on the apartment plan with a photo measured and reported.
       (AC-2.2, 3.1, 3.2, 3.5, 6.3, 6.4)
+      *Verified 2026-12-11 in headless Chromium, 12 checks + a timing run: Cuts canvas pixels hash
+      identical to `main`'s (served from `git archive main` on :5220) on the bathroom, L-kitchen and
+      apartment; Finish legend shows Tile + Grout; zoomed to 0.75 px/mm a tile centre reads the tile
+      colour `#2E3C5A` and the middle of a 3.2 mm joint (2.4 px) reads the grout `#ECEAE5`; a striped
+      photo shows both stripes across a tile zoomed in and only the flat colour at 7.7 px/tile; the
+      kitchen island reads `#1B1A18` (untiled); 28/28 cut letters carry the white halo on a black
+      tile (screenshot reviewed); the apartment's three products (24 × 24, 6 × 24, 12 × 24) each
+      show their own colour (inactive rooms at 45 % over their grout). The Finish choice survived a
+      reload in T3. **Pan timing** (SwiftShader software raster, so absolute numbers are far slower
+      than a GPU; read them relatively): a 12 × 10 m room of 200 mm tiles (3 000 tiles, 16.9 px
+      each) — Cuts median 333 ms/frame, Finish with a photo on all 3 000 tiles 250 ms; the same
+      zoomed out to 12.4 px/tile (flat) 83 ms; a 100 mm mosaic (11 466 tiles, over the 4 000 cap,
+      flat) — Cuts 1 017 ms, Finish 217 ms (no strokes). Finish with photos is never slower than
+      Cuts at the same view. Smoothness on real hardware is left for a human check.
+      `npm test` 446; typechecks clean; build OK (main 868.30 kB).*
 - [ ] **T5 — Wall elevation Finish.** `WallRunView.tsx`.
       *Verify:* in the browser — the shower in Finish shows the wall's own look (not the floor's)
       with grout between tiles and its photo turned with herringbone; Cuts unchanged. (AC-1.3,
