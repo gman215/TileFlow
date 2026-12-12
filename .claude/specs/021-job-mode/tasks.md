@@ -1,0 +1,64 @@
+# 021 — Job Mode · Tasks
+
+Engine first (pure, tested), then the job view piece by piece, then the browser checks.
+`npm test` runs every workspace (geometry vitest, client vitest, server node:test).
+
+- [x] **T0 — Branch.** `feat/021-job-mode` from an up-to-date `main`. (Constitution VIII)
+      *Verify:* `git rev-parse --abbrev-ref HEAD` prints `feat/021-job-mode`; `npm test` baseline.
+      *Verified 2026-12-11: branch at `main` (ca9a93c); baseline `npm test` = 398 geometry + 7
+      client + 4 server = 409 passing.*
+
+### Engine
+
+- [ ] **T1 — Floor joint marks.** `packages/geometry/src/cuts/joints.ts`: `jointMarks`; one export
+      line in `src/index.ts`.
+      *Verify:* `__tests__/joints.test.ts` — grid 3000 × 2000, centre-grout: line A/B marks are every
+      joint between the walls, spaced exactly by tile + grout, `fromNeg + fromPos` = the room size,
+      0 is in the list, ascending; marks agree with `setOutLines`' `toNeg`/`toPos`; offset ½ line A
+      continuous, line B `course` with its side, and its marks are joints of that course only;
+      basketweave lists block lines only and counts `broken`; diagonal-45 marks are spaced by
+      (tile + grout) and flagged `diagonal`; herringbone and hexagon `none` with a reason; an L-room
+      keeps marks within the walls. `npm test`. (AC-3.1–3.5, AC-3.7)
+- [ ] **T2 — Wall-run joint marks.** `runJointMarks` in the same file.
+      *Verify:* unit tests — a grid run with a ledger: heights are every course joint, `fromLedger`
+      0 at the ledger, ascending; across marks include the plumb at 0 and `fromLeft + fromRight` =
+      the wall width; ⅓ bond across is `course` with `courseAt` on the ledger course; herringbone /
+      hexagon / diagonal give `none` with reasons. `npm test`. (AC-3.6)
+
+### Job view
+
+- [ ] **T3 — Ticks.** `client/src/components/Job/ticks.ts` + `client/tests/job-ticks.test.ts`.
+      *Verify:* client unit tests — signature changes with a size, count or letter change and not
+      with object identity; key carries project, scope and system; bump clamps to [0, count];
+      stale ticks are detected and not applied; storage failures do not throw. `npm test`.
+      (AC-1.3, AC-1.5, AC-1.6)
+- [ ] **T4 — Overlay, entry and data.** `JobMode.tsx`, `useJobData.ts`; **Job** buttons in
+      `StatsPanel` and `RunStatsPanel`; `export` on `useSheetRooms`, `setOutLength`, `sideWord` in
+      `SetOutSheet`.
+      *Verify:* `npm run build:client`, `npm run typecheck:api`, `npm test`; in the browser the
+      button opens a full-screen view, Exit and Esc close it, canvas shortcuts do not fire under it.
+      (AC-5.1, AC-5.2)
+- [ ] **T5 — Tick-off rows.** `CutRows.tsx`, progress, stale banner, reset.
+      *Verify:* in the browser: rows match the cut drawer (letters, sizes, counts); +1/−1/All and
+      progress "n / N cut"; a reload keeps ticks; a grout change shows the older-layout banner and
+      no ticks; Clear starts again; a wall run lists cuts and holes. (AC-1.1–1.8)
+- [ ] **T6 — Locate a cut.** `LocateThumb.tsx`.
+      *Verify:* in the browser: tapping a row shows the thumbnail with exactly that group's count of
+      highlighted pieces; side-by-side at ≥ 768 px. (AC-2.1–2.3)
+- [ ] **T7 — Marks tab.** `MarksView.tsx`.
+      *Verify:* in the browser: the line distances shown equal the sheet's; imperial reads to 1/16;
+      an offset bond names its course; herringbone says not available; a wall run shows heights and
+      across per wall. (AC-3.1–3.7)
+- [ ] **T8 — Phone sheet.** `PhoneSheet.tsx`.
+      *Verify:* in the browser: start-line distances, order and cut rows equal the printed sheet's;
+      the print preview is unchanged. (AC-4.1, AC-4.2)
+
+### Close-out
+
+- [ ] **T9 — Phone, no-key and slow 3G.** Headless Chromium at 390 × 844 and 820 × 1180.
+      *Verify:* no horizontal scroll at 390 px; every button ≥ 48 px; works with `GEMINI_API_KEY`
+      unset; on throttled slow 3G Job mode opens and ticks with no request and no unhandled
+      rejection. (AC-1.1, AC-1.2, AC-5.3)
+- [ ] **T10 — Close-out.** README feature line, ROADMAP row; review gate (`npm test`,
+      `npm run typecheck:api`, `npm run build:client`, the key grep).
+      *Verify:* the gate's commands are clean.
