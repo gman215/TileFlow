@@ -94,11 +94,14 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       tile (screenshot reviewed); the apartment's three products (24 × 24, 6 × 24, 12 × 24) each
       show their own colour (inactive rooms at 45 % over their grout). The Finish choice survived a
       reload in T3. **Pan timing** (SwiftShader software raster, so absolute numbers are far slower
-      than a GPU; read them relatively): a 12 × 10 m room of 200 mm tiles (3 000 tiles, 16.9 px
-      each) — Cuts median 333 ms/frame, Finish with a photo on all 3 000 tiles 250 ms; the same
-      zoomed out to 12.4 px/tile (flat) 83 ms; a 100 mm mosaic (11 466 tiles, over the 4 000 cap,
-      flat) — Cuts 1 017 ms, Finish 217 ms (no strokes). Finish with photos is never slower than
-      Cuts at the same view. Smoothness on real hardware is left for a human check.
+      than a GPU; read them relatively; each drag from the floor's centre, stage moved 177 px, room
+      width unchanged): a 12 × 10 m room of 200 mm tiles (3 000 tiles, 19.7 px each) — Cuts median
+      200 ms/frame (p95 417), Finish with a photo on all 3 000 tiles 150 ms (p95 300); zoomed out to
+      12.4 px/tile (flat colour) 67 ms; a 100 mm mosaic (11 466 tiles, over the 4 000 cap, flat) —
+      Cuts 950 ms, Finish 183 ms. Photo-filled tiles without outlines pan no slower than Cuts'
+      stroked tiles at the same view. *(Corrected 2026-12-11: the first timing run started its
+      drag on the room's resize edge, so its 200 mm figures were not pans; re-measured as above.)*
+      Smoothness on real hardware is left for a human check.
       `npm test` 446; typechecks clean; build OK (main 868.30 kB).*
 - [x] **T5 — Wall elevation Finish.** `WallRunView.tsx`.
       *Verify:* in the browser — the shower in Finish shows the wall's own look (not the floor's)
@@ -169,4 +172,4 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       (+18 kB: the Look panel, finish helpers, sheet look; the 3D changes stay in the lazy chunks);
       the key-leak grep prints nothing. README gains *What it will look like*; ROADMAP status
       updated. Not verified: pan smoothness on real GPU hardware (SwiftShader numbers in T4 are
-      relative only).*
+      relative only: 3 000 photo tiles 150 ms/frame vs Cuts 200 ms at the same view).*

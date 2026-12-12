@@ -167,6 +167,7 @@ look, no stroke in Finish.
 
 | Decision | Why |
 |---|---|
+| Grout colour and width as first-class controls, with *Match / Mid grey / Contrast* quick swatches, and a "screen colour is a guide" note | Homeowner-visualizer research: retail tools treat grout as a core control — Roomvo (https://get.roomvo.com/solutions/visualizer-tile-retailers/), MSI's multi-surface visualizer (https://msisurfaces.com/multi-surface-visualizer), Wizart's adjustable grout width and colour (https://wizart.ai/blog/adjustable-grout-width-and-color), Daltile's Stylizer — and all caution that on-screen colour is approximate. Three swatches cover the decisions a client actually makes (hide the joint, neutral, outline every tile). |
 | Look outside `TileConfig` | No recompute on a colour change, nothing new in AI requests (AC-6.1, 6.2). |
 | Keyed by product size + surface | Box sizes (012) are per size; a look must also tell floor from wall. |
 | Grout = the background showing through real gaps | The engine already leaves joint-width gaps; nothing to draw, always to scale. |
