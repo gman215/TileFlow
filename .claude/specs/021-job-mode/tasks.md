@@ -63,13 +63,23 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
       does not toggle the sidebar; Esc and Exit close it; the Shower example's run card has **Job**
       and opens "Shower · walls · 0 / 65 cut"; no page or console errors. Tabs render placeholders
       until T5–T8. `typecheck:api` clean, `build:client` built, `npm test` 408 + 17 + 4.*
-- [ ] **T5 — Tick-off rows.** `CutRows.tsx`, progress, stale banner, reset.
+- [x] **T5 — Tick-off rows.** `CutRows.tsx`, progress, stale banner, reset.
       *Verify:* in the browser: rows match the cut drawer (letters, sizes, counts); +1/−1/All and
       progress "n / N cut"; a reload keeps ticks; a grout change shows the older-layout banner and
       no ticks; Clear starts again; a wall run lists cuts and holes. (AC-1.1–1.8)
-- [ ] **T6 — Locate a cut.** `LocateThumb.tsx`.
+      *Verified 2026-12-11 in headless Chromium (1280 × 800), L-shaped kitchen + Shower: 16 rows whose
+      letters, sizes and counts equal the cut drawer's; progress "0 / 28 cut" = the drawer's 28
+      pieces; +1 +1 −1 → "1 of 6"; All → "4 of 4", its +1 disabled, progress 5 / 28; reload and reopen
+      the same example → still 5 / 28; a grout preset change → the older-layout banner, rows read
+      "6 to cut", +1 disabled; Clear → 0 / 28; Reset (confirm) clears; Enter on a focused +1 ticks;
+      the Shower lists A–P and "Hole 1"; no page errors. (The 390 px check is T9.)*
+- [x] **T6 — Locate a cut.** `LocateThumb.tsx`.
       *Verify:* in the browser: tapping a row shows the thumbnail with exactly that group's count of
       highlighted pieces; side-by-side at ≥ 768 px. (AC-2.1–2.3)
+      *Verified 2026-12-11 in headless Chromium: at 1280 px the thumbnail sits beside the list; the
+      kitchen's A lights 6 pieces = its row's 6, the Shower's A lights 6 = 6 on the unfolded walls;
+      screenshots reviewed (letters on the pieces, island and valve drawn). Below 768 px it opens
+      under the row — checked at 390 px in T9.*
 - [ ] **T7 — Marks tab.** `MarksView.tsx`.
       *Verify:* in the browser: the line distances shown equal the sheet's; imperial reads to 1/16;
       an offset bond names its course; herringbone says not available; a wall run shows heights and
