@@ -177,3 +177,13 @@ describe('snapSheet (AC-1.3)', () => {
     expect(snapSheet(0, -2, stops)).toBe(0);
   });
 });
+
+describe('site settings (AC-4.1)', async () => {
+  const { readSiteSettings } = await import('../src/store/siteStore');
+  it('defaults to meter off, 1/16, sun off; keeps only well-formed values', () => {
+    expect(readSiteSettings(null)).toEqual({ meterUnit: 'off', roundTo: 16, sun: false, installHintDismissed: false });
+    expect(readSiteSettings('not json')).toEqual(readSiteSettings(null));
+    expect(readSiteSettings(JSON.stringify({ meterUnit: 'm', roundTo: 8, sun: true }))).toMatchObject({ meterUnit: 'm', roundTo: 8, sun: true });
+    expect(readSiteSettings(JSON.stringify({ meterUnit: 'yards', roundTo: 7, sun: 'yes' }))).toEqual(readSiteSettings(null));
+  });
+});

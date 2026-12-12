@@ -166,7 +166,13 @@ export default function WallLengthEditor({
           onFocus={() => openKeypad()}
           onBlur={() => useKeypadStore.getState().release(keypadId)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); if (commit()) onClose(); }
+            if (e.key === 'Enter' && meterUnit !== 'off') {
+              // 018 R4 — a laser meter's Enter: this wall, then the next one.
+              e.preventDefault();
+              const next = neighbourWall(target, 1);
+              if (commit() && next) onNavigate(next);
+            }
+            else if (e.key === 'Enter') { e.preventDefault(); if (commit()) onClose(); }
             else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
             else if (e.key === 'Tab') {
               e.preventDefault();

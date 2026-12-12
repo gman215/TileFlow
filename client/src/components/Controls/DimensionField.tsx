@@ -106,6 +106,15 @@ export default function DimensionField({
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // 018 R4 — a laser meter types a number then Enter (or Tab): commit and go
+    // on to the next length, so a room is measured wall after wall without a
+    // touch. The last field keeps focus. Off, Enter and Tab are as they were.
+    if (meterUnit !== 'off' && (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey))) {
+      e.preventDefault();
+      commit();
+      nextLengthField(e.currentTarget)?.focus();
+      return;
+    }
     if (e.key === 'Enter') {
       commit();
       e.currentTarget.blur();

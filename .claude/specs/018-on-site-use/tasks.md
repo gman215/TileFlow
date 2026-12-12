@@ -108,12 +108,22 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       logs it too, on desktop). T2, T3 and desktop scripts re-run, all pass; desktop pixels as T2;
       `npm test` 442 + 67 + 27, `typecheck:api`, `build:client`.*
 
-- [ ] **T5 — Laser meter.** Settings entry, `parseFieldInput` wiring, Enter/Tab advance.
+- [x] **T5 — Laser meter.** Settings entry, `parseFieldInput` wiring, Enter/Tab advance.
       *Verify:* meter Off: `3.124` + Enter in the room width reads as before (inches) and blurs;
       meter m: `3.124` + Enter sets 10 ft 3 in (rounded to 1/16) and focuses the height; through the
       outline wall list, `2.5` Enter `1.8` Enter fills W1, W2 and focus moves on; on a tapped wall Enter
       goes to the next wall; meter ft: `10.25` → 10 ft 3 in; with the keypad open the typed number still
       lands. (AC-4.1–4.4)
+      *Verified 2026-12-12 in headless Chromium with the keyboard standing in for a meter (`t5.cjs`, 15
+      checks): meter Off, a bare 130.3 + Enter is 130.3 in, unrounded, and leaves the field (as before);
+      set to m in the ⚙ menu, 3.124 + Enter gives 3124.2 mm = "10 ft 3 in" and focus moves to H; 2.5 +
+      Tab sets H to 8 ft 2 7/16 in and moves on; "9 ft 2 in" is still feet and inches; on the L-shaped
+      kitchen's wall list 2.5 Enter 1.8 Enter set W1 and W2 (to the 1/16) with focus on W3; a clicked
+      wall on the canvas takes 3.2 + Enter and its field moves to W2; ft (decimal) 10.25 → 10 ft 3 in;
+      a tile size stays in inches with a meter set; the setting survives a reload and the menu says
+      how a meter pairs (no Web Bluetooth). Phone with the keypad open: a typed 3.124 + Enter lands,
+      rounds and moves the keypad to H. `readSiteSettings` unit test (garbage → defaults). A real DISTO
+      is in T10. `npm test` 442 + 68 + 27, `build:client`, T4 re-run, desktop pixels as T2.*
 
 - [ ] **T6 — PWA shell offline.** `public/manifest.webmanifest`, icons, `public/sw.js`, the
       `tileflowServiceWorker()` Vite plugin, `offline/registerSW.ts`, `index.html` links, `vercel.json`.
