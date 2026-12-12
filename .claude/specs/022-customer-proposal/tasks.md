@@ -115,11 +115,25 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       errors. `build:client`: the panel is its own 35 KB chunk; `npm test` 442 + 80 + 46.
       The estimate panel now hands its costed non-tile lines to the proposal store (AC-2.5); with a
       key that path is unit-free and untested live here — no Gemini key in this environment.*
-- [ ] **T7 — Customer view and PDF.** `ProposalDocument.tsx`, preview step in the panel.
+- [x] **T7 — Customer view and PDF.** `ProposalDocument.tsx`, preview step in the panel.
       *Verify (browser):* preview at 390 px and 1280 px shows every AC-3.2 block and none of AC-3.3
       (no start-line letters, cut letters, buffer %); ticking an optional item changes the total by
       its amount; print emulation hides chrome and shows every option's lines; PDF written via
       `page.pdf`. (AC-3.1–3.5)
+      *Verified 2026-12-12 (`agent022/t7.cjs` + `setup.cjs`, everything entered through the UI on the
+      Shower example: two options, prices, tax 8.25 %, deposit 30 %, an included and an optional
+      item, client, valid-until, lists, a timeline step, business name / phone / email and an
+      800 × 400 PNG logo), 35 / 35 PASS: the logo stored as a 1.3 KB JPEG at 256 × 128; estimate lines
+      handed over by the estimate panel come in as items marked "from the estimate"; the preview shows
+      business name, contact, logo, client name and address, valid-until, "2 options", Recommended,
+      tiles to buy, the optional item, tax, deposit, included / not included / allowances, timeline,
+      the colours-are-a-guide note, floor and 3D pictures; its text has no buffer %, start line, cut
+      list / letter, sliver / smallest cut or set-out wording; choosing B shows B's lines; ticking the
+      $600 item moves A from $652.66 to $1,302.16 (Δ 649.50 = 600 + 8.25 % tax) and the card follows;
+      at 390 px (Phone) the cards stack in one column; print emulation hides the app, the step bar and
+      the Print button, shows every option's line items and no tick boxes; `page.pdf` wrote a 249 KB
+      A4 PDF; no page errors. After the run the first capture also sets the area unit from the app's
+      system (ft² in imperial). `npm test` 442 + 80 + 46.*
 - [ ] **T8 — Share link and public page.** `api/proposals.ts`, `PublicProposal.tsx`, `main.tsx`
       route switch, `vercel.json`, `vite.config.ts` proxy target.
       *Verify (browser + Postgres):* share from the preview → link; open `/p/<token>` in a fresh

@@ -5,13 +5,15 @@ import type { MeasurementSystem } from '../../utils/measurements';
 import OptionsTab from './OptionsTab';
 import PricesTab from './PricesTab';
 import { BusinessTab, TermsTab } from './TermsTab';
+import PreviewTab, { useSnapshotNow } from './PreviewTab';
 
-type Tab = 'options' | 'prices' | 'terms' | 'business';
+type Tab = 'options' | 'prices' | 'terms' | 'business' | 'preview';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'options', label: 'Options' },
   { id: 'prices', label: 'Prices' },
   { id: 'terms', label: 'Client & terms' },
   { id: 'business', label: 'Your business' },
+  { id: 'preview', label: 'Preview as client' },
 ];
 
 /**
@@ -22,6 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
 export default function ProposalPanel({ onClose }: { onClose: () => void }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const [tab, setTab] = useState<Tab>('options');
+  const snapshot = useSnapshotNow(system);
 
   // As the sheet: the app's single-key shortcuts must not fire underneath; Esc closes.
   useEffect(() => {
@@ -38,8 +41,8 @@ export default function ProposalPanel({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex flex-col bg-shell" role="dialog" aria-label="Customer proposal">
-      <div className="flex flex-wrap items-center gap-2 border-b border-hairline bg-white px-4 py-2">
+    <div className="print-root fixed inset-0 z-[100] flex flex-col bg-shell" role="dialog" aria-label="Customer proposal">
+      <div className="print-chrome flex flex-wrap items-center gap-2 border-b border-hairline bg-white px-4 py-2">
         <span className="mr-2 text-[14px] font-semibold">Customer proposal</span>
         <nav className="flex flex-wrap gap-1" aria-label="Proposal steps">
           {TABS.map((t) => (
@@ -53,12 +56,13 @@ export default function ProposalPanel({ onClose }: { onClose: () => void }) {
           ×
         </button>
       </div>
-      <div className="flex-1 overflow-auto">
-        <div className="mx-auto max-w-5xl p-4">
+      <div className="flex-1 overflow-auto print:overflow-visible">
+        <div className="mx-auto max-w-5xl p-4 print:max-w-none print:p-0">
           {tab === 'options' && <OptionsTab system={system} />}
           {tab === 'prices' && <PricesTab system={system} />}
           {tab === 'terms' && <TermsTab />}
           {tab === 'business' && <BusinessTab />}
+          {tab === 'preview' && <PreviewTab snapshot={snapshot} />}
         </div>
       </div>
     </div>,

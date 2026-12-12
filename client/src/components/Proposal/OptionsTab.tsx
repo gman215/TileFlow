@@ -62,6 +62,8 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
         // A new option starts with the last one's prices for the products they share.
         const tile = Object.fromEntries(Object.entries(last?.prices.tile ?? {}).filter(([k]) => surfaces.some((s) => s.product === k)));
         const option: ProposalOption = { id: newId('o'), name: defaultName(surfaces, system), note: '', ...taken, prices: { tile, labour: last?.prices.labour ?? null } };
+        // The first option sets the proposal's area unit from the app's system.
+        if (useProposalStore.getState().options.length === 0) patch({ areaUnit: system === 'imperial' ? 'ft2' : 'm2' });
         addOption(option);
       }
       const floors = surfaces.filter((s) => s.kind === 'floor').length;
