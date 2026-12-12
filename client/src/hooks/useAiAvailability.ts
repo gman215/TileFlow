@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AiHealthDTO } from '@api/_lib/types';
 import { ai } from '../api/ai';
+import { useOnline } from './useOnline';
 
 /**
  * Whether this deployment can talk to Gemini.
@@ -41,11 +42,18 @@ export function loadAiHealth(): Promise<AiHealthDTO> {
 
   inflight = ai
     .health()
-    .catch(() => UNAVAILABLE)
     .then((health) => {
       cached = health;
-      inflight = null;
       return health;
+    })
+    .catch(() => {
+      // 018 — a probe that failed because the device is offline says nothing
+      // about the deployment: not cached, asked again once back online.
+      if (!isOffline()) cached = UNAVAILABLE;
+      return UNAVAILABLE;
+    })
+    .finally(() => {
+      inflight = null;
     });
 
   return inflight;
@@ -57,6 +65,13 @@ export function resetAiHealthCache(): void {
   inflight = null;
 }
 
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+/** 018 AC-5.7 — Constitution IV: say why, in one line, instead of failing on click. */
+export const OFFLINE_REASON = "You're offline — AI features need a connection.";
+
 function reasonFor(health: AiHealthDTO): string | null {
   if (!health.configured) return 'AI features are not configured on this deployment.';
   if (health.demoMode) return "Today's AI budget is spent — showing example output.";
@@ -65,9 +80,14 @@ function reasonFor(health: AiHealthDTO): string | null {
 
 export function useAiAvailability(): AiAvailability {
   const [health, setHealth] = useState<AiHealthDTO | null>(cached);
+  const online = useOnline();
 
   useEffect(() => {
-    if (cached) return;
+    if (cached) {
+      setHealth(cached);
+      return;
+    }
+    if (!online) return;
     let alive = true;
     // No state update after unmount — the same discipline useLayoutWorker applies.
     loadAiHealth().then((h) => {
@@ -76,8 +96,9 @@ export function useAiAvailability(): AiAvailability {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [online]);
 
+  if (!online) return { configured: false, demoMode: false, loading: false, reason: OFFLINE_REASON };
   return {
     configured: health?.configured ?? false,
     demoMode: health?.demoMode ?? false,

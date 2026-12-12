@@ -48,7 +48,7 @@ export default function RunStatsPanel() {
   if (!run) return null;
 
   const total = layout?.total;
-  const button = 'rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40';
+  const button = 'rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 coarse:min-h-12 coarse:px-3 coarse:text-[13px]';
   const overlays = (
     <>
       {drawer && layout && <RunCutListPanel run={run} layout={layout} onClose={() => setDrawer(false)} />}
@@ -167,7 +167,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
   };
 
   return (
-    <aside aria-label="Wall cut list" className="absolute bottom-3 right-3 top-16 z-20 flex w-[400px] flex-col rounded-xl text-white" style={CARD_STYLE}>
+    <aside aria-label="Wall cut list" className="absolute bottom-3 right-3 top-16 z-20 flex w-[min(400px,calc(100%-24px))] flex-col rounded-xl text-white" style={CARD_STYLE}>
       <header className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
         <h3 className="text-[13px] font-semibold">
           Cut list <span className="font-normal text-white/55">· {run.name}</span>
@@ -183,17 +183,17 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
                 setCopied(false);
               }
             }}
-            className="rounded px-2 py-1 text-[11px] text-white/70 hover:bg-white/10 hover:text-white"
+            className="rounded px-2 py-1 text-[11px] text-white/70 hover:bg-white/10 hover:text-white coarse:min-h-12"
           >
             {copied ? 'Copied' : 'Copy CSV'}
           </button>
           <button
             onClick={() => downloadCsv(csv(), `cut-list-${fileSlug(run.name, 'walls')}`)}
-            className="rounded px-2 py-1 text-[11px] text-white/70 hover:bg-white/10 hover:text-white"
+            className="rounded px-2 py-1 text-[11px] text-white/70 hover:bg-white/10 hover:text-white coarse:min-h-12"
           >
             Download CSV
           </button>
-          <button onClick={onClose} aria-label="Close cut list" className="rounded px-2 py-1 text-[14px] text-white/50 hover:text-white">
+          <button onClick={onClose} aria-label="Close cut list" className="rounded px-2 py-1 text-[14px] text-white/50 hover:text-white coarse:min-h-12 coarse:min-w-12">
             ×
           </button>
         </div>

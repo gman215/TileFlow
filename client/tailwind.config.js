@@ -3,6 +3,11 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      // 018 — any touch device (coarse primary pointer), whatever its width:
+      // `coarse:min-h-12` keeps a control at least 48 px under a finger.
+      screens: {
+        coarse: { raw: '(pointer: coarse)' },
+      },
       colors: {
         // Light "studio" neutrals
         shell: '#F4F3F0',

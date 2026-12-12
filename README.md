@@ -235,6 +235,31 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   are decoded once and drawn only where a tile is big enough on screen to show them. Colours on
   screen are a guide — the app says so, and the printed sheet too
 
+### Customer Proposal — options, a price and a link for the client
+
+- **Options A / B / C** — *Proposal* in the top bar. *Capture current design* keeps every tiled floor
+  and wall run as it is now: the engine's tiles laid, the order with its overage, boxes, waste, a
+  Finish picture of the floor and a 3D picture of up to two wall runs. Change the pattern, tile or
+  colours and capture the next one; mark one *Recommended*. An option captured before a wall moved
+  says so
+- **Prices, saved with the project** — per option a tile price per product (per tile, per m²/ft²
+  or per box) and a labour rate; extra items, included or *optional* for the client to tick; tax and
+  deposit as percentages. Every amount is worked out in the browser in whole cents (the engine
+  counts, you price — no model does sums). *Add lines from the cost estimate* copies the AI
+  estimate's adhesive, grout and labour lines in as items you can edit
+- **Preview as client / Print** — the client's page: your name, logo and contact (kept in this
+  browser), the client's name and address, the options side by side with pictures and totals, line
+  items by room and wall, tax, total and deposit, included / not included / allowances, a timeline,
+  valid-until, and "colours are a guide". No start lines, cut letters or overage. *Print / Save PDF*
+  prints every option
+- **Share with client** — saves a fixed copy on the server and gives a link, `/p/<token>`
+  (192-bit random token, `noindex`). The page is built for a phone and loads none of the planner.
+  The client picks an option, ticks optional items, types their name and accepts — an acceptance
+  record, not a legal e-signature — or asks for changes. Sharing again makes a new version; an older
+  link says it has been updated. *Shared & status* shows sent / viewed / changes requested /
+  accepted, and an acceptance of a proposal you have since changed as *for an earlier version*.
+  No payments, accounts or email
+
 ### Installer Output — what you take to the job
 
 - **Dimensioned cut list** — **Cuts** on the stats card lists every cut piece measured along the
@@ -278,6 +303,32 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   ledger, and joints across each wall from its plumb line
 - **The sheet on a phone** — the set-out essentials (start lines, order, cut list) in one column;
   printing is unchanged
+
+### On Site — phone, tablet, offline
+
+- **Phone and tablet layouts** — under 640 px the canvas fills the screen, the panels live in a
+  bottom sheet (drag between peek, ~30 % and ~90 %), and the tools sit in a thumb-sized bar at the
+  bottom; from 640 to 1024 px the panels open as a drawer. Save stays in the top bar, which follows
+  the visible viewport, so an on-screen keyboard never covers it. The desktop layout is unchanged
+- **Touch canvas** — pinch to zoom about your fingers, two fingers (or one, on empty canvas) to pan;
+  draw rooms, walls, outlines and cut-outs with a finger, the snap preview following it; 48 px
+  targets, 56 px on the tools bar, and finger-size hit areas on corners and walls
+- **Feet-inch-fraction keypad** — on a touch device a length field opens a keypad: digits, ft, in,
+  ⅛ … ⅞ (and 16ths), backspace, Next and Done; metric gets m / cm / mm. Entries round to 1/16 in
+  (1/8 or 1/32 in the settings). A hardware keyboard still types into the field
+- **Laser meters** — a Bluetooth meter paired as a keyboard (Leica DISTO, Bosch GLM and the like)
+  types bare numbers: pick its unit in the settings (m, mm, decimal feet or inches) and each reading
+  lands in the wall's field, Enter or Tab moving on to the next wall
+- **Installable, works offline** — add it to the home screen (an iPhone gets a one-time hint how);
+  a service worker keeps the app and every chunk (the layout worker, 3D) so it opens and lays out
+  tile with no signal. It never caches `/api/*`
+- **Kept on this device** — the open project is saved to IndexedDB as you work and comes back on the
+  next visit ("Restored from this device"). A badge says *Synced*, *Saved on this device* or
+  *Waiting to sync*: a Save made offline is sent when the network is back or the app is shown again
+  (a project never saved to the server is only created there when you press Create). AI features
+  say "You're offline" instead of failing
+- **Sun mode** — in the ⚙ / ⋯ menu: near-black text, nothing under 13 px, opaque black canvas
+  chrome, for a screen in daylight
 
 ---
 
@@ -549,7 +600,7 @@ plain variable, never `VITE_`-prefixed, since Vite inlines those into the browse
 the deployment still builds and the planner still works; `/api/ai/health` simply reports
 `configured: false`.
 
-The client calls the API at the relative base `/api` (see `client/src/api/client.ts`), so project Save/Load works only when `/api/*` is routed to a running Express server — e.g. a Vercel rewrite to the deployed backend. Database-backed persistence also requires the server's `DATABASE_URL` to be set and reachable. The layout/optimization engine itself runs entirely client-side in a Web Worker, so the planner works without a backend.
+Proposal links (`/p/<token>`) are rewritten to the app in `vercel.json` and sent with `X-Robots-Tag: noindex`; the page itself calls `/api/proposals/*`, so like Save / Load it needs the Express API reachable at `/api`. The client calls the API at the relative base `/api` (see `client/src/api/client.ts`), so project Save/Load works only when `/api/*` is routed to a running Express server — e.g. a Vercel rewrite to the deployed backend. Database-backed persistence also requires the server's `DATABASE_URL` to be set and reachable. The layout/optimization engine itself runs entirely client-side in a Web Worker, so the planner works without a backend.
 
 ---
 
@@ -561,6 +612,10 @@ The client calls the API at the relative base `/api` (see `client/src/api/client
 | **Room** | 1:1 with Project — width, height (mm; the bounding box when an outline is drawn), display unit preference (`m` or `feet`), and an optional `shape` JSON holding the drawn outline, its cut-outs and reference wall |
 | **TileConfig** | 1:1 with Project — tile dimensions (mm), grout, pattern, α/β weights |
 | **SavedLayout** | Many per Project — serialized layout result, config snapshot, score, optional label |
+| **Proposal** | Many per Project (022) — a shared customer proposal: version, random `token`, the immutable `snapshot` JSON and its SHA-256, status (`sent` / `viewed` / `accepted` / `changes_requested`), the acceptance record (option, typed name, time, optional items, hash) and any change request. `Project.proposal` holds the draft (options, prices, terms) |
+
+> **After pulling 022, run `npm run db:push`** on every database — it adds the `Proposal` table and
+> the `Project.proposal` column. Until then saving a project fails on the missing column.
 
 ---
 
@@ -576,6 +631,16 @@ The client calls the API at the relative base `/api` (see `client/src/api/client
 | `GET` | `/api/projects/:id/layouts` | List saved layouts for a project |
 | `POST` | `/api/projects/:id/layouts` | Save a layout snapshot |
 | `GET` | `/api/health` | Health check |
+| `POST` | `/api/projects/:id/proposals` | Share a proposal snapshot (≤ 3 MB) → `{ token, version, url: "/p/<token>" }` |
+| `GET` | `/api/projects/:id/proposals` | Shared versions and their status, without snapshots |
+| `GET` | `/api/projects/:id/proposals/:proposalId` | One shared version with its snapshot |
+| `GET` | `/api/proposals/:token` | Public: the snapshot, status, acceptance and a link to the latest version — nothing else. `noindex`, `no-store` |
+| `POST` | `/api/proposals/:token/accept` | Public: `{ accept: true, name, option, optional[] }` → acceptance record; 409 if accepted or superseded |
+| `POST` | `/api/proposals/:token/changes` | Public: `{ message }` → change request; 409 if accepted or superseded |
+
+The public proposal routes take bodies of at most 8 KB and are rate-limited per IP (reads 120 / min,
+answers 10 / 10 min, shares 20 / 10 min) with an in-memory window; behind a proxy set Express's
+`trust proxy` so the limiter sees the client's address.
 
 All request bodies are validated with **Zod** schemas.
 

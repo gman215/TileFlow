@@ -1,0 +1,129 @@
+import { create } from 'zustand';
+import { DraftSchema, EMPTY_DRAFT, MAX_EXTRAS, MAX_OPTIONS, type ExtraItem, type ProposalDraft, type ProposalOption, type TilePrice } from '../components/Proposal/types';
+
+/**
+ * 022 — the customer proposal being written: options, prices, extras, terms.
+ * Saved with the project (`Project.proposal`), so prices are no longer
+ * session-only (a deliberate change from 005 AC-3.4: a quote that forgets its
+ * prices cannot be re-sent).
+ *
+ * Its own store, like 015's order settings: nothing here is a layout input, so
+ * the worker never sees it and the layout store stays as it is.
+ */
+
+/** A line from the last AI estimate, offered to "Add lines from the cost estimate" (AC-2.5). */
+export interface EstimateLine {
+  item: string;
+  quantity: number;
+  unit: string;
+  unitCost: number;
+}
+
+type ListKey = 'included' | 'excluded' | 'allowances';
+
+interface ProposalState extends ProposalDraft {
+  /** The estimate panel's last costed non-tile lines; not saved */
+  estimateLines: EstimateLine[] | null;
+  patch: (p: Partial<ProposalDraft>) => void;
+  load: (d: ProposalDraft) => void;
+  /** A new project starts with an empty proposal — the business details are the browser's, not this */
+  reset: () => void;
+  addOption: (o: ProposalOption) => void;
+  replaceOption: (id: string, o: Omit<ProposalOption, 'id' | 'name' | 'note' | 'prices'>) => void;
+  patchOption: (id: string, p: Partial<Pick<ProposalOption, 'name' | 'note'>>) => void;
+  removeOption: (id: string) => void;
+  moveOption: (id: string, by: -1 | 1) => void;
+  setTilePrice: (optionId: string, product: string, price: TilePrice | null) => void;
+  setLabour: (optionId: string, rate: number | null) => void;
+  addExtra: (e: ExtraItem) => void;
+  patchExtra: (id: string, p: Partial<Omit<ExtraItem, 'id'>>) => void;
+  removeExtra: (id: string) => void;
+  setList: (key: ListKey, items: string[]) => void;
+  setEstimateLines: (lines: EstimateLine[] | null) => void;
+}
+
+const mapOption = (options: ProposalOption[], id: string, f: (o: ProposalOption) => ProposalOption) => options.map((o) => (o.id === id ? f(o) : o));
+
+export const useProposalStore = create<ProposalState>()((set) => ({
+  ...EMPTY_DRAFT,
+  estimateLines: null,
+  patch: (p) => set(p),
+  load: (d) => set({ ...EMPTY_DRAFT, ...d }),
+  reset: () => set({ ...EMPTY_DRAFT }),
+  addOption: (o) => set((s) => (s.options.length >= MAX_OPTIONS ? {} : { options: [...s.options, o], recommended: s.recommended ?? o.id })),
+  replaceOption: (id, o) => set((s) => ({ options: mapOption(s.options, id, (old) => ({ ...old, ...o })) })),
+  patchOption: (id, p) => set((s) => ({ options: mapOption(s.options, id, (o) => ({ ...o, ...p })) })),
+  removeOption: (id) =>
+    set((s) => {
+      const options = s.options.filter((o) => o.id !== id);
+      return { options, recommended: s.recommended === id ? options[0]?.id ?? null : s.recommended };
+    }),
+  moveOption: (id, by) =>
+    set((s) => {
+      const i = s.options.findIndex((o) => o.id === id);
+      const j = i + by;
+      if (i < 0 || j < 0 || j >= s.options.length) return {};
+      const options = [...s.options];
+      [options[i], options[j]] = [options[j], options[i]];
+      return { options };
+    }),
+  setTilePrice: (optionId, product, price) =>
+    set((s) => ({
+      options: mapOption(s.options, optionId, (o) => {
+        const tile = { ...o.prices.tile };
+        if (price) tile[product] = price;
+        else delete tile[product];
+        return { ...o, prices: { ...o.prices, tile } };
+      }),
+    })),
+  setLabour: (optionId, rate) => set((s) => ({ options: mapOption(s.options, optionId, (o) => ({ ...o, prices: { ...o.prices, labour: rate } })) })),
+  addExtra: (e) => set((s) => (s.extras.length >= MAX_EXTRAS ? {} : { extras: [...s.extras, e] })),
+  patchExtra: (id, p) => set((s) => ({ extras: s.extras.map((e) => (e.id === id ? { ...e, ...p } : e)) })),
+  removeExtra: (id) => set((s) => ({ extras: s.extras.filter((e) => e.id !== id) })),
+  setList: (key, items) => set({ [key]: items } as Pick<ProposalDraft, ListKey>),
+  setEstimateLines: (estimateLines) => set({ estimateLines }),
+}));
+
+/** Only the draft — what is saved and fingerprinted. */
+export function draftOf(s: ProposalDraft): ProposalDraft {
+  return {
+    v: 1,
+    currency: s.currency,
+    areaUnit: s.areaUnit,
+    client: s.client,
+    options: s.options,
+    recommended: s.recommended,
+    extras: s.extras,
+    taxPct: s.taxPct,
+    depositPct: s.depositPct,
+    included: s.included,
+    excluded: s.excluded,
+    allowances: s.allowances,
+    timeline: s.timeline,
+    validUntil: s.validUntil,
+    notes: s.notes,
+  };
+}
+
+/**
+ * A stored draft is outside input (as 015's `parseOrderSettings`): one that
+ * does not parse loads as empty rather than half-applied. Null or absent is a
+ * project saved before 022.
+ */
+export function parseDraft(raw: unknown): ProposalDraft {
+  if (raw === null || raw === undefined) return { ...EMPTY_DRAFT };
+  const r = DraftSchema.safeParse(raw);
+  if (!r.success) {
+    console.warn('[proposal] the saved proposal could not be read; starting empty');
+    return { ...EMPTY_DRAFT };
+  }
+  const d = r.data as ProposalDraft;
+  // A recommendation must name one of the options.
+  return { ...d, recommended: d.options.some((o) => o.id === d.recommended) ? d.recommended : null };
+}
+
+/** What to save: null for a proposal nobody has started, so old projects stay as they were. */
+export function proposalPayload(d: ProposalDraft): ProposalDraft | null {
+  const blank = JSON.stringify({ ...EMPTY_DRAFT, currency: d.currency, areaUnit: d.areaUnit });
+  return JSON.stringify(draftOf(d)) === blank ? null : draftOf(d);
+}

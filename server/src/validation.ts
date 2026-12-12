@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ProposalDraftSchema } from './proposalSchemas.js';
 
 export const PatternSchema = z.enum([
   'grid',
@@ -395,6 +396,8 @@ const ProjectFields = z.object({
   ordering: OrderingSchema.nullish(),
   /** 019 — tile colours, photos and grout colours; null clears */
   finishes: FinishesSchema.nullish(),
+  /** 022 — the customer proposal's draft: options, prices, terms; null clears */
+  proposal: ProposalDraftSchema.nullish(),
 });
 
 export const CreateProjectSchema = ProjectFields.superRefine(checkWallRefs);

@@ -434,7 +434,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
         </button>
       </div>
       {/* AC-6.2 — where to look from */}
-      <div className="absolute right-3 top-2 z-10 flex flex-wrap items-center justify-end gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" role="group" aria-label="Camera">
+      <div className="absolute right-3 top-14 z-10 flex max-w-[calc(100%-24px)] flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 sm:top-2 sm:max-w-none sm:rounded-full" role="group" aria-label="Camera">
         <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
           Save image
         </button>

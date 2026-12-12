@@ -132,7 +132,7 @@ export default function WallRunView() {
                 key={v}
                 onClick={() => setLook(v)}
                 aria-pressed={look === v}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] ${look === v ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 ${look === v ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
               >
                 {v === 'cuts' ? 'Cuts' : 'Finish'}
               </button>
@@ -148,7 +148,7 @@ export default function WallRunView() {
               onClick={() => setWallView(v)}
               disabled={v === '3d' && !webgl}
               title={v === '3d' && !webgl ? "3D isn't available in this browser — WebGL is off or not supported." : v === '3d' ? 'The walls standing as they will be' : 'Unfolded, every wall face on — exact dimensions'}
-              className={`rounded-full px-2.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`rounded-full px-2.5 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 disabled:cursor-not-allowed disabled:opacity-40 ${
                 (v === '3d' ? show3d : !show3d) ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'
               }`}
             >

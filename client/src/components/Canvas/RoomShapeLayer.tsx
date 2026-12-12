@@ -6,6 +6,7 @@ import { wallsOf } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatDisplayFromMM, roomDisplay } from '../../utils/measurements';
 import { snapPoint, snapGridMM } from '../../utils/snapping';
+import { discHit, hit } from '../../utils/device';
 
 const OUTLINE_COLOR = 'rgba(255,255,255,0.42)';
 const REFERENCE_COLOR = '#4ADE80';
@@ -222,7 +223,7 @@ export default function RoomShapeLayer({ shape, scale, interactive, onWallPicked
               isReference ? REFERENCE_COLOR : isSelected ? SELECTED_COLOR : OUTLINE_COLOR
             }
             strokeWidth={(isReference || isSelected ? 3.5 : 2) / scale}
-            hitStrokeWidth={14 / scale}
+            hitStrokeWidth={hit(14) / scale}
             listening={interactive}
             onClick={() => { setSelectedWall(isSelected ? null : wall.index); if (!isSelected) onWallPicked?.(wall.index); }}
             onTap={() => { setSelectedWall(isSelected ? null : wall.index); if (!isSelected) onWallPicked?.(wall.index); }}
@@ -277,6 +278,7 @@ export default function RoomShapeLayer({ shape, scale, interactive, onWallPicked
             fill={HANDLE_FILL}
             stroke={HANDLE_STROKE}
             strokeWidth={1.5 / scale}
+            hitFunc={discHit(scale)}
             draggable
             onDragStart={beginVertexDrag}
             onDragMove={(e) => handleVertexDrag(0, i, e)}
@@ -296,6 +298,7 @@ export default function RoomShapeLayer({ shape, scale, interactive, onWallPicked
               fill={HOLE_STROKE}
               stroke={HANDLE_STROKE}
               strokeWidth={1.5 / scale}
+              hitFunc={discHit(scale)}
               draggable
               onDragStart={beginVertexDrag}
               onDragMove={(e) => handleVertexDrag(ring + 1, i, e)}

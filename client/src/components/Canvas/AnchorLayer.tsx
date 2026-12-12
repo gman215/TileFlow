@@ -4,6 +4,7 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import { anchorIssue, patternFrameFor } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { anchorAtDrop } from './anchorPick';
+import { TOUCH, hit } from '../../utils/device';
 
 const ANCHOR = '#F59E0B';
 const BAD = '#F87171';
@@ -54,7 +55,7 @@ export default function AnchorLayer({ scale, interactive }: { scale: number; int
         onMouseEnter={(e) => { const c = e.target.getStage()?.container(); if (c && interactive) c.style.cursor = 'move'; }}
         onMouseLeave={(e) => { const c = e.target.getStage()?.container(); if (c) c.style.cursor = ''; }}
       >
-        <Circle radius={r * 1.8} fill="transparent" />
+        <Circle radius={TOUCH ? Math.max(r * 1.8, hit(0) / 2 / scale) : r * 1.8} fill="transparent" />
         <Circle radius={r} stroke={color} strokeWidth={2 / scale} />
         <Line points={[-arm, 0, arm, 0]} stroke={color} strokeWidth={1.5 / scale} />
         <Line points={[0, -arm, 0, arm]} stroke={color} strokeWidth={1.5 / scale} />

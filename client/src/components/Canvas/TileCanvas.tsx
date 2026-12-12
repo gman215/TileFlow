@@ -5,7 +5,9 @@ import React, {
   useState,
   useEffect,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Stage, Layer, Rect, Line, Group, Text } from 'react-konva';
+import Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import type {
@@ -17,7 +19,7 @@ import type {
 } from '@tileflow/geometry';
 import {
   formatDisplayFromMM,
-  parseDisplayToMM,
+  parseFieldInput,
   roomDisplay,
 } from '../../utils/measurements';
 import { snapPoint, snapGridMM } from '../../utils/snapping';
@@ -37,6 +39,20 @@ import type { PlanTool } from '../../store/tileFlowStore';
 import { finishKey, resolveFinish } from '../../utils/finish';
 import { useTextureImages } from '../../hooks/useTextureImages';
 import { finishPaint, patternProps, MAX_TEXTURED_TILES, TEXTURE_MIN_PX, type FinishPaint } from './tilePaint';
+import { useShell } from '../Shell/ShellContext';
+import { TOUCH, hit } from '../../utils/device';
+import { useCanvasGestures } from './useCanvasGestures';
+import { useKeypadStore } from '../../store/keypadStore';
+import { useSiteStore } from '../../store/siteStore';
+
+// 018 D6 — with fingers, keep hit-testing during a drag so a second finger is seen.
+if (TOUCH) Konva.hitOnDragEnabled = true;
+
+/**
+ * 018 AC-2.3 — set when a second finger lands mid tile-drag: the tile's
+ * dragend then puts it back instead of committing a half-move.
+ */
+let tileDragCancelled = false;
 
 const FULL_TILE_COLOR = '#8FB3D9';
 const CUT_TILE_COLOR = '#E0A074';
@@ -52,11 +68,12 @@ const EDIT_COLOR = '#F59E0B';
 const DIM_LABEL_COLOR = 'rgba(255,255,255,0.55)';
 
 // Shared translucent-dark surface for the floating toolbar pills + chips.
+// 018 R6 — Sun mode sets the two variables (index.css) to opaque black and a visible edge.
 const PILL_STYLE: React.CSSProperties = {
-  background: 'rgba(36,35,33,.86)',
+  background: 'var(--pill-bg, rgba(36,35,33,.86))',
   backdropFilter: 'blur(8px)',
   WebkitBackdropFilter: 'blur(8px)',
-  border: '1px solid rgba(255,255,255,.08)',
+  border: '1px solid var(--pill-border, rgba(255,255,255,.08))',
 };
 
 const PATTERN_LABELS: Record<PatternType, string> = {
@@ -145,15 +162,21 @@ const TileShape = React.memo(
 
     const handleDragEnd = useCallback(
       (e: KonvaEventObject<DragEvent>) => {
+        if (tileDragCancelled) {
+          tileDragCancelled = false;
+          e.target.position({ x: dx, y: dy });
+          return;
+        }
         if (onDragEnd) {
           onDragEnd(tile.id, e.target.x(), e.target.y());
         }
       },
-      [onDragEnd, tile.id]
+      [onDragEnd, tile.id, dx, dy]
     );
 
     return (
       <Group
+        name="tile"
         x={dx}
         y={dy}
         listening={editMode}
@@ -292,7 +315,16 @@ export default function TileCanvas() {
   // pills down to ~1050 px of canvas; icon-only, it fits down to ~800 px (~900 px
   // in a plan, which has more tools). Below that it drops to its own row.
   const compactToolbar = size.width > 0 && size.width < 1060;
-  const stackToolbar = size.width > 0 && size.width < (plan ? 900 : 800);
+  // 018: 48 px touch targets make every pill wider, so a tablet stacks sooner.
+  const stackToolbar = size.width > 0 && size.width < (plan ? 900 : 800) + (TOUCH ? 260 : 0);
+  // 018 R1: on a phone the tools go to the bottom bar (portalled), the legend and
+  // the view controls stay at the top.
+  const shell = useShell();
+  const phone = shell.mode === 'phone';
+  const toolsSlot = phone ? shell.toolsSlot : null;
+  // Where the second row (length box, hint) starts: under the pills, which are
+  // taller under a finger. The desktop numbers are the old classes'.
+  const rowTop = TOUCH ? (stackToolbar && !phone ? 154 : 86) : stackToolbar ? 92 : 54;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -437,15 +469,25 @@ export default function TileCanvas() {
 
   const gridMM = snapGridMM(system);
 
+  // 018: the keypad's text and a laser meter's number read as in any length field.
+  const meterUnit = useSiteStore((s) => s.meterUnit);
+  const roundTo = useSiteStore((s) => s.roundTo);
+  // 018 R6 — the room's dimension labels at full white in Sun mode.
+  const dimLabelColor = useSiteStore((s) => s.sun) ? '#FFFFFF' : DIM_LABEL_COLOR;
+  useEffect(() => useKeypadStore.getState().sync('draw-length', lengthText), [lengthText]);
+
   /** A typed wall length, in mm, or null when the box is empty/unparseable. */
   const lockedLengthMM = useMemo(() => {
     if (!lengthText.trim()) return null;
-    const mm = parseDisplayToMM(lengthText, roomUnit.unit, roomUnit.imperialFormat);
+    const mm = parseFieldInput(lengthText, roomUnit, {
+      meterUnit,
+      roundTo: TOUCH || meterUnit !== 'off' ? roundTo : undefined,
+    });
     return mm !== null && mm > 0 ? mm : null;
-  }, [lengthText, roomUnit.unit, roomUnit.imperialFormat]);
+  }, [lengthText, roomUnit.unit, roomUnit.imperialFormat, meterUnit, roundTo]);
 
   /** Where the next corner would land, with snapping applied. */
-  const snap = useMemo(() => {
+  const snapAt = useCallback((pointerMM: Vec2 | null) => {
     if (!draft || !pointerMM) return null;
     const anchor = draft.points[draft.points.length - 1] ?? null;
     if (draft.kind !== 'walls' || !plan) {
@@ -514,14 +556,23 @@ export default function TileCanvas() {
       };
     }
     return { ...base, closesRing: false };
-  }, [draft, plan, pointerMM, gridMM, shiftHeld, scale, lockedLengthMM]);
+  }, [draft, plan, gridMM, shiftHeld, scale, lockedLengthMM]);
+  const snap = useMemo(() => snapAt(pointerMM), [snapAt, pointerMM]);
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
 
   const focusLengthInput = useCallback(() => {
     // Konva swallows focus on click; keep typing going to the length box.
+    // Not under a finger: focusing it would raise a keyboard over the drawing
+    // at every corner — the box is a tap away instead (018).
+    if (TOUCH) return;
     window.requestAnimationFrame(() => lengthInputRef.current?.focus());
   }, []);
 
-  const placePoint = useCallback(() => {
+  // `at` — a corner placed by a finger lifting, snapped from where it lifted
+  // rather than from the last rendered preview (018 D5).
+  const placePoint = useCallback((at?: ReturnType<typeof snapAt>) => {
+    const snap = at ?? snapRef.current;
     if (!snap || !draft) return;
     if (snap.closesRing && draft.kind === 'walls') {
       // Clicking the chain's first corner closes it; the tool stays live.
@@ -538,7 +589,7 @@ export default function TileCanvas() {
     addDraftPoint(snap.point);
     setLengthText('');
     focusLengthInput();
-  }, [snap, draft, addWalls, commitDraft, addDraftPoint, focusLengthInput]);
+  }, [draft, addWalls, commitDraft, addDraftPoint, focusLengthInput]);
 
   const handleStagePointerMove = useCallback(() => {
     const roomTool = plan && planTool === 'room';
@@ -583,7 +634,7 @@ export default function TileCanvas() {
   );
 
   const handleRectDown = useCallback(
-    (e: KonvaEventObject<MouseEvent>) => {
+    (e: KonvaEventObject<PointerEvent>) => {
       if (!(plan && planTool === 'room') || drawing || e.evt.button !== 0) return;
       const pos = stageRef.current?.getRelativePointerPosition();
       if (!pos) return;
@@ -595,7 +646,7 @@ export default function TileCanvas() {
   );
 
   const handleRectUp = useCallback(
-    (e: KonvaEventObject<MouseEvent>) => {
+    (e: KonvaEventObject<PointerEvent>) => {
       const down = rectDownAt.current;
       rectDownAt.current = null;
       if (!(plan && planTool === 'room') || !down || !rectStart) return;
@@ -622,7 +673,7 @@ export default function TileCanvas() {
   // never sees that mouseup, so listen on the window while a drag is live.
   useEffect(() => {
     if (!rectStart) return;
-    const onUp = (evt: MouseEvent) => {
+    const onUp = (evt: PointerEvent) => {
       const stage = stageRef.current;
       const down = rectDownAt.current;
       if (!stage || !down || stage.container().contains(evt.target as Node)) return;
@@ -632,9 +683,70 @@ export default function TileCanvas() {
       const pos = stage.getRelativePointerPosition();
       if (pos) finishRect(snapCorner(pos));
     };
-    window.addEventListener('mouseup', onUp);
-    return () => window.removeEventListener('mouseup', onUp);
+    window.addEventListener('pointerup', onUp);
+    return () => window.removeEventListener('pointerup', onUp);
   }, [rectStart, finishRect, snapCorner]);
+
+  // ─── Touch (018 R2) ──────────────────────────────────────────────────
+  // Two fingers pinch and pan (useCanvasGestures). One finger draws: down shows
+  // the snapped corner under it, moving moves it, lifting places it (D5).
+  const [gesturing, setGesturing] = useState(false);
+  const touchDraw = useRef<number | null>(null);
+  // A tap on bare canvas is followed by the browser's compatibility mouse
+  // events; the finger's own handlers already acted, so that click is ignored.
+  const lastTouchAt = useRef(-Infinity);
+  const gestureActive = useCanvasGestures(containerRef, {
+    limits: { min: MIN_SCALE, max: MAX_SCALE },
+    update: (fn) => setView((prev) => fn(prev ?? computeFitView(size.width || 800, size.height || 600))),
+    onStart: () => {
+      const stage = stageRef.current;
+      // Konva would start a stage drag with the second finger; nothing may move but the view.
+      stage?.draggable(false);
+      const dragging = (Konva.DD as unknown as { _dragElements: Map<number, { node: Konva.Node }> })._dragElements;
+      dragging.forEach(({ node }) => {
+        if (node.name() === 'tile') tileDragCancelled = true;
+        node.stopDrag();
+      });
+      touchDraw.current = null;
+      rectDownAt.current = null;
+      setRectStart(null);
+      setGesturing(true);
+    },
+    onEnd: () => setGesturing(false),
+  });
+
+  const handlePointerDown = useCallback(
+    (e: KonvaEventObject<PointerEvent>) => {
+      if (e.evt.pointerType === 'touch') lastTouchAt.current = e.evt.timeStamp;
+      if (gestureActive.current) return;
+      if (e.evt.pointerType === 'touch' && drawing) {
+        touchDraw.current = e.evt.pointerId;
+        const pos = stageRef.current?.getRelativePointerPosition();
+        if (pos) setPointerMM({ x: pos.x, y: pos.y });
+        return;
+      }
+      handleRectDown(e);
+    },
+    [drawing, handleRectDown, gestureActive]
+  );
+  const handlePointerMove = useCallback(() => {
+    if (!gestureActive.current) handleStagePointerMove();
+  }, [handleStagePointerMove, gestureActive]);
+  const handlePointerUp = useCallback(
+    (e: KonvaEventObject<PointerEvent>) => {
+      if (e.evt.pointerType === 'touch') lastTouchAt.current = e.evt.timeStamp;
+      if (touchDraw.current !== null && e.evt.pointerId === touchDraw.current) {
+        touchDraw.current = null;
+        const pos = stageRef.current?.getRelativePointerPosition();
+        const at = pos ? snapAt({ x: pos.x, y: pos.y }) : null;
+        if (at && !gestureActive.current) placePoint(at);
+        return;
+      }
+      if (gestureActive.current) return;
+      handleRectUp(e);
+    },
+    [snapAt, placePoint, handleRectUp, gestureActive]
+  );
 
   // ─── Keyboard shortcuts (010 R5) ─────────────────────────────────────
   useEffect(() => {
@@ -690,8 +802,10 @@ export default function TileCanvas() {
 
   const handleStageClick = useCallback(
     (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
+      if (e.type === 'click' && e.evt.timeStamp - lastTouchAt.current < 800) return;
       if (drawing) {
-        placePoint();
+        // A finger's corner was placed when it lifted (handlePointerUp).
+        if (e.type !== 'tap') placePoint();
         return;
       }
       if (anchorPicking) {
@@ -933,13 +1047,13 @@ export default function TileCanvas() {
   };
 
   return (
-    <div ref={containerRef} className="absolute inset-0">
+    <div ref={containerRef} className="absolute inset-0 touch-none">
       {/* ── Left: what the colours mean, and the pattern in use ───── */}
       <div
         className="absolute top-3 left-3 z-10 flex items-center gap-3 rounded-full px-3 py-1.5 text-white shadow-lg"
         style={PILL_STYLE}
       >
-        <span className="text-[12px] font-medium text-white/90 select-none">{PATTERN_LABELS[pattern]}</span>
+        {!phone && <span className="text-[12px] font-medium text-white/90 select-none">{PATTERN_LABELS[pattern]}</span>}
         {/* 019 R3 — the installer's colours or the client's look, for every view */}
         <span className="flex items-center rounded-full bg-white/10 p-0.5" role="group" aria-label="Look" data-testid="look-switch">
           {(['cuts', 'finish'] as const).map((v) => (
@@ -948,12 +1062,14 @@ export default function TileCanvas() {
               onClick={() => setLook(v)}
               aria-pressed={look === v}
               title={v === 'cuts' ? 'Full and cut tiles in the installer\'s colours' : 'The tile colour or photo and the grout colour, as it will look'}
-              className={`rounded-full px-2 py-0.5 text-[11px] ${look === v ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
+              className={`rounded-full px-2 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 coarse:text-[13px] ${look === v ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
             >
               {v === 'cuts' ? 'Cuts' : 'Finish'}
             </button>
           ))}
         </span>
+        {!phone && (
+        <>
         <span className="h-4 w-px bg-white/15" />
         {legendFinish ? (
           <>
@@ -993,6 +1109,8 @@ export default function TileCanvas() {
         )}
         </>
         )}
+        </>
+        )}
         {isComputing && <span className="text-[11px] text-white/60 animate-pulse select-none">computing…</span>}
       </div>
 
@@ -1000,9 +1118,10 @@ export default function TileCanvas() {
       {/* Below ~1100 px of canvas — easy to reach now the sidebar resizes (011) —
           the labelled toolbar no longer fits between the side pills, so tools
           go icon-only; names stay in the tooltip and aria-label. */}
+      {!toolsSlot && (
       <div
         className={`absolute left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 rounded-full px-1.5 py-1 text-white shadow-lg ${stackToolbar ? 'top-[52px]' : 'top-3'}`}
-        style={PILL_STYLE}
+        style={TOUCH && stackToolbar ? { ...PILL_STYLE, top: 86 } : PILL_STYLE}
         role="toolbar"
         aria-label="Tools"
       >
@@ -1013,7 +1132,7 @@ export default function TileCanvas() {
             title={`${t.label} — ${t.title} (${t.key})`}
             aria-label={t.label}
             aria-pressed={t.active}
-            className={`flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[12px] font-medium rounded-full transition-colors ${
+            className={`flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[12px] font-medium rounded-full transition-colors coarse:min-h-12 coarse:min-w-12 coarse:justify-center ${
               t.active ? 'bg-white text-ink' : 'text-white/75 hover:text-white hover:bg-white/10'
             }`}
           >
@@ -1027,7 +1146,7 @@ export default function TileCanvas() {
           disabled={!canUndo}
           title="Undo (Ctrl+Z)"
           aria-label="Undo"
-          className="rounded-full p-1.5 text-white/75 hover:bg-white/10 hover:text-white disabled:opacity-30"
+          className="rounded-full p-1.5 text-white/75 hover:bg-white/10 hover:text-white disabled:opacity-30 coarse:flex coarse:min-h-12 coarse:min-w-12 coarse:items-center coarse:justify-center"
         >
           <ToolIcon name="undo" />
         </button>
@@ -1036,7 +1155,7 @@ export default function TileCanvas() {
           disabled={!canRedo}
           title="Redo (Ctrl+Shift+Z)"
           aria-label="Redo"
-          className="rounded-full p-1.5 text-white/75 hover:bg-white/10 hover:text-white disabled:opacity-30"
+          className="rounded-full p-1.5 text-white/75 hover:bg-white/10 hover:text-white disabled:opacity-30 coarse:flex coarse:min-h-12 coarse:min-w-12 coarse:items-center coarse:justify-center"
         >
           <ToolIcon name="redo" />
         </button>
@@ -1052,7 +1171,7 @@ export default function TileCanvas() {
                     ? 'Dimensions inside the room, drywall to drywall — what you tile'
                     : 'Dimensions along the middle of each wall'
                 }
-                className={`px-2 py-1 text-[11px] font-medium rounded-full transition-colors ${
+                className={`px-2 py-1 text-[11px] font-medium rounded-full transition-colors coarse:min-h-12 coarse:min-w-12 ${
                   dimensionMode === m ? 'bg-white/90 text-ink' : 'text-white/60 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -1067,7 +1186,7 @@ export default function TileCanvas() {
               onClick={convertToPlan}
               title="Make floor plan — walls with real thickness, several rooms, doors (no shortcut)"
               aria-label="Make floor plan"
-              className="flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[12px] font-medium rounded-full text-amber-300 hover:bg-white/10"
+              className="flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[12px] font-medium rounded-full text-amber-300 hover:bg-white/10 coarse:min-h-12 coarse:min-w-12 coarse:justify-center"
             >
               <ToolIcon name="plan" />
               {!compactToolbar && 'Make floor plan'}
@@ -1075,6 +1194,54 @@ export default function TileCanvas() {
           </>
         )}
       </div>
+      )}
+
+      {/* 018 — on a phone the same tools sit in the bottom bar, 56 px under a thumb. */}
+      {toolsSlot &&
+        createPortal(
+          <div role="toolbar" aria-label="Tools" className="flex items-stretch gap-1">
+            {tools.map((t) => (
+              <button
+                key={t.id}
+                onClick={t.onClick}
+                aria-label={t.label}
+                aria-pressed={t.active}
+                className={`flex min-h-14 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-semibold ${
+                  t.active ? 'bg-white text-ink' : 'text-white/85 hover:bg-white/10'
+                }`}
+              >
+                <ToolIcon name={t.icon} />
+                <span className="whitespace-nowrap">{t.label}</span>
+              </button>
+            ))}
+            <button onClick={undoShape} disabled={!canUndo} aria-label="Undo" className="flex min-h-14 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-white/85 disabled:opacity-30">
+              <ToolIcon name="undo" />
+              Undo
+            </button>
+            <button onClick={redoShape} disabled={!canRedo} aria-label="Redo" className="flex min-h-14 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-white/85 disabled:opacity-30">
+              <ToolIcon name="redo" />
+              Redo
+            </button>
+            {plan ? (
+              (['clear', 'centerline'] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setDimensionMode(m)}
+                  aria-pressed={dimensionMode === m}
+                  className={`min-h-14 min-w-14 shrink-0 rounded-xl px-2 text-[12px] font-semibold ${dimensionMode === m ? 'bg-white/90 text-ink' : 'text-white/70'}`}
+                >
+                  {m === 'clear' ? 'Inside' : 'Centre'}
+                </button>
+              ))
+            ) : (
+              <button onClick={convertToPlan} aria-label="Make floor plan" className="flex min-h-14 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-semibold text-amber-300">
+                <ToolIcon name="plan" />
+                <span className="whitespace-nowrap">Floor plan</span>
+              </button>
+            )}
+          </div>,
+          toolsSlot
+        )}
 
       {/* ── Right: view ─────────────────────────────────────────────── */}
       <div
@@ -1085,25 +1252,27 @@ export default function TileCanvas() {
           onClick={() => zoomButtons(1 / 1.25)}
           title="Zoom out (scroll down)"
           aria-label="Zoom out"
-          className="w-7 h-7 text-sm rounded-full text-white/80 hover:bg-white/10 transition-colors"
+          className="w-7 h-7 text-sm rounded-full text-white/80 hover:bg-white/10 transition-colors coarse:h-12 coarse:w-12 coarse:text-lg"
         >
           −
         </button>
-        <span className="w-12 text-center text-[11px] text-white/70 font-mono select-none">
-          {Math.round(scale * 100 * 10) / 10}%
-        </span>
+        {!phone && (
+          <span className="w-12 text-center text-[11px] text-white/70 font-mono select-none">
+            {Math.round(scale * 100 * 10) / 10}%
+          </span>
+        )}
         <button
           onClick={() => zoomButtons(1.25)}
           title="Zoom in (scroll up)"
           aria-label="Zoom in"
-          className="w-7 h-7 text-sm rounded-full text-white/80 hover:bg-white/10 transition-colors"
+          className="w-7 h-7 text-sm rounded-full text-white/80 hover:bg-white/10 transition-colors coarse:h-12 coarse:w-12 coarse:text-lg"
         >
           +
         </button>
         <button
           onClick={fitToScreen}
           title="Fit to screen (F)"
-          className="px-2.5 h-7 text-[12px] font-medium rounded-full text-white/80 hover:bg-white/10 transition-colors"
+          className="px-2.5 h-7 text-[12px] font-medium rounded-full text-white/80 hover:bg-white/10 transition-colors coarse:h-12 coarse:min-w-12 coarse:text-[13px]"
         >
           Fit
         </button>
@@ -1111,16 +1280,21 @@ export default function TileCanvas() {
         <button
           onClick={toggleEditMode}
           title="Nudge individual tiles by dragging them (E)"
-          className={`px-2.5 h-7 text-[12px] font-medium rounded-full transition-colors ${
+          aria-label="Edit tiles"
+          aria-pressed={editMode}
+          className={`px-2.5 h-7 text-[12px] font-medium rounded-full transition-colors coarse:h-12 coarse:min-w-12 coarse:text-[13px] ${
             editMode ? 'bg-amber-400 text-ink' : 'text-white/80 hover:bg-white/10'
           }`}
         >
-          ✎ Edit tiles
+          {phone ? '✎' : '✎ Edit tiles'}
         </button>
       </div>
 
       {/* ── Under the toolbar: length entry while drawing, and the instruction line ── */}
-      <div className={`pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 ${stackToolbar ? 'top-[92px]' : 'top-[54px]'}`}>
+      <div
+        className={`pointer-events-none absolute left-1/2 z-20 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-2 ${stackToolbar ? 'top-[92px]' : 'top-[54px]'}`}
+        style={TOUCH ? { top: rowTop } : undefined}
+      >
         {draft && (
           <div
             className="pointer-events-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-white shadow-lg"
@@ -1134,8 +1308,19 @@ export default function TileCanvas() {
                 onChange={(e) => setLengthText(e.target.value)}
                 placeholder={roomUnit.unit === 'feet' ? '12 ft 6 in' : '4.2'}
                 aria-label="Length of the next wall"
+                inputMode={TOUCH ? 'none' : undefined}
+                onFocus={(e) => {
+                  if (!TOUCH) return;
+                  const el = e.currentTarget;
+                  // Typed, then a finger on the canvas gives the direction (018 R3).
+                  useKeypadStore.getState().open(
+                    { id: 'draw-length', label: 'Next wall', display: roomUnit, input: el, setText: setLengthText, next: () => el.blur(), done: () => el.blur() },
+                    lengthText
+                  );
+                }}
+                onBlur={() => useKeypadStore.getState().release('draw-length')}
                 className="w-28 rounded-md bg-white/10 px-2 py-1 text-[12px] font-mono text-white
-                           placeholder-white/30 outline-none focus:bg-white/15"
+                           placeholder-white/30 outline-none focus:bg-white/15 coarse:min-h-12 coarse:text-[15px]"
               />
             </label>
             <span className="text-[11px] text-white/45">
@@ -1160,7 +1345,8 @@ export default function TileCanvas() {
       {editMode && Object.keys(manualOffsets).length > 0 && (
         <button
           onClick={clearManualOffsets}
-          className="absolute top-[54px] right-3 z-10 px-2.5 py-1 text-[11px] font-medium rounded-full shadow-lg bg-red-500/85 text-white hover:bg-red-500 transition-colors"
+          className="absolute top-[54px] right-3 z-10 px-2.5 py-1 text-[11px] font-medium rounded-full shadow-lg bg-red-500/85 text-white hover:bg-red-500 transition-colors coarse:min-h-12"
+          style={TOUCH ? { top: rowTop } : undefined}
         >
           Reset tile positions
         </button>
@@ -1174,13 +1360,13 @@ export default function TileCanvas() {
         y={effectiveView.y}
         scaleX={scale}
         scaleY={scale}
-        draggable={!editMode && !drawing && !(plan && planTool === 'room')}
+        draggable={!editMode && !drawing && !(plan && planTool === 'room') && !gesturing}
         onDragStart={(e) => { if (e.target === stageRef.current) closeWallEditor(); }}
         onDragEnd={handleStageDragEnd}
         onWheel={handleWheel}
-        onMouseDown={handleRectDown}
-        onMouseUp={handleRectUp}
-        onMouseMove={handleStagePointerMove}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerMove={handlePointerMove}
         onClick={handleStageClick}
         onTap={handleStageClick}
         onMouseEnter={() => setCursor(baseCursor)}
@@ -1288,7 +1474,7 @@ export default function TileCanvas() {
               <Line
                 points={[0, 0, room.width, 0]}
                 stroke="transparent"
-                hitStrokeWidth={14 / scale}
+                hitStrokeWidth={hit(14) / scale}
                 listening={!drawing}
                 onClick={() => openRectEdge('top')}
                 onTap={() => openRectEdge('top')}
@@ -1296,7 +1482,7 @@ export default function TileCanvas() {
               <Line
                 points={[0, 0, 0, room.height]}
                 stroke="transparent"
-                hitStrokeWidth={14 / scale}
+                hitStrokeWidth={hit(14) / scale}
                 listening={!drawing}
                 onClick={() => openRectEdge('left')}
                 onTap={() => openRectEdge('left')}
@@ -1317,7 +1503,7 @@ export default function TileCanvas() {
                 onDragMove={handleRightEdgeDrag}
                 onMouseEnter={() => setCursor('ew-resize')}
                 onMouseLeave={() => setCursor(baseCursor)}
-                hitStrokeWidth={20 / scale}
+                hitStrokeWidth={hit(20) / scale}
               />
 
               {/* Resize handle — bottom edge */}
@@ -1335,7 +1521,7 @@ export default function TileCanvas() {
                 onDragMove={handleBottomEdgeDrag}
                 onMouseEnter={() => setCursor('ns-resize')}
                 onMouseLeave={() => setCursor(baseCursor)}
-                hitStrokeWidth={20 / scale}
+                hitStrokeWidth={hit(20) / scale}
               />
 
               {/* Dimension labels */}
@@ -1349,7 +1535,7 @@ export default function TileCanvas() {
                   roomUnit.imperialFormat
                 )}
                 fontSize={14 / scale}
-                fill={DIM_LABEL_COLOR}
+                fill={dimLabelColor}
                 align="center"
                 listening={false}
               />
@@ -1362,7 +1548,7 @@ export default function TileCanvas() {
                   roomUnit.imperialFormat
                 )}
                 fontSize={14 / scale}
-                fill={DIM_LABEL_COLOR}
+                fill={dimLabelColor}
                 rotation={-90}
                 listening={false}
               />
