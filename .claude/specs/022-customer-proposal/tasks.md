@@ -134,11 +134,26 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       the Print button, shows every option's line items and no tick boxes; `page.pdf` wrote a 249 KB
       A4 PDF; no page errors. After the run the first capture also sets the area unit from the app's
       system (ft² in imperial). `npm test` 442 + 80 + 46.*
-- [ ] **T8 — Share link and public page.** `api/proposals.ts`, `PublicProposal.tsx`, `main.tsx`
+- [x] **T8 — Share link and public page.** `api/proposals.ts`, `PublicProposal.tsx`, `main.tsx`
       route switch, `vercel.json`, `vite.config.ts` proxy target.
       *Verify (browser + Postgres):* share from the preview → link; open `/p/<token>` in a fresh
       context at 390 px: single column, sticky total, `noindex` meta, no planner chunk requested;
       reshare → old link shows the updated banner with a working link. (AC-4.1–4.5, AC-7.1)
+      *Verified 2026-12-12 (`agent022/t8.cjs`, Vite :5291 → API :3049 → Postgres :5449), 20 / 20 PASS:
+      Share disabled "Save the project first" until Create; Share → a `/p/` link with a 32-char token;
+      opened in a fresh 390 × 844 touch context: `<meta name="robots" content="noindex, nofollow">`,
+      business and both options shown, one column, no sideways scroll (scrollWidth 390), a sticky
+      total bar that stays at the bottom while scrolling, **no request for App, the store, the worker,
+      Konva or three**, and the only API call is its own `/api/proposals/<token>`; tax changed and
+      shared again → version 2, new link; the old link shows "This proposal has been updated" with no
+      accept form and its link opens v2; `/p/not-a-token` says "not valid" without a request; an
+      unknown 32-char token says "not valid"; the app's Shared & status lists v1 and v2 as Viewed; the
+      API log holds neither token; no page errors on either side. Production build: the public route
+      loads `index` + `PublicProposal` (7.9 KB) + `ProposalDocument` (16.8 KB) + the engine's
+      `measurements` chunk — none contains Konva, three, zustand or a Worker; the planner is the lazy
+      `App` chunk. `vercel.json` rewrites `/p/:token` to `/index.html` with `X-Robots-Tag: noindex`,
+      `Referrer-Policy: no-referrer`, `no-store` (config only — not deployable from here).
+      `npm test`, `typecheck:api`, `build:client` clean.*
 - [ ] **T9 — Accept, request changes, installer status.** Public form; status list in the panel.
       *Verify (browser + Postgres):* request changes → panel shows "changes requested" with the
       text; accept option B with a name → record on the page labelled not a legal e-signature;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import type { MeasurementSystem } from '../../utils/measurements';
@@ -6,14 +6,19 @@ import OptionsTab from './OptionsTab';
 import PricesTab from './PricesTab';
 import { BusinessTab, TermsTab } from './TermsTab';
 import PreviewTab, { useSnapshotNow } from './PreviewTab';
+import SharedTab, { ShareButton } from './SharedTab';
+import { useCurrentCapture } from './useCapture';
+import { fingerprint } from './capture';
+import { draftOf, useProposalStore } from '../../store/proposalStore';
 
-type Tab = 'options' | 'prices' | 'terms' | 'business' | 'preview';
+type Tab = 'options' | 'prices' | 'terms' | 'business' | 'preview' | 'shared';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'options', label: 'Options' },
   { id: 'prices', label: 'Prices' },
   { id: 'terms', label: 'Client & terms' },
   { id: 'business', label: 'Your business' },
   { id: 'preview', label: 'Preview as client' },
+  { id: 'shared', label: 'Shared & status' },
 ];
 
 /**
@@ -25,6 +30,12 @@ export default function ProposalPanel({ onClose }: { onClose: () => void }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const [tab, setTab] = useState<Tab>('options');
   const snapshot = useSnapshotNow(system);
+  const [shares, setShares] = useState(0);
+  // The fingerprint of what would be shared now; null while a layout computes,
+  // so nothing is called "an earlier version" against a half-finished design.
+  const { geometry } = useCurrentCapture();
+  const draft = useProposalStore();
+  const fingerprintNow = useMemo(() => (geometry === null ? null : fingerprint(draftOf(draft), geometry)), [draft, geometry]);
 
   // As the sheet: the app's single-key shortcuts must not fire underneath; Esc closes.
   useEffect(() => {
@@ -62,7 +73,8 @@ export default function ProposalPanel({ onClose }: { onClose: () => void }) {
           {tab === 'prices' && <PricesTab system={system} />}
           {tab === 'terms' && <TermsTab />}
           {tab === 'business' && <BusinessTab />}
-          {tab === 'preview' && <PreviewTab snapshot={snapshot} />}
+          {tab === 'preview' && <PreviewTab snapshot={snapshot} actions={<ShareButton snapshot={geometry === null ? null : snapshot} waiting={geometry === null} onShared={() => setShares((n) => n + 1)} />} />}
+          {tab === 'shared' && <SharedTab fingerprintNow={fingerprintNow} refreshKey={shares} />}
         </div>
       </div>
     </div>,
