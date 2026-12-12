@@ -80,7 +80,7 @@ export default function StatsPanel() {
       onClick={() => setDrawerOpen('brief')}
       disabled={briefBlocked !== null}
       title={briefBlocked ?? 'A setting-out brief for the installer, from these figures'}
-      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 coarse:min-h-12 coarse:px-3 coarse:text-[13px] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
     >
       Brief
     </button>
@@ -90,7 +90,7 @@ export default function StatsPanel() {
       onClick={() => setDrawerOpen(drawerOpen === 'cuts' ? null : 'cuts')}
       disabled={!layout}
       title={layout ? 'Every cut piece, measured and labelled' : 'No layout yet.'}
-      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 coarse:min-h-12 coarse:px-3 coarse:text-[13px] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
     >
       Cuts
     </button>
@@ -100,7 +100,7 @@ export default function StatsPanel() {
       onClick={() => setSheetOpen(true)}
       disabled={!layout || isComputing}
       title={!layout ? 'No layout yet.' : isComputing ? 'Wait for the layout to finish computing.' : 'Set-out sheet to print or save as PDF'}
-      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 coarse:min-h-12 coarse:px-3 coarse:text-[13px] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
     >
       Print
     </button>
@@ -111,7 +111,7 @@ export default function StatsPanel() {
       onClick={() => setJobOpen(true)}
       disabled={!layout}
       title={layout ? 'Job mode — tick off cuts, joint marks, the sheet on a phone' : 'No layout yet.'}
-      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+      className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 coarse:min-h-12 coarse:px-3 coarse:text-[13px] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
     >
       Job
     </button>
@@ -183,7 +183,7 @@ export default function StatsPanel() {
       <button
         onClick={toggle}
         title="Show the full stats"
-        className="absolute bottom-3 left-3 z-10 flex items-center gap-3 rounded-full px-3.5 py-1.5 text-[12px] text-white"
+        className="absolute bottom-3 left-3 z-10 flex items-center gap-3 rounded-full px-3.5 py-1.5 text-[12px] text-white coarse:min-h-12"
         style={CARD_STYLE}
       >
         <span>
@@ -214,7 +214,7 @@ export default function StatsPanel() {
         onClick={toggle}
         title="Shrink to one line"
         aria-label="Collapse stats"
-        className="absolute right-2 top-2 rounded px-1.5 text-[12px] text-white/45 hover:text-white"
+        className="absolute right-2 top-2 rounded px-1.5 text-[12px] text-white/45 hover:text-white coarse:right-0 coarse:top-0 coarse:min-h-12 coarse:min-w-12"
       >
         ▾
       </button>

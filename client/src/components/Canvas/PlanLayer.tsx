@@ -15,6 +15,7 @@ import {
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatDisplayFromMM, roomDisplay } from '../../utils/measurements';
 import { snapPoint, snapGridMM } from '../../utils/snapping';
+import { discHit, hit } from '../../utils/device';
 
 const WALL_FINISH = '#C9C5BB';
 const WALL_CORE = '#8E897D';
@@ -449,7 +450,7 @@ export default function PlanLayer({ scale, interactive }: Props) {
               key={`hit-${w.id}`}
               points={[a.x, a.y, b.x, b.y]}
               stroke="transparent"
-              hitStrokeWidth={Math.max(14 / scale, 120)}
+              hitStrokeWidth={Math.max(hit(14) / scale, 120)}
               draggable
               onClick={(e) => {
                 e.cancelBubble = true;
@@ -496,6 +497,10 @@ export default function PlanLayer({ scale, interactive }: Props) {
               e.cancelBubble = true;
               selectWall(f.opening.wallId);
             }}
+            onTap={(e) => {
+              e.cancelBubble = true;
+              selectWall(f.opening.wallId);
+            }}
             onDragStart={(e: KonvaEventObject<DragEvent>) => {
               e.cancelBubble = true;
               selectWall(f.opening.wallId);
@@ -528,8 +533,13 @@ export default function PlanLayer({ scale, interactive }: Props) {
             fill={n.id === selectedNodeId ? SELECTED : HANDLE_FILL}
             stroke={HANDLE_STROKE}
             strokeWidth={1.5 / scale}
+            hitFunc={discHit(scale)}
             draggable
             onClick={(e) => {
+              e.cancelBubble = true;
+              selectNode(n.id === selectedNodeId ? null : n.id);
+            }}
+            onTap={(e) => {
               e.cancelBubble = true;
               selectNode(n.id === selectedNodeId ? null : n.id);
             }}

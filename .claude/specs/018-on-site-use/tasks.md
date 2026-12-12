@@ -53,7 +53,7 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       442 + 67 + 27 (one geometry run had a transient failure under load; three re-runs and the full
       suite pass — geometry is untouched by 018), `typecheck:api` clean, `build:client` built.*
 
-- [ ] **T3 — Touch canvas.** `TileCanvas.tsx` pointer events, `useCanvasGestures.ts`,
+- [x] **T3 — Touch canvas.** `TileCanvas.tsx` pointer events, `useCanvasGestures.ts`,
       `utils/device.ts`, hit areas in `RoomShapeLayer` / `PlanLayer` / `AnchorLayer`, phone tools bar,
       `ShapePanel` row tap.
       *Verify:* at 390 × 844 touch (CDP touch events): a two-finger pinch out zooms in about the pinch
@@ -64,6 +64,24 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       finger mid-drag puts it back; every canvas button ≥ 48 px, tools bar ≥ 56 px. At 1280 × 800 with a
       mouse: draw an outline by clicks, drag a room rectangle, wheel zoom, edit drag — as before.
       (AC-2.1–2.6)
+      *Verified 2026-12-12 in headless Chromium with CDP multi-touch (`t3.cjs`, 16 checks; `t3desk.cjs`,
+      12): at 390 × 844 a pinch spreading 100 → 200 px doubles the scale with the plan point under the
+      centre drifting 0.00 px; two fingers moving (+40, +30) pan exactly that; one finger pans (60, 40);
+      Draw shape: three taps and a fourth corner put down 30 px off and slid before lifting give
+      (0,0) (2032,0) (2032,1524) (0,1524), and a tap on the first corner closes a 4-wall outline; a
+      cut-out by five taps; a pinch while drawing adds no corner; edit mode: a finger drags a tile
+      (offset 30 px), a second finger landing mid-drag leaves the committed offset and node position
+      unchanged and zooms ×1.83 instead; in a plan a one-finger drag adds a room with 4 walls, two taps
+      draw a partition (6 walls after the T-junction), a tap 12,10 px off a corner selects it; every
+      visible canvas button ≥ 48 px and the tools bar ≥ 56 px. 820 × 1180: pinch in halves the zoom, all
+      canvas buttons ≥ 48 px, the three pills and hint do not overlap. 1280 × 800 mouse: wheel ×1.08
+      about the cursor, drag pans, outline by clicks + Enter, the length box takes focus, edit drag,
+      room by drag and by two clicks, a drag released over the sidebar still finishes (3 rooms — the
+      same count as the pre-018 build run side by side on :5282). Found and fixed on the way: the
+      browser's compatibility click after a tap on bare canvas placed a second corner (now ignored for
+      800 ms after a touch); a wide hit *stroke* on a small corner circle leaves a hole at its centre
+      (a filled hit disc on touch instead); `PlanLayer` corners and openings had no `onTap`. Desktop
+      pixel comparison unchanged from T2; `npm test` 442 + 67 + 27, `typecheck:api`, `build:client`.*
 
 - [ ] **T4 — Keypad.** `Keypad/LengthKeypad.tsx`, `store/keypadStore.ts`, `DimensionField.tsx`,
       `WallLengthEditor.tsx`, the draw length box.

@@ -5,6 +5,7 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatDisplayFromMM, roomDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
 import PlanUpload from '../AI/PlanUpload';
+import { TOUCH } from '../../utils/device';
 
 const MM2_PER_M2 = 1_000_000;
 const MM2_PER_FT2 = 92_903.04;
@@ -205,6 +206,8 @@ export default function ShapePanel() {
                   key={wall.index}
                   onMouseEnter={() => setSelectedWall(wall.index)}
                   onMouseLeave={() => selected && setSelectedWall(null)}
+                  // 018 AC-2.5 — no hover under a finger: focusing the row's field shows its wall.
+                  onFocusCapture={TOUCH ? () => setSelectedWall(wall.index) : undefined}
                   className={`flex items-center gap-1.5 rounded-md px-1 py-0.5 transition-colors ${
                     selected ? 'bg-amber-50' : ''
                   }`}
