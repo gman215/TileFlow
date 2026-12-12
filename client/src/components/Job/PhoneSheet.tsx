@@ -1,8 +1,163 @@
 import React from 'react';
 import type { JobData } from './useJobData';
-import type { MeasurementSystem } from '../../utils/measurements';
+import { setOutLength, sideWord } from '../Print/SetOutSheet';
+import { PATTERNS } from '../Controls/TilePanel';
+import { ALIGNMENTS } from '../Controls/OptimizationPanel';
+import { wallDisplay } from '../Controls/WallRunPanel';
+import { rowKind, rowSize } from './CutRows';
+import { COLOUR_NAMES } from '../../utils/order';
+import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 
-// 021 — filled in by a later task.
-export default function PhoneSheet(props: { job: JobData; system: MeasurementSystem; ticks?: unknown; busy?: boolean }) {
-  return <p className="py-6 text-[16px]">{props.job.rows.length} cut sizes.</p>;
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="border-t-2 border-black py-3">
+      <h3 className="text-[18px] font-bold">{title}</h3>
+      <div className="mt-2">{children}</div>
+    </section>
+  );
+}
+
+function Item({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <div className="py-1.5">
+      <div className="text-[13px] font-semibold uppercase tracking-wide text-neutral-700">{k}</div>
+      <div className="text-[17px] leading-snug">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * 021 R4 — the set-out essentials in one high-contrast column for a phone:
+ * settings, start lines, the order, the cut list. The same figures as the
+ * printed sheet (its `useSheetRooms` / `runSetOut`); printing is unchanged.
+ */
+export default function PhoneSheet({ job, system }: { job: JobData; system: MeasurementSystem }) {
+  const t = job.tileConfig;
+  const td = tileDisplay(system);
+  const hexagon = t.pattern === 'hexagon';
+  const pattern = PATTERNS.find((p) => p.value === t.pattern)?.label ?? t.pattern;
+  const o = job.order;
+  const wd = wallDisplay(system);
+
+  const room = job.floor?.room;
+  const run = job.run;
+  const alignment = room?.alignment ?? run?.run.alignment;
+  const herring = room ? room.setOut.lines.every((l) => !l.onJoint) : false;
+
+  return (
+    <div className="mx-auto max-w-xl" data-testid="phone-sheet">
+      <Section title="Layout">
+        <Item k="Tile">
+          {hexagon ? `${formatWithUnit(t.width, td)} hexagon, across the flats` : `${formatWithUnit(t.width, td)} × ${formatWithUnit(t.height, td)}`}
+        </Item>
+        <Item k="Grout">{formatWithUnit(t.grout, groutDisplay(system))}</Item>
+        <Item k="Pattern">{pattern}</Item>
+        {alignment && <Item k="Alignment">{ALIGNMENTS.find((a) => a.value === alignment)?.label ?? alignment}</Item>}
+        {room && (
+          <>
+            <Item k="Floor area">{formatArea(room.layout.roomArea, system)}</Item>
+            {room.anchorText && <Item k="Set out from">{room.anchorText}</Item>}
+            {room.grouped && <Item k="Set out from">the pattern group — grout lines run on through the linked rooms</Item>}
+          </>
+        )}
+        {run && <Item k="Tiled">{formatArea(run.layout.total.roomArea, system)}</Item>}
+      </Section>
+
+      {room && (
+        <Section title="Start lines">
+          <ul data-testid="sheet-lines">
+            {room.setOut.lines.map((l) => (
+              <li key={l.id} className="flex gap-3 py-2">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-600 text-[17px] font-bold text-white">{l.id}</span>
+                <span className="text-[17px] leading-snug">
+                  <b className="font-mono">{setOutLength(l.toNeg, system)}</b> from the {sideWord({ x: -l.normal.x, y: -l.normal.y })} wall
+                  <br />
+                  <b className="font-mono">{setOutLength(l.toPos, system)}</b> from the {sideWord(l.normal)} wall
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[15px] text-neutral-800">
+            {herring
+              ? `${hexagon ? 'Hexagons have' : 'Herringbone has'} no straight joint: snap A and B through the set-out point and set the ${hexagon ? 'first tile' : 'weave'} out from it.`
+              : 'Both lines are grout-joint centres. Snap A, square B to it, and lay out from where they cross.'}{' '}
+            Measured to the {job.floor?.isPlan ? 'finish face of the wall' : 'wall'}, square to the line.
+          </p>
+          {room.handMoved && <p className="mt-1 text-[15px] font-bold text-red-700">Tiles moved by hand on screen are not shown — this is the computed layout.</p>}
+        </Section>
+      )}
+
+      {run && (
+        <Section title="Ledger and plumb lines">
+          <Item k="Ledger">
+            {run.setOut.ledger !== undefined ? (
+              <>
+                <b className="font-mono">{formatWithUnit(run.setOut.ledger, wd)}</b> up on every wall
+                {run.layout.ledger && run.layout.ledger.bottomCourse > 0 && (
+                  <>
+                    {' '}
+                    · course below cut to <span className="font-mono">{formatWithUnit(run.layout.ledger.bottomCourse, wd)}</span>
+                  </>
+                )}
+              </>
+            ) : (
+              'None — courses set by the alignment'
+            )}
+          </Item>
+          <ul data-testid="sheet-plumbs">
+            {run.setOut.plumbs.map((p, i) => (
+              <li key={p.panelId} className="py-1.5 text-[17px]">
+                <b>
+                  P{i + 1} · wall {run.run.panels.findIndex((q) => q.id === p.panelId) + 1}
+                </b>
+                <br />
+                <span className="font-mono">{formatWithUnit(p.fromLeft, wd)}</span> from the left · <span className="font-mono">{formatWithUnit(p.fromRight, wd)}</span> from the right
+                {!p.onJoint && ' (through the set-out point)'}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title="Order">
+        <Item k="Order">
+          <b className="font-mono text-[22px]">{o.order}</b> tiles incl. 10 %
+        </Item>
+        {o.colourOrders.length > 1 && <Item k="By colour">{o.colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')}</Item>}
+        {o.box && (
+          <Item k="Boxes">
+            <b className="font-mono">{o.box.boxes}</b> × {o.perBox} = {o.box.tiles} tiles
+          </Item>
+        )}
+      </Section>
+
+      <Section title="Cut list">
+        {job.rows.length === 0 ? (
+          <p className="text-[17px]">No cuts — every tile is full.</p>
+        ) : (
+          <ol data-testid="sheet-cuts">
+            {job.rows.map((r) => (
+              <li key={r.id} className="flex items-baseline gap-3 border-b border-neutral-300 py-2" data-letter={r.id}>
+                <b className="w-14 shrink-0 font-mono text-[18px]">{r.kind === 'hole' ? r.id.replace('Hole ', 'H') : r.id}</b>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-mono text-[17px] font-bold">{rowSize(r, system)}</span>
+                  <span className="block text-[14px] text-neutral-700">
+                    {rowKind(r, system)}
+                    {r.variant !== undefined && ` · ${COLOUR_NAMES[r.variant]}`}
+                    {r.walls && ` · ${r.walls}`}
+                  </span>
+                </span>
+                <b className="shrink-0 font-mono text-[18px]">× {r.count}</b>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="mt-2 text-[14px] text-neutral-700">Sizes along the tile’s width × height, to the nearest {job.precision}. Each cut uses a whole tile.</p>
+      </Section>
+
+      <p className="border-t-2 border-black pt-3 text-[14px] text-neutral-700">
+        Every figure is from the layout engine. Check dimensions on site before cutting. To print, use <b>Print</b> on the stats card.
+      </p>
+    </div>
+  );
 }

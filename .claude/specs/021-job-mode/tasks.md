@@ -96,9 +96,15 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
       The line's own joint no longer counts as evidence, and the course search may find the line on a
       wall; a new unit test runs ½/⅓/¼ bonds in that room under all three alignments.
       `npm test` 409 + 17 + 4.*
-- [ ] **T8 — Phone sheet.** `PhoneSheet.tsx`.
+- [x] **T8 — Phone sheet.** `PhoneSheet.tsx`.
       *Verify:* in the browser: start-line distances, order and cut rows equal the printed sheet's;
       the print preview is unchanged. (AC-4.1, AC-4.2)
+      *Verified 2026-12-11 in headless Chromium against the print preview's own DOM: Bathroom, L-shaped
+      kitchen and the Small apartment's active room — both start lines, every cut row (10 / 16 / 10)
+      and the order ("30 / 47 tiles incl. 10 %") equal the printed sheet's; the Shower's three plumb
+      lines and its run cut rows equal its printed wall page; no page errors. Print is untouched: the
+      only change under `components/Print/` is `export` on four SetOutSheet declarations (diff: 4 +/4 −),
+      and the preview still opens with 1 / 2 / 4 pages for those examples.*
 
 ### Close-out
 
