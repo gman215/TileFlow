@@ -54,7 +54,7 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       pictures each under its own cap ("too large"); accept needs `accept: true`, a 1–120 char name
       (trimmed), an id-shaped option and no extra fields; changes 1–2000 chars. `prisma generate`
       and server `tsc --noEmit` clean; `npm test` server 41.*
-- [ ] **T4 — Routes.** `server/src/routes/proposals.ts`, `server/src/rateLimit.ts`,
+- [x] **T4 — Routes.** `server/src/routes/proposals.ts`, `server/src/rateLimit.ts`,
       `server/src/proposalCore.ts` (token, canonical hash, projection), tests.
       *Verify:* unit tests for token format / entropy, canonical hash key-order independence,
       projection whitelist, limiter window. DB round trip on a disposable Postgres (`db push`):
@@ -62,6 +62,20 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       → v2, v1 shows `latest`; accept v1 → 409; accept v2 → recorded with hash; accept again → 409;
       changes after accept → 409; bad token → 404; 11th accept POST from one IP → 429; 9 KB body →
       413; the server log holds no token. (AC-4.1–4.5, AC-5.1–5.3, AC-6.1–6.3)
+      *Verified 2026-12-12: 5 new unit tests (`proposal-core.test.ts`) — 2000 tokens all 32 chars, 24
+      bytes, distinct, bad shapes refused; hash equal under reversed key order, 64 hex; the public view
+      has exactly 7 keys and no project id, row id or token, `latest` only for a newer version; choices
+      are the snapshot's options and optional extras only; limiter 3/window then 60 s, 30 s, per key,
+      resets. Round trip (`agent022/roundtrip.mts`) against Postgres 16 on :5449 after `prisma db push`,
+      API on :3049 — 27 / 27 PASS: share v1 201 + 32-char token + `/p/` url; public GET → `viewed`,
+      `X-Robots-Tag: noindex`, `no-store`, no project / row id; installer list without snapshot;
+      changes on v1; reshare → v2 new token, v1 `latest` → v2; accept v1 409 `superseded` with the
+      link; unknown option / optional item 400; accept v2 recorded, `acceptedHash` = `snapshotHash`,
+      optional `["e1"]`; read-one 404 under another project; accept again and changes after accept
+      409; unknown and malformed token 404; 9 KB answer 413 (was a 500 before the error handler
+      learnt body-parser statuses); missing project 404; invalid snapshot 400; `Project.proposal`
+      PUT and read back; 11th write from one IP 429; deleting the project removes its links. Both
+      tokens appear 0 times in the API log. Server `tsc` clean; `npm test` server 46.*
 - [ ] **T5 — Draft store and persistence.** `client/src/store/proposalStore.ts`,
       `client/src/api/client.ts` (`proposal`), `hooks/useProjectActions.ts` (save / load),
       `components/Proposal/business.ts`.
