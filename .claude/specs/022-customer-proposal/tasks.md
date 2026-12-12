@@ -12,12 +12,18 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
 
 ### Pure modules
 
-- [ ] **T1 — Arithmetic.** `client/src/components/Proposal/types.ts`, `math.ts`,
+- [x] **T1 — Arithmetic.** `client/src/components/Proposal/types.ts`, `math.ts`,
       `client/tests/proposal-math.test.ts`.
       *Verify:* tile per tile / per area / per box, box price without a box size → not costed,
       labour per area, fixed and per-area extras, optional off / on, tax and deposit rounding in
       integer cents (0.1 + 0.2 style cases), m² and ft², a missing price leaves the line out of the
       sum. `npm test`. (AC-2.1–2.3, AC-2.6)
+      *Verified 2026-12-12: 14 tests in `proposal-math.test.ts` pass — 0.1 + 0.2 → 30 ¢, 1.005 → 101 ¢,
+      2.5 × 3.33 = 8.33 (rounded once), 8.25 % of 10.00 = 0.83, 50 % of 1.99 = 1.00; per tile 40 × 4.50,
+      per area 40 × 0.18 m² = 7.2 m² and 77.5 ft², hexagon face area, per box 5 boxes, per box without a
+      box size and no price are gaps (null, counted, out of the sum); a checkerboard's two orders summed;
+      two surfaces grouped, extras fixed / per area / optional off / on; ticking an optional item moves
+      the total by exactly its amount. `npm test` 442 + 66 + 27; client `tsc --noEmit` clean.*
 - [ ] **T2 — Capture and snapshot.** `capture.ts` + `client/tests/proposal-capture.test.ts`.
       *Verify:* single room and plan rooms and runs give surfaces with the engine's counts, order
       equal to `layoutOrder(layout, bufferOf(...))`, boxes equal to `boxesForOrders`, checkerboard
