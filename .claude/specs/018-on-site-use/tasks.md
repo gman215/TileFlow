@@ -198,7 +198,11 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       AI entries say the same; a Save that the server rejects ends and the badge stays "On device".
       Slow 3G (400 ms, 500 kbit/s) at 390 touch: the production build shows the Start card in 6 s (the
       unbundled dev server takes 104 s), an example lays out with no stuck "computing…", the sheet opens
-      without sideways scroll, and Save comes back.*
+      without sideways scroll, and Save comes back. Found in the gate and fixed: at 640 px the full
+      "Waiting to sync · offline" badge ran over the "TileFlow" wordmark — tablets now use the compact
+      badge and show the wordmark from 768 px; `t9tab.cjs` at 640 / 820 / 1023 touch: Save on screen, no
+      sideways scroll, badge inside the bar and clear of the project name; `t2`, `t7b` and the desktop
+      compare re-run after the fix (desktop `errors: none`).*
 
 - [ ] **T10 — On a real device (cannot be done here).** iPhone Safari: Add to Home Screen, standalone
       launch, the real keyboard never covers Save, `storage.persist()`; Android Chrome install

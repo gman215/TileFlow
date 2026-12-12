@@ -42,7 +42,7 @@ export default function App() {
   const saveLabel = projectId ? 'Save' : 'Create';
 
   if (mode !== 'desktop') {
-    return <CompactShell mode={mode} saveLabel={saveLabel} saving={saving} onSave={handleSave} badge={<SaveBadge compact={mode === 'phone'} />} />;
+    return <CompactShell mode={mode} saveLabel={saveLabel} saving={saving} onSave={handleSave} badge={<SaveBadge compact />} />;
   }
 
   return (

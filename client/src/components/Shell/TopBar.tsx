@@ -85,12 +85,13 @@ export default function TopBar({
           ☰ <span className="ml-1.5">Panels</span>
         </button>
       )}
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <span className="shrink-0">
           <LogoMark />
         </span>
-        {!phone && <span className="text-[15px] font-bold tracking-tight text-ink">TileFlow</span>}
-        {!phone && <span className="select-none text-sm text-ink-muted">/</span>}
+        {/* The wordmark only where there is room for it beside the badge (018 T9). */}
+        {!phone && <span className="hidden text-[15px] font-bold tracking-tight text-ink md:inline">TileFlow</span>}
+        {!phone && <span className="hidden select-none text-sm text-ink-muted md:inline">/</span>}
         <span className="min-w-0 truncate text-sm text-ink-secondary" data-testid="project-name">
           {projectName}
         </span>
