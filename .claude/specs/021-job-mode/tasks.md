@@ -28,6 +28,13 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
       Found while testing: the staggered course must be one in which the start line is itself a joint
       (the line can sit on the far course's head joint) — `courseThrough` searches outwards for it.
       `npm test` 408 + 7 + 4; geometry `tsc --noEmit` clean.*
+      *Re-verified 2026-12-11 after review: in a floor plan the walls are the finish faces, an
+      expansion gap beyond the tiled edge, and a full tile ending on that edge produced a phantom
+      "joint" 6 mm from the wall. Joints are now kept inside the tiled surface (distances still to the
+      walls); new test — 3000 × 2400, tiles ending on the edge, finish faces 6 mm out: no mark within
+      7 mm of a wall, first joint 306 mm in. The Small apartment's Marks now start 8 13/16 in or more
+      from the walls. `npm test` 410 + 17 + 4, `typecheck:api`, `build:client`, key grep clean; T7/T8
+      browser scripts re-run, all pass. The phone sheet's "incl. N %" now reads `ORDER_BUFFER`.*
 - [x] **T2 — Wall-run joint marks.** `runJointMarks` in the same file.
       *Verify:* unit tests — a grid run with a ledger: heights are every course joint, `fromLedger`
       0 at the ledger, ascending; across marks include the plumb at 0 and `fromLeft + fromRight` =
@@ -128,7 +135,7 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
       `npm run typecheck:api`, `npm run build:client`, the key grep).
       *Verify:* the gate's commands are clean.
       *Verified 2026-12-11: `npm test` 409 geometry + 17 client + 4 server (baseline 398 + 7 + 4; +11
-      engine, +10 client); `npm run typecheck:api` clean; `npm run build:client` built (main chunk
+      engine, +10 client; 410 geometry after the T1 review fix); `npm run typecheck:api` clean; `npm run build:client` built (main chunk
       886 kB, as before plus Job mode); `git grep --untracked -iE "AIza|AQ\.Ab" -- . ':!*.lock'
       ':!.claude/'` printed nothing (exit 1); branch `feat/021-job-mode`. Browser scripts T4–T9
       re-run after the last change: all pass. README has a Job Mode section; ROADMAP row 021 updated.*

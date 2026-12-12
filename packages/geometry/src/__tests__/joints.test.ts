@@ -128,6 +128,26 @@ describe('jointMarks — floors', () => {
     }
   });
 
+  it('in a floor plan, measured to the finish face, no joint is invented at the tiled edge', () => {
+    // Tiles end exactly at the tiled edge; the finish faces are an expansion gap (6 mm) beyond it.
+    const cfg = tile('grid', 300, 300, 0);
+    const room = rect(3000, 2400);
+    const result = lay(room, cfg, 'center-grout');
+    const gap = 6;
+    const finish = ring([[-gap, -gap], [3000 + gap, -gap], [3000 + gap, 2400 + gap], [-gap, 2400 + gap]]);
+    const setOut = setOutLines(room, cfg, result, undefined, finish);
+    for (const l of jointMarks(setOut, result, cfg)) {
+      expect(l.status).toBe('continuous');
+      for (const m of l.marks) {
+        expect(m.fromNeg).toBeGreaterThan(gap + 1);
+        expect(m.fromPos).toBeGreaterThan(gap + 1);
+      }
+      // The first joint in from each wall is one tile in from the tiled edge.
+      expect(l.marks[0].fromNeg).toBeCloseTo(gap + 300, 9);
+      expect(l.marks[l.marks.length - 1].fromPos).toBeCloseTo(gap + 300, 9);
+    }
+  });
+
   it('basketweave lists the block lines only and counts the joints inside blocks', () => {
     const cfg = tile('basketweave', 300, 150, 0);
     const { marks } = marksOf(rect(2400, 2400), cfg);

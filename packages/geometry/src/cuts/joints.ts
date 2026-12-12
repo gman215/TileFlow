@@ -155,7 +155,23 @@ function courseThrough(
  *                the wall agrees with the sheet's distance by construction.
  */
 export function jointMarks(setOut: SetOut, result: LayoutResult, tile: TileConfig): [LineMarks, LineMarks] {
-  const placed = result.tiles.filter((t) => !t.isOutside && t.original.vertices.length >= 3).map((t) => t.original);
+  const laid = result.tiles.filter((t) => !t.isOutside && t.original.vertices.length >= 3);
+  const placed = laid.map((t) => t.original);
+  // The tiled surface itself. In a floor plan the walls are the finish faces,
+  // an expansion gap beyond the tiled edge: a full tile ending on that edge has
+  // an outer "joint" inside the walls that is no joint at all. Joints are kept
+  // inside the tiled surface; distances still go to the walls.
+  const surface = laid.flatMap((t) => (t.pieces?.length ? t.pieces : [t.clipped]));
+  const inside = (line: SetOutLine): [number, number] => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const p of surface) {
+      const [a, b] = span(p, line.from, line.normal);
+      if (a < lo) lo = a;
+      if (b > hi) hi = b;
+    }
+    return [Math.max(-line.toNeg, lo + SAME), Math.min(line.toPos, hi - SAME)];
+  };
   const diagonal = tile.pattern === 'diagonal-45';
   const [A, B] = setOut.lines;
   const g = tile.grout;
@@ -184,7 +200,8 @@ export function jointMarks(setOut: SetOut, result: LayoutResult, tile: TileConfi
     // Distances relative to the line: `from` lies on it.
     // The line's own joint says nothing about the others: on a wall (a
     // full-tile start) nothing crosses it even in an offset bond.
-    const all = jointsAcross(placed, base, line.normal, g, -line.toNeg, line.toPos).filter((j) => Math.abs(j.s) > SAME);
+    const [lo, hi] = inside(line);
+    const all = jointsAcross(placed, base, line.normal, g, lo, hi).filter((j) => Math.abs(j.s) > SAME);
     const continuous = all.filter((j) => j.continuous);
     if (continuous.length > 0 || all.length === 0) {
       return {
@@ -198,10 +215,11 @@ export function jointMarks(setOut: SetOut, result: LayoutResult, tile: TileConfi
     // Staggered (an offset bond's cross joints): marked for one course — the
     // course nearest the other line in which this line is itself a joint, so
     // the tape reads 0 on the line it was hooked on.
-    const rows = jointsAcross(placed, other.from, other.normal, g, -other.toNeg, other.toPos)
+    const [oLo, oHi] = inside(other);
+    const rows = jointsAcross(placed, other.from, other.normal, g, oLo, oHi)
       .filter((j) => j.continuous)
       .map((j) => j.s);
-    const found = courseThrough(placed, other.from, other.normal, [-other.toNeg, ...rows, other.toPos], (lo, hi) => Math.abs((lo + hi) / 2), base, line.normal, g, -line.toNeg, line.toPos);
+    const found = courseThrough(placed, other.from, other.normal, [-other.toNeg, ...rows, other.toPos], (a, b) => Math.abs((a + b) / 2), base, line.normal, g, lo, hi);
     if (!found) {
       return { id: line.id, status: 'none', marks: [], reason: 'The joints are staggered and no course has a joint on this line.', broken: 0, diagonal };
     }

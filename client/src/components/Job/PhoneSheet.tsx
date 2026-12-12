@@ -5,7 +5,7 @@ import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { wallDisplay } from '../Controls/WallRunPanel';
 import { rowKind, rowSize } from './CutRows';
-import { COLOUR_NAMES } from '../../utils/order';
+import { COLOUR_NAMES, ORDER_BUFFER } from '../../utils/order';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -121,7 +121,8 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
 
       <Section title="Order">
         <Item k="Order">
-          <b className="font-mono text-[22px]">{o.order}</b> tiles incl. 10 %
+          {/* The buffer from its one source, so a choosable buffer (015) cannot leave a stale label here. */}
+          <b className="font-mono text-[22px]">{o.order}</b> tiles incl. {Math.round((ORDER_BUFFER - 1) * 100)} %
         </Item>
         {o.colourOrders.length > 1 && <Item k="By colour">{o.colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')}</Item>}
         {o.box && (
