@@ -40,12 +40,20 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
 
 ### Server and data
 
-- [ ] **T3 — Schema and validation.** `server/prisma/schema.prisma` (`Proposal`, `Project.proposal`),
-      `server/src/validation.ts` (draft, snapshot, accept, changes), `server/src/app.ts` split from
-      `index.ts`, `server/test/proposal.test.ts`.
+- [x] **T3 — Schema and validation.** `server/prisma/schema.prisma` (`Proposal`, `Project.proposal`),
+      `server/src/proposalSchemas.ts` (draft, snapshot, accept, changes; `validation.ts` adds the
+      `proposal` field), `server/src/app.ts` split from `index.ts`, `server/test/proposal.test.ts`.
       *Verify:* server tests — good draft / snapshot pass; oversize picture, bad data URL, 4 options,
       unknown field, 3 MB+ snapshot, bad accept / changes bodies refused. `npm run db:generate`,
       server `tsc`. (AC-2.4, AC-6.1)
+      *Verified 2026-12-12: 14 new server tests pass — one fixture draft and snapshot accepted by the
+      server schemas **and** the client's (`client/src/components/Proposal/types.ts`); a project
+      saves a draft, null clears it; refused: a 4th option, a 400 KB+ picture, `javascript:` and SVG
+      data URLs, an unknown field, tax 31 %, a negative price, a non-product price key, a bad date,
+      31 extras; a snapshot with a buffer %, B before A, two recommended, no options, or 3.5 MB of
+      pictures each under its own cap ("too large"); accept needs `accept: true`, a 1–120 char name
+      (trimmed), an id-shaped option and no extra fields; changes 1–2000 chars. `prisma generate`
+      and server `tsc --noEmit` clean; `npm test` server 41.*
 - [ ] **T4 — Routes.** `server/src/routes/proposals.ts`, `server/src/rateLimit.ts`,
       `server/src/proposalCore.ts` (token, canonical hash, projection), tests.
       *Verify:* unit tests for token format / entropy, canonical hash key-order independence,
