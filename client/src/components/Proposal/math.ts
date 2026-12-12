@@ -1,0 +1,183 @@
+/**
+ * 022 R2 — every money figure on a proposal, computed here (Constitution I).
+ *
+ * Quantities are the engine's, captured with the option (tiles ordered, boxes,
+ * areas); prices are the installer's. Everything is integer cents and rounded
+ * once per step, so a client can check each line by hand:
+ *
+ *   amount   = round(qty × unit price)        qty to 2 dp, price to the cent
+ *   subtotal = Σ costed lines + included extras + optional extras ticked
+ *   tax      = round(subtotal × tax %)
+ *   total    = subtotal + tax
+ *   deposit  = round(total × deposit %)
+ *
+ * Pure and store-free: the panel, the preview, the client's page and the
+ * installer's view of an acceptance all call the same functions.
+ */
+import { tileFaceArea, type PatternType } from '@tileflow/geometry';
+import type { AreaUnit, ExtraItem, OptionPrices, OptionSurface } from './types';
+
+export const MM2_PER: Record<AreaUnit, number> = { m2: 1_000_000, ft2: 92_903.04 };
+export const AREA_LABEL: Record<AreaUnit, string> = { m2: 'm²', ft2: 'ft²' };
+
+/** ⌊a ÷ b + ½⌋ for non-negative integers — exact, no floating-point half cases. */
+const roundDiv = (a: number, b: number) => Math.floor((2 * a + b) / (2 * b));
+
+/** A price in whole cents. Via thousandths so 1.005 is 101, not 100. */
+export function toCents(x: number): number {
+  return Math.round(Math.round(x * 1000) / 10);
+}
+
+/** To two decimals — what a quantity is shown as, and so what it is multiplied as. */
+export const round2 = (x: number) => Math.round(x * 100) / 100;
+
+/** An area in the proposal's unit, to 2 dp. */
+export const areaQty = (mm2: number, unit: AreaUnit) => round2(mm2 / MM2_PER[unit]);
+
+/** qty × price, in cents: qty in hundredths times price in cents, over 100, rounded once. */
+export function lineCents(qty: number, unitPrice: number): number {
+  return roundDiv(Math.round(qty * 100) * toCents(unitPrice), 100);
+}
+
+/** `pct` % of `cents`, rounded to the cent; pct to 2 dp (basis points). */
+export function pctOf(cents: number, pct: number): number {
+  return roundDiv(cents * Math.round(pct * 100), 10_000);
+}
+
+export interface CostLine {
+  key: string;
+  label: string;
+  qty: number;
+  /** "tiles", "m²", "boxes", "hour" … */
+  unit: string;
+  unitPrice: number;
+  /** Cents; null when it cannot be costed (no price, or per box without a box size) */
+  amount: number | null;
+  /** Why it is not costed, for the installer */
+  gap?: string;
+}
+
+export interface SurfaceCost {
+  surfaceId: string;
+  name: string;
+  kind: 'floor' | 'wall';
+  lines: CostLine[];
+}
+
+export interface ExtraLine extends CostLine {
+  id: string;
+  kind: ExtraItem['kind'];
+  /** Counted in the total: included, or optional and ticked */
+  on: boolean;
+}
+
+export interface OptionCost {
+  groups: SurfaceCost[];
+  extras: ExtraLine[];
+  /** Cents */
+  subtotal: number;
+  tax: number;
+  total: number;
+  deposit: number;
+  /** Lines that could not be costed — a visible gap, never a placeholder (AC-2.6) */
+  gaps: number;
+  /** Tiled area of the option, mm² */
+  areaMm2: number;
+}
+
+export interface Terms {
+  areaUnit: AreaUnit;
+  taxPct: number;
+  depositPct: number;
+}
+
+const tiles = (n: number) => (n === 1 ? 'tile' : 'tiles');
+
+/** The tile line for one surface. */
+export function tileLine(s: Pick<OptionSurface, 'id' | 'tile' | 'product' | 'orders' | 'boxes' | 'perBox'>, prices: OptionPrices, unit: AreaUnit): CostLine {
+  const order = s.orders.reduce((a, n) => a + n, 0);
+  const price = prices.tile[s.product];
+  const label = `Tiles`;
+  if (!price) return { key: `${s.id}:tile`, label, qty: order, unit: tiles(order), unitPrice: 0, amount: null, gap: 'No tile price — not costed' };
+  if (price.per === 'box') {
+    if (s.boxes === null) {
+      return { key: `${s.id}:tile`, label, qty: order, unit: tiles(order), unitPrice: price.amount, amount: null, gap: 'Priced per box, but the box size is not set — not costed' };
+    }
+    return { key: `${s.id}:tile`, label, qty: s.boxes, unit: s.boxes === 1 ? 'box' : 'boxes', unitPrice: price.amount, amount: lineCents(s.boxes, price.amount) };
+  }
+  if (price.per === 'area') {
+    const face = tileFaceArea({ width: s.tile.width, height: s.tile.height, pattern: s.tile.pattern as PatternType });
+    const qty = areaQty(order * face, unit);
+    return { key: `${s.id}:tile`, label, qty, unit: AREA_LABEL[unit], unitPrice: price.amount, amount: lineCents(qty, price.amount) };
+  }
+  return { key: `${s.id}:tile`, label, qty: order, unit: tiles(order), unitPrice: price.amount, amount: lineCents(order, price.amount) };
+}
+
+/** Cost an option: its surfaces' tile and labour lines, then the proposal's extras. */
+export function costOption(
+  option: { surfaces: Pick<OptionSurface, 'id' | 'kind' | 'name' | 'tile' | 'product' | 'orders' | 'boxes' | 'perBox' | 'areaMm2'>[]; prices: OptionPrices },
+  extras: ExtraItem[],
+  terms: Terms,
+  /** Optional extras the client ticked; omitted = each one's default */
+  ticked?: ReadonlySet<string>
+): OptionCost {
+  const unit = terms.areaUnit;
+  const groups: SurfaceCost[] = option.surfaces.map((s) => {
+    const lines = [tileLine(s, option.prices, unit)];
+    if (option.prices.labour !== null) {
+      const qty = areaQty(s.areaMm2, unit);
+      lines.push({ key: `${s.id}:labour`, label: 'Installation labour', qty, unit: AREA_LABEL[unit], unitPrice: option.prices.labour, amount: lineCents(qty, option.prices.labour) });
+    }
+    return { surfaceId: s.id, name: s.name, kind: s.kind, lines };
+  });
+  const areaMm2 = option.surfaces.reduce((a, s) => a + s.areaMm2, 0);
+  const extraLines: ExtraLine[] = extras.map((e) => {
+    const qty = e.qtyMode === 'area' ? areaQty(areaMm2, unit) : round2(e.qty);
+    const on = e.kind === 'included' ? true : ticked ? ticked.has(e.id) : e.kind === 'optional-on';
+    return {
+      key: `extra:${e.id}`,
+      id: e.id,
+      kind: e.kind,
+      on,
+      label: e.name,
+      qty,
+      unit: e.qtyMode === 'area' ? AREA_LABEL[unit] : e.unit,
+      unitPrice: e.unitPrice,
+      amount: lineCents(qty, e.unitPrice),
+    };
+  });
+  let subtotal = 0;
+  let gaps = 0;
+  for (const g of groups) for (const l of g.lines) l.amount === null ? gaps++ : (subtotal += l.amount);
+  for (const l of extraLines) if (l.on && l.amount !== null) subtotal += l.amount;
+  const tax = pctOf(subtotal, terms.taxPct);
+  const total = subtotal + tax;
+  return { groups, extras: extraLines, subtotal, tax, total, deposit: pctOf(total, terms.depositPct), gaps, areaMm2 };
+}
+
+/** "$1,234.56" — the currency symbol is display only; nothing is converted. */
+export function formatMoney(cents: number, currency: string): string {
+  const neg = cents < 0;
+  const abs = Math.abs(cents);
+  const whole = Math.floor(abs / 100).toLocaleString('en-US');
+  const frac = String(abs % 100).padStart(2, '0');
+  return `${neg ? '−' : ''}${currency}${whole}.${frac}`;
+}
+
+/** A unit price as typed: "$3.5" shows as "$3.50". */
+export const formatPrice = (x: number, currency: string) => formatMoney(toCents(x), currency);
+
+/** "2 decimals, no trailing zeros": 12.5, 3, 0.75. */
+export const formatQty = (x: number) => String(round2(x));
+
+/** Order totals for a card: tiles placed, ordered and boxes over every surface. */
+export function optionFigures(surfaces: Pick<OptionSurface, 'placed' | 'orders' | 'boxes' | 'areaMm2' | 'wastePct'>[]) {
+  const placed = surfaces.reduce((a, s) => a + s.placed, 0);
+  const order = surfaces.reduce((a, s) => a + s.orders.reduce((b, n) => b + n, 0), 0);
+  const known = surfaces.every((s) => s.boxes !== null);
+  const boxes = known ? surfaces.reduce((a, s) => a + (s.boxes ?? 0), 0) : null;
+  const area = surfaces.reduce((a, s) => a + s.areaMm2, 0);
+  // Waste across the option, weighted by area — each surface's % is the engine's.
+  const waste = area > 0 ? surfaces.reduce((a, s) => a + s.wastePct * s.areaMm2, 0) / area : 0;
+  return { placed, order, boxes, areaMm2: area, wastePct: Math.round(waste * 10) / 10 };
+}

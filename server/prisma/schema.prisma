@@ -36,6 +36,11 @@ model Project {
   /// Tile looks (019): { tiles: { "<w:>300x600": { color, texture?, color2?, texture2?, grout? } },
   /// textures: { "<id>": "data:image/jpeg;base64,…" } }. Null = defaults.
   finishes Json?
+
+  /// Customer proposal draft (022): options A/B/C as captured, the installer's prices, extras and
+  /// terms. Null = none. What was shared lives in Proposal, immutable.
+  proposal  Json?
+  proposals Proposal[]
 }
 
 model Room {
@@ -91,4 +96,38 @@ model SavedLayout {
   score       Float
   /// Label for this layout snapshot
   label       String?
+}
+
+/// A shared customer proposal (022): an immutable snapshot, read by its token at /p/<token>.
+/// Sharing again makes a new version; an older one points to the latest and cannot be accepted.
+model Proposal {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 1, 2, … per project
+  version   Int
+  /// 24 random bytes, base64url (192 bits) — the only key the public page has
+  token     String  @unique
+  snapshot  Json
+  /// SHA-256 of the snapshot's canonical JSON, taken when it was posted (jsonb reorders keys)
+  snapshotHash String
+  /// The client-side fingerprint of the draft and design it was built from
+  fingerprint  String
+  createdAt DateTime @default(now())
+  /// sent | viewed | accepted | changes_requested
+  status    String  @default("sent")
+  viewedAt  DateTime?
+
+  /// An acceptance record — not a legal e-signature
+  acceptedOption   String?
+  acceptedName     String?
+  acceptedAt       DateTime?
+  acceptedHash     String?
+  /// Optional extras the client ticked, by id
+  acceptedOptional Json?
+
+  changeRequest     String?
+  changeRequestedAt DateTime?
+
+  @@unique([projectId, version])
 }

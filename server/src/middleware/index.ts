@@ -63,6 +63,14 @@ export function errorHandler(
     return;
   }
 
+  // A body-parser refusal (too large, not JSON) is the client's: its own status,
+  // not a 500 (022 — the proposal routes cap their bodies).
+  const status = (err as { status?: unknown }).status;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    res.status(status).json({ error: status === 413 ? 'Request too large' : 'Bad request' });
+    return;
+  }
+
   console.error('Server error:', err);
   res.status(500).json({
     error: 'Internal server error',

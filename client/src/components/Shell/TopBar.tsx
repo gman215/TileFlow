@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import type { MeasurementSystem } from '../../utils/measurements';
+import ProposalButton from '../Proposal/ProposalButton';
 import SettingsMenu from './SettingsMenu';
 
 const SYSTEMS: { value: MeasurementSystem; label: string }[] = [
@@ -107,6 +108,8 @@ export default function TopBar({
             ?
           </button>
           <UnitToggle />
+          {/* 022 — proposals are written at a desk or a tablet; a phone's bar has room only for Save. */}
+          <ProposalButton large />
         </>
       )}
       <button

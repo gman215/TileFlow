@@ -5,6 +5,7 @@ import CanvasStage from './components/Shell/CanvasStage';
 import CompactShell from './components/Shell/CompactShell';
 import SettingsMenu from './components/Shell/SettingsMenu';
 import { LogoMark, UnitToggle } from './components/Shell/TopBar';
+import ProposalButton from './components/Proposal/ProposalButton';
 import { useTileFlowStore } from './store/tileFlowStore';
 import { useProjectActions } from './hooks/useProjectActions';
 import { useLayoutWorker } from './hooks/useLayoutWorker';
@@ -73,6 +74,7 @@ export default function App() {
             ?
           </button>
           <UnitToggle />
+          <ProposalButton />
           <SettingsMenu desktop />
           <button
             onClick={handleSave}

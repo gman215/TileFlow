@@ -112,6 +112,10 @@
   #root {
     display: none !important;
   }
+  /* 022 — the client's proposal page lives in #root and prints as itself. */
+  body.proposal-public #root {
+    display: block !important;
+  }
   .print-root {
     position: static !important;
     inset: auto !important;
