@@ -10,6 +10,8 @@ import SharedTab, { ShareButton } from './SharedTab';
 import { useCurrentCapture } from './useCapture';
 import { fingerprint } from './capture';
 import { draftOf, useProposalStore } from '../../store/proposalStore';
+import { readBusiness } from './business';
+import type { Business } from './types';
 
 type Tab = 'options' | 'prices' | 'terms' | 'business' | 'preview' | 'shared';
 const TABS: { id: Tab; label: string }[] = [
@@ -29,7 +31,9 @@ const TABS: { id: Tab; label: string }[] = [
 export default function ProposalPanel({ onClose }: { onClose: () => void }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const [tab, setTab] = useState<Tab>('options');
-  const snapshot = useSnapshotNow(system);
+  // The business details live in this browser; held here so the preview follows an edit.
+  const [business, setBusiness] = useState<Business>(() => readBusiness());
+  const snapshot = useSnapshotNow(system, business);
   const [shares, setShares] = useState(0);
   // The fingerprint of what would be shared now; null while a layout computes,
   // so nothing is called "an earlier version" against a half-finished design.
@@ -72,8 +76,8 @@ export default function ProposalPanel({ onClose }: { onClose: () => void }) {
           {tab === 'options' && <OptionsTab system={system} />}
           {tab === 'prices' && <PricesTab system={system} />}
           {tab === 'terms' && <TermsTab />}
-          {tab === 'business' && <BusinessTab />}
-          {tab === 'preview' && <PreviewTab snapshot={snapshot} actions={<ShareButton snapshot={geometry === null ? null : snapshot} waiting={geometry === null} onShared={() => setShares((n) => n + 1)} />} />}
+          {tab === 'business' && <BusinessTab value={business} onChange={setBusiness} />}
+          {tab === 'preview' && <PreviewTab snapshot={snapshot} actions={<ShareButton ready={snapshot !== null} waiting={geometry === null} geometry={geometry} onShared={() => setShares((n) => n + 1)} />} />}
           {tab === 'shared' && <SharedTab fingerprintNow={fingerprintNow} refreshKey={shares} />}
         </div>
       </div>

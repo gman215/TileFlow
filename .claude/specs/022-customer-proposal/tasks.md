@@ -154,6 +154,15 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       `App` chunk. `vercel.json` rewrites `/p/:token` to `/index.html` with `X-Robots-Tag: noindex`,
       `Referrer-Policy: no-referrer`, `no-store` (config only — not deployable from here).
       `npm test`, `typecheck:api`, `build:client` clean.*
+      *Re-verified after a review (`agent022/t11.cjs`, 7 / 7 PASS; t7, t8, t9 re-run, all PASS):
+      Share now saves the draft with the project first (a failed save stops the share) and builds the
+      snapshot at the click with today's date and the business as it is then; the preview follows a
+      business edit (held in the panel, not re-read from storage only on mount). Project created
+      early, proposal built without Save, shared, accepted; reload + Load → options and prices back,
+      Shared & status shows Accepted and **no** "earlier version". That run found a real fault: a
+      12 in tile (304.79999999999995 mm) comes back from jsonb as 304.8, which changed the
+      fingerprint; `fingerprint` now rounds numbers to 12 significant digits (unit test added —
+      client 81).*
 - [x] **T9 — Accept, request changes, installer status.** Public form; status list in the panel.
       *Verify (browser + Postgres):* request changes → panel shows "changes requested" with the
       text; accept option B with a name → record on the page labelled not a legal e-signature;
@@ -181,7 +190,7 @@ Pure modules first (tested), then the server and data, then the UI, then the pub
       model, a **run `npm run db:push`** note, deployment note on share links needing the Express API)
       and the ROADMAP row. Every AC traced to a ticked task above; AC-2.5 with a live estimate is the
       one path not run end to end (no Gemini key here — the hand-over was driven through the store).
-      `npm test` 442 + 80 + 46 = 568; `typecheck:api` exit 0; server `tsc --noEmit` clean;
+      `npm test` 442 + 81 + 46 = 569; `typecheck:api` exit 0; server `tsc --noEmit` clean;
       `build:client` clean; the key grep prints nothing (exit 1). No key: `/api/ai/health` reports
       `configured: false` and every browser run (T5–T10) was without one. `agent022/t10.cjs`: offline
       share → "Could not reach the server", button usable again; slow 3G (2 s latency, 400 kbps)

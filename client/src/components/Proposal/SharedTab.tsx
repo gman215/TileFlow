@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
+import { draftOf, proposalPayload, useProposalStore } from '../../store/proposalStore';
+import { api } from '../../api/client';
 import { proposalsApi, ProposalError, type SharedVersion } from '../../api/proposals';
+import { buildSnapshot } from './capture';
+import { readBusiness } from './business';
+import type { MeasurementSystem } from '../../utils/measurements';
 import { costOption, formatMoney } from './math';
 import { dateTimeText } from './format';
 import { SnapshotSchema, type ProposalSnapshot } from './types';
@@ -34,33 +39,45 @@ function CopyLink({ token }: { token: string }) {
 }
 
 /**
- * 022 AC-3.5, R4 — "Share with client", from the preview: saves the snapshot
- * on the server and shows the link. Needs a saved project (the server keys
- * proposals on it).
+ * 022 AC-3.5, R4 — "Share with client", from the preview. The project's draft
+ * is saved first (so what was shared is what the project keeps, and an
+ * acceptance compares against it after a reload), then the snapshot is built
+ * at the click — today's date, the business details as they are now — and
+ * posted. Needs a saved project: the server keys proposals on it.
  */
-export function ShareButton({ snapshot, waiting, onShared }: { snapshot: ProposalSnapshot | null; waiting?: boolean; onShared: () => void }) {
+export function ShareButton({ ready, waiting, geometry, onShared }: { ready: boolean; waiting?: boolean; geometry: string | null; onShared: () => void }) {
   const projectId = useTileFlowStore((s) => s.projectId);
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState<{ token: string; version: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const blocked = waiting ? 'Wait for the layout to finish computing' : !snapshot ? 'Capture an option first' : !projectId ? 'Save the project first (Create in the top bar)' : null;
+  const blocked = waiting ? 'Wait for the layout to finish computing' : !ready ? 'Capture an option first' : !projectId ? 'Save the project first (Create in the top bar)' : null;
+  const share = async () => {
+    if (!projectId || geometry === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const draft = draftOf(useProposalStore.getState());
+      try {
+        await api.updateProject(projectId, { proposal: proposalPayload(draft) });
+      } catch (err) {
+        setError(`Could not save the proposal with the project, so it was not shared: ${err instanceof Error ? err.message : 'error'}`);
+        return;
+      }
+      const { projectName, system } = useTileFlowStore.getState();
+      const snapshot = buildSnapshot(draft, readBusiness(), { projectName, system: system as MeasurementSystem, geometry });
+      const r = await proposalsApi.share(projectId, snapshot);
+      setShared({ token: r.token, version: r.version });
+      onShared();
+    } catch (err) {
+      setError(err instanceof ProposalError && err.status === 400 ? 'The server refused this proposal — it may be too large. Recapture with fewer pictures.' : err instanceof Error ? err.message : 'Could not share.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <span className="flex flex-wrap items-center gap-2">
       <button
-        onClick={async () => {
-          if (!snapshot || !projectId) return;
-          setBusy(true);
-          setError(null);
-          try {
-            const r = await proposalsApi.share(projectId, snapshot);
-            setShared({ token: r.token, version: r.version });
-            onShared();
-          } catch (err) {
-            setError(err instanceof ProposalError && err.status === 400 ? 'The server refused this proposal — it may be too large. Recapture with fewer pictures.' : err instanceof Error ? err.message : 'Could not share.');
-          } finally {
-            setBusy(false);
-          }
-        }}
+        onClick={() => void share()}
         disabled={busy || blocked !== null}
         title={blocked ?? 'Save this proposal on the server and get a link for your client'}
         className="btn-primary py-1 text-[12px] disabled:cursor-not-allowed disabled:opacity-50"

@@ -106,15 +106,21 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
     .join('|');
 }
 
-/** JSON with object keys sorted, so equal data is equal text. */
-export function canonicalJson(v: unknown): string {
+/**
+ * JSON with object keys sorted, so equal data is equal text. With `round`,
+ * numbers are cut to 12 significant digits first: a tile of 304.79999999999995
+ * mm (12 in through floating point) comes back from Postgres' jsonb as 304.8,
+ * and that must not read as an edit.
+ */
+export function canonicalJson(v: unknown, round = false): string {
+  if (typeof v === 'number' && round && Number.isFinite(v)) return JSON.stringify(Number(v.toPrecision(12)));
   if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
-  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (Array.isArray(v)) return `[${v.map((x) => canonicalJson(x, round)).join(',')}]`;
   const o = v as Record<string, unknown>;
   return `{${Object.keys(o)
     .filter((k) => o[k] !== undefined)
     .sort()
-    .map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`)
+    .map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k], round)}`)
     .join(',')}}`;
 }
 
@@ -140,7 +146,7 @@ export function fingerprint(draft: ProposalDraft, currentGeometry: string): stri
     options: draft.options.map(({ pictures: _p, capturedAt: _c, ...o }) => o),
     geometry: currentGeometry,
   };
-  return fnv64(canonicalJson(core));
+  return fnv64(canonicalJson(core, true));
 }
 
 /** Options captured before the rooms or runs changed shape. */

@@ -107,6 +107,14 @@ describe('geometry signature and fingerprint', () => {
     expect(fingerprint(draft, 'h')).not.toBe(f);
   });
 
+  it('survives the database: float noise in a size is not an edit', () => {
+    const noisy = { ...draft, options: [{ ...draft.options[0], surfaces: draft.options[0].surfaces.map((x) => ({ ...x, tile: { ...x.tile, height: 304.79999999999995, width: 609.5999999999999 } })) }] };
+    const clean = { ...draft, options: [{ ...draft.options[0], surfaces: draft.options[0].surfaces.map((x) => ({ ...x, tile: { ...x.tile, height: 304.8, width: 609.6 } })) }] };
+    expect(fingerprint(noisy, 'g')).toBe(fingerprint(clean, 'g'));
+    const other = { ...draft, options: [{ ...draft.options[0], surfaces: draft.options[0].surfaces.map((x) => ({ ...x, tile: { ...x.tile, height: 304.9 } })) }] };
+    expect(fingerprint(other, 'g')).not.toBe(fingerprint(clean, 'g'));
+  });
+
   it('canonical JSON ignores key order', () => {
     expect(canonicalJson({ b: 1, a: [{ d: 2, c: 3 }] })).toBe(canonicalJson({ a: [{ c: 3, d: 2 }], b: 1 }));
   });

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useProposalStore } from '../../store/proposalStore';
-import { prepareLogo, readBusiness, writeBusiness } from './business';
+import { prepareLogo, writeBusiness } from './business';
 import { MAX_LIST, MAX_TIMELINE, type Business } from './types';
 
 /** One item per line; blank lines kept while typing, dropped from what is shared. */
@@ -74,8 +74,7 @@ export function TermsTab() {
 }
 
 /** 022 AC-3.1 — the installer's own details, kept in this browser. */
-export function BusinessTab() {
-  const [b, setB] = useState<Business>(() => readBusiness());
+export function BusinessTab({ value: b, onChange: setB }: { value: Business; onChange: (b: Business) => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const update = (next: Business) => {
     setB(next);

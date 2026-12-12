@@ -3,22 +3,24 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { draftOf, useProposalStore } from '../../store/proposalStore';
 import type { MeasurementSystem } from '../../utils/measurements';
 import { buildSnapshot } from './capture';
-import { readBusiness } from './business';
 import { useCurrentCapture } from './useCapture';
 import ProposalDocument, { defaultOption, defaultTicks } from './ProposalDocument';
-import type { ProposalSnapshot } from './types';
+import type { Business, ProposalSnapshot } from './types';
 
-/** The snapshot the client would get if this were shared now. */
-export function useSnapshotNow(system: MeasurementSystem): ProposalSnapshot | null {
+/**
+ * The snapshot the client would get if this were shared now — for the preview.
+ * Sharing builds its own at the click (`buildSnapshot` with a fresh date).
+ */
+export function useSnapshotNow(system: MeasurementSystem, business: Business): ProposalSnapshot | null {
   const draft = useProposalStore();
   const projectName = useTileFlowStore((s) => s.projectName);
   const { geometry } = useCurrentCapture();
   return useMemo(() => {
     const d = draftOf(draft);
     if (d.options.length === 0) return null;
-    return buildSnapshot(d, readBusiness(), { projectName, system, geometry: geometry ?? '' });
+    return buildSnapshot(d, business, { projectName, system, geometry: geometry ?? '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.options, draft.recommended, draft.extras, draft.currency, draft.areaUnit, draft.client, draft.taxPct, draft.depositPct, draft.included, draft.excluded, draft.allowances, draft.timeline, draft.validUntil, draft.notes, projectName, system, geometry]);
+  }, [draft.options, draft.recommended, draft.extras, draft.currency, draft.areaUnit, draft.client, draft.taxPct, draft.depositPct, draft.included, draft.excluded, draft.allowances, draft.timeline, draft.validUntil, draft.notes, projectName, system, geometry, business]);
 }
 
 /**
