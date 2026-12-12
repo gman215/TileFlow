@@ -99,7 +99,7 @@ Both reuse one internal `jointsAcross(tiles, base, normal, grout, lo, hi, strip?
 
 | File | Role |
 |---|---|
-| `JobMode.tsx` | Full-screen overlay via `createPortal` (z 100, white). Top bar: title, scope name, progress, **Exit**. Tabs: Cuts · Marks · Sheet. Capture-phase keydown as the sheet: Esc exits, single keys stopped. |
+| `JobMode.tsx` | Full-screen overlay via `createPortal` (z 100, white). Top bar: title, scope name, progress, **Exit**. Tabs: Cuts · Marks · Sheet. Capture-phase keydown as the sheet: Esc exits, single keys stopped. `#root` is `display: none` while open: the desk app is wider than a phone, and a mobile browser widens the layout viewport to fit it, dragging a `fixed inset-0` view off the screen (found in the 390 px check); the canvases re-measure through their ResizeObservers on exit. |
 | `useJobData.ts` | Adapts the scope to one `JobData`: rows, drawing, set-out, marks, order. `floor` reads `useSheetRooms()` (exported from SetOutSheet — same frame and finish faces as the paper sheet); `run` reads the resolved run, `runSetOut`, `buildRunCutList`. |
 | `ticks.ts` | Pure: `cutListSignature(rows)`, `ticksKey(project, scope, system)`, `readTicks`/`writeTicks` (try/catch storage), `bump(ticks, row, delta)` clamped to `[0, count]`, `progress()`. Plus the `useTicks` hook. Unit-tested in `client/tests/job-ticks.test.ts`. |
 | `CutRows.tsx` | The rows: letter, size, kind, "3 of 5", −1 / +1 / All, tap row to locate. |

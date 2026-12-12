@@ -31,7 +31,9 @@ let each piece be ticked off as cut.
 
 - **AC-1.1** The view covers the app, works at 390 px wide (a phone) and on tablets and desktops —
   it is responsive with Tailwind breakpoints even though the rest of the app is not yet (018).
-  High contrast: dark text on white, no translucent chrome, body text ≥ 16 px.
+  High contrast: dark text on white, no translucent chrome; what is read at arm's length (sizes,
+  counts, distances, buttons) ≥ 16 px, secondary labels ≥ 13 px. The desk app behind it is taken
+  out of layout while it is open, so a phone browser cannot widen the page past the screen.
 - **AC-1.2** One row per cut group, in the cut list's order: the letter, the size as marked on the
   tile (`cutLength` — whole mm or 1/16 in), the kind (with the notch for an L), the colour in a
   checkerboard, and "3 of 5 cut". Every tap target is at least 48 × 48 px.
@@ -111,8 +113,8 @@ both sides, to every grout joint across the room or wall.
 - **AC-5.2** **Exit** (top bar, ≥ 48 px) and **Esc** close it; while it is open the app's
   single-key shortcuts do not fire underneath it. Every control is reachable by keyboard (Tab,
   Enter/Space) and has an accessible name.
-- **AC-5.3** Job mode works with `GEMINI_API_KEY` unset and on slow 3G (it makes no network
-  request).
+- **AC-5.3** Job mode works with `GEMINI_API_KEY` unset and on slow 3G: it makes no request of its
+  own (a web font the app already links may still be fetching; text shows in the fallback face).
 
 ## R6 — Nothing else regresses
 

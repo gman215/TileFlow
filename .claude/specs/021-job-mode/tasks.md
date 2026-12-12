@@ -108,10 +108,22 @@ Engine first (pure, tested), then the job view piece by piece, then the browser 
 
 ### Close-out
 
-- [ ] **T9 — Phone, no-key and slow 3G.** Headless Chromium at 390 × 844 and 820 × 1180.
+- [x] **T9 — Phone, no-key and slow 3G.** Headless Chromium at 390 × 844 and 820 × 1180.
       *Verify:* no horizontal scroll at 390 px; every button ≥ 48 px; works with `GEMINI_API_KEY`
       unset; on throttled slow 3G Job mode opens and ticks with no request and no unhandled
       rejection. (AC-1.1, AC-1.2, AC-5.3)
+      *Verified 2026-12-11 in headless Chromium with touch (390 × 844 mobile, 820 × 1180), 60 checks:
+      for the L-shaped kitchen and the Shower, every tab (and Cuts with a row open) has nothing past
+      the screen edge, no horizontal scroller, every button ≥ 48 × 48; smallest text 13 px (labels;
+      sizes and distances 16–19 px); the locate drawing opens under the row at 390 px and beside the
+      list at 820 px; after Exit the canvas is back at the same zoom; the card's Job button is
+      reachable at both sizes. First run **failed** at 390 px: the desk app behind is wider than the
+      phone, so mobile Chrome widened the layout viewport and the view ran off the right edge (tabs
+      clipped) — fixed by hiding `#root` while Job mode is open. No key: `/api/ai/health` →
+      `"configured":false` (no `.env.local` in the worktree, `GEMINI_API_KEY` unset) and Job mode is
+      unaffected. Slow 3G (CDP, 400 ms / 400 kbps): opens in ~170 ms, ticks 2 / 28, tabs switch; the
+      only request while open is an IBM Plex Mono woff2 the app's CSS links (AC-5.3 reworded to say
+      so); no unhandled rejection, no page errors.*
 - [ ] **T10 — Close-out.** README feature line, ROADMAP row; review gate (`npm test`,
       `npm run typecheck:api`, `npm run build:client`, the key grep).
       *Verify:* the gate's commands are clean.

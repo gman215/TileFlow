@@ -51,6 +51,21 @@ export default function JobMode({ scope, onClose }: { scope: JobScope; onClose: 
   }, [onClose]);
   useEffect(() => exitRef.current?.focus(), []);
 
+  // The app behind is desk-sized; on a phone it is wider than the screen, and
+  // a mobile browser widens the layout viewport to fit it — taking this
+  // `fixed inset-0` view with it, off the right edge. Taking the app out of
+  // layout while Job mode is up keeps the view at the device's width.
+  useEffect(() => {
+    const root = document.getElementById('root');
+    if (!root) return;
+    const before = root.style.display;
+    root.style.display = 'none';
+    // The canvases re-measure through their own ResizeObservers on the way back.
+    return () => {
+      root.style.display = before;
+    };
+  }, []);
+
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
   return createPortal(
