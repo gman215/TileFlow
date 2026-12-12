@@ -77,6 +77,8 @@ export {
   type SetOut,
   type SetOutLine,
 } from './cuts';
+// Offcut reuse (015)
+export { offcutReuse, layoutOffcutReuse, runOffcutReuse, DEFAULT_KERF_MM, type OffcutReuse, type OffcutMatch, type PieceRef } from './cuts/reuse';
 
 // Wall tiling (014)
 export {

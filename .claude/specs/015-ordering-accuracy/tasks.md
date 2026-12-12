@@ -10,7 +10,7 @@ every surface that reads it, then the AI inputs.
 
 ### Engine
 
-- [ ] **T1 — Offcut reuse.** `packages/geometry/src/cuts/reuse.ts`: `offcutReuse`,
+- [x] **T1 — Offcut reuse.** `packages/geometry/src/cuts/reuse.ts`: `offcutReuse`,
       `layoutOffcutReuse`, `runOffcutReuse`, `DEFAULT_KERF_MM`; exported from the package index.
       *Verify:* unit tests (`reuse.test.ts`):
       - complementary straight cuts (w₁ + w₂ + kerf ≤ W) pair min(n₁, n₂);
@@ -25,6 +25,19 @@ every surface that reads it, then the AI inputs.
         `cutTiles = cutTileCount` and the expected saving;
       - a run across two panels matches between panels.
       Then `npm test`. (AC-4.1–4.4)
+      *Verified 2026-12-11: 12 new tests in `reuse.test.ts`, all passing. Results:*
+      - *4 + 3 complementary cuts pair 3; 180/119 pair at kerf 0 and not at 3 mm;*
+      - *a corner piece comes from a 300 × 497 strip;*
+      - *notched, angled, shave and split tiles give and take nothing; a hexagon gives 0;*
+      - *checkerboard matches stay within a colour (`savedByVariant` [1, 0]);*
+      - *a quarter turn is allowed only in a square tile; no tile is used twice (13 → 6 pairs);*
+      - *a reversed input gives equal output;*
+      - *a real 2000 × 1000 grid room: `cutTiles` 20 = `cutTileCount`, saved 7 (4 corners plus
+        3 row pairs, the optimum); a 45° diagonal room saves 0;*
+      - *a two-wall `layoutRun` matches across the walls.*
+
+      *Receivers that cannot donate go first. Largest-first alone found 5 of 7 in the real room;
+      design.md is updated. Geometry suite 410/410, client 7, server 4; geometry `tsc` clean.*
 
 ### Order core and persistence
 

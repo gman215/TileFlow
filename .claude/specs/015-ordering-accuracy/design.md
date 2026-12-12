@@ -93,8 +93,9 @@ cases an installer would recognise at the saw:
 - **Same product, same colour.** Sets passed together are one product. Pieces of different
   `variant` never match. The client never passes two rooms together.
 
-**Matching** is greedy and deterministic. Receivers go largest area first, ties broken by
-(set, tileId, piece). Each takes the free donor with the smallest leftover it fits in, ties broken
+**Matching** is greedy and deterministic. Receivers that cannot give a strip themselves go first
+(corners, and cuts with no usable leftover), because taking one costs no other match. Then the
+largest area goes first, ties broken by (set, tileId, piece). Each takes the free donor with the smallest leftover it fits in, ties broken
 by (set, tileId). A matched donor and receiver are both used. Greedy can miss a better matching.
 Every match it reports is real, so the count is a lower bound on what reuse saves. For the common
 case (one wall's cuts complement the opposite wall's: w₁ + w₂ + kerf ≤ W) it pairs
