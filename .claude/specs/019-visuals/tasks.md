@@ -57,7 +57,7 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
 
 ### Surfaces
 
-- [ ] **T3 — Look section.** `components/Controls/FinishPanel.tsx` (used from `TilePanel.tsx`),
+- [x] **T3 — Look section.** `components/Controls/FinishPanel.tsx` (used from `TilePanel.tsx`),
       `utils/finishImage.ts`.
       *Verify:* in the browser — palette and picker set the colour; uploading a 1200 px PNG stores a
       ≤ 256 px JPEG ≤ 100 000 chars whose average colour becomes the tile colour; Remove drops it; a
@@ -65,6 +65,18 @@ Pure helpers first (tested), then the store and persistence, then each surface, 
       controls; grout swatches change with the tile colour and the chosen one is marked; the guide
       note is shown; a colour change does not post to the layout worker. (AC-1.1, 1.2, 1.4, 2.1,
       2.3, 6.1)
+      *Verified 2026-12-11 in headless Chromium (playwright-core, vite on :5219 → Express :3019 →
+      Postgres `tileflow_019`), 21 checks: the Look section and its guide note show; Navy from the
+      palette sets `#2E3C5A` and marks the chip, the picker sets `#123456`, and either switches the
+      canvas to Finish; the Contrast swatch is near-white on a navy tile and charcoal on bright white,
+      Contrast and Mid grey set and mark; colour changes post nothing to the layout worker (3 → 3
+      posts); a 1200 × 800 PNG is stored as a 256 × 171 JPEG of 3 335 chars and its average
+      `#D09860` becomes the tile colour; Remove drops the photo and its bytes; a text file named
+      `.png` shows "That photo couldn't be read…" and changes nothing; grid has no dark-tile row,
+      checkerboard does and sets `color2`; Save → page reload (no looks, Finish remembered) → Load
+      restores colours, grout and the photo deep-equal. Panel screenshot reviewed; the default grout
+      became the Mid grey swatch (`#8E8C88`) so a fresh look has a marked grout choice.
+      `npm test` 446; client/api typechecks clean; build OK (main 863.35 kB).*
 - [ ] **T4 — Floor canvas Finish.** `TileCanvas.tsx` (switch, legend, fills, floor = grout, LOD),
       `hooks/useTextureImages.ts`, `CutLabels.tsx` (halo).
       *Verify:* in the browser — Cuts pixels equal today's build's; Finish samples a tile pixel in

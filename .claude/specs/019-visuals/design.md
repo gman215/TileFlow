@@ -34,7 +34,7 @@ export interface FinishState {
   /** id → 'data:image/jpeg;base64,…' — stored once however many products use it (AC-5.4) */
   textures: Record<string, string>;
 }
-export const DEFAULT_FINISH = { color: '#F2EFE9', color2: '#5F6368', grout: '#8A8680' };  // 020's FINISH_COLOURS / GROUT
+export const DEFAULT_FINISH = { color: '#F2EFE9', color2: '#5F6368', grout: '#8E8C88' };  // 020's FINISH_COLOURS / GROUT
 ```
 
 - **Key.** `finishKey(tile, surface)` = `productKey(tile)` on a floor and `w:` + `productKey(tile)`

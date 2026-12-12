@@ -10,6 +10,7 @@ import {
 } from '@tileflow/geometry';
 import { groutDisplay, tileDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
+import FinishPanel from './FinishPanel';
 import { productKey, parseBoxSize, boxArea } from '../../utils/boxes';
 
 export const PATTERNS: { value: PatternType; label: string }[] = [
@@ -360,6 +361,9 @@ export default function TilePanel() {
           </div>
         </div>
       )}
+
+      {/* 019 — what it will look like */}
+      <FinishPanel />
     </div>
   );
 }

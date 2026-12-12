@@ -32,8 +32,8 @@ export interface FinishState {
 
 export const EMPTY_FINISHES: FinishState = { tiles: {}, textures: {} };
 
-/** 020's Finish palette, so a project with nothing chosen looks as 3D Finish always did (AC-1.6). */
-export const DEFAULT_FINISH = { color: '#F2EFE9', color2: '#5F6368', grout: '#8A8680' } as const;
+/** 020's Finish tiles and the mid-grey grout swatch, so a project with nothing chosen looks as 3D Finish always did (AC-1.6). */
+export const DEFAULT_FINISH = { color: '#F2EFE9', color2: '#5F6368', grout: '#8E8C88' } as const;
 
 /** Common tile colours — a start, not a catalogue; the picker does the rest (AC-1.1). */
 export const TILE_PALETTE: { name: string; hex: string }[] = [
