@@ -10,7 +10,7 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       server = 521 passing. Desktop baselines (start card, default room, L-shaped kitchen, Small
       apartment at 1280 × 800) captured before any edit; phone 390 px `scrollWidth` = 489.*
 
-- [ ] **T1 — Pure helpers.** `measurements.ts` `parseFieldInput`; `utils/keypad.ts`;
+- [x] **T1 — Pure helpers.** `measurements.ts` `parseFieldInput`; `utils/keypad.ts`;
       `utils/gestures.ts`; `utils/sheet.ts`; tests in `client/tests/`.
       *Verify:* `parseFieldInput` with default options equals `parseDisplayToMM` on a table of inputs
       (imperial feet-inches, fraction inches, decimal, metric); meter unit m/mm/ft/in applies to bare
@@ -19,6 +19,15 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       `9 ft 2 3/4 in` and `2.45`; no double unit, no two decimal points. Pinch: zoom about the midpoint
       keeps the world point under it fixed; pan moves by the midpoint delta; clamps. Sheet snap: nearest,
       fling. `npm test`. (AC-3.3, AC-3.4, AC-4.2, AC-2.1, AC-1.3)
+      *Verified 2026-12-12: 15 tests in `client/tests/on-site-helpers.test.ts` pass — 6 displays × 14
+      inputs equal `parseDisplayToMM` with no options; meter m/mm/ft/in on bare numbers in room fields
+      only (tile and grout unaffected), `9 ft 2 3/4 in` and `3/4` untouched; `245 cm` / `2.45 m` /
+      `2450 mm` in a metres field, refused in an imperial one; `3.124` m → "10 ft 3 in" at 1/16, 1/8 and
+      1/32 steps, 2.4567 m → 2457 mm; the keypad builds `9 ft 2 3/4 in` and `245 cm`, refuses a second
+      `ft`, a digit after `in`, a fraction after a decimal; backspace takes a unit/fraction whole;
+      pinch keeps the midpoint's drawing point fixed, pans by the midpoint, clamps, ignores a zero
+      spread; the sheet rests at the nearest stop and flings one stop. `npm test` 442 + 67 + 27;
+      client `tsc --noEmit` clean.*
 
 - [ ] **T2 — Responsive shell.** `useLayoutMode`, `useVisualViewport`, `Shell/*` (SidebarPanels,
       TopBar, BottomSheet, Drawer, SettingsMenu), `store/siteStore.ts`, `App.tsx`, `index.html`
