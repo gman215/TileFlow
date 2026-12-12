@@ -1,0 +1,89 @@
+# 018 — On-Site Use · Tasks
+
+Pure helpers first (tested), then the shell, the canvas, the keypad and meter, offline, sun mode,
+and the close-out. `npm test` runs every workspace (geometry vitest, client vitest, server
+node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 touch, 1280 × 800 mouse.
+
+- [x] **T0 — Branch.** `feat/018-on-site-use` from `main` at 639ac8d (wave 1 merged).
+      *Verify:* `git rev-parse --abbrev-ref HEAD` prints `feat/018-on-site-use`; `npm test` baseline.
+      *Verified 2026-12-12: branch at 639ac8d; baseline `npm test` = 442 geometry + 52 client + 27
+      server = 521 passing. Desktop baselines (start card, default room, L-shaped kitchen, Small
+      apartment at 1280 × 800) captured before any edit; phone 390 px `scrollWidth` = 489.*
+
+- [ ] **T1 — Pure helpers.** `measurements.ts` `parseFieldInput`; `utils/keypad.ts`;
+      `utils/gestures.ts`; `utils/sheet.ts`; tests in `client/tests/`.
+      *Verify:* `parseFieldInput` with default options equals `parseDisplayToMM` on a table of inputs
+      (imperial feet-inches, fraction inches, decimal, metric); meter unit m/mm/ft/in applies to bare
+      numbers in room displays only; `9 ft 2 3/4 in` untouched by the meter; `245 cm` in a metres field;
+      rounding to 1/16 (and 1/8, 1/32) and 1 mm. Keypad: digit/ft/in/fraction/backspace/clear build
+      `9 ft 2 3/4 in` and `2.45`; no double unit, no two decimal points. Pinch: zoom about the midpoint
+      keeps the world point under it fixed; pan moves by the midpoint delta; clamps. Sheet snap: nearest,
+      fling. `npm test`. (AC-3.3, AC-3.4, AC-4.2, AC-2.1, AC-1.3)
+
+- [ ] **T2 — Responsive shell.** `useLayoutMode`, `useVisualViewport`, `Shell/*` (SidebarPanels,
+      TopBar, BottomSheet, Drawer, SettingsMenu), `store/siteStore.ts`, `App.tsx`, `index.html`
+      viewport meta, `tailwind.config.js` `coarse` screen; StartCard / StatsPanel / RunStatsPanel fit.
+      *Verify:* 1280 × 800 screenshots of the four baseline views equal the pre-018 ones outside the
+      header's right group; desktop shortcuts (`[`, `?`, `F`) still work; 390 × 844: `scrollWidth` 390,
+      header ≤ 56 px with Save visible, canvas between header and tools bar, sheet closed → 30 % → 90 %
+      by tap and by drag, panels inside it; 820 × 1180: canvas full width, drawer opens/closes (scrim,
+      Esc); start card and stats card inside 390 px; a mocked `visualViewport` shrink keeps the header
+      and Save on screen. `npm test`, `build:client`. (AC-1.1–1.7)
+
+- [ ] **T3 — Touch canvas.** `TileCanvas.tsx` pointer events, `useCanvasGestures.ts`,
+      `utils/device.ts`, hit areas in `RoomShapeLayer` / `PlanLayer` / `AnchorLayer`, phone tools bar,
+      `ShapePanel` row tap.
+      *Verify:* at 390 × 844 touch (CDP touch events): a two-finger pinch out zooms in about the pinch
+      centre (the plan point under it stays within a few px), two fingers moving together pan; one
+      finger pans; Draw shape by four taps closes an outline (wall count 4 → shape), a finger moved
+      before lifting moves the corner; a cut-out drawn by touch; in a plan, a room rectangle dragged
+      by one finger adds a room and walls tapped in; edit mode: one-finger drag moves a tile, a second
+      finger mid-drag puts it back; every canvas button ≥ 48 px, tools bar ≥ 56 px. At 1280 × 800 with a
+      mouse: draw an outline by clicks, drag a room rectangle, wheel zoom, edit drag — as before.
+      (AC-2.1–2.6)
+
+- [ ] **T4 — Keypad.** `Keypad/LengthKeypad.tsx`, `store/keypadStore.ts`, `DimensionField.tsx`,
+      `WallLengthEditor.tsx`, the draw length box.
+      *Verify:* at 390 × 844 touch: tapping the room width opens the keypad (no `inputmode` keyboard:
+      `inputmode="none"`), `9 ft 2 3/4 in` by keys commits 9 ft 2 3/4 in; Next moves to height; metric
+      `2.45` m and `245 cm`; the field stays focused while keys are tapped and `keyboard.type('3.5')`
+      still reaches it; a tapped wall's field opens the keypad and Next goes to the next wall; the
+      edited field is above the keypad; keys ≥ 48 px. At 1280 × 800: no keypad, typing as before.
+      (AC-3.1–3.6)
+
+- [ ] **T5 — Laser meter.** Settings entry, `parseFieldInput` wiring, Enter/Tab advance.
+      *Verify:* meter Off: `3.124` + Enter in the room width reads as before (inches) and blurs;
+      meter m: `3.124` + Enter sets 10 ft 3 in (rounded to 1/16) and focuses the height; through the
+      outline wall list, `2.5` Enter `1.8` Enter fills W1, W2 and focus moves on; on a tapped wall Enter
+      goes to the next wall; meter ft: `10.25` → 10 ft 3 in; with the keypad open the typed number still
+      lands. (AC-4.1–4.4)
+
+- [ ] **T6 — PWA shell offline.** `public/manifest.webmanifest`, icons, `public/sw.js`, the
+      `tileflowServiceWorker()` Vite plugin, `offline/registerSW.ts`, `index.html` links, `vercel.json`.
+      *Verify:* `build:client`; `dist/sw.js` lists every `dist/assets/*` file (worker and 3D chunk
+      included); `vite preview`: SW active, then offline + reload → the app loads, an example lays out
+      tiles (worker from cache), the 3D wall view opens; a `/api/projects` call made online is not in
+      any cache; manifest parses with 192/512/maskable icons. (AC-5.1, AC-5.2)
+
+- [ ] **T7 — Local copy, badge and sync.** `useProjectActions` split, `offline/localProject.ts`,
+      `useLocalAutosave.ts`, `sync.ts`, `Shell/SaveBadge`, `RestoredNotice`, `InstallHint`,
+      `useAiAvailability` offline, `useOnline`.
+      *Verify:* unit tests with the in-memory adapter (round trip, version, garbage ignored, pending
+      logic); browser: edit, reload → the edit is back with "Restored from this device" and no start
+      card; Save (stubbed `/api`) → Synced; edit → Saved on this device; offline Save → Waiting to sync,
+      back online → one PUT and Synced; a never-created project is not POSTed by sync; offline the AI
+      panels show the offline line and online they recover without reload; iOS UA (emulated) shows the
+      install hint once. (AC-5.3–5.8)
+
+- [ ] **T8 — Sun mode.** `index.css` `html.sun`, settings toggle.
+      *Verify:* screenshot with Sun on at 390 and 1280; computed colour of muted text is near-black and
+      10–12 px text is ≥ 13 px; canvas pills opaque; Off restores the baseline pixels. (AC-6.1–6.3)
+
+- [ ] **T9 — Close-out.** README, ROADMAP status, review gate.
+      *Verify:* `npm test`, `typecheck:api`, `build:client`; key grep prints nothing; every viewport
+      script re-run; desktop baseline comparison; no-key run (AI panels explain themselves); slow-3G
+      run of the phone view (no wedged spinner).
+
+- [ ] **T10 — On a real device (cannot be done here).** iPhone Safari: Add to Home Screen, standalone
+      launch, the real keyboard never covers Save, `storage.persist()`; Android Chrome install
+      prompt; a Leica DISTO in keyboard mode filling walls; gloved taps on the tools bar.
