@@ -141,3 +141,63 @@
     overflow: visible;
   }
 }
+
+/* ─── 018 R6 — Sun mode: high contrast, larger text, for a screen in daylight ───
+ * Only overrides, under `html.sun` (set from the settings menu, siteStore): with
+ * the class off none of this applies (AC-6.3). */
+@layer utilities {
+  html.sun .text-ink-secondary,
+  html.sun .text-ink-muted,
+  html.sun .text-\[\#57554F\] {
+    color: #111110;
+  }
+  html.sun .border-hairline,
+  html.sun .border-divider {
+    border-color: #8A877F;
+  }
+  html.sun .text-\[9px\],
+  html.sun .text-\[10px\] {
+    font-size: 13px;
+  }
+  html.sun .text-\[11px\],
+  html.sun .text-\[12px\],
+  html.sun .text-xs {
+    font-size: 14px;
+  }
+  /* The canvas chrome: translucent greys become white on opaque black. */
+  html.sun .text-white\/40,
+  html.sun .text-white\/45,
+  html.sun .text-white\/50,
+  html.sun .text-white\/55,
+  html.sun .text-white\/60,
+  html.sun .text-white\/70,
+  html.sun .text-white\/75,
+  html.sun .text-white\/80,
+  html.sun .text-white\/85,
+  html.sun .text-white\/90 {
+    color: #fff;
+  }
+  html.sun .border-white\/5,
+  html.sun .border-white\/10,
+  html.sun .border-white\/15,
+  html.sun .border-white\/20 {
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+  html.sun .bg-\[rgba\(36\2c 35\2c 33\2c \.86\)\],
+  html.sun .bg-\[rgba\(36\2c 35\2c 33\2c \.92\)\],
+  html.sun .bg-\[rgba\(36\2c 35\2c 33\2c \.95\)\] {
+    background-color: #000;
+  }
+  /* Room for the larger text: the phone's tool labels stay one size down (13 px), and
+   * the stats card keeps its collapse arrow clear of the figures. */
+  html.sun [data-testid='phone-toolbar'] .text-\[11px\] {
+    font-size: 13px;
+  }
+  html.sun .sun-stats-card {
+    padding-right: 2.75rem;
+  }
+  html.sun {
+    --pill-bg: #000;
+    --pill-border: rgba(255, 255, 255, 0.45);
+  }
+}

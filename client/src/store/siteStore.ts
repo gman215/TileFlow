@@ -62,3 +62,12 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
     }
   },
 }));
+
+/** 018 R6 — Sun mode is a class on <html>; index.css does the rest. */
+function applySun(sun: boolean): void {
+  if (typeof document !== 'undefined') document.documentElement.classList.toggle('sun', sun);
+}
+applySun(useSiteStore.getState().sun);
+useSiteStore.subscribe((s, prev) => {
+  if (s.sun !== prev.sun) applySun(s.sun);
+});

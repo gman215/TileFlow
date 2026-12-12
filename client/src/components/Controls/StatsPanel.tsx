@@ -16,10 +16,10 @@ import { boxesForOrders, productKey } from '../../utils/boxes';
 // Shared translucent-dark surface for canvas-floating chrome (the brief drawer
 // uses it too, so the two read as one family).
 export const CARD_STYLE: React.CSSProperties = {
-  background: 'rgba(36,35,33,.86)',
+  background: 'var(--pill-bg, rgba(36,35,33,.86))',
   backdropFilter: 'blur(8px)',
   WebkitBackdropFilter: 'blur(8px)',
-  border: '1px solid rgba(255,255,255,.08)',
+  border: '1px solid var(--pill-border, rgba(255,255,255,.08))',
 };
 
 const COLLAPSE_KEY = 'tileflow.statsCollapsed';
@@ -207,7 +207,7 @@ export default function StatsPanel() {
   return (
     <>
     <div
-      className="absolute bottom-3 left-3 z-10 rounded-xl p-4 text-white"
+      className="absolute bottom-3 left-3 z-10 rounded-xl p-4 text-white sun-stats-card"
       style={CARD_STYLE}
     >
       <button

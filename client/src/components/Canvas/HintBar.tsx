@@ -58,10 +58,10 @@ export default function HintBar({ text }: { text: string }) {
       title={text}
       className="max-w-[min(640px,90vw)] truncate rounded-full px-3.5 py-1.5 text-[12px] text-white/80 shadow-lg"
       style={{
-        background: 'rgba(36,35,33,.86)',
+        background: 'var(--pill-bg, rgba(36,35,33,.86))',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
-        border: '1px solid rgba(255,255,255,.08)',
+        border: '1px solid var(--pill-border, rgba(255,255,255,.08))',
       }}
     >
       {text}

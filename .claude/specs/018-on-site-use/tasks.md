@@ -173,9 +173,17 @@ node:test). Browser checks: headless Chromium at 390 × 844 touch, 820 × 1180 t
       Desktop below the header still pixel-identical (header right gains the badge after a change);
       offline build check (`t6.cjs`) still passes. `npm test` 442 + 75 + 27, `typecheck:api`, build.*
 
-- [ ] **T8 — Sun mode.** `index.css` `html.sun`, settings toggle.
+- [x] **T8 — Sun mode.** `index.css` `html.sun`, settings toggle.
       *Verify:* screenshot with Sun on at 390 and 1280; computed colour of muted text is near-black and
       10–12 px text is ≥ 13 px; canvas pills opaque; Off restores the baseline pixels. (AC-6.1–6.3)
+      *Verified 2026-12-12 (`t8.cjs`, 8 checks × 390 touch and 1280): Sun on from the settings menu sets
+      `html.sun`; every visible secondary/muted text computes to #111110 (58 / 60 elements); the
+      smallest of the 122 / 126 small-text elements is 13 px; the canvas pills, hint bar and stats card
+      compute to opaque black; canvas-chrome text is white (except the decorative "·" separators); the
+      room's Konva dimension labels go white too. Off removes the class and the screenshot matches the
+      one before Sun within antialiasing noise (15 / 56 pixels differ by at most 2/255); Sun survives a
+      reload. Screenshots looked over: the phone toolbar labels stay at 13 px and the stats card keeps its
+      ▾ clear of the figures. Desktop compare with Sun off unchanged. 442 + 75 + 27, build.*
 
 - [ ] **T9 — Close-out.** README, ROADMAP status, review gate.
       *Verify:* `npm test`, `typecheck:api`, `build:client`; key grep prints nothing; every viewport

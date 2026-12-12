@@ -68,11 +68,12 @@ const EDIT_COLOR = '#F59E0B';
 const DIM_LABEL_COLOR = 'rgba(255,255,255,0.55)';
 
 // Shared translucent-dark surface for the floating toolbar pills + chips.
+// 018 R6 — Sun mode sets the two variables (index.css) to opaque black and a visible edge.
 const PILL_STYLE: React.CSSProperties = {
-  background: 'rgba(36,35,33,.86)',
+  background: 'var(--pill-bg, rgba(36,35,33,.86))',
   backdropFilter: 'blur(8px)',
   WebkitBackdropFilter: 'blur(8px)',
-  border: '1px solid rgba(255,255,255,.08)',
+  border: '1px solid var(--pill-border, rgba(255,255,255,.08))',
 };
 
 const PATTERN_LABELS: Record<PatternType, string> = {
@@ -471,6 +472,8 @@ export default function TileCanvas() {
   // 018: the keypad's text and a laser meter's number read as in any length field.
   const meterUnit = useSiteStore((s) => s.meterUnit);
   const roundTo = useSiteStore((s) => s.roundTo);
+  // 018 R6 — the room's dimension labels at full white in Sun mode.
+  const dimLabelColor = useSiteStore((s) => s.sun) ? '#FFFFFF' : DIM_LABEL_COLOR;
   useEffect(() => useKeypadStore.getState().sync('draw-length', lengthText), [lengthText]);
 
   /** A typed wall length, in mm, or null when the box is empty/unparseable. */
@@ -1532,7 +1535,7 @@ export default function TileCanvas() {
                   roomUnit.imperialFormat
                 )}
                 fontSize={14 / scale}
-                fill={DIM_LABEL_COLOR}
+                fill={dimLabelColor}
                 align="center"
                 listening={false}
               />
@@ -1545,7 +1548,7 @@ export default function TileCanvas() {
                   roomUnit.imperialFormat
                 )}
                 fontSize={14 / scale}
-                fill={DIM_LABEL_COLOR}
+                fill={dimLabelColor}
                 rotation={-90}
                 listening={false}
               />
