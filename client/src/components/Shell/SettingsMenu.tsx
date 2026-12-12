@@ -3,6 +3,7 @@ import { useSiteStore } from '../../store/siteStore';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import type { MeterUnit } from '../../utils/measurements';
 import { UnitToggle } from './TopBar';
+import { openProposal } from '../Proposal/ProposalButton';
 
 const METERS: { value: MeterUnit; label: string }[] = [
   { value: 'off', label: 'Off' },
@@ -82,6 +83,19 @@ export default function SettingsMenu({ phone = false, desktop = false }: { phone
                 Help and examples
               </button>
             </>
+          )}
+          {!desktop && (
+            // 022 — the proposal, where the bar has no room for its button (a phone; a tablet under 768 px).
+            <button
+              onClick={() => {
+                setOpen(false);
+                openProposal();
+              }}
+              className={`min-h-12 w-full rounded-lg border border-hairline text-[15px] font-medium hover:bg-[#F0EFEB] ${phone ? '' : 'md:hidden'}`}
+              data-testid="menu-proposal"
+            >
+              Proposal for your client
+            </button>
           )}
           <label className="flex min-h-12 items-center justify-between gap-3">
             <span>

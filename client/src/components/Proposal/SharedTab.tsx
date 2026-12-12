@@ -9,6 +9,7 @@ import type { MeasurementSystem } from '../../utils/measurements';
 import { costOption, formatMoney } from './math';
 import { dateTimeText } from './format';
 import { SnapshotSchema, type ProposalSnapshot } from './types';
+import { isNetworkFailure } from '../../offline/localProject';
 
 const linkOf = (token: string) => `${window.location.origin}/p/${token}`;
 
@@ -60,7 +61,12 @@ export function ShareButton({ ready, waiting, geometry, onShared }: { ready: boo
       try {
         await api.updateProject(projectId, { proposal: proposalPayload(draft) });
       } catch (err) {
-        setError(`Could not save the proposal with the project, so it was not shared: ${err instanceof Error ? err.message : 'error'}`);
+        // No connection is the common case on site: say so plainly, as the share call itself does.
+        setError(
+          isNetworkFailure(err)
+            ? 'Could not reach the server. Check your connection and try again.'
+            : `Could not save the proposal with the project, so it was not shared: ${err instanceof Error ? err.message : 'error'}`
+        );
         return;
       }
       const { projectName, system } = useTileFlowStore.getState();

@@ -5,7 +5,7 @@ import CanvasStage from './components/Shell/CanvasStage';
 import CompactShell from './components/Shell/CompactShell';
 import SettingsMenu from './components/Shell/SettingsMenu';
 import { LogoMark, UnitToggle } from './components/Shell/TopBar';
-import ProposalButton from './components/Proposal/ProposalButton';
+import ProposalButton, { ProposalHost } from './components/Proposal/ProposalButton';
 import { useTileFlowStore } from './store/tileFlowStore';
 import { useProjectActions } from './hooks/useProjectActions';
 import { useLayoutWorker } from './hooks/useLayoutWorker';
@@ -43,77 +43,86 @@ export default function App() {
   const saveLabel = projectId ? 'Save' : 'Create';
 
   if (mode !== 'desktop') {
-    return <CompactShell mode={mode} saveLabel={saveLabel} saving={saving} onSave={handleSave} badge={<SaveBadge compact />} />;
+    return (
+      <>
+        <CompactShell mode={mode} saveLabel={saveLabel} saving={saving} onSave={handleSave} badge={<SaveBadge compact />} />
+        {/* 022 — the same place in both shells, so an open proposal keeps its tab across a shell swap (018). */}
+        <ProposalHost />
+      </>
+    );
   }
 
   return (
-    // A touch laptop or a landscape iPad is "desktop": its keypad shortens the app too (018).
-    <div className="flex flex-col h-screen bg-shell" style={{ height: 'calc(100vh - var(--keypad-h, 0px))' }}>
-      <LengthKeypad />
-      {/* App bar */}
-      <header className="flex items-center justify-between h-14 px-4 bg-white border-b border-hairline shrink-0">
-        <div className="flex items-center gap-2.5">
-          <LogoMark />
-          <span className="text-[15px] font-bold tracking-tight text-ink">
-            TileFlow
-          </span>
-          <span className="text-ink-muted text-sm select-none">/</span>
-          <span className="text-sm text-ink-secondary truncate max-w-[220px]">
-            {projectName}
-          </span>
+    <>
+      {/* A touch laptop or a landscape iPad is "desktop": its keypad shortens the app too (018). */}
+      <div className="flex flex-col h-screen bg-shell" style={{ height: 'calc(100vh - var(--keypad-h, 0px))' }}>
+        <LengthKeypad />
+        {/* App bar */}
+        <header className="flex items-center justify-between h-14 px-4 bg-white border-b border-hairline shrink-0">
+          <div className="flex items-center gap-2.5">
+            <LogoMark />
+            <span className="text-[15px] font-bold tracking-tight text-ink">
+              TileFlow
+            </span>
+            <span className="text-ink-muted text-sm select-none">/</span>
+            <span className="text-sm text-ink-secondary truncate max-w-[220px]">
+              {projectName}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <SaveBadge />
+            <button
+              onClick={() => setHelpOpen(true)}
+              title="How it works and keyboard shortcuts (?)"
+              aria-label="Help"
+              className="h-8 w-8 rounded-full border border-hairline text-[13px] font-semibold text-ink-secondary hover:bg-[#F0EFEB]"
+            >
+              ?
+            </button>
+            <UnitToggle />
+            <ProposalButton />
+            <SettingsMenu desktop />
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="btn-primary py-1.5"
+            >
+              {saving ? 'Saving…' : saveLabel}
+            </button>
+          </div>
+        </header>
+
+        {/* Main content */}
+        <div className="flex flex-1 overflow-hidden">
+          {/* Sidebar — grouped sections split by hairline dividers */}
+          {/* Resizable and hideable (011 R1); hidden, the canvas takes the full width. */}
+          <aside
+            ref={asideRef}
+            hidden={sidebarHidden}
+            style={{ width: sidebarWidth }}
+            className="flex-shrink-0 overflow-y-auto bg-white border-r border-hairline divide-y divide-divider"
+          >
+            {/* What is selected comes first, then the steps in order (010 R6). */}
+            <SidebarPanels />
+          </aside>
+          {!sidebarHidden && <SidebarResizer />}
+
+          {/* Canvas area */}
+          <main className="flex-1 relative overflow-hidden bg-stage">
+            <button
+              onClick={toggleSidebar}
+              aria-label={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}
+              title={sidebarHidden ? 'Show sidebar ([)' : 'Hide sidebar ([)'}
+              className="absolute left-0 top-1/2 z-20 -translate-y-1/2 rounded-r-md border border-l-0 border-white/10 bg-[rgba(36,35,33,.86)] px-1 py-3 text-[11px] leading-none text-white/60 hover:text-white"
+            >
+              {sidebarHidden ? '›' : '‹'}
+            </button>
+            <CanvasStage />
+          </main>
         </div>
-
-        <div className="flex items-center gap-3">
-          <SaveBadge />
-          <button
-            onClick={() => setHelpOpen(true)}
-            title="How it works and keyboard shortcuts (?)"
-            aria-label="Help"
-            className="h-8 w-8 rounded-full border border-hairline text-[13px] font-semibold text-ink-secondary hover:bg-[#F0EFEB]"
-          >
-            ?
-          </button>
-          <UnitToggle />
-          <ProposalButton />
-          <SettingsMenu desktop />
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="btn-primary py-1.5"
-          >
-            {saving ? 'Saving…' : saveLabel}
-          </button>
-        </div>
-      </header>
-
-      {/* Main content */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar — grouped sections split by hairline dividers */}
-        {/* Resizable and hideable (011 R1); hidden, the canvas takes the full width. */}
-        <aside
-          ref={asideRef}
-          hidden={sidebarHidden}
-          style={{ width: sidebarWidth }}
-          className="flex-shrink-0 overflow-y-auto bg-white border-r border-hairline divide-y divide-divider"
-        >
-          {/* What is selected comes first, then the steps in order (010 R6). */}
-          <SidebarPanels />
-        </aside>
-        {!sidebarHidden && <SidebarResizer />}
-
-        {/* Canvas area */}
-        <main className="flex-1 relative overflow-hidden bg-stage">
-          <button
-            onClick={toggleSidebar}
-            aria-label={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}
-            title={sidebarHidden ? 'Show sidebar ([)' : 'Hide sidebar ([)'}
-            className="absolute left-0 top-1/2 z-20 -translate-y-1/2 rounded-r-md border border-l-0 border-white/10 bg-[rgba(36,35,33,.86)] px-1 py-3 text-[11px] leading-none text-white/60 hover:text-white"
-          >
-            {sidebarHidden ? '›' : '‹'}
-          </button>
-          <CanvasStage />
-        </main>
       </div>
-    </div>
+      <ProposalHost />
+    </>
   );
 }

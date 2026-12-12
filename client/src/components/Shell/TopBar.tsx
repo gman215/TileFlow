@@ -108,7 +108,7 @@ export default function TopBar({
             ?
           </button>
           <UnitToggle />
-          {/* 022 — proposals are written at a desk or a tablet; a phone's bar has room only for Save. */}
+          {/* 022 — in the bar from 768 px; narrower, it is in the ⋯/⚙ menu (the badge needs the room). */}
           <ProposalButton large />
         </>
       )}
