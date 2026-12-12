@@ -1,0 +1,113 @@
+# 015 — Ordering Accuracy · Tasks
+
+The engine comes first (pure and tested), then the one order module and its persistence, then
+every surface that reads it, then the AI inputs.
+
+- [x] **T0 — Branch.** `feat/015-ordering-accuracy` from an up-to-date `main` (ca9a93c).
+      (Constitution VIII)
+      *Verified 2026-12-11: `git rev-parse --abbrev-ref HEAD` → `feat/015-ordering-accuracy`;
+      baseline `npm test` 398 geometry + 7 client + 4 server = 409 passing.*
+
+### Engine
+
+- [ ] **T1 — Offcut reuse.** `packages/geometry/src/cuts/reuse.ts`: `offcutReuse`,
+      `layoutOffcutReuse`, `runOffcutReuse`, `DEFAULT_KERF_MM`; exported from the package index.
+      *Verify:* unit tests (`reuse.test.ts`):
+      - complementary straight cuts (w₁ + w₂ + kerf ≤ W) pair min(n₁, n₂);
+      - with kerf pushing them over, they pair none;
+      - a corner piece is taken from a strip it fits;
+      - notched, angled, shave and split-tile pieces never match;
+      - a hexagon layout and a checkerboard across colours give 0 matches across colours;
+      - a square tile matches turned, a rectangular tile does not;
+      - no tile is both donor and receiver;
+      - the same input gives identical matches;
+      - a real 2000 × 1000 room of 300 × 300 grid tiles from `computeLayout` reports
+        `cutTiles = cutTileCount` and the expected saving;
+      - a run across two panels matches between panels.
+      Then `npm test`. (AC-4.1–4.4)
+
+### Order core and persistence
+
+- [ ] **T2 — One order module.** `client/src/utils/order.ts`: `PATTERN_BUFFER`, `bufferFor`,
+      `orderQuantity(tiles, pct)`, `colourOrders`, `layoutOrder`, `rowOrders(units)`,
+      `bufferLabel`, attic parse/arithmetic. `client/src/store/orderStore.ts`: settings,
+      setters, `bufferOf`, `useBufferOf`. `planHelpers.tileTotals`/`wallTotals` take `bufferOf`
+      and carry `units`/`buffers`.
+      *Verify:* client unit tests (`client/tests/order.test.ts`):
+      - `orderQuantity` equals exact integer math for 0…5000 tiles at 0, 7, 10, 15, 33 and 50 %;
+      - defaults by pattern;
+      - override over the legacy pin over the default;
+      - a mixed-buffer row rounds once and equals the old `⌈Σ × 1.1⌉` with one buffer;
+      - checkerboard colours apart;
+      - attic parse ("1 box", "2 boxes", "10", "10 tiles", "", junk) and box arithmetic, with
+        and without a box size.
+      Then `npm test` and client `tsc --noEmit`. (AC-1.1, 1.3–1.5, 2.2, 2.4)
+- [ ] **T3 — Saved with the project.** Prisma `Project.ordering Json?`, server Zod and routes,
+      `client/src/api/client.ts` DTO, `useProjectActions` save/load (legacy pin, set after the
+      plan is accepted).
+      *Verify:*
+      - server tests: a valid `ordering` parses; bad pct, key or unit give 400s; an absent value
+        is fine;
+      - client tests: a legacy herringbone project loads at 10 %, a 015 project follows the 15 %
+        default, a rejected load leaves the settings alone;
+      - `npx prisma validate`;
+      - against Postgres if reachable: save, then reload and load, keeps the overrides.
+      (AC-5.1–5.4)
+
+### Surfaces
+
+- [ ] **T4 — Cards, tile step, plan totals, takeoff.**
+      - `BufferControl.tsx` on `StatsPanel` and `RunStatsPanel`;
+      - single-room attic and To-buy lines;
+      - `TilePanel` Attic stock field;
+      - `PlanPanel` totals and attic rows;
+      - `TakeoffPanel` rows, CSV and attic, with Sheet waste relabelled.
+      *Verify:* `npm run build:client`, `npm test`.
+      In the browser (headless Chromium):
+      - herringbone reads "incl. 15 %" and grid "incl. 10 %";
+      - choosing 12 % changes the order, and Auto restores it;
+      - "1 box" with 8 per box shows "+1 box (8 tiles)" and To-buy;
+      - a plan with two rooms of one product at 10 % and 15 % shows "incl. 10–15 %" and the
+        exact sum;
+      - the takeoff CSV says the same.
+      (AC-1.2, 1.4–1.6, 2.1–2.4, 3.1, 3.4)
+- [ ] **T5 — Sheet and cut lists.**
+      - `SetOutSheet` RoomPage order block and project order page;
+      - `WallRunPage` order row;
+      - `CutListPanel` and the run cut drawer reuse line.
+      *Verify:* `npm run build:client`, `npm test`.
+      In the browser:
+      - the sheet's order says the room's buffer;
+      - the project page shows per-row buffers and attic rows;
+      - the run page shows the run's buffer;
+      - the reuse line equals `layoutOffcutReuse` for the layout;
+      - `git grep -nE "10 ?%" client/src` finds no order label.
+      (AC-2.3, 3.1, 4.5)
+
+### AI inputs
+
+- [ ] **T6 — The brief and the estimate quote the buffer.**
+      - `formatted.orderBuffer` in types, schemas and `statsDto`/`formatForBrief`;
+      - `BRIEF_V4` and `ESTIMATE_V2`, with the routes switched to them;
+      - demo brief and demo estimate;
+      - `EstimateContext.orderBuffer` and `atticTiles`, plus the attic line;
+      - the EstimatePanel stale check.
+      *Verify:*
+      - `npm run typecheck:api`, `npm test`, client build;
+      - a unit test that `overrideEngineQuantities` adds the attic line and keeps the tile
+        quantity;
+      - `git grep -nE "10 ?%" api` matches only V1–V3 prompts;
+      - the demo brief (no key) quotes the room's buffer;
+      - with a key, a live brief quotes "15%" for herringbone. If no key is available, leave
+        that part unchecked and report it.
+      (AC-3.2, 3.3, 6.2, 6.3)
+
+### Close-out
+
+- [ ] **T7 — Full verification.**
+      - every AC;
+      - `npm test`, `npm run typecheck:api`, client and server builds;
+      - the key-leak grep;
+      - with `GEMINI_API_KEY` unset, the order surfaces work (AC-6.3);
+      - slow 3G (this spec adds no request beyond saving one more field);
+      - README features and ROADMAP status.
