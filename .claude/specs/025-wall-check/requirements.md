@@ -1,6 +1,6 @@
 # 025 — Wall Check · Requirements
 
-**Status:** In progress
+**Status:** Complete (T0–T8) — verified 2026-12-13
 **Depends on:** 014 (wall runs: `layoutRun`, `runWarnings`, `runSurfaces`), 023 (guided steps,
 `layoutQuality`, `measureCut`, `SLIVER_FRACTION`, the set-out worker), 018 (three shells) — all
 merged at `7d28fe0`.

@@ -123,6 +123,15 @@ with a mouse, and 820 × 1180 and 390 × 844 / 360 × 740 by touch.
       "Worth a look" and a fix. No page errors. Screenshots `t7-tablet-Start` and
       `t7-phone360-Check` looked at.*
 
-- [ ] **T8: Close-out.** Before/after for the Shower; review gate.
+- [x] **T8: Close-out.** Before/after for the Shower; review gate.
       *Verify:* `npm test`, `typecheck:api`, `build:client`, client and server `tsc --noEmit`, the
       key grep. Floor check scripts from 023 still pass on the floor path. (R4)
+      *Verified 2026-12-13. Shower before: Centred on the run, 44.6 %, nothing explained.
+      After: the check says why (row ends on the 36 in walls, 1½ tiles of 24 in, then 5 ¾ in rows)
+      and offers "Best fit on each wall" at 29.0 % (smallest cut 1 7/8 → 5 7/8 in). After that it
+      offers "1/8 in grout joints" at 24.5 % with no thin cuts. Gate: `npm test` gives 494 geometry,
+      130 client and 46 server, all passing. `typecheck:api` is clean, `build:client` is OK, and
+      client and server `tsc --noEmit` are clean. The key grep printed nothing (exit 1). 023's
+      `t6`, `t7` and `t8` re-run ALL PASS on floors. 023's `t6b` fails its one check "Shower — the
+      layout panel, no cards", which is the behaviour this spec replaces on purpose. Everything ran
+      without a Gemini key.*
