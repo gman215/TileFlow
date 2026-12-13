@@ -11,17 +11,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RunLayout, WallRun } from '@tileflow/geometry';
-import { runSurfaces, foldRun, runMeshData, cameraPresets, floorMeshData, footprintSolid, toWorld, CAMERA_FOV } from '@tileflow/geometry';
+import { runSurfaces, foldRun, runMeshData, cameraPresets, floorMeshData, footprintSolid, toWorld, openingDirection, CAMERA_FOV } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { buildRunObject, buildFloorObject, buildLabels, type RunObject, type FloorObject, type Palette3D } from './scene';
+import { createRenderer, Stage, type FinishOpts } from './look';
 import { finishKey, resolveFinish, type ResolvedFinish } from '../utils/finish';
 import { useTextureImages } from '../hooks/useTextureImages';
 import { settingsOf } from '../store/planHelpers';
 import { describeHit, highlightMesh, labelIndex, type TileHit } from './interact';
 import { buildRunCutList } from '../components/Controls/RunStatsPanel';
 import type { CameraPreset } from '@tileflow/geometry';
-
-const BG = 0x1b1a18;
 
 /** Dev-only handle for the browser checks: the renderer's counters and the scene. */
 declare global {
@@ -79,6 +78,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     render: () => void;
+    stage: Stage;
     run?: RunObject;
     floor?: FloorObject;
     labels?: { group: THREE.Group; dispose: () => void };
@@ -102,8 +102,10 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   const cuts = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
   const labels = useMemo(() => labelIndex(cuts), [cuts]);
   // Latest values for the canvas listeners, which are bound once.
-  const live = useRef({ built, cuts, labels, layout, run, system, mode, palettes });
-  live.current = { built, cuts, labels, layout, run, system, mode, palettes };
+  // 024 — gloss or matte, Fast or Nice (T5/T8 make these choosable).
+  const finishOpts = useMemo<FinishOpts>(() => ({ sheen: 'gloss', quality: 'nice' }), []);
+  const live = useRef({ built, cuts, labels, layout, run, system, mode, palettes, finishOpts });
+  live.current = { built, cuts, labels, layout, run, system, mode, palettes, finishOpts };
 
   /** Put the camera on a preset (AC-6.2). */
   function goTo(id: CameraPreset['id']) {
@@ -128,13 +130,10 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     const w = renderer.domElement.clientWidth;
     const h = renderer.domElement.clientHeight;
     const ratio = renderer.getPixelRatio();
-    const finish = live.current.mode === 'finish';
     renderer.setPixelRatio(1);
     renderer.setSize(w * 2, h * 2, false);
-    if (finish) renderer.setClearColor(0xffffff);
     t.render();
     const url = renderer.domElement.toDataURL('image/png');
-    renderer.setClearColor(BG);
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     camera.updateProjectionMatrix();
@@ -167,17 +166,15 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   useEffect(() => {
     const box = boxRef.current;
     if (!box) return;
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = createRenderer();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(BG);
     box.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('data-testid', 'wall-3d-canvas');
 
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444038, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-    sun.position.set(3000, 6000, 5000);
-    scene.add(sun);
+    // 024 — the light rig and environment, per look (Cuts as 020, Finish lit like a room).
+    const stage = new Stage(renderer, scene);
+    stage.setLook(useTileFlowStore.getState().look);
 
     // Millimetres: near 10 mm, far 100 m.
     const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 10, 100_000);
@@ -206,9 +203,10 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       }
       if (t?.run) {
         t.run.cutaway(camera);
-        // A wall's label goes with it (labels are built in wall order).
+        // A wall's label goes with it (labels are built in wall order); none in Finish (024 AC-3.4).
         const walls = t.run.group.children;
-        t.labels?.group.children.forEach((l, i) => (l.visible = walls[i]?.visible ?? true));
+        const labelled = live.current.mode === 'cuts';
+        t.labels?.group.children.forEach((l, i) => (l.visible = labelled && (walls[i]?.visible ?? true)));
       }
       renderer.render(scene, camera);
     };
@@ -227,7 +225,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     };
     const ro = new ResizeObserver(resize);
     ro.observe(box);
-    three.current = { renderer, scene, camera, controls, render };
+    three.current = { renderer, scene, camera, controls, render, stage };
     if (import.meta.env.DEV) window.__tileflow3d = three.current;
     resize();
 
@@ -344,6 +342,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       three.current?.run?.dispose();
       three.current?.floor?.dispose();
       three.current?.labels?.dispose();
+      stage.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
@@ -365,9 +364,15 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       (t.highlight.mesh.material as THREE.Material).dispose();
       t.highlight = undefined;
     }
-    const obj = buildRunObject(built.walls, useTileFlowStore.getState().look, live.current.palettes.wall, useTileFlowStore.getState().wall3d.ledger);
+    const obj = buildRunObject(built.walls, useTileFlowStore.getState().look, live.current.palettes.wall, useTileFlowStore.getState().wall3d.ledger, {
+      env: t.stage.env,
+      opts: live.current.finishOpts,
+    });
     t.scene.add(obj.group);
     t.run = obj;
+    // The key light from where the run opens, over the whole run (024 D1).
+    const o = openingDirection(built.frames);
+    t.stage.aim(new THREE.Box3().setFromObject(obj.group), new THREE.Vector3(o.x, 0, o.z));
     // Frame the run on first show, or when it becomes a different run; an
     // edit keeps the camera where the user put it.
     if (t.framed !== run.id) {
@@ -389,7 +394,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.floor?.group.removeFromParent();
     t.floor?.dispose();
     const tiled = roomLayout && roomOrigin ? floorMeshData(roomLayout, roomOrigin) : null;
-    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor);
+    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor, { ...live.current.finishOpts, sheen: 'matte' });
     obj.group.visible = useTileFlowStore.getState().wall3d.floor;
     t.scene.add(obj.group);
     t.floor = obj;
@@ -406,12 +411,13 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   useEffect(() => {
     const t = three.current;
     if (!t?.run) return;
-    t.run.setLook(mode, palettes.wall);
+    t.stage.setLook(mode);
+    t.run.setLook(mode, palettes.wall, finishOpts);
     t.run.setLedger(ledgerOn);
-    t.floor?.setLook(mode, palettes.floor);
+    t.floor?.setLook(mode, palettes.floor, { ...finishOpts, sheen: 'matte' });
     if (t.floor) t.floor.group.visible = floorOn;
     t.render();
-  }, [mode, ledgerOn, floorOn, palettes]);
+  }, [mode, ledgerOn, floorOn, palettes, finishOpts]);
 
   const chip = (on: boolean) =>
     `rounded-full px-2.5 py-0.5 text-[11px] ${on ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`;

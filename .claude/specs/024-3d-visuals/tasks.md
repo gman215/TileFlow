@@ -51,13 +51,21 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
 
 ## Rendering
 
-- [ ] **T4 — Shared look: renderer, colour, light, materials.** `three/look.ts` (renderer factory,
+- [x] **T4 — Shared look: renderer, colour, light, materials.** `three/look.ts` (renderer factory,
   Neutral tone mapping, PMREM RoomEnvironment, key light + shadow, quality profile, Finish
   Standard materials with sheen, edge-easing shader, tile variation, metal trim); `scene.ts`
   uses it; grout colours; labels hidden in Finish; thumbnail uses it.
   *Files:* `client/src/three/look.ts`, `scene.ts`, `WallRun3D.tsx`, `thumbnail.ts`.
   *Verify:* SwiftShader screenshots (shower/tub/backsplash/linked, Cuts+Finish) looked at; Warm
   white square-on within 12 levels; Cuts pixel matches 020's; `renderer.info.memory` → 0 on close.
+  *Verified:* `t4check.cjs` (SwiftShader): Warm white on Wall 2 square on **(241, 236, 228)** vs
+  (242, 239, 233), Δ5 (before: (183, 181, 176)); a `#2F4F6F` look renders (32, 75, 111) — still
+  dark blue; Cuts full tile **(107, 135, 163)** = 020's; memory 19 geometries / 5 textures → 0 / 0
+  after Flat (the PMREM render target had to be disposed as a target, not its texture). Looked at
+  shower/tub/backsplash/linked in Cuts and Finish (`shots/t4-shower-finish.png`): soft key light
+  with shadow, metal valve plate grey not black, door jamb in the linked run, labels gone in
+  Finish, a close-up (`shots/t4-closeup.png`) shows joints in grout colour and cut edges sharp.
+  Client tsc clean, client 104/104. Floor under a linked run still has no grout plane → T5.
 - [ ] **T5 — Room context and choices for runs.** Upper painted wall, jambs, tub/counter base
   (chip "On: Floor · Tub · Counter"), presets lifted; Gloss/Matte chip; per-browser storage (D9);
   the Tub surround / Backsplash presets default their base.
