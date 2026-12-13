@@ -62,11 +62,7 @@ function WallLabel({
   if (length < 1e-6) return null;
 
   let deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-  let flip = false;
-  if (deg > 90 || deg < -90) {
-    deg += 180;
-    flip = true;
-  }
+  if (deg > 90 || deg < -90) deg += 180;
 
   const gap = 16 / scale;
   const fontSize = 13 / scale;
@@ -74,8 +70,8 @@ function WallLabel({
 
   return (
     <Text
-      x={mid.x + outward.x * gap - (flip ? -1 : 1) * (width / 2) * Math.cos((deg * Math.PI) / 180)}
-      y={mid.y + outward.y * gap - (flip ? -1 : 1) * (width / 2) * Math.sin((deg * Math.PI) / 180)}
+      x={mid.x + outward.x * gap - (width / 2) * Math.cos((deg * Math.PI) / 180)}
+      y={mid.y + outward.y * gap - (width / 2) * Math.sin((deg * Math.PI) / 180)}
       width={width}
       text={text}
       fontSize={fontSize}
