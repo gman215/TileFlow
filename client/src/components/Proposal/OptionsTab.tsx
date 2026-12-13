@@ -9,6 +9,7 @@ import { planPicture, wallPictures } from './picture';
 import { captureStateNow, useCurrentCapture } from './useCapture';
 import { effectiveList } from '../../store/priceListStore';
 import { fillFromList } from './PricesTab';
+import { BeforePhotoEditor } from './BeforeAfter';
 import { costOption, formatMoney, optionFigures } from './math';
 import { area, patternName, tileSize } from './format';
 import { MAX_OPTIONS, OPTION_LETTERS, type OptionSurface, type ProposalOption } from './types';
@@ -200,6 +201,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
           })}
         </div>
       )}
+      {options.length > 0 && <BeforePhotoEditor has3d={options.some((o) => o.pictures.walls.length > 0)} />}
     </div>
   );
 }

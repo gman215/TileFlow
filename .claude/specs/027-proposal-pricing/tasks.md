@@ -102,10 +102,24 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
       supplier's email in My prices."; "The design on screen now" lists 2 lines; job mode → Order
       closes job mode and opens this tab; at 390 px nothing is wider than the screen (colour column
       only when a checkerboard needs it); no page errors. Screenshots looked at.*
-- [ ] **T7 — Before / after and wording.** `BeforeAfter.tsx`, `ProposalDocument.tsx`.
+- [x] **T7 — Before / after and wording.** `BeforeAfter.tsx`, `ProposalDocument.tsx`.
       *Verify (browser):* upload a photo → shown beside the plan / 3D picture in preview at 390 px
       and 1280 px; printed PDF has it; shared `/p/` page shows it and requests no planner chunk;
       wording reviewed on screenshots. (R4, R5)
+      *Verified 2026-12-13 (`agent027/t7.cjs`, Vite :5341 → API :3053 → Postgres :5473), 15 / 15 PASS:
+      a 2400 × 1800 JPEG becomes a 1200 × 900 JPEG of 35 KB in the draft; the preview shows "Before
+      and after" with the photo and option A's picture (no WebGL in this headless shell, so the plan
+      picture — the 3D choice falls back to it); the client total equals the Prices tab total
+      ($2,857.91); trim, niche, thinset under "Materials and other work"; "Each line is quantity ×
+      price", "Deposit to book the work", "Offcuts (waste)"; no buffer / cut / supplier / price-list
+      text; on the client's own figures every line checks by hand, subtotal $2,664.72 = Σ lines, tax
+      7.25 % = $193.19, total $2,857.91, deposit 25 % = $714.48; print emulation shows the pair and
+      `page.pdf` wrote a 223 KB A4 PDF (looked at as a print-media screenshot — no PDF rasteriser
+      here); Create → Share → `/p/<token>`: the stored snapshot has the before photo, no `priceList`,
+      no supplier address; opened at 390 px with touch: the pair stacked, no sideways scroll, the same
+      total, and **no request** for the store, the price-list store, Konva, three, a worker, App or the
+      photo editor; no page errors. Also a one-option proposal prints its card at half width (it was
+      squeezed into a third by 022's print grid).*
 
 ### Close-out
 
