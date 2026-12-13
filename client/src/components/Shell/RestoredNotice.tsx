@@ -21,8 +21,9 @@ export default function RestoredNotice() {
   }, [restored, epoch, dismiss]);
   if (!restored) return null;
   return (
+    // Read out by the app's one live region (028 R5), not by this box.
     <div
-      role="status"
+      role="note"
       data-testid="restored-notice"
       className="absolute bottom-28 left-1/2 z-30 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-full bg-white py-1 pl-4 pr-1 text-[13px] font-medium text-ink shadow-xl"
     >

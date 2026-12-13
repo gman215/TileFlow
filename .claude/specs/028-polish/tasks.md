@@ -29,9 +29,15 @@ desktop 1280 × 800. Scripts and shots in the agent scratchpad; key shots copied
       select; `load-project.test.ts` now serves summaries + by-id (11 pass, one new: never calls
       the full list). Server and client `tsc` clean.*
 
-- [ ] **T2 — One live region (R5).** `Announcer`, `announce`; HintBar, SaveBadge, RestoredNotice.
+- [x] **T2 — One live region (R5).** `Announcer`, `announce`; HintBar, SaveBadge, RestoredNotice.
       *Verify:* in the browser `[role=status],[aria-live]` count is 1 (outside the keypad's own
       field echo); stepping Next puts the step line in it; Save puts the status in it.
+      *Verified 2026-12-13, desktop and phone 390 × 844: `[role=status],[aria-live]` → only
+      `announcer` (polite), empty at load; hint Next → "Step 3 of 5 · The tile — pick a tile size
+      and pattern"; a change then Create → badge local → synced, region says "Synced"; still one
+      region after. No console errors. The keypad's `aria-live` field echo (026's file) exists only
+      while the keypad is open and is left alone. SaveBadge's `aria-label` (not allowed on a plain
+      span) became an `sr-only` long text in the compact badge.*
 
 - [ ] **T3 — Install tip and restored notice above the sheet (R1).** `sheetStore`, BottomSheet
       publishes, `useAboveSheet`.

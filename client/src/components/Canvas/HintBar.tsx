@@ -72,8 +72,9 @@ export default function HintBar({ text }: { text: string }) {
     g.requestPanels();
   };
   return (
+    // Not a live region (028 R5): it changes with every tool; the step it names is
+    // read out by the app's one region when the step changes.
     <div
-      role="status"
       title={text}
       data-testid="hint"
       className="flex max-w-[min(640px,92vw)] items-center gap-2 rounded-full py-1.5 pl-3.5 pr-1.5 text-[12px] text-white/80 shadow-lg"
