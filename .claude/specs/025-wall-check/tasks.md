@@ -48,10 +48,23 @@ with a mouse, and 820 × 1180 and 390 × 844 / 360 × 740 by touch.
       worker. Added `ledger-even` (even rows) because a single-change rows fix needs it. The worker
       answers `run-options`, and the main hook ignores it. Geometry 494, client `tsc` clean.*
 
-- [ ] **T3: Words and the store action.** `utils/runCheck.ts`; `applyRunChange` in the store.
+- [x] **T3: Words and the store action.** `utils/runCheck.ts`; `applyRunChange` in the store.
       *Verify:* client tests. Rows, headline and reason for the Shower in imperial and metric (the
       900/1500/2400 mm preset). "1 ½ tiles" and "about 3 tiles". The niche row. A fix's text.
       `applyRunChange` is one history entry. `npm test`. (AC-2.3, AC-3.5)
+      *Verified 2026-12-13: all 9 tests in `client/tests/run-check.test.ts` pass, using the Shower
+      as the app builds it (preset plus `defaultFeature` niche and valve). The reason reads: "Most
+      of the waste is cut off at the ends of the rows: walls 1 and 3 are 36 in wide, 1½ tiles of
+      24 in; wall 2 is 60 in wide, 2½ tiles, so the rows end in cut tiles. Also 5 3/4 in rows at the
+      top and bottom of a 96 in wall." The short line is "Most waste: the row ends — 36 in is 1½
+      tiles of 24 in, 60 in is 2½ tiles". Rows: smallest 1 7/8 in at the corner between walls 1
+      and 2, 24 thin, top/bottom 5 3/4 in (of 12 in), slivers at both corners. Headline "Worth a
+      look: thin cuts at the corner between walls 1 and 2 and at the left end of wall 1". Fix
+      "Best fit on each wall": Waste 29.0% · smallest cut 5 7/8 in · 8 thin cuts. Metric
+      (900/1500/2400) reads 90 cm, 60 cm and 14.2 cm, with no inches. Also tested: `tilesText`
+      gives 1½ and "about 3"; the place words; the thin-row and niche rows; every card's text. The
+      store's `applyRunChange` (alignment, 2 corners, ledger, grout) is one `shapePast` entry, and
+      one `undoShape` restores the run exactly. Client tests 128 (119 + 9), `tsc` clean.*
 
 - [ ] **T4: Step 5 check for walls.** `useRunOptions`, `RunCheck`, `CheckStep` routing.
       *Verify:* Playwright 1280, Shower. The headline says "Worth a look"; the waste row gives the
