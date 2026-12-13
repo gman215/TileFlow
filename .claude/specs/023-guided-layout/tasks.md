@@ -111,10 +111,18 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       smallest cut), so the card is labelled "Engine's best fit"; `AlignmentMode` labels elsewhere
       are unchanged. `npm test` 452 + 118 + 46; `build:client` OK.*
 
-- [ ] **T7 — Check and job actions.** `QualityCheck`, `JobActions` in step 5.
+- [x] **T7 — Check and job actions.** `QualityCheck`, `JobActions` in step 5.
       *Verify:* Playwright: a layout with thin cuts shows "Worth a look" and a fix; clicking the fix
       changes the settings and the row turns fine; Print opens the sheet, Job mode opens, Proposal
       opens. (AC-4.1–AC-4.3, AC-5.1, AC-5.2)
+      *Verified 2026-12-12 (`t7.cjs` 7/7 PASS, 1280): 9 ft 8 in × 12 ft, 12 × 12, Centred on the
+      room → "Worth a look: thin cuts at the left wall and the right wall"; rows "Waste 20.6 % —
+      high", "Smallest cut 3 3/8 in, at the left wall", "26 thin cuts … as small as 3 3/8 in";
+      fix "Try 'Joint down the middle' — Smallest cut 9 7/16 in — fine · waste 5.2 %" (the
+      engine's figures for that card); one click → "Good to go", "No thin cuts". Print opens the
+      set-out sheet, Job mode opens (0 / 40 cut), Customer proposal opens the 022 panel. The stats
+      card's buttons are untouched. Screenshots `t7-check-thin`, `t7-job` looked at. Client tests
+      118; `build:client` OK.*
 
 - [ ] **T8 — Shells.** Tablet drawer and phone sheet show the rail and steps; targets ≥ 48 px on
       touch; no horizontal overflow at 390.

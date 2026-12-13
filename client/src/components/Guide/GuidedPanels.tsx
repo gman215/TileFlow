@@ -4,14 +4,11 @@ import ShapePanel from '../Controls/ShapePanel';
 import PlanPanel from '../Controls/PlanPanel';
 import WallPanel from '../Controls/WallPanel';
 import { NodePanel } from '../Controls/WallFraming';
-import TakeoffPanel from '../Controls/TakeoffPanel';
 import TilePanel from '../Controls/TilePanel';
-import AssistantPanel from '../AI/AssistantPanel';
-import EstimatePanel from '../AI/EstimatePanel';
-import ProjectPanel from '../Controls/ProjectPanel';
 import WallRunPanel from '../Controls/WallRunPanel';
 import StartChoices from './StartChoices';
 import SetOutStep from './SetOutStep';
+import CheckStep from './CheckStep';
 import { selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useGuideStore } from '../../store/guideStore';
@@ -133,14 +130,7 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
     case 4:
       return <SetOutStep walls={kind === 'walls'} />;
     case 5:
-      return (
-        <>
-          <EstimatePanel />
-          {kind === 'plan' && <TakeoffPanel />}
-          <AssistantPanel />
-          <ProjectPanel />
-        </>
-      );
+      return <CheckStep kind={kind} />;
   }
 }
 
