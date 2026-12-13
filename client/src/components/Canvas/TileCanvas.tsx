@@ -367,8 +367,20 @@ export default function TileCanvas() {
     [bounds]
   );
 
+  // 028 R2 — the user moved the view (wheel, ± buttons, pinch, pan) since the
+  // extents last changed: the next change leaves their view alone.
+  const viewMoved = useRef(false);
+  // W then H typed after a zoom are one edit: the zoom is kept for both.
+  const keepView = useRef<ReturnType<typeof setTimeout>>();
+  const markMoved = () => {
+    clearTimeout(keepView.current);
+    keepView.current = undefined;
+    viewMoved.current = true;
+  };
+
   const fitToScreen = useCallback(() => {
     if (size.width > 0 && size.height > 0) {
+      viewMoved.current = false;
       setView(computeFitView(size.width, size.height));
     }
   }, [size.width, size.height, computeFitView]);
@@ -395,12 +407,64 @@ export default function TileCanvas() {
     }
   }, [fitKey, fitToScreen]);
 
+  // 028 R2 — a typed size (a field, the keypad, undo) changes what Fit frames:
+  // refit, as Fit would. Not for the user's own canvas work — a finger or the
+  // mouse held on the canvas (an edge or corner drag, drawing), a draft in
+  // progress — and not if they moved the view since the last change (AC-2.2–2.4).
+  // The size reached then becomes the baseline, so releasing a drag never jumps.
+  const pointerHeld = useRef(false);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let release: ReturnType<typeof setTimeout> | undefined;
+    const down = () => {
+      clearTimeout(release);
+      pointerHeld.current = true;
+    };
+    // A drag's last store write lands with the up event: hold a moment longer.
+    const up = () => {
+      clearTimeout(release);
+      release = setTimeout(() => (pointerHeld.current = false), 150);
+    };
+    el.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      clearTimeout(release);
+      el.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+    };
+  }, []);
+  const boundsKey = [bounds.x, bounds.y, bounds.w, bounds.h].map(Math.round).join(',');
+  const baselineKey = useRef(boundsKey);
+  const fitRef = useRef(fitToScreen);
+  fitRef.current = fitToScreen;
+  useEffect(() => () => clearTimeout(keepView.current), []);
+  useEffect(() => {
+    if (boundsKey === baselineKey.current) return;
+    baselineKey.current = boundsKey;
+    if (pointerHeld.current || draft) return;
+    if (viewMoved.current) {
+      // The first change after a move starts the window; later ones do not extend it.
+      keepView.current ??= setTimeout(() => {
+        viewMoved.current = false;
+        keepView.current = undefined;
+      }, 1500);
+      return;
+    }
+    // W then H committed together refit once, to the final size (AC-2.5).
+    const t = setTimeout(() => fitRef.current(), 200);
+    return () => clearTimeout(t);
+  }, [boundsKey, draft]);
+
   const effectiveView: View =
     view ?? computeFitView(size.width || 800, size.height || 600);
   const scale = effectiveView.scale;
 
   const zoomAtPoint = useCallback(
     (point: { x: number; y: number }, factor: number) => {
+      markMoved();
       setView((prev) => {
         const v =
           prev ?? computeFitView(size.width || 800, size.height || 600);
@@ -443,6 +507,7 @@ export default function TileCanvas() {
     (e: KonvaEventObject<DragEvent>) => {
       const stage = stageRef.current;
       if (e.target !== stage) return;
+      markMoved();
       setView((prev) => ({
         ...(prev ?? effectiveView),
         x: stage.x(),
@@ -700,7 +765,10 @@ export default function TileCanvas() {
   const lastTouchAt = useRef(-Infinity);
   const gestureActive = useCanvasGestures(containerRef, {
     limits: { min: MIN_SCALE, max: MAX_SCALE },
-    update: (fn) => setView((prev) => fn(prev ?? computeFitView(size.width || 800, size.height || 600))),
+    update: (fn) => {
+      markMoved();
+      setView((prev) => fn(prev ?? computeFitView(size.width || 800, size.height || 600)));
+    },
     onStart: () => {
       const stage = stageRef.current;
       // Konva would start a stage drag with the second finger; nothing may move but the view.

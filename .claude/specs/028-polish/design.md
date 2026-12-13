@@ -34,7 +34,10 @@ In `TileCanvas`, an effect watches the `bounds` the Fit button frames. It refits
   `pointerup`/`pointercancel` on the window (a drag's last store write lands on the up event).
   A change while held is canvas work: it becomes the baseline, no refit (AC-2.2).
 - `viewMoved` ref: set by wheel zoom, ± buttons, pinch (`useCanvasGestures` update), stage pan.
-  A change with it set becomes the baseline and clears it (per change, AC-2.3).
+  A change with it set becomes the baseline; the first such change opens a 1.5 s window (not
+  extended by later changes) after which the flag clears, so W then H typed after a zoom count as
+  one change and keep the zoom, and the next edit refits (AC-2.3). Found in the browser: clearing
+  it on the first change refitted on H.
 - `draft` active → baseline only (AC-2.4).
 - Otherwise schedule a fit 200 ms later (one timer; a second change restarts it: AC-2.5). The fit
   itself clears `viewMoved`.

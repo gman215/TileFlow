@@ -53,10 +53,17 @@ desktop 1280 × 800. Scripts and shots in the agent scratchpad; key shots copied
       (`shots/after-1-tablet.png`); restored notice beside it, one line. Desktop unchanged. No
       console errors.*
 
-- [ ] **T4 — Refit on extents change (R2).**
+- [x] **T4 — Refit on extents change (R2).**
       *Verify:* desktop: 10 × 8 → 20 × 14 ft typed refits (whole room in view); edge drag does not
       refit during or after; wheel-zoom then type → no refit, type again → refit; phone keypad entry
       refits; plan example then undo/redo fine; no console errors.
+      *Verified 2026-12-13, desktop all controls: 10 × 8 → 20 × 14 ft typed, 19.3 % → 11 %, whole
+      room above the stats card (`shots/after-2b-typed.png`); right-edge drag 6096 → 5551 mm, zoom
+      11 % during and after; wheel to 11.9 % then 12 × 10 typed → stays 11.9 %; 1.2 s later
+      30 × 10 → 9.7 % (refit); *Small apartment* plan → 8.6 % (viewEpoch rule). Phone 390 × 844,
+      keypad entry in W → scale 0.10 → 0.18 (refit, `shots/after-2f-phone.png`). No console
+      errors. (`undoShape` does not undo a typed size — pre-existing, room-size history is not in
+      it; not changed.)*
 
 - [ ] **T5 — 3D tile click on every step (R3).**
       *Verify:* shower example, guided step 4: desktop click shows the card, **Show Wall n** goes
