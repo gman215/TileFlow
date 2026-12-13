@@ -55,11 +55,18 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
 
 ### Server and data
 
-- [ ] **T4 — Schemas.** client `types.ts` Zod and `server/src/proposalSchemas.ts`; server tests.
+- [x] **T4 — Schemas.** client `types.ts` Zod and `server/src/proposalSchemas.ts`; server tests.
       *Verify:* the 022 fixture still parses on both sides; a draft with a price list, items, wall
       rate, trim, niches and a before photo parses on both; a snapshot with `priceList` is refused;
       bad photo / over caps refused; `fingerprint` ignores the price list and the photo. Server `tsc`,
       `npm test`. (AC-1.3, 1.4, 4.1)
+      *Verified 2026-12-13: 13 server tests in `pricing.test.ts` — 022's fixture draft and snapshot
+      parse on both sides; a 027 draft (list, items, wall rate, trim, niches, before photo) and
+      snapshot parse on both sides and round-trip through `UpdateProjectSchema` (no new column);
+      a snapshot with `priceList` refused on both; refused on both: SVG or over-cap before photo, an
+      unknown "after", an unknown list field or labour key, 61 products, a negative item price, an
+      unknown item ref, 61 items, a fractional niche count. The fingerprint test is in T2. Server
+      59 tests, `tsc --noEmit` clean.*
 
 ### UI
 

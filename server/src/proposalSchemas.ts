@@ -49,8 +49,73 @@ const SurfaceSchema = z
     perBox: z.number().int().min(1).max(10_000).nullable(),
     boxes: count.nullable(),
     wastePct: z.number().finite().min(0).max(100),
+    // 027 — a wall run's trim length (mm) and niche count; absent before 027
+    trimMm: z.number().finite().min(0).max(1e7).optional(),
+    niches: z.number().int().min(0).max(100).optional(),
   })
   .strict();
+
+// 027 — a priced line that is not tile or area labour (trim, niche, material, drain …)
+export const MAX_ITEMS = 60;
+const ItemSchema = z
+  .object({
+    id,
+    surfaceId: id.nullable(),
+    label: z.string().min(1).max(120),
+    qty: z.number().finite().min(0).max(1_000_000),
+    unit: text(24),
+    unitPrice: money,
+    source: z.enum(['list', 'manual']),
+    ref: z.string().regex(/^(trim|niche|drain|demo|prep|material:[A-Za-z0-9_-]{1,40})$/).optional(),
+    edited: z.boolean().optional(),
+  })
+  .strict();
+
+// 027 — "My prices", the installer's list, kept in the draft (never in a snapshot)
+const listId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
+export const PriceListSchema = z
+  .object({
+    v: z.literal(1),
+    unit: z.enum(['m2', 'ft2']),
+    products: z
+      .array(
+        z
+          .object({
+            id: listId,
+            name: text(80),
+            width: z.number().positive().max(10_000),
+            height: z.number().positive().max(10_000),
+            hex: z.boolean(),
+            price: money,
+            per: z.enum(['box', 'area', 'tile']),
+            perBox: z.number().int().min(1).max(10_000).nullable(),
+            coverage: z.number().positive().max(10_000).nullable(),
+          })
+          .strict()
+      )
+      .max(60),
+    labour: z.object({ floor: money, wall: money, trim: money, niche: money, drain: money, demo: money, prep: money }).partial().strict(),
+    materials: z
+      .array(
+        z
+          .object({
+            id: listId,
+            name: text(80),
+            kind: z.enum(['thinset', 'grout', 'membrane', 'other']),
+            unit: text(16),
+            price: money,
+            coverage: z.number().positive().max(100_000),
+            on: z.enum(['floor', 'wall', 'all']),
+          })
+          .strict()
+      )
+      .max(20),
+    supplier: z.object({ name: text(120), email: text(120) }).strict(),
+  })
+  .strict();
+
+// 027 — the before photo and which option picture is the "after"
+const BeforeSchema = z.object({ photo: picture, after: z.enum(['plan', '3d']) }).strict();
 
 const PricesSchema = z
   .object({
@@ -58,6 +123,8 @@ const PricesSchema = z
       .record(product, z.object({ amount: money, per: z.enum(['tile', 'area', 'box']) }).strict())
       .refine((r) => Object.keys(r).length <= 60, 'At most 60 tile prices'),
     labour: money.nullable(),
+    labourWall: money.nullable().optional(),
+    items: z.array(ItemSchema).max(MAX_ITEMS).optional(),
   })
   .strict();
 
@@ -117,6 +184,8 @@ export const ProposalDraftSchema = z
     taxPct: z.number().finite().min(0).max(30),
     depositPct: z.number().finite().min(0).max(100),
     ...lists,
+    priceList: PriceListSchema.optional(),
+    before: BeforeSchema.nullable().optional(),
   })
   .strict()
   .refine(within(MAX_SNAPSHOT_BYTES), 'The proposal is too large — recapture with fewer pictures');
@@ -162,6 +231,7 @@ export const ProposalSnapshotSchema = z
     taxPct: z.number().finite().min(0).max(30),
     depositPct: z.number().finite().min(0).max(100),
     ...lists,
+    before: BeforeSchema.nullable().optional(),
     fingerprint: z.string().regex(/^[0-9a-f]{16}$/),
   })
   .strict()
