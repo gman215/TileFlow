@@ -87,6 +87,13 @@ function sideOf(a: Vec2, b: Vec2, box: ReturnType<typeof bbox>): Side | undefine
   return undefined;
 }
 
+/** Each wall's side name (top / bottom / left / right) when it lies on the outline's box, square to it. */
+export function wallSides(boundary: Polygon): (Side | undefined)[] {
+  const box = bbox(boundary);
+  const v = boundary.vertices;
+  return v.map((a, i) => sideOf(a, v[(i + 1) % v.length], box));
+}
+
 /** The wall or cut-out edge nearest a point inside a piece. */
 function spotOf(p: Vec2, shape: { boundary: Polygon; holes: Polygon[] }, box: ReturnType<typeof bbox>): CutSpot {
   let best: CutSpot = { kind: 'wall', index: 0 };

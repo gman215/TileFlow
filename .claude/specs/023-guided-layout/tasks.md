@@ -29,7 +29,7 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       cut-out is reported by 012's `cutPieces` as a full-area "shave" (its ring's hole is not
       subtracted) — pre-existing, left alone.*
 
-- [ ] **T2 — Guide store, step model and words.** `guideStore.ts`, `utils/guide.ts`
+- [x] **T2 — Guide store, step model and words.** `guideStore.ts`, `utils/guide.ts`
       (`STEPS`, `stepLine`, `qualityWords`), `components/Guide/setout.ts` (`setOutVariants`,
       `matchVariant`, `chooseFixes`); `client/tests/guide.test.ts`.
       *Verify:* step lines for each step/kind, touch lines name no key; words for fine / thin /
@@ -37,6 +37,16 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       outs (≤ 2); point anchors sit inside the floor (`anchorIssue` null); matching; fixes pick the
       engine-better option and return none when nothing is better. `npm test`. (AC-2.1, AC-2.2,
       AC-3.1, AC-3.3, AC-4.2, AC-4.3)
+      *Verified 2026-12-12: 14 tests in `client/tests/guide.test.ts` pass — 15 step lines (3 kinds ×
+      5) start "Step n of 5 · ", touch lines and touch sentences match no key pattern; Next labels;
+      stored guide sanitised; rows/headline/card verdict for fine ("Smallest cut 5 1/2 in, at the
+      left wall — fine"), thin (count, 1 3/4 in, "the left wall and cut-out 1"), off-centre (2 in /
+      9 in) and 24 % waste; rectangle → 3 + 4 wall cards top/right/bottom/left; L → 6 wall cards,
+      the two biggest cut-outs, islands skipped and renumbered; every wall anchor passes
+      `anchorIssue`; an angled reference wall → no wall cards; matching and the "current"/"turn"
+      variants; on a 1 m room with 300 tiles the engine shows Centred has thin cuts and the chosen
+      fix has none; a worse-on-every-count alternative gives no fix. `npm test` 452 + 118 + 46.
+      Added `wallSides` and `measureCut` to the geometry exports.*
 
 - [ ] **T3 — Steps in the sidebar.** `GuidedPanels`, `StepRail`, `StepNav`, `StartChoices`;
       `SidebarPanels` switch; `.guided .step` CSS; Show all / Guided toggle.
