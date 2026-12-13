@@ -259,6 +259,17 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   link says it has been updated. *Shared & status* shows sent / viewed / changes requested /
   accepted, and an acceptance of a proposal you have since changed as *for an earlier version*.
   No payments, accounts or email
+- **My prices** (027) — your own price sheet, kept in this browser and saved with the project's
+  proposal: tile products (size, price per box / ft² / tile, pieces or coverage per box), labour per
+  ft² of floor and of wall, per linear ft of edge trim, per niche / drain / demolition / prep, and
+  materials (thinset, grout, membrane) by coverage. Every captured option is priced from it with the
+  engine's quantities — boxes, tiled areas, each wall run's trim length and niche count — and every
+  line can still be changed (a changed line survives *Fill from my prices*)
+- **Order from supplier** (027) — per option, or for the design on screen (also from Job mode): product,
+  size, pieces incl. overage, boxes, area, attic stock and materials; *Copy*, *Download CSV*, or an
+  email draft to your supplier (`mailto:` — nothing is sent by the server)
+- **Before and after** (027) — add a photo of the room as it is now; the client's page and the PDF
+  show it beside the chosen option's plan or 3D picture
 
 ### Installer Output — what you take to the job
 

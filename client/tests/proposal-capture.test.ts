@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutResult, Plan, RunLayout, TileConfig, WallRun } from '@tileflow/geometry';
-import { buildSnapshot, captureSurfaces, canonicalJson, fingerprint, geometrySig, isStale, type CaptureState } from '../src/components/Proposal/capture';
+import { buildSnapshot, captureSurfaces, canonicalJson, fingerprint, geometrySig, isStale, runEdges, type CaptureState } from '../src/components/Proposal/capture';
 import { EMPTY_BUSINESS, EMPTY_DRAFT, SnapshotSchema, DraftSchema, type ProposalDraft } from '../src/components/Proposal/types';
 import { layoutOrder } from '../src/utils/order';
 import { boxesForOrders } from '../src/utils/boxes';
@@ -73,6 +73,10 @@ describe('captureSurfaces', () => {
     expect(surfaces[2].orders).toEqual([55, 55]);
     expect(surfaces[2].look.color2).toBeDefined();
     expect(surfaces[2].product).toBe('100x100');
+    // 027 — the run carries its trim length and niche count; floors do not
+    expect(surfaces[2]).toMatchObject(runEdges(run));
+    expect(typeof surfaces[2].trimMm).toBe('number');
+    expect(surfaces[0].trimMm).toBeUndefined();
   });
 
   it('nothing tiled: no surfaces', () => {

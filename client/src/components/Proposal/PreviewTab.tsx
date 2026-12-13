@@ -20,7 +20,7 @@ export function useSnapshotNow(system: MeasurementSystem, business: Business): P
     if (d.options.length === 0) return null;
     return buildSnapshot(d, business, { projectName, system, geometry: geometry ?? '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.options, draft.recommended, draft.extras, draft.currency, draft.areaUnit, draft.client, draft.taxPct, draft.depositPct, draft.included, draft.excluded, draft.allowances, draft.timeline, draft.validUntil, draft.notes, projectName, system, geometry, business]);
+  }, [draft.options, draft.recommended, draft.extras, draft.currency, draft.areaUnit, draft.client, draft.taxPct, draft.depositPct, draft.included, draft.excluded, draft.allowances, draft.timeline, draft.validUntil, draft.notes, draft.before, projectName, system, geometry, business]);
 }
 
 /**
