@@ -6,6 +6,7 @@ import { checkHeadline, checkRows, cardVerdict, type CheckRow } from '../../util
 import { formatWaste } from '../../utils/measurements';
 import { anchorOf, cardText, chooseFixes, matchVariant, type Fix } from './setout';
 import { applyVariant, TONE_TEXT } from './SetOutStep';
+import RunCheck from './RunCheck';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
 import { openProposal } from '../Proposal/ProposalButton';
@@ -25,13 +26,7 @@ const DOT: Record<CheckRow['tone'], string> = { good: 'bg-green-600', warn: 'bg-
 export default function CheckStep({ kind }: { kind: SpaceKind }) {
   return (
     <>
-      {kind !== 'walls' ? (
-        <QualityCheck />
-      ) : (
-        <p className="px-4 py-4 text-[12px] text-ink-secondary">
-          The wall run’s own warnings (niches, valves, a sliver at the ceiling) are with its walls in step 2.
-        </p>
-      )}
+      {kind !== 'walls' ? <QualityCheck /> : <RunCheck />}
       <JobActions walls={kind === 'walls'} />
       <EstimatePanel />
       {kind === 'plan' && <TakeoffPanel />}

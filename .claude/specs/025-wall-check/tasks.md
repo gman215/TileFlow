@@ -66,11 +66,20 @@ with a mouse, and 820 × 1180 and 390 × 844 / 360 × 740 by touch.
       store's `applyRunChange` (alignment, 2 corners, ledger, grout) is one `shapePast` entry, and
       one `undoShape` restores the run exactly. Client tests 128 (119 + 9), `tsc` clean.*
 
-- [ ] **T4: Step 5 check for walls.** `useRunOptions`, `RunCheck`, `CheckStep` routing.
+- [x] **T4: Step 5 check for walls.** `useRunOptions`, `RunCheck`, `CheckStep` routing.
       *Verify:* Playwright 1280, Shower. The headline says "Worth a look"; the waste row gives the
       reason; a fix button with its engine figures. Clicking it changes the stats card to the fix's
       waste; Ctrl+Z restores 44.6 %. The niche row's fix lines the niche up. No requests while on
       step 2. Screenshots looked at. (AC-2.3, AC-2.4, AC-3.1)
+      *Verified 2026-12-13: `t4.cjs` passes all 14 checks at 1280. On step 2 there is one worker
+      and no run-options worker; step 5 starts the second. The headline is "Worth a look: thin cuts
+      at the corner between walls 1 and 2 and at the left end of wall 1", followed by the reason
+      under Waste 44.6%. The fix reads 'Try "Best fit on each wall"' with "Waste 29.0% · smallest
+      cut 5 7/8 in · 8 thin cuts". One click sets the stats card to 29.0%. The check then offers
+      '"1/8 in grout joints": 24.5%, smallest 6 in, no thin cuts' and shows the niche row. "Line the
+      niche up with the joints" clears the niche row, Ctrl+Z brings it back, and another Ctrl+Z
+      returns 44.6%. No page errors. Screenshots `t4-check-before`/`after` looked at. 023's set-out
+      worker is shared (`getWorker`/`listenSetOut` exported, no behaviour change).*
 
 - [ ] **T5: The stats card's reason line.** `RunStatsPanel`.
       *Verify:* Playwright. The Shower card shows the reason at 1280 and 360, with no overflow. Under
