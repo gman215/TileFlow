@@ -8,12 +8,14 @@
  * between, the room outline — no cut letters, start lines or set-out mark
  * (AC-3.3). Browser-only.
  */
-import { resolveRun, toLayoutRoom, type DerivedFloors, type LayoutResult, type Plan, type Polygon, type Room, type RunLayout, type TileConfig, type Vec2, type WallRun } from '@tileflow/geometry';
+import { resolveRun, toLayoutRoom, type AlignmentMode, type DerivedFloors, type LayoutResult, type OptimizationWeights, type Plan, type Polygon, type Room, type RunLayout, type TileConfig, type Vec2, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
 import { finishKey, resolveFinish, type FinishState, type ResolvedFinish } from '../../utils/finish';
 import { hasWebGL } from '../../utils/webgl';
 import { loadImage } from '../../hooks/useTextureImages';
 import { MAX_PICTURE_CHARS } from './types';
+import { sheenOf } from '../../utils/prefs3d';
+import type { FloorPictureInput } from '../../three/thumbnail';
 
 export interface PictureState {
   plan: Plan | null;
@@ -26,6 +28,10 @@ export interface PictureState {
   wallRuns: WallRun[];
   runLayouts: Record<string, RunLayout>;
   finishes: FinishState;
+  /** 024 AC-7.3 — the floor a 3D floor picture shows, and the single room's settings */
+  activeRoomId?: string | null;
+  alignment?: AlignmentMode;
+  weights?: OptimizationWeights;
 }
 
 interface Floor {
@@ -154,13 +160,15 @@ async function toJpeg(url: string, maxPx: number): Promise<string | null> {
 }
 
 /**
- * Up to two wall runs in 3D, in the Finish look, with the linked room's floor.
- * None without WebGL — the option keeps its plan picture and nothing is
- * reported as wrong (AC-1.6).
+ * Up to two 3D pictures, in the Finish look: wall runs first, with the linked
+ * room's floor; then, in a slot left over, the active floor room standing in
+ * its walls (024 AC-7.3, named "<room> floor"). None without WebGL — the
+ * option keeps its plan picture and nothing is reported as wrong (AC-1.6).
  */
 export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name: string; url: string }[]> {
   const runs = s.wallRuns.filter((r) => s.runLayouts[r.id]).slice(0, maxRuns);
-  if (runs.length === 0 || !hasWebGL()) return [];
+  const floor = runs.length < maxRuns ? floorPictureInput(s) : null;
+  if ((runs.length === 0 && !floor) || !hasWebGL()) return [];
   let m: typeof import('../../three/thumbnail');
   try {
     m = await import('../../three/thumbnail');
@@ -196,5 +204,35 @@ export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name
       /* the option stands without this picture */
     }
   }
+  if (floor && out.length < maxRuns) {
+    try {
+      const pal = { ...(await palette(resolveFinish(s.finishes, finishKey(floor.tileConfig, 'floor')))), sheen: sheenOf(finishKey(floor.tileConfig, 'floor'), 'floor') };
+      const png = m.renderFloorThumbnail(floor.input, pal, { width: 900, height: 600 });
+      const url = png ? await toJpeg(png, 900) : null;
+      if (url) out.push({ name: floor.name, url });
+    } catch {
+      /* as above */
+    }
+  }
   return out;
+}
+
+/** The floor a 3D floor picture shows: the active plan room (or the first laid out), or the single room. */
+function floorPictureInput(s: PictureState): { name: string; tileConfig: TileConfig; input: FloorPictureInput } | null {
+  if (s.plan) {
+    if (!s.derived) return null;
+    const room = s.plan.rooms.find((r) => r.id === s.activeRoomId && s.roomLayouts[r.id]) ?? s.plan.rooms.find((r) => s.roomLayouts[r.id]);
+    if (!room) return null;
+    return {
+      name: `${room.name} floor`,
+      tileConfig: settingsOf(s.plan, room).tileConfig,
+      input: { kind: 'plan', plan: s.plan, derived: s.derived, roomLayouts: s.roomLayouts, roomOrigins: s.roomOrigins, roomId: room.id },
+    };
+  }
+  if (!s.layout || !s.alignment || !s.weights) return null;
+  return {
+    name: 'Floor',
+    tileConfig: s.tileConfig,
+    input: { kind: 'room', room: s.room, layout: s.layout, tileConfig: s.tileConfig, settings: { alignment: s.alignment, weights: s.weights } },
+  };
 }

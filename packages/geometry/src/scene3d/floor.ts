@@ -29,6 +29,27 @@ export const DEFAULT_FLOOR_OPTIONS: FloorMeshOptions = { tileThickness: 8, grout
 
 /** Walls drawn this high so the floor is seen and the room still reads, mm */
 export const GHOST_WALL_HEIGHT = 1100;
+const MIN_GHOST_WALL = 600;
+
+/**
+ * How high the walls round a floor stand: 1100 mm, but lower in a small room
+ * (0.4 × the short side of the largest room shown, at least 600 mm) — in a
+ * 5 ft bathroom a 1100 mm wall hides the floor it is there to frame.
+ */
+export function ghostWallHeight(outlines: Polygon[]): number {
+  let side = 0;
+  for (const o of outlines) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const v of o.vertices) {
+      minX = Math.min(minX, v.x);
+      maxX = Math.max(maxX, v.x);
+      minY = Math.min(minY, v.y);
+      maxY = Math.max(maxY, v.y);
+    }
+    side = Math.max(side, Math.min(maxX - minX, maxY - minY));
+  }
+  return Math.round(Math.min(GHOST_WALL_HEIGHT, Math.max(MIN_GHOST_WALL, side * 0.4)));
+}
 /** Cut-outs (island, tub, column — a polygon has no kind) as blocks this high, mm */
 export const BLOCK_HEIGHT = 900;
 
@@ -326,12 +347,13 @@ export function singleRoomScene(
   const outline = room.shape?.boundary ?? { vertices: [{ x: 0, y: 0 }, { x: room.width, y: 0 }, { x: room.width, y: room.height }, { x: 0, y: room.height }] };
   const holes = room.shape?.holes ?? [];
   const g = (opts.mesh ?? DEFAULT_FLOOR_OPTIONS).tileThickness - (opts.mesh ?? DEFAULT_FLOOR_OPTIONS).groutRecess;
+  const wallHeight = opts.wallHeight ?? ghostWallHeight([outline]);
   return {
     rooms: [{ key: 'room', tiles: floorTiles(layout, { x: 0, y: 0 }, opts.mesh), grout: flatSolid([outline], g), outline }],
-    shell: planShell(plan, opts.wallHeight ?? GHOST_WALL_HEIGHT),
+    shell: planShell(plan, wallHeight),
     subfloor: flatSolid([outline], 0),
     blocks: cutoutBlocks(holes),
-    presets: floorPresets([outline], [], opts.wallHeight ?? GHOST_WALL_HEIGHT),
+    presets: floorPresets([outline], [], wallHeight),
   };
 }
 
@@ -364,11 +386,12 @@ export function planFloorScene(
     holes.push(...r.holes);
   }
   const doors = rooms.flatMap((r) => doorwaysInto(plan, r.outline));
+  const wallHeight = opts.wallHeight ?? ghostWallHeight(rooms.map((r) => r.outline));
   return {
     rooms,
-    shell: planShell(plan, opts.wallHeight ?? GHOST_WALL_HEIGHT),
+    shell: planShell(plan, wallHeight),
     subfloor: flatSolid(clear, 0),
     blocks: cutoutBlocks(holes),
-    presets: floorPresets(rooms.map((r) => r.outline), doors, opts.wallHeight ?? GHOST_WALL_HEIGHT),
+    presets: floorPresets(rooms.map((r) => r.outline), doors, wallHeight),
   };
 }

@@ -21,7 +21,7 @@ import { useTextureImages } from '../hooks/useTextureImages';
 import { buildCutList, cutKindText, cutLength, pieceKey, type CutList } from '../hooks/useCutList';
 import { sheenOf, setSheen, type Sheen } from '../utils/prefs3d';
 import { buildFloorObject, buildSolidObject, WALL_PAINT, type FloorObject, type Palette3D } from './scene';
-import { createRenderer, QUALITY, Stage, type FinishOpts } from './look';
+import { createRenderer, download, QUALITY, saveView, Stage, type FinishOpts } from './look';
 import { driveControls } from './controls';
 import { useQuality } from './quality';
 import QualityPicker from './QualityPicker';
@@ -167,29 +167,12 @@ export default function Floor3D() {
     t.render();
   }
 
-  /** AC-7.2 — the view as a PNG (T9 makes Finish larger). */
+  /** AC-7.2 — the view as a PNG, as the wall view's: Finish 3×, Cuts 2×, no highlight. */
   function saveImage() {
     const t = three.current;
     if (!t) return;
-    const { renderer, camera } = t;
-    const w = renderer.domElement.clientWidth;
-    const h = renderer.domElement.clientHeight;
-    const ratio = renderer.getPixelRatio();
-    renderer.setPixelRatio(1);
-    renderer.setSize(w * 2, h * 2, false);
-    t.render();
-    const url = renderer.domElement.toDataURL('image/png');
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(w, h, false);
-    camera.updateProjectionMatrix();
-    t.render();
-    const a = document.createElement('a');
-    a.href = url;
-    const name = (useTileFlowStore.getState().projectName || 'floor').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'floor';
-    a.download = `${name}-floor-3d.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const url = saveView(t.renderer, t.render, live.current.mode, [t.highlight?.mesh]);
+    download(url, `${useTileFlowStore.getState().projectName || 'floor'}-floor`);
   }
 
   // Renderer, camera, light and controls: once per mount.

@@ -15,7 +15,7 @@ import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { buildRunObject, buildFloorObject, buildLabels, buildRoomObject, type RunObject, type FloorObject, type RoomObject, type Palette3D } from './scene';
 import { runBase, setRunBase, sheenOf, setSheen, type RunBase, type Sheen } from '../utils/prefs3d';
-import { createRenderer, QUALITY, Stage, type FinishOpts } from './look';
+import { createRenderer, download, QUALITY, saveView, Stage, type FinishOpts } from './look';
 import { driveControls } from './controls';
 import { useQuality } from './quality';
 import QualityPicker from './QualityPicker';
@@ -149,31 +149,14 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   }
 
   /**
-   * AC-8.1 — the view as a PNG at twice its on-screen size (white behind it in
-   * Finish mode). Drawn once at that size and read straight away, while the
-   * drawing buffer still holds it; then the view is put back as it was.
+   * AC-8.1, 024 AC-7.1 — the view as a PNG: Finish at 3× (≤ 4096 px), Cuts at
+   * 2×, without the same-cut highlight; the tip is HTML and never in it.
    */
   function saveImage() {
     const t = three.current;
     if (!t) return;
-    const { renderer, camera } = t;
-    const w = renderer.domElement.clientWidth;
-    const h = renderer.domElement.clientHeight;
-    const ratio = renderer.getPixelRatio();
-    renderer.setPixelRatio(1);
-    renderer.setSize(w * 2, h * 2, false);
-    t.render();
-    const url = renderer.domElement.toDataURL('image/png');
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(w, h, false);
-    camera.updateProjectionMatrix();
-    t.render();
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(live.current.run.name || 'walls').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'walls'}-3d.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const url = saveView(t.renderer, t.render, live.current.mode, [t.highlight?.mesh]);
+    download(url, live.current.run.name || 'walls');
   }
 
   // Keys 1–9 face that wall, 0 is Front — not while typing in a field.

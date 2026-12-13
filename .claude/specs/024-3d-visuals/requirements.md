@@ -116,7 +116,8 @@ one key light, so colours and photos read as the tile.
   on the long side), without labels or tips, on a light background; in Cuts at 2× as before.
 - **AC-7.2** The floor 3D view has the same Save image.
 - **AC-7.3** A proposal option's 3D pictures (022, up to two): wall runs first, then — in any slot
-  left — the active floor room in 3D (Finish, Doorway view). No server or schema change; each
+  left — the active floor room in 3D (Finish, Corner view: the whole floor standing in its walls;
+  an eye-level view crops the floor and shows the ghost walls at half height). No server or schema change; each
   picture still fits 022's size cap; without WebGL the option keeps its flat plan picture.
 - **AC-7.4** The run sheet's 3D thumbnail (020 AC-8.2) uses the new look.
 

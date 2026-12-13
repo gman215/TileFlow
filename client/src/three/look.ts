@@ -204,3 +204,42 @@ export interface FinishOpts {
   quality: Quality;
 }
 export const DEFAULT_FINISH_OPTS: FinishOpts = { sheen: 'gloss', quality: 'nice' };
+
+/** AC-7.1 — how much bigger than the view Save image draws: Finish 3× (long side ≤ 4096), Cuts 2× as 020. */
+export function saveScale(look: Look, w: number, h: number): number {
+  return Math.min(look === 'finish' ? 3 : 2, 4096 / Math.max(w, h, 1));
+}
+
+/**
+ * Save image (020 AC-8.1, 024 AC-7.1/7.2), for the wall and the floor view:
+ * draw once at `saveScale` with `hide` (the same-cut highlight) out of sight,
+ * read the canvas while it still holds that frame, then put the view back.
+ * Labels are the caller's: none are drawn in Finish.
+ */
+export function saveView(renderer: THREE.WebGLRenderer, render: () => void, look: Look, hide: (THREE.Object3D | undefined)[] = []): string {
+  const w = renderer.domElement.clientWidth;
+  const h = renderer.domElement.clientHeight;
+  const k = saveScale(look, w, h);
+  const ratio = renderer.getPixelRatio();
+  const hidden = hide.filter((o): o is THREE.Object3D => !!o && o.visible);
+  hidden.forEach((o) => (o.visible = false));
+  renderer.setPixelRatio(1);
+  renderer.setSize(Math.round(w * k), Math.round(h * k), false);
+  render();
+  const url = renderer.domElement.toDataURL('image/png');
+  hidden.forEach((o) => (o.visible = true));
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(w, h, false);
+  render();
+  return url;
+}
+
+/** Hand a data URL to the browser as a download. */
+export function download(url: string, name: string) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'view'}-3d.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}

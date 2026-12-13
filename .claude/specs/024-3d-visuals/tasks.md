@@ -133,11 +133,23 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
   index 46.63 KB (+0.01) → main +0.67 KB of the 5 KB budget; lazy: scene 133.51, shared 3D
   chunk 5.65, WallRun3D 5.80, Floor3D 5.04, thumbnail 1.00. T4/T6/T7 checks re-run: ALL PASS.
   Real phone ≥ 30 fps is T11.
-- [ ] **T9 — Save image and proposal pictures.** 3× Finish save, no labels; `floorThumbnail`;
+- [x] **T9 — Save image and proposal pictures.** 3× Finish save, no labels; `floorThumbnail`;
   `wallPictures` fills free slots with the floor room in 3D.
   *Files:* `client/src/three/look.ts`, `thumbnail.ts`, `components/Proposal/picture.ts`.
   *Verify:* download size = 3× view; proposal capture with no runs carries one floor 3D picture
   < `MAX_PICTURE_CHARS`; with two runs, two wall pictures (unchanged).
+  *Verified 2026-12-12:* `t9check` ALL PASS — wall Save image Finish 965×681 → 2895×2043 (3×),
+  Cuts 1930×1362 (2×, as 020); floor Finish 965×744 → 2895×2232; a 1585×1044 view caps at
+  4096×2698. Proposal pictures: bathroom with no runs → one "Floor" picture, 29.6k of 400k chars;
+  apartment → "Living floor" (the active room), 40.8k; shower (one run) → Shower + Floor; two
+  runs → Shower + Tub surround, no floor (unchanged). Built inside the lazy thumbnail chunk
+  (`renderFloorThumbnail`); `captureStateNow` gains `activeRoomId`, `alignment`, `weights`.
+  AC-7.3 changed from Doorway to the Corner view (looked at both: eye level crops the floor).
+  Found on the way: in a 5 ft bathroom 1100 mm ghost walls hid the floor → `ghostWallHeight`
+  (0.4 × the largest shown room's short side, 600–1100 mm; unit-tested). Shots:
+  `shots/t9-proposal-bathroom.jpg`, `t9-proposal-apartment.jpg`, `t9-floor-save-finish.png`.
+  Tests: geometry 463, client 104, server 46. Build (gzip): App 228.36, index 46.62 (main +0.66
+  KB total); lazy thumbnail 1.46, scene 133.89.
 - [ ] **T10 — Regression sweep and review gate.** 020 checks (tips, highlight, click-to-row,
   presets, keys, cutaway, save, sheet thumbnail), no-WebGL, slow 3G (3D chunk loading state),
   no-key, `npm test`, `npm run typecheck:api`, `cd client && npx tsc --noEmit`, build sizes, the

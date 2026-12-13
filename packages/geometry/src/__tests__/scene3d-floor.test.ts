@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { floorTiles, planShell, cutoutBlocks, floorPresets, singleRoomScene, planFloorScene, doorwaysInto, GHOST_WALL_HEIGHT } from '../scene3d/floor';
+import { floorTiles, planShell, cutoutBlocks, floorPresets, singleRoomScene, planFloorScene, doorwaysInto, ghostWallHeight, GHOST_WALL_HEIGHT } from '../scene3d/floor';
 import { BUCKETS } from '../walls/mesh';
 import type { Solid } from '../walls/mesh';
 import { computeLayout } from '../optimization';
@@ -189,5 +189,14 @@ describe('singleRoomScene', () => {
   it('cutoutBlocks: one block per hole', () => {
     const s = cutoutBlocks([lShape.shape!.holes[0], lShape.shape!.holes[0]], 500);
     expect(Math.max(...Array.from(s.positions).filter((_, i) => i % 3 === 1))).toBe(500);
+  });
+
+  it('ghost walls stand lower in a small room, never under 600 mm', () => {
+    const r = (w: number, h: number) => ({ vertices: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }] });
+    expect(ghostWallHeight([r(4000, 5000)])).toBe(GHOST_WALL_HEIGHT);
+    expect(ghostWallHeight([r(1524, 2438)])).toBe(610); // a 5 × 8 ft bathroom
+    expect(ghostWallHeight([r(900, 900)])).toBe(600);
+    // The largest room shown decides: a closet does not lower a whole plan's walls.
+    expect(ghostWallHeight([r(900, 900), r(4000, 5000)])).toBe(GHOST_WALL_HEIGHT);
   });
 });

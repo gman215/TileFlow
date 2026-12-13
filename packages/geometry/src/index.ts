@@ -116,6 +116,7 @@ export {
   planFloorScene,
   DEFAULT_FLOOR_OPTIONS,
   GHOST_WALL_HEIGHT,
+  ghostWallHeight,
   BLOCK_HEIGHT,
   type FloorTiles,
   type FloorScene,

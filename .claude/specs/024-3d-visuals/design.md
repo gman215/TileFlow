@@ -156,7 +156,7 @@ wins and is remembered.
 - Finish: render at 3× (long side ≤ 4096), labels hidden, background `#F4F3F0`; Cuts as 020 (2×,
   dark background). Same function for walls and floor (`look.ts saveView`).
 - `floorThumbnail(state)` in the lazy chunk; `wallPictures` (022) fills its free slots with the
-  active floor room in 3D (Doorway, Finish), named "<room> floor". The JPEG step (`encode`) is
+  active floor room in 3D (Corner, Finish — built inside the lazy chunk, so `planFloorScene` stays out of the main bundle), named "<room> floor". The JPEG step (`encode`) is
   unchanged; the check asserts the size under `MAX_PICTURE_CHARS`.
 
 ## Performance budget
