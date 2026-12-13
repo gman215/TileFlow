@@ -50,7 +50,7 @@ export function stepDo(step: StepId, kind: SpaceKind, touch: boolean): string {
       return 'Pick the tile size, the grout joint and the pattern.';
     case 4:
       return kind === 'walls'
-        ? 'Pick how the tiles line up on the walls.'
+        ? 'Pick how the tiles line up along the walls and where the rows start. Each picture is these walls, worked out tile by tile.'
         : 'Pick where the first full tile goes. Each picture is this room, worked out tile by tile.';
     case 5:
       return 'Check the cuts, then print the set-out sheet or open Job mode for the saw.';

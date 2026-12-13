@@ -25,6 +25,7 @@ import type {
   WallFeatureKind,
   RunAnchor,
   RunLayout,
+  RunChange,
 } from '@tileflow/geometry';
 import {
   DEFAULT_OPTIMIZATION_CONFIG,
@@ -63,6 +64,7 @@ import {
   anchorAfterHoleVertexDeleted,
   resolveRun,
   panelsFromPlan,
+  applyRunChange as changeRun,
 } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 import { EMPTY_FINISHES, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
@@ -478,6 +480,8 @@ export interface TileFlowState {
   /** null clears the ledger */
   setStartHeight: (runId: string, mm: number | null) => void;
   setRunAnchor: (runId: string, anchor: RunAnchor | null) => void;
+  /** 025 — a set-out card or a check fix: one change to the run, one undo step */
+  applyRunChange: (runId: string, change: RunChange) => void;
   /** Worker results; null clears a run's layout */
   setRunLayout: (runId: string, layout: RunLayout | null) => void;
   /** Replace every run (project load); not an undoable edit */
@@ -1889,6 +1893,7 @@ export const useTileFlowStore = create<TileFlowState>()(
         }
         return { ...r, startHeight: mm };
       }),
+    applyRunChange: (runId, change) => editRun(runId, (r) => changeRun(r, change)),
     setRunAnchor: (runId, anchor) =>
       editRun(runId, (r) => {
         if (!anchor) {
