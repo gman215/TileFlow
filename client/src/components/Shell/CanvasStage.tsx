@@ -2,6 +2,8 @@ import React from 'react';
 import TileCanvas from '../Canvas/TileCanvas';
 import ElevationView from '../Canvas/ElevationView';
 import WallRunView from '../Canvas/WallRunView';
+import FloorView3D from '../Canvas/FloorView3D';
+import { hasWebGL } from '../../utils/webgl';
 import StartCard from '../StartCard';
 import StatsPanel from '../Controls/StatsPanel';
 import RunStatsPanel from '../Controls/RunStatsPanel';
@@ -15,13 +17,15 @@ export default function CanvasStage() {
   const inPlan = useTileFlowStore((s) => s.plan !== null);
   const elevationOpen = useTileFlowStore((s) => s.elevationWallId !== null);
   const walls = useTileFlowStore(selectWallsView);
+  // 024 — the floor standing in its room; flat when the browser cannot draw 3D.
+  const floor3d = useTileFlowStore((s) => s.floorView === '3d') && hasWebGL();
   return (
     <>
       {/* A wall run replaces the floor canvas: its toolbar, legend and tools are the floor's. */}
-      {walls ? <WallRunView /> : <TileCanvas />}
+      {walls ? <WallRunView /> : floor3d ? <FloorView3D /> : <TileCanvas />}
       {/* Floating stats card (bottom-left over the stage): the floor's, or the open run's */}
       {walls ? <RunStatsPanel /> : <StatsPanel />}
-      {inPlan && elevationOpen && !walls && <ElevationView />}
+      {inPlan && elevationOpen && !walls && !floor3d && <ElevationView />}
       <StartCard />
       <RestoredNotice />
       <InstallHint />

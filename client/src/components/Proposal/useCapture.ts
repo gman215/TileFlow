@@ -19,6 +19,10 @@ export function captureStateNow(): CaptureState & PictureState {
     runLayouts: s.runLayouts,
     boxSizes: s.boxSizes,
     finishes: s.finishes,
+    // 024 AC-7.3 — the floor room a 3D floor picture shows
+    activeRoomId: s.activeRoomId,
+    alignment: s.alignment,
+    weights: s.optimizationConfig.weights,
   };
 }
 

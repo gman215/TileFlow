@@ -66,6 +66,7 @@ import {
 } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 import { EMPTY_FINISHES, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
+import { setRunBase } from '../utils/prefs3d';
 import { buildTemplate, type TemplateId } from './templates';
 import { useOrderStore } from './orderStore';
 import { useProposalStore } from './proposalStore';
@@ -129,11 +130,21 @@ const SIDEBAR_HIDDEN_KEY = 'tileflow.sidebarHidden';
 const CUT_LABELS_KEY = 'tileflow.cutLabels';
 const LOOK_KEY = 'tileflow.look';
 const WALL_VIEW_KEY = 'tileflow.wallView';
+const FLOOR_VIEW_KEY = 'tileflow.floorView';
 
 /** 020 — the wall view a visitor last used; Flat for a new one (AC-1.1). */
 function readWallView(): 'flat' | '3d' {
   try {
     return localStorage.getItem(WALL_VIEW_KEY) === '3d' ? '3d' : 'flat';
+  } catch {
+    return 'flat';
+  }
+}
+
+/** 024 — the floor view a visitor last used; Flat for a new one (AC-4.6). */
+function readFloorView(): 'flat' | '3d' {
+  try {
+    return localStorage.getItem(FLOOR_VIEW_KEY) === '3d' ? '3d' : 'flat';
   } catch {
     return 'flat';
   }
@@ -477,6 +488,12 @@ export interface TileFlowState {
   /** 020 — 3D display choices for this session (Cuts / Finish is the shared `look`, 019) */
   wall3d: { floor: boolean; ledger: boolean };
   setWall3d: (patch: Partial<TileFlowState['wall3d']>) => void;
+  /** 024 — the floor drawn flat (the canvas) or standing in its room in 3D; a per-browser preference */
+  floorView: 'flat' | '3d';
+  setFloorView: (v: 'flat' | '3d') => void;
+  /** 024 — in a plan, the active room or every room (the dollhouse); session only */
+  floor3d: { scope: 'room' | 'plan' };
+  setFloor3d: (patch: Partial<TileFlowState['floor3d']>) => void;
   /** 014 R5 — a run of a plan room's walls, linked to them; false when they are not one stretch */
   addRunFromPlan: (roomId: string, wallIds: string[]) => boolean;
 
@@ -1502,6 +1519,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           back.features.push(defaultFeature('niche', back, s.system));
           side.features.push(defaultFeature('valve', side, s.system));
         }
+        if (result.walls === 'backsplash') setRunBase(run.id, 'counter');
         set({ wallRuns: [run], activeRunId: run.id, view: 'walls' });
       }
     },
@@ -1779,6 +1797,8 @@ export const useTileFlowStore = create<TileFlowState>()(
       if (s.wallRuns.length >= MAX_RUNS) return false;
       const name = nextRunName(s.wallRuns, RUN_PRESETS.find((p) => p.id === preset)!.name);
       const run = buildRun(preset, s.system, s.optimizationConfig.weights, name);
+      // 024 — in 3D a tub surround stands on its tub, a backsplash on its counter.
+      if (preset === 'tub' || preset === 'backsplash') setRunBase(run.id, preset === 'tub' ? 'tub' : 'counter');
       editRuns((runs) => [...runs, run]);
       set({ activeRunId: run.id, view: 'walls', editMode: false, draft: null });
       return true;
@@ -1912,6 +1932,17 @@ export const useTileFlowStore = create<TileFlowState>()(
     },
     wall3d: { floor: true, ledger: true },
     setWall3d: (patch) => set({ wall3d: { ...get().wall3d, ...patch } }),
+    floorView: readFloorView(),
+    setFloorView: (v) => {
+      try {
+        localStorage.setItem(FLOOR_VIEW_KEY, v);
+      } catch {
+        /* preference only */
+      }
+      set({ floorView: v });
+    },
+    floor3d: { scope: 'room' },
+    setFloor3d: (patch) => set({ floor3d: { ...get().floor3d, ...patch } }),
     loadWallRuns: (runs) =>
       set({ wallRuns: runs, activeRunId: runs[0]?.id ?? null, view: 'floor', runLayouts: {} }),
 
