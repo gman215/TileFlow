@@ -43,6 +43,7 @@ import type {
   LayoutStatsDTO,
   RoomFromImageDTO,
   RoomFromImageRequestDTO,
+  RoomFromSketchDTO,
 } from './types.js';
 
 // ─── Pairing ──────────────────────────────────────────────────────────────────
@@ -285,6 +286,82 @@ type MirrorMatchesDto =
     : never;
 const MIRROR_MATCHES_DTO: MirrorMatchesDto = true;
 void MIRROR_MATCHES_DTO;
+
+// ─── 026 · room-from-sketch ───────────────────────────────────────────────────
+
+/** Request body: the 002 body, same limits. */
+export const RoomFromSketchIn = RoomFromImageIn;
+
+const SKETCH_DIRECTIONS = ['right', 'down', 'left', 'up', 'angled'] as const;
+
+/** What we ask for: a transcription — directions and labels as written, no millimetres. */
+export const ROOM_FROM_SKETCH_JSON_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    isSketch: { type: 'boolean', description: 'False when the image is not a sketch of a room with sizes written on it.' },
+    walls: {
+      type: 'array',
+      description: 'The walls in order, clockwise from the top-left corner, the first going right. 4 to 24.',
+      items: {
+        type: 'object',
+        properties: {
+          direction: { type: 'string', enum: [...SKETCH_DIRECTIONS] },
+          label: { type: 'string', description: 'The size exactly as written by this wall; an empty string when it has none.' },
+          unsure: { type: 'boolean' },
+        },
+        required: ['direction', 'label', 'unsure'],
+      },
+    },
+    unitsWritten: { type: 'string', enum: ['imperial', 'metric', 'unknown'] },
+    confidence: { type: 'number' },
+    notes: { type: 'string' },
+  },
+  required: ['isSketch', 'walls', 'unitsWritten', 'confidence', 'notes'],
+};
+
+/**
+ * What we trust. A label is one short line — it is shown to the user and parsed
+ * by the client, never interpreted — and a room has at most 24 walls.
+ */
+export const RoomFromSketchOut = z
+  .object({
+    isSketch: z.boolean(),
+    walls: z
+      .array(
+        z.object({
+          direction: z.enum(SKETCH_DIRECTIONS),
+          // "" (what we ask for) and null both mean "no size written".
+          label: z
+            .string()
+            .max(24)
+            .regex(/^[^\r\n]*$/)
+            .nullable()
+            .transform((s) => (s?.trim() ? s.trim() : null)),
+          unsure: z.boolean(),
+        })
+      )
+      .max(24),
+    unitsWritten: z.enum(['imperial', 'metric', 'unknown']),
+    confidence: z.number().min(0).max(1),
+    notes: z.string().max(300),
+  })
+  // A sketch is at least three walls; "not a sketch" carries none worth showing.
+  .superRefine((v, ctx) => {
+    if (v.isSketch && v.walls.length < 3) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'A sketch needs at least three walls' });
+    }
+  });
+
+export const ROOM_FROM_SKETCH = schemaPair('room-from-sketch', ROOM_FROM_SKETCH_JSON_SCHEMA, RoomFromSketchOut);
+
+type SketchMirrorMatchesDto =
+  z.infer<typeof RoomFromSketchOut> extends Omit<RoomFromSketchDTO, 'demoMode'>
+    ? Omit<RoomFromSketchDTO, 'demoMode'> extends z.infer<typeof RoomFromSketchOut>
+      ? true
+      : never
+    : never;
+const SKETCH_MIRROR_MATCHES_DTO: SketchMirrorMatchesDto = true;
+void SKETCH_MIRROR_MATCHES_DTO;
 
 // ─── Shared · the layout snapshot ─────────────────────────────────────────────
 

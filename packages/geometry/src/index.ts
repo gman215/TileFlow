@@ -54,6 +54,20 @@ export {
   type ShapeSummary,
 } from './shape';
 
+// 026 — a room from wall lengths and directions (sketch photo, walk the walls)
+export {
+  outlineFromRuns,
+  closeRuns,
+  turn,
+  RUNS_TOLERANCE_MM,
+  type Run,
+  type RunDir,
+  type RunsOutline,
+  type RunsProblem,
+  type AxisCheck,
+  type CloseProblem,
+} from './shape/runs';
+
 // Optimization
 export {
   computeLayout,

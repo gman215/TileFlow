@@ -30,6 +30,8 @@ import type {
   MeasurementSystem,
   RoomFromImageDTO,
   RoomFromImageRequestDTO,
+  RoomFromSketchDTO,
+  RoomFromSketchRequestDTO,
 } from '@api/_lib/types';
 import { rectShape, summarizeShape, tileFaceArea, SLIVER_FRACTION, type PatternType } from '@tileflow/geometry';
 // The sidebar's own label tables, so the brief says what the buttons say.
@@ -287,6 +289,7 @@ export function buildEstimateRequest(prices: EstimatePricesDTO, currency: string
 //
 // Feature routes are added by the spec that owns each:
 //   002-photo-to-room     roomFromImage()
+//   026-fast-measure      roomFromSketch()
 //   003-layout-assistant  assistant()
 //   004-installation-brief brief()   — uses streamText()
 //   005-cost-estimator    estimate()
@@ -328,6 +331,18 @@ export const ai = {
 
   roomFromImage: (body: RoomFromImageRequestDTO, signal?: AbortSignal) =>
     request<RoomFromImageDTO>('/room-from-image', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal,
+    }),
+
+  /**
+   * 026 — transcribe a hand sketch: walls in order and their sizes as written.
+   * The caller re-checks the shape (`utils/sketch.ts` `sketchFromResponse`),
+   * parses every label itself and applies nothing until the user confirms.
+   */
+  roomFromSketch: (body: RoomFromSketchRequestDTO, signal?: AbortSignal) =>
+    request<RoomFromSketchDTO>('/room-from-sketch', {
       method: 'POST',
       body: JSON.stringify(body),
       signal,

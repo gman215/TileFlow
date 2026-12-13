@@ -27,7 +27,7 @@ function toRoomShape(dto: RoomFromImageDTO): RoomShape {
  * leaves the room exactly as it was, so the message only has to say what
  * happened and whether trying again is worth it.
  */
-function messageFor(err: unknown): string {
+export function messageFor(err: unknown, what: 'plan' | 'sketch' = 'plan'): string {
   if (err instanceof ImageError) return err.message;
 
   if (err instanceof AiError) {
@@ -37,7 +37,9 @@ function messageFor(err: unknown): string {
           ? `Too many requests — try again in ${err.retryAfterSeconds}s.`
           : 'Too many requests. Try again shortly.';
       case 'upstream':
-        return 'Could not read that plan. Try again, or draw the room by hand.';
+        return what === 'sketch'
+          ? 'Could not read that sketch. Try again, or type the sizes.'
+          : 'Could not read that plan. Try again, or draw the room by hand.';
       case 'config':
         return 'AI features are not configured on this deployment.';
       case 'too_large':

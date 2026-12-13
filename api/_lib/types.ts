@@ -156,6 +156,41 @@ export interface RoomFromImageDTO extends DemoFlagged {
   detectedSystem: 'metric' | 'imperial' | 'unknown';
 }
 
+// ─── 026 · room-from-sketch ───────────────────────────────────────────────────
+
+/** `POST /api/ai/room-from-sketch` takes the 002 body unchanged. */
+export type RoomFromSketchRequestDTO = RoomFromImageRequestDTO;
+
+/** Which way a wall runs on the sketch, as drawn on the page (y down). */
+export type SketchDirection = 'right' | 'down' | 'left' | 'up' | 'angled';
+
+export interface SketchWallDTO {
+  direction: SketchDirection;
+  /** The size exactly as written by the wall ("12'6\"", "3.6"), or null when it has none. */
+  label: string | null;
+  /** The model could not read this label with confidence. */
+  unsure: boolean;
+}
+
+/**
+ * `POST /api/ai/room-from-sketch`. A transcription, not a measurement: the walls
+ * in order round the room and the sizes as written. The client parses every
+ * label and the engine builds and checks the room; nothing is applied until the
+ * user confirms each field (Constitution I, II).
+ */
+export interface RoomFromSketchDTO extends DemoFlagged {
+  /** False when the image is not a sketch of a room with sizes on it. */
+  isSketch: boolean;
+  /** Clockwise from the top-left corner, the first going right. Empty when `isSketch` is false. */
+  walls: SketchWallDTO[];
+  /** The units written on the sketch. */
+  unitsWritten: 'imperial' | 'metric' | 'unknown';
+  /** 0..1 */
+  confidence: number;
+  /** What was read, or what the image shows instead. */
+  notes: string;
+}
+
 // ─── 005 · cost estimator ─────────────────────────────────────────────────────
 
 /** Which user price a line is costed with; `other` keeps the model's placeholder. */

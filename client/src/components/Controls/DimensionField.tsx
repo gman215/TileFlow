@@ -9,7 +9,7 @@ import {
   type ImperialFormat,
 } from '../../utils/measurements';
 import { TOUCH } from '../../utils/device';
-import { nextLengthField, useKeypadStore } from '../../store/keypadStore';
+import { nextLengthField, useKeypadStore, type KeypadAction } from '../../store/keypadStore';
 import { useSiteStore } from '../../store/siteStore';
 
 /** Default arrow-key step per unit, in mm. */
@@ -41,9 +41,11 @@ export default function DimensionField({
   title,
   className = '',
   keypadLabel,
+  keypadActions,
 }: {
   label: string;
-  mm: number;
+  /** 026 — null shows an empty field (a size still to give); its placeholder can say more. */
+  mm: number | null;
   unit: Unit;
   imperialFormat: ImperialFormat;
   onChangeMM: (mm: number) => void;
@@ -54,8 +56,10 @@ export default function DimensionField({
   className?: string;
   /** 018 — what the keypad calls this field when the visible label is empty (a wall row). */
   keypadLabel?: string;
+  /** 026 — keypad keys that replace Next / Done for this field. */
+  keypadActions?: KeypadAction[];
 }) {
-  const formatted = formatDisplayFromMM(mm, unit, imperialFormat);
+  const formatted = mm === null ? '' : formatDisplayFromMM(mm, unit, imperialFormat);
   const [text, setText] = React.useState(formatted);
 
   React.useEffect(() => {
@@ -99,7 +103,7 @@ export default function DimensionField({
   const nudge = React.useCallback(
     (dir: 1 | -1, big: boolean) => {
       const step = (stepMM ?? DEFAULT_STEP_MM[unit]) * (big ? 10 : 1);
-      const current = parseDisplayToMM(text, unit, imperialFormat) ?? mm;
+      const current = parseDisplayToMM(text, unit, imperialFormat) ?? mm ?? 0;
       commitMM(current + dir * step);
     },
     [stepMM, unit, text, imperialFormat, mm, commitMM]
@@ -149,6 +153,7 @@ export default function DimensionField({
           else el.blur();
         },
         done: () => el.blur(),
+        actions: keypadActions,
       },
       text
     );

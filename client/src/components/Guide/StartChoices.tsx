@@ -31,10 +31,21 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
   // Nothing is replaced: the floor on screen is the room (010's "Tile one room").
   const oneRoom = () => {
     if (useTileFlowStore.getState().view === 'walls') setView('floor');
-    // The size fields are the first thing step 2 shows (desktop: focus them).
-    window.requestAnimationFrame(() =>
-      (document.querySelector<HTMLInputElement>('aside [data-guide-step="2"] input') ?? document.querySelector<HTMLInputElement>('aside input'))?.focus()
-    );
+    // The size fields are the first thing step 2 shows: put the cursor in the
+    // width — on a phone or tablet that opens the keypad on it, so the first
+    // size is the next tap (026 AC-4.3). The sheet or drawer mounts the panel a
+    // frame or two after this, so look for a few frames.
+    let tries = 0;
+    const focusWidth = () => {
+      // Every shell mounts its own panels; only the one on screen takes focus.
+      for (const el of document.querySelectorAll<HTMLInputElement>('[data-room-sizes] input')) {
+        if (el.offsetParent === null) continue;
+        el.focus();
+        if (document.activeElement === el) return;
+      }
+      if (++tries < 20) window.requestAnimationFrame(focusWidth);
+    };
+    window.requestAnimationFrame(focusWidth);
   };
 
   const choice = (title: string, body: string, onClick: () => void, accent = false, testId?: string) => (

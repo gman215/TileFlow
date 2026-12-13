@@ -66,10 +66,11 @@ export default function LengthKeypad() {
       {label}
     </button>
   );
-  const action = (label: string, onClick: () => void, primary = false) => (
+  const action = (label: string, onClick: () => void, primary = false, testId?: string) => (
     <button
       type="button"
       tabIndex={-1}
+      data-testid={testId}
       onPointerDown={hold}
       onMouseDown={hold}
       onClick={onClick}
@@ -142,8 +143,16 @@ export default function LengthKeypad() {
           {imperial ? key('clear', 'Clear', 'text-[15px]') : <span />}
         </div>
         <div className="flex gap-1.5 pt-0.5">
-          {action('Next', field.next)}
-          {action('Done', field.done, true)}
+          {field.actions
+            ? field.actions.map((a) => (
+                <React.Fragment key={a.label}>{action(a.label, () => a.run(text), a.primary, a.testId)}</React.Fragment>
+              ))
+            : (
+              <>
+                {action('Next', field.next)}
+                {action('Done', field.done, true)}
+              </>
+            )}
         </div>
       </div>
     </div>,
