@@ -61,13 +61,23 @@ the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 ×
       than null for a missing label (the provider's schema subset). `typecheck:api`, client `tsc`
       clean; `npm test` 487 + 134.*
 
-- [ ] **T4 — Confirm screen.** `SketchUpload` (photo, fields, flags, closure, apply/discard).
+- [x] **T4 — Confirm screen.** `SketchUpload` (photo, fields, flags, closure, apply/discard).
       *Verify:* Playwright 1280 with health and the route stubbed: an L fixture with one unsure
       and one missing label shows six fields, the flags, "worked out" on the missing wall; editing
       a field to break closure disables Use these sizes and shows both totals; fixing it and
       applying gives the engine's area in the stats; Undo restores. A rectangle fixture sets
       W × H. `isSketch: false` shows the note and manual entry. Screenshots looked at.
       (AC-1.5, AC-2.1–AC-2.7)
+      *Verified 2026-12-13 (`t4.cjs` 17/17 PASS, 1280 × 800, health and route stubbed, the generated
+      `shots/sketch-L.png` uploaded): body sent as bare base64 JPEG; six fields, W2 "hard to read",
+      W5 placeholder "7 ft 0 in" + "worked out from the other walls"; "The walls close. 6 walls ·
+      100.0 ft²" while the stats still say 80.0 ft² (nothing applied); W5 = 7 ft then W1 = 12 ft
+      6 in → "Walls going right total 12 ft 6 in; going left 12 ft 0 in — 0 ft 6 in out", W1/W3/W5
+      flagged, Use these sizes disabled; back to 12 ft → enabled → stats 100.0 ft²; Ctrl+Z → 80.0;
+      the rectangle fixture sets W 5 ft 3 1/2 in × H 8 ft 0 in; `isSketch: false` shows the
+      model's note with Type the sizes instead and no fields; no page errors. Screenshots
+      `shots/t4-confirm.png`, `t4-mismatch-card.png` looked at. `DimensionField` takes `mm: null`
+      (empty field + placeholder); a commit that does not change a size does not count as an edit.*
 
 - [ ] **T5 — Entry points and no key.** RoomPanel button, step 2 sentence, no-key / offline
       message with Type the sizes instead.

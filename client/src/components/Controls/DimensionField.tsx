@@ -43,7 +43,8 @@ export default function DimensionField({
   keypadLabel,
 }: {
   label: string;
-  mm: number;
+  /** 026 — null shows an empty field (a size still to give); its placeholder can say more. */
+  mm: number | null;
   unit: Unit;
   imperialFormat: ImperialFormat;
   onChangeMM: (mm: number) => void;
@@ -55,7 +56,7 @@ export default function DimensionField({
   /** 018 — what the keypad calls this field when the visible label is empty (a wall row). */
   keypadLabel?: string;
 }) {
-  const formatted = formatDisplayFromMM(mm, unit, imperialFormat);
+  const formatted = mm === null ? '' : formatDisplayFromMM(mm, unit, imperialFormat);
   const [text, setText] = React.useState(formatted);
 
   React.useEffect(() => {
@@ -99,7 +100,7 @@ export default function DimensionField({
   const nudge = React.useCallback(
     (dir: 1 | -1, big: boolean) => {
       const step = (stepMM ?? DEFAULT_STEP_MM[unit]) * (big ? 10 : 1);
-      const current = parseDisplayToMM(text, unit, imperialFormat) ?? mm;
+      const current = parseDisplayToMM(text, unit, imperialFormat) ?? mm ?? 0;
       commitMM(current + dir * step);
     },
     [stepMM, unit, text, imperialFormat, mm, commitMM]
