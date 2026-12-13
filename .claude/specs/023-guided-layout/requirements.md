@@ -1,6 +1,6 @@
 # 023 — Guided Layout · Requirements
 
-**Status:** In progress
+**Status:** Complete (T0–T9) — verified 2026-12-12
 **Depends on:** 010 (Start card, hint line, steps), 011 (anchors), 018 (three shells), 012/015/021/022
 (sheet, order, job mode, proposal) — all merged at `4170837`.
 **Gemini capability:** none. No AI route, prompt or schema changes.

@@ -117,3 +117,21 @@ card all silent or wrong about the next step).
 `npm test`: 592 tests (442 geometry, 104 client, 46 server). `plan-perf.test.ts` (median derive
 under 8 ms) failed 1 of 442 in the full parallel run with other agents loading the machine and
 passes alone (4.19 ms) — a load flake, re-checked in isolation each time.
+
+## After (T9, 2026-12-12, same rule, same machine)
+
+| Task | Actions before → after | Dead ends before → after |
+|---|---|---|
+| (a) bathroom → print | 5 → **8** on the guided path (Tile one room · W · H · Next · 12×24 · Next · Next · Print the set-out sheet); the 5-action path through the stats card's Print still works | 2 → **0** — every screen names the step and its Next; step 4 shows four pictures with their smallest cut and waste; step 5 says "Good to go · Waste 1.4 % — normal · Smallest cut 11 3/8 in — fine · No thin cuts · cuts match" (`after-a-start.png`, `after-a-check.png`) |
+| (b) L + island, centred on island | 18 → **17** (… 12 corner clicks · Start in the rail · *Centred on cut-out 1*) | 3 → **0** — the island card shows *before* it is picked that it gives "Thin cuts (2 1/2 in) at the top wall · waste 27.1 %", next to cards that do better; the check offers the engine-checked fix (`after-b-island.png`) |
+| (c) shower, three walls | 4 → **2** (Start card · Tile walls · Shower) | 2 → **1** — the walls open at the top of step 2 (`after-c-shower.png`); the 43 % waste on the run is still not explained (wall runs have no picture cards or check — out of scope, R3/R4) |
+
+Found while building, recorded for the backlog:
+
+- **"Least waste" is not always the least waste.** On the L-shaped kitchen example the search
+  (score = α·smallest cut − β·waste) gave 24.5 % against 18.7 % for the island-centred layout. The
+  card is labelled *Engine's best fit* and shows its figure; the 003/004 label is unchanged.
+- **A tile notched round a small cut-out on all four sides** comes out of 012's `cutPieces` as a
+  full-area "shave" (the hole in its ring is not subtracted).
+- `vite preview` answers `/api/ai/health` with 500 (the AI routes are dev-middleware only); the app
+  copes, but a preview run logs a console error.

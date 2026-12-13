@@ -137,6 +137,15 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       saved waste); `chooseFixes` now offers one, with a new test (client 119). `t7.cjs` re-run
       PASS; `npm test` 452 + 119 + 46; `build:client` OK.*
 
-- [ ] **T9 — Close-out.** Re-run tasks (a)–(c) and count actions and dead ends; after screenshots;
+- [x] **T9 — Close-out.** Re-run tasks (a)–(c) and count actions and dead ends; after screenshots;
       review gate (`npm test`, `typecheck:api`, `build:client`, key grep, no-key run, slow 3G).
       *Verify:* the counts recorded in `findings.md`; every gate item reported.
+      *Verified 2026-12-12 (`after.cjs` PASS): (a) 8 actions on the guided path, 0 dead ends;
+      (b) 17 actions, 0 dead ends; (c) 2 actions, 1 dead end left (wall-run waste unexplained, out of
+      scope) — table and after screenshots in `findings.md` / `shots/after-*`. Gate: `npm test`
+      452 + 119 + 46 = 617 pass; `typecheck:api` clean; `build:client` OK; the key grep printed
+      nothing (exit 1, no error output); no key — `/api/ai/health` says `configured: false`, every
+      run above was keyless and the planner, cards and check worked; slow 3G (CDP, 400 ms, 500 kb/s)
+      against `npm run dev`: 105 s to first paint of the card, cards computed with no "working
+      out…" left, the check shown, no page errors and no unhandled rejections. On branch
+      `feat/023-guided-layout`.*
