@@ -82,10 +82,17 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
   `t5-backsplash-finish.png` (counter, cabinet, wall above), `t5-linked-finish.png` (floor joints
   now in grout colour over a grout surface). T4 check re-run: Warm white Δ4, Cuts unchanged,
   memory → 0. Client tsc clean, 104/104. Thumbnail uses the same room/base/floor.
-- [ ] **T6 — Camera: damping, touch, double tap, idle = 0 frames.** `three/controls.ts`.
+- [x] **T6 — Camera: damping, touch, double tap, idle = 0 frames.** `three/controls.ts`.
   *Files:* `client/src/three/controls.ts`, `WallRun3D.tsx`.
   *Verify:* Playwright: drag → frames drawn then stop; 2 s idle → 0 frames; touch emulation
   (hasTouch) double tap → Front; keys 0–9, presets, cutaway, tips still work.
+  *Verified:* `t6check.cjs`: after a mouse drag the camera keeps easing (+24 frames in 400 ms,
+  moved) then stops — **0 frames over 2 s idle** (131 → 131); keys 2/0 move to Wall 2/Front;
+  double-click returns to Front exactly; hover tip "Full tile · Wall 2"; cutaway hides the wall
+  the eye is behind. Touch context (820 × 1180, hasTouch): double tap returns to Front; a tap
+  shows the tip (fixed: the finger's `pointerleave` was clearing it). Pinch and two-finger pan are
+  OrbitControls' defaults (`TWO: DOLLY_PAN`); Playwright can't drive multi-touch here — left to
+  T11 on a real device.
 
 ## Floors UI
 

@@ -16,6 +16,7 @@ import { useTileFlowStore } from '../store/tileFlowStore';
 import { buildRunObject, buildFloorObject, buildLabels, buildRoomObject, type RunObject, type FloorObject, type RoomObject, type Palette3D } from './scene';
 import { runBase, setRunBase, sheenOf, setSheen, type RunBase, type Sheen } from '../utils/prefs3d';
 import { createRenderer, Stage, type FinishOpts } from './look';
+import { driveControls } from './controls';
 import { finishKey, resolveFinish, type ResolvedFinish } from '../utils/finish';
 import { useTextureImages } from '../hooks/useTextureImages';
 import { settingsOf } from '../store/planHelpers';
@@ -34,6 +35,8 @@ declare global {
       render: () => void;
       hover?: TileHit | null;
       highlighted?: number;
+      /** 024 — frames drawn, for the render-on-demand check */
+      frames?: number;
     } | null;
   }
 }
@@ -232,8 +235,11 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
         t.labels?.group.children.forEach((l, i) => (l.visible = labelled && (walls[i]?.visible ?? true)));
       }
       renderer.render(scene, camera);
+      if (import.meta.env.DEV && window.__tileflow3d) window.__tileflow3d.frames = (window.__tileflow3d.frames ?? 0) + 1;
     };
     controls.addEventListener('change', render);
+    // 024 R5 — damping that stops when the camera settles; double tap = Front.
+    const drive = driveControls(controls, { onDoubleTap: () => goTo('front') });
 
     const resize = () => {
       const w = box.clientWidth;
@@ -303,7 +309,9 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
         setHighlight(hit?.label ?? null);
       });
     };
-    const onLeave = () => {
+    const onLeave = (e: PointerEvent) => {
+      // A finger lifting also "leaves": keep a tapped tip (024 AC-5.2).
+      if (e.pointerType !== 'mouse') return;
       setTip(null);
       setHighlight(null);
     };
@@ -312,10 +320,22 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       down = { x: e.clientX, y: e.clientY };
       dragging = false;
     };
+    let tapTimer = 0;
     const onUp = (e: PointerEvent) => {
       // A click, not the end of an orbit: select that wall's row (AC-7.3).
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < (e.pointerType === 'mouse' ? 4 : 10)) {
         const hit = pick(e);
+        // 024 AC-5.2 — on touch there is no hover: a tap shows the tip for a while.
+        if (e.pointerType !== 'mouse' && live.current.mode === 'cuts') {
+          const r = box.getBoundingClientRect();
+          setTip(hit ? { x: e.clientX - r.left, y: e.clientY - r.top, text: hit.text } : null);
+          setHighlight(hit?.label ?? null);
+          window.clearTimeout(tapTimer);
+          tapTimer = window.setTimeout(() => {
+            setTip(null);
+            setHighlight(null);
+          }, 3000);
+        }
         const i = hit ? live.current.run.panels.findIndex((p) => p.id === hit.panelId) + 1 : 0;
         const row = i ? document.querySelector<HTMLElement>(`[data-testid="panel-${i}"]`) : null;
         if (row) {
@@ -352,6 +372,8 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     return () => {
       // Free the GPU when the view closes (AC-9.3).
       cancelAnimationFrame(frame);
+      window.clearTimeout(tapTimer);
+      drive.dispose();
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerleave', onLeave);
       el.removeEventListener('pointerdown', onDown);
