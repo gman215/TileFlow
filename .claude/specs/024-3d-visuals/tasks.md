@@ -24,11 +24,16 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
   `sizes` 600/300 on ½-offset, all 0 on hexagon, none on sides). Niche-area test updated for
   returns now starting at the grout level. Client tsc clean (jamb role drawn as wall), client
   104/104. Piece counts/`triTile` tests unchanged and passing.
-- [ ] **T2 — Room round a run.** `walls/room.ts`: `upperWall(frames, ceiling)`,
+- [x] **T2 — Room round a run.** `walls/room.ts`: `upperWall(frames, ceiling)`,
   `baseFixture(frames, 'tub' | 'counter')`, `BASE_HEIGHT`.
   *Files:* `packages/geometry/src/walls/room.ts`, `index.ts`, `__tests__/walls-room.test.ts`.
   *Verify:* tests — upper wall spans panel top → ceiling for each panel, nothing for a panel at
   ceiling; tub fills the shower U at 380 mm; counter is 610 mm deep in front of each panel.
+  *Verified:* `walls-room.test.ts` 9/9: upper wall area = (30+60+30) in × (2440 − 72 in), faces
+  each wall's normal, none at ceiling, lifted area right; tub rim + basin floor = 60 × 30 in
+  footprint, basin = footprint − 70 mm rim, outer sides face out; counter top 2400 × 635, cabinet
+  2400 × 610; L counter tops do not overlap; `extrude` outward for both windings; `insetConvex`
+  null on an L and when too small. Geometry 454/454; client tsc clean.
 - [ ] **T3 — Floors in 3D data.** `scene3d/floor.ts`: `floorTiles`, `floorGrout`, `planShell`
   (doors gaps, window sill), `cutoutBlocks`, `floorPresets`, `roomScene` (single room via
   `planFromRoom`).

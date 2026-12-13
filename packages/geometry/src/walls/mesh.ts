@@ -95,7 +95,7 @@ const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - 
 const crossV = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 
 /** Growable typed arrays; one per bucket and per solid. */
-class Builder {
+export class Builder {
   pos: number[] = [];
   idx: number[] = [];
   tri: number[] = [];

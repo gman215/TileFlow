@@ -102,3 +102,6 @@ export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPre
 export { textureFrame, textureUV, type TextureFrame } from './finish/texture';
 // Running measurements — a story pole (021)
 export { jointMarks, runJointMarks, type JointMark, type LineMarks, type PanelMarks } from './cuts/joints';
+// 024 — the room round the tile, floors in 3D
+export { upperWall, baseFixture, BASE_HEIGHT, CEILING, type RunBase, type BaseFixture } from './walls/room';
+export { extrude, extrudeSolid, insetConvex } from './scene3d/solid';
