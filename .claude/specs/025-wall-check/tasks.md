@@ -12,13 +12,21 @@ with a mouse, and 820 × 1180 and 390 × 844 / 360 × 740 by touch.
       in step 2". Step 4 is the old segmented control (`shots/before-shower-step4/5.png`). The engine
       breakdown of the lost area is sides 70 %, top/bottom rows 28 % and features 3 %.*
 
-- [ ] **T1: `runQuality` in the engine.** `walls/quality.ts`: smallest cut, thin cuts, places,
+- [x] **T1: `runQuality` in the engine.** `walls/quality.ts`: smallest cut, thin cuts, places,
       rows, corners, warnings, the waste breakdown and its cause; exported.
       *Verify:* tests. Shower (Centre a tile): waste equals `layout.total`, rows 5 ¾ in top and
       bottom, the cause is sides on walls 1 and 3 with 1.5 tiles across and rows second. The cause
       parts sum to the lost area. A grid on a wall a whole number of tiles wide with a full-tile
       height has no cuts and no cause. A thin strip at a corner is named as that corner. A notch
       round a niche is "around the niche". Herringbone has no rows. `npm test`. (AC-1.1–1.8)
+      *Verified 2026-12-13: all 12 tests in `walls-quality.test.ts` pass. On the Shower the check
+      matches the layout: 44.6 %, 13 full and 64 cut. The top and bottom rows are 5.75 in. Sides
+      cause 70 % of the waste and rows 27 %. Walls 1 and 3 are 1.5 tiles across. With a joint down
+      the middle the waste is 37.4 %, the rows are over 11 ½ in and the sides are the only cause.
+      The parts add up to the lost area, which matches the waste %. Other cases: whole-tile wall,
+      a 1 in strip at corner 0 (1 in and 11 in either side), an open run end and an outside
+      corner, an L round a niche, a 2 in thin top row, a drilled valve with no cut, herringbone
+      with no rows. Geometry 485 tests (473 + 12); `tsc` clean.*
 
 - [ ] **T2: Variants, changes, evaluation and fixes in the engine; worker message.**
       `runVariants`, `applyRunChange`, `isCurrentChange`, `evaluateRunOption`, `chooseRunFixes`;

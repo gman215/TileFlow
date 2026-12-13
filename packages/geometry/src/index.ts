@@ -93,6 +93,7 @@ export {
 } from './walls/surface';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 export { nicheSnap, runWarnings, type RunWarning } from './walls/warnings';
+export { runQuality, type RunQuality, type RunSpot, type RunRow, type RunCorner, type WasteCause } from './walls/quality';
 export { runCutList, runSetOut, type RunCutList, type RunCutPiece, type RunHoleRow, type RunSetOut, type PlumbLine } from './walls/cuts';
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
 // Wall runs in 3D (020)
