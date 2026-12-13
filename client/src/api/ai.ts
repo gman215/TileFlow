@@ -31,7 +31,7 @@ import type {
   RoomFromImageDTO,
   RoomFromImageRequestDTO,
 } from '@api/_lib/types';
-import { rectShape, summarizeShape, tileFaceArea, type PatternType } from '@tileflow/geometry';
+import { rectShape, summarizeShape, tileFaceArea, SLIVER_FRACTION, type PatternType } from '@tileflow/geometry';
 // The sidebar's own label tables, so the brief says what the buttons say.
 import { PATTERNS } from '../components/Controls/TilePanel';
 import { ALIGNMENTS } from '../components/Controls/OptimizationPanel';
@@ -231,14 +231,15 @@ export function formatForBrief(stats: LayoutStatsDTO): BriefFormattedDTO {
 }
 
 /**
- * 004 — a smallest cut under a third of a tile: thin, fragile to cut and
+ * 004 — a smallest cut under a third of a tile (SLIVER_FRACTION, shared with
+ * 023's check): thin, fragile to cut and
  * obvious on the finished floor. Decided here from engine figures, never by
  * the model (AC-2.3). No cuts at all, or a zero-area "cut", is not a sliver.
  */
 export function sliverRisk(stats: LayoutStatsDTO): boolean {
   const tileAreaMm2 = tileFaceArea({ width: stats.tile.widthMm, height: stats.tile.heightMm, pattern: stats.tile.pattern as PatternType });
   const smallest = stats.layout.smallestCutPieceMm2;
-  return stats.layout.cutTileCount > 0 && smallest > 0 && smallest < tileAreaMm2 / 3;
+  return stats.layout.cutTileCount > 0 && smallest > 0 && smallest < tileAreaMm2 * SLIVER_FRACTION;
 }
 
 /**
@@ -252,7 +253,7 @@ export function buildBriefRequest(): BriefRequestDTO | null {
     stats,
     formatted: formatForBrief(stats),
     sliverRisk: sliverRisk(stats),
-    sliverThreshold: formatSmallArea(tileFaceArea({ width: stats.tile.widthMm, height: stats.tile.heightMm, pattern: stats.tile.pattern as PatternType }) / 3, stats.system),
+    sliverThreshold: formatSmallArea(tileFaceArea({ width: stats.tile.widthMm, height: stats.tile.heightMm, pattern: stats.tile.pattern as PatternType }) * SLIVER_FRACTION, stats.system),
     system: stats.system,
   };
 }

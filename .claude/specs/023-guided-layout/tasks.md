@@ -10,7 +10,7 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       load, passes alone at 4.19 ms) + 104 client + 46 server = 592. Walkthrough of tasks (a)–(c)
       at three sizes, screenshots in `shots/`, findings ranked in `findings.md`.*
 
-- [ ] **T1 — `layoutQuality` in the engine.** `cuts/quality.ts`, `SLIVER_FRACTION`, exported;
+- [x] **T1 — `layoutQuality` in the engine.** `cuts/quality.ts`, `SLIVER_FRACTION`, exported;
       worker message types; `api.ts` `sliverRisk` uses the constant.
       *Verify:* tests — a 10 × 12 ft room, 12 × 24 tile: centre-joint smallest cut equals the
       hand-computed half-remainder and both sides match; a layout with a 1 in strip is thin at the
@@ -18,6 +18,16 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       no-cut layout has no smallest cut and is centred; pieces next to a cut-out are "around
       cut-out n"; area-rule pieces are thin; diagonal layouts report no sides. `npm test`.
       (AC-4.1, AC-4.4)
+      *Verified 2026-12-12: 10 tests in `quality.test.ts` pass — 10 × 12 ft / 12 × 24 joint-centred
+      edge cuts equal the hand formula (left = right, top = bottom), 50 mm strips thin on all four
+      named walls, an anchor at x = 480 gives 30 / 70 mm and `centred.x` false, a no-cut layout has
+      no smallest cut, 30 mm L's round an island land on "cut-out 0", diagonal → no sides;
+      `measureCut` straight/corner/shave/area-rule cases; `evaluateSetOut` equals the placed layout
+      and Least waste ≤ fixed waste. `sliverRisk` uses `SLIVER_FRACTION` (same arithmetic). Worker
+      answers `setout-options`; the main hook ignores that type. `npm test` 452 + 104 + 46;
+      `typecheck:api` and client `tsc` clean. Noted: a tile notched on all four sides round a small
+      cut-out is reported by 012's `cutPieces` as a full-area "shave" (its ring's hole is not
+      subtracted) — pre-existing, left alone.*
 
 - [ ] **T2 — Guide store, step model and words.** `guideStore.ts`, `utils/guide.ts`
       (`STEPS`, `stepLine`, `qualityWords`), `components/Guide/setout.ts` (`setOutVariants`,
