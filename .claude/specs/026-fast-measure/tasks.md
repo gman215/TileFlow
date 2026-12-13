@@ -1,0 +1,69 @@
+# 026 — Fast Measure · Tasks
+
+Engine first (tested), then the parser, the route, the confirm screen, entry points, the walk,
+the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 × 844 touch, against
+`vite --port 5331`; AI responses stubbed with `page.route` fixtures unless a key is configured.
+
+- [x] **T0 — Branch, baseline, spec.** `feat/026-fast-measure` from `7d28fe0`.
+      *Verify:* `git branch --show-current`; `npm test` baseline; tap baseline for the rectangle
+      and the L-shape on a phone (390 × 844 touch).
+      *Verified 2026-12-13: branch `feat/026-fast-measure` at 7d28fe0; `npm test` 473 geometry +
+      119 client. `/api/ai/health` on the worktree's dev server: `configured: false`. Tap baseline
+      (Playwright, 390 × 844 touch, `rect.cjs` / `lbefore.cjs`): **rectangle 5 ft 3 1/2 in × 8 ft
+      0 in = 10 taps** (Tile one room, tap W, 5, ft, 3, 1/2, Next, 8, ft, Done — `8 ft` is enough,
+      no `0 in`); **L-shaped kitchen 12 × 10 ft with a 5 × 4 ft notch = 30 taps** (Tile one room,
+      Draw shape, 7 corner taps on the canvas drawn roughly square, then the wall table: tap W1 and
+      12 ft / 6 / 5 / 4 / 7 / 10 ft with Next between and Done) — plus a scroll to the wall table and
+      a reasonably careful drawing; result 100.0 ft².*
+
+- [ ] **T1 — `outlineFromRuns` / `closeRuns` in the engine.** `shape/runs.ts`, exported.
+      *Verify:* tests — rectangle closes; L with all six walls; L with one unknown per axis solved
+      and marked inferred; 1/16 in gap absorbed, 1/2 in gap is a mismatch with both totals;
+      two unknowns on an axis underdetermined; doubling back refused; a crossing walk refused by
+      `validateShape`; `closeRuns` adds two walls / one wall / refuses a turn away from the start;
+      anticlockwise walk accepted. `npm test`. (AC-2.3, AC-2.4, AC-4.1, AC-4.2)
+
+- [ ] **T2 — Written-length parser and sketch review.** `utils/sketch.ts`.
+      *Verify:* tests — `12'6"`, `12' - 6 1/2"`, `12-6`, `12′ 6″`, `8'`, `6"`, `3.6m`, `3,6 m`,
+      `360 cm`, `3600`, `4.2` (assumed m), `12` imperial (assumed ft), junk → null, 200 m → null;
+      `reviewSketch` flags unsure, unparsed, assumed, inferred and mismatch rows and picks
+      rectangle vs outline. `npm test`. (AC-2.1–AC-2.5)
+
+- [ ] **T3 — `room-from-sketch` route.** Prompt, schema pair, DTO, demo, `ai.roomFromSketch`.
+      *Verify:* tests — the composed system instruction contains the V1 prompt; the Zod mirror
+      accepts a fixture and rejects 2 walls, 30 walls, a multi-line label, a bad direction;
+      `DEMO_SKETCH` passes the mirror and reviews to an L that closes; the handler with no key
+      returns a `config` error (no throw). `npm run typecheck:api`, `npm test`. (AC-1.1–AC-1.4)
+
+- [ ] **T4 — Confirm screen.** `SketchUpload` (photo, fields, flags, closure, apply/discard).
+      *Verify:* Playwright 1280 with health and the route stubbed: an L fixture with one unsure
+      and one missing label shows six fields, the flags, "worked out" on the missing wall; editing
+      a field to break closure disables Use these sizes and shows both totals; fixing it and
+      applying gives the engine's area in the stats; Undo restores. A rectangle fixture sets
+      W × H. `isSketch: false` shows the note and manual entry. Screenshots looked at.
+      (AC-1.5, AC-2.1–AC-2.7)
+
+- [ ] **T5 — Entry points and no key.** RoomPanel button, step 2 sentence, no-key / offline
+      message with Type the sizes instead.
+      *Verify:* Playwright phone 390 × 844 touch and 1280: step 2 shows the button under the size
+      fields; with the real (unconfigured) health it explains and "Type the sizes instead" opens
+      the keypad on W (phone) / focuses W (desktop); with the network offline the same. The sketch
+      flow on the phone with a generated sketch image end to end (stubbed). (AC-3.1, AC-3.2, AC-5.1)
+
+- [ ] **T6 — Walk the walls.** `WallWalk`, keypad `actions`.
+      *Verify:* Playwright phone: the L-shaped kitchen walked with Turn right / Turn left and Close
+      it gives a 6-wall outline of 12 × 10 ft and 100 ft² (engine summary); a turn away from the
+      start says why and changes nothing; desktop typing works with Enter and buttons. Taps
+      counted. `npm test`. (AC-4.1, AC-4.2, AC-4.4)
+
+- [ ] **T7 — Keypad straight away; taps after.** `StartChoices` focuses W in any shell.
+      *Verify:* Playwright phone: Tile one room → keypad on W; rectangle taps counted after.
+      (AC-4.3, AC-4.4)
+
+- [ ] **T8 — Live sketch read.** Only with a key configured server-side (checked via
+      `/api/ai/health`, never by reading env files).
+      *Verify:* the generated sketch read live returns walls whose fields match the written sizes.
+
+- [ ] **T9 — Close-out / review gate.** `npm test`, `npm run typecheck:api`,
+      `npm run build:client`, client and server `npx tsc --noEmit`, no-key run, slow-3G run,
+      key grep prints nothing.
