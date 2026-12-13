@@ -95,10 +95,20 @@ with a mouse, and 820 × 1180 and 390 × 844 / 360 × 740 by touch.
       browser. Screenshot `t5-stats-360` taken with the sheet closed and looked at. Client tests
       130.*
 
-- [ ] **T6: Set-out cards for walls.** `RunCards` in step 4, More set-out options.
+- [x] **T6: Set-out cards for walls.** `RunCards` in step 4, More set-out options.
       *Verify:* Playwright. The cards draw run pictures; the current card is marked; clicking "Full
       tiles from the floor" sets the ledger (step 2 shows 0) and Ctrl+Z undoes it. A changed anchor
       shows a **Now** card. Screenshot looked at. (AC-3.2)
+      *Verified 2026-12-13: `t6.cjs` passes all 11 checks. On the Shower all 10 cards are drawn from
+      engine polygons (60–77 shapes each), split into Along the walls (6) and Up the walls (4).
+      "Centred on the run" and "Rows from the set-out" are marked. The marked card's waste (44.6%)
+      equals the stats card's. The verdicts include "Thin cuts (5 7/8 in) at the corner between
+      walls 1 and 2 · Waste 29.0%" for Best fit on each wall. "Full tiles from the floor" becomes
+      the marked card and the stats card shows its 37.4%. Step 2's Start height reads "0 in".
+      Ctrl+Z returns 44.6%. Setting out from the niche's left edge in step 2 brings up a
+      "Now: your own set-out" card (41.6%). No page errors. Screenshots `t6-cards` and `t6-now`
+      looked at. The old segmented control and weights now sit under More set-out options. Step 4's
+      sentence for walls now names both choices.*
 
 - [ ] **T7: Shells.** Tablet drawer and phone sheet.
       *Verify:* Playwright at 820 and 390 by touch (and 360). Steps 4 and 5 for the Shower: every
