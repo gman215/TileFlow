@@ -34,13 +34,20 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
   footprint, basin = footprint − 70 mm rim, outer sides face out; counter top 2400 × 635, cabinet
   2400 × 610; L counter tops do not overlap; `extrude` outward for both windings; `insetConvex`
   null on an L and when too small. Geometry 454/454; client tsc clean.
-- [ ] **T3 — Floors in 3D data.** `scene3d/floor.ts`: `floorTiles`, `floorGrout`, `planShell`
+- [x] **T3 — Floors in 3D data.** `scene3d/floor.ts`: `floorTiles`, `floorGrout`, `planShell`
   (doors gaps, window sill), `cutoutBlocks`, `floorPresets`, `roomScene` (single room via
   `planFromRoom`).
   *Files:* `packages/geometry/src/scene3d/floor.ts`, `index.ts`, `__tests__/scene3d-floor.test.ts`.
   *Verify:* tests — every floor piece emitted once with its tile id; a 2-room plan's shell has a
   gap at the door; a window keeps the sill wall; blocks only from `room.holes`; presets: Doorway at
   1600 mm inside the room; 3,000-tile floor builds < 150 ms.
+  *Verified:* `scene3d-floor.test.ts` 8/8: L-room floor pieces = layout pieces, area equal, faces
+  up at 8 mm, edges 6.5–8 mm; two-room plan shell max height 1100, no wall top over the door's
+  middle but wall either side, sill wall top at 36 in, lintel underside at 84 in when full height;
+  doorway into room A faces −x, presets doorway/corner/overhead with Doorway at 1600 mm inside A;
+  blocks only from A's island (9 ft² top); single L-room walls lie outside the floor, island block
+  1200 × 750; **3,000-tile floor scene 42.5 ms** (best of 3, Node). Geometry 462/462; client tsc
+  clean. `PresetId` gained `'doorway'`.
 
 ## Rendering
 

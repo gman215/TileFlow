@@ -105,3 +105,21 @@ export { jointMarks, runJointMarks, type JointMark, type LineMarks, type PanelMa
 // 024 — the room round the tile, floors in 3D
 export { upperWall, baseFixture, BASE_HEIGHT, CEILING, type RunBase, type BaseFixture } from './walls/room';
 export { extrude, extrudeSolid, insetConvex } from './scene3d/solid';
+export {
+  floorTiles,
+  flatSolid,
+  cutoutBlocks,
+  planShell,
+  doorwaysInto,
+  floorPresets,
+  singleRoomScene,
+  planFloorScene,
+  DEFAULT_FLOOR_OPTIONS,
+  GHOST_WALL_HEIGHT,
+  BLOCK_HEIGHT,
+  type FloorTiles,
+  type FloorScene,
+  type FloorRoomScene,
+  type FloorMeshOptions,
+  type Doorway,
+} from './scene3d/floor';

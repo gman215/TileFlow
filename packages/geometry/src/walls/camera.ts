@@ -11,7 +11,7 @@
 import type { PanelFrame, Vec3 } from './fold';
 import { toWorld } from './fold';
 
-export type PresetId = 'front' | 'corner' | 'overhead' | `wall-${number}`;
+export type PresetId = 'front' | 'corner' | 'overhead' | 'doorway' | `wall-${number}`;
 
 export interface CameraPreset {
   id: PresetId;
