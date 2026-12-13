@@ -6,6 +6,7 @@ import React, {
   useEffect,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { hasWebGL } from '../../utils/webgl';
 import { Stage, Layer, Rect, Line, Group, Text } from 'react-konva';
 import Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
@@ -320,6 +321,8 @@ export default function TileCanvas() {
   // 018 R1: on a phone the tools go to the bottom bar (portalled), the legend and
   // the view controls stay at the top.
   const shell = useShell();
+  const setFloorView = useTileFlowStore((st) => st.setFloorView);
+  const webgl = useMemo(hasWebGL, []);
   const phone = shell.mode === 'phone';
   const toolsSlot = phone ? shell.toolsSlot : null;
   // Where the second row (length box, hint) starts: under the pills, which are
@@ -1067,6 +1070,16 @@ export default function TileCanvas() {
               {v === 'cuts' ? 'Cuts' : 'Finish'}
             </button>
           ))}
+          {/* 024 R4 — the floor standing in its room */}
+          <button
+            onClick={() => setFloorView('3d')}
+            disabled={!webgl}
+            title={webgl ? 'The floor in 3D, in its room' : "3D isn't available in this browser — WebGL is off or not supported."}
+            className="rounded-full px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 coarse:min-h-12 coarse:px-3.5 coarse:text-[13px]"
+            data-testid="floor-3d-toggle"
+          >
+            3D
+          </button>
         </span>
         {!phone && (
         <>

@@ -96,7 +96,7 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
 
 ## Floors UI
 
-- [ ] **T7 — Floor 3D view.** Store `floorView` + `floor3d`; 3D button in the Look pill;
+- [x] **T7 — Floor 3D view.** Store `floorView` + `floor3d`; 3D button in the Look pill;
   `CanvasStage` swap; `FloorView3D` wrapper (lazy, WebGL check); `Floor3D.tsx`: single room, plan
   room, whole plan; Cuts/Finish; tips + highlight; presets; Save image.
   *Files:* `client/src/three/Floor3D.tsx`, `client/src/components/Canvas/FloorView3D.tsx`,
@@ -104,6 +104,15 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
   `store/tileFlowStore.ts`.
   *Verify:* screenshots — bathroom, L-kitchen (island block), apartment room + whole plan, Cuts and
   Finish; tip text equals the cut list's label; no-WebGL → button disabled with reason.
+  *Verified 2026-12-12:* Playwright/SwiftShader `t7check` ALL PASS — bathroom tip "D — 3 3/4 × 24 in,
+  straight · 2 pieces" equals `buildCutList`'s group D and both D pieces highlight; L-kitchen island
+  drawn as a 900 mm block; apartment whole plan draws all 3 floors; Flat returns to the canvas and
+  the choice is remembered; `--disable-3d-apis` → 3D button disabled, title gives the reason. Shots
+  looked at: `shots/t7-*.png` (bathroom Cuts/Finish, L-kitchen, apartment room, whole plan Cuts and
+  Finish). Found and fixed on the way: the first view was a wall (presets now open on **Corner**,
+  55° down; Doorway/Front stands inside the room and looks across; AC-4.5 updated), and loading a
+  new room kept the old camera (framing key includes the room's size). Tests: geometry 462,
+  client 104, server 46; client tsc clean.
 
 ## Quality, sharing, sweep
 

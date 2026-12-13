@@ -80,8 +80,10 @@ one key light, so colours and photos read as the tile.
 - **AC-4.4** Cuts / Finish as on walls. In Cuts, hovering (or tapping) a floor tile shows its cut
   letter and size from that room's cut list (*Full tile* otherwise), and highlights every piece
   with that letter.
-- **AC-4.5** Presets: **Doorway** (eye height, from the room's first door, or the longest wall's
-  middle if none), **Corner**, **Overhead**; double-click / double-tap returns to the first.
+- **AC-4.5** Presets: **Corner** (the whole room standing, seen from above one corner — the
+  view it opens on), **Doorway** (eye height, just inside the room's first door, looking across;
+  with no door, just inside the longest wall, labelled *Front*), **Overhead**; double-click /
+  double-tap returns to Corner.
 - **AC-4.6** The choice of Flat or 3D is remembered per browser (like the wall view); without
   WebGL the switch is disabled with the reason and the flat canvas stays.
 - **AC-4.7** Edits made in the sidebar show in 3D within the layout's normal debounce.

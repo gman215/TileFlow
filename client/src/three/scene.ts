@@ -383,6 +383,8 @@ const PLAIN_FLOOR_FINISH = 0xcfc9bf;
 
 export interface FloorObject {
   group: THREE.Group;
+  /** 024 — the tile face meshes and their bucket, for picking a floor tile */
+  faceMeshes: Map<THREE.Mesh, Bucket>;
   setLook: (look: 'cuts' | 'finish', palette: Palette3D, opts?: FinishOpts) => void;
   dispose: () => void;
 }
@@ -405,6 +407,7 @@ export function buildFloorObject(
   group.name = 'floor';
   const geometries: THREE.BufferGeometry[] = [];
   const buckets: TileBucket[] = [];
+  const faceMeshes = new Map<THREE.Mesh, Bucket>();
   const textures = new Textures();
   let plane: Plain | null = null;
   if (floor) {
@@ -419,7 +422,10 @@ export function buildFloorObject(
       if (sg) geometries.push(sg);
       const tb = new TileBucket(b, g, sg, 'floor');
       buckets.push(tb);
-      if (tb.face) group.add(tb.face);
+      if (tb.face) {
+        group.add(tb.face);
+        faceMeshes.set(tb.face, b);
+      }
       if (tb.side) group.add(tb.side);
     }
   }
@@ -446,6 +452,7 @@ export function buildFloorObject(
   setLook(look, palette);
   return {
     group,
+    faceMeshes,
     setLook,
     dispose() {
       geometries.forEach((g) => g.dispose());
@@ -511,6 +518,22 @@ export function buildRoomObject(frames: PanelFrame[], base: RunBase): RoomObject
       geometries.forEach((g) => g.dispose());
       parts.forEach(({ p }) => p.dispose());
       group.clear();
+    },
+  };
+}
+
+/** 024 — a plain solid (walls round a floor, cut-out blocks, the subfloor) with a Cuts and a Finish colour. */
+export function buildSolidObject(solid: Solid, cuts: THREE.ColorRepresentation, finish: THREE.ColorRepresentation, name: string, roughness = 0.85) {
+  const g = geometryOf(solid);
+  const p = new Plain(g, cuts, THREE.DoubleSide);
+  p.finish.roughness = roughness;
+  p.mesh.name = name;
+  return {
+    mesh: p.mesh,
+    setLook: (l: 'cuts' | 'finish') => p.setLook(l, finish),
+    dispose() {
+      g.dispose();
+      p.dispose();
     },
   };
 }

@@ -7,7 +7,7 @@ import { deriveFloors } from '../plan/derive';
 import { toLayoutRoom } from '../plan/adapter';
 import { DEFAULT_OPTIMIZATION_CONFIG } from '../types';
 import type { LayoutResult, Plan, Room, Vec2 } from '../types';
-import { polygonArea } from '../utils/math';
+import { polygonArea, pointInPolygon } from '../utils/math';
 import { emptyPlan, addLoop, addNode, addWall, room, FT, IN } from './plan-fixtures';
 import { EYE_HEIGHT } from '../walls/camera';
 
@@ -123,9 +123,9 @@ describe('planShell', () => {
     expect(doors).toHaveLength(1);
     expect(doors[0].inward.x).toBeCloseTo(-1, 6);
     const p = floorPresets([a.finishBoundary!], doors);
-    expect(p.map((x) => x.id)).toEqual(['doorway', 'corner', 'overhead']);
-    expect(p[0].position.y).toBe(EYE_HEIGHT);
-    expect(p[0].position.x).toBeLessThan(10 * FT);
+    expect(p.map((x) => x.id)).toEqual(['corner', 'doorway', 'overhead']);
+    expect(p[1].position.y).toBe(EYE_HEIGHT);
+    expect(p[1].position.x).toBeLessThan(10 * FT);
     expect(p[2].position.y).toBeGreaterThan(3000);
   });
 
@@ -147,7 +147,7 @@ describe('planShell', () => {
     expect(area(one.blocks, (n) => n[1] > 0.99) / (9 * FT * FT)).toBeCloseTo(1, 4);
     const all = planFloorScene(plan, derived, layouts, origins, ['A', 'B']);
     expect(all.rooms).toHaveLength(2);
-    expect(all.presets[0].id).toBe('doorway');
+    expect(all.presets[1].id).toBe('doorway');
   });
 });
 
@@ -161,9 +161,12 @@ describe('singleRoomScene', () => {
     const inside = area(s.shell, (n, c) => n[1] > 0.99 && c[0] > 10 && c[0] < 2390 && c[2] > 10 && c[2] < 3590);
     expect(inside).toBe(0);
     expect(area(s.shell, (n) => n[1] > 0.99)).toBeGreaterThan(0);
-    // No door: the first view is from outside the longest wall, looking in over it.
-    expect(s.presets[0].id).toBe('doorway');
-    expect(s.presets[0].position.y).toBeGreaterThan(GHOST_WALL_HEIGHT);
+    // No door: the first view stands just inside the longest wall (y = 0), at eye height.
+    const p0 = s.presets.find((x) => x.id === 'doorway')!;
+    expect(p0.label).toBe('Front');
+    expect(p0.position.y).toBe(EYE_HEIGHT);
+    expect(p0.position.z).toBeCloseTo(300, 6);
+    expect(pointInPolygon({ x: p0.position.x, y: p0.position.z }, lShape.shape!.boundary)).toBe(true);
   });
 
   it('3,000 tiles build in well under 150 ms', () => {

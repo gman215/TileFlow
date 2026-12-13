@@ -213,13 +213,13 @@ const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 const fit = (r: number, fov = CAMERA_FOV) => (r / Math.sin(((fov / 2) * Math.PI) / 180)) * 1.02;
 
 /**
- * Where to look at a floor from (AC-4.5): **Doorway** — standing just inside
+ * Where to look at a floor from (AC-4.5), in this order: **Corner** — high,
+ * out past the first corner, looking at the middle (the default); **Doorway** — standing just inside
  * the first doorway at eye height, looking across the room (with no doorway,
- * from just outside the longest wall's middle, over the ghost wall);
- * **Corner** — high, out past the first corner, looking at the middle;
+ * from just inside the longest wall's middle, labelled Front);
  * **Overhead** — above the middle.
  */
-export function floorPresets(outlines: Polygon[], doors: Doorway[] = []): CameraPreset[] {
+export function floorPresets(outlines: Polygon[], doors: Doorway[] = [], wallHeight = GHOST_WALL_HEIGHT): CameraPreset[] {
   const pts = outlines.flatMap((o) => o.vertices);
   if (pts.length < 3) return [];
   const minX = Math.min(...pts.map((p) => p.x)), maxX = Math.max(...pts.map((p) => p.x));
@@ -229,11 +229,23 @@ export function floorPresets(outlines: Polygon[], doors: Doorway[] = []): Camera
   const r = Math.hypot(maxX - minX, maxY - minY) / 2;
   const presets: CameraPreset[] = [];
 
+  /**
+   * Standing at `p` facing `dir` (into the room): look at a point two thirds
+   * of the way to the far side, a little above the floor — across the room,
+   * not down at one's feet.
+   */
+  const across = (p: Vec2, dir: Vec2): Vec3 => {
+    let far = 0;
+    for (const q of main.vertices) far = Math.max(far, (q.x - p.x) * dir.x + (q.y - p.y) * dir.y);
+    const k = Math.max(600, far * 0.66);
+    return v3(p.x + dir.x * k, 300, p.y + dir.y * k);
+  };
+
   // Doorway
   const door = doors[0];
   if (door) {
     const p = { x: door.at.x + door.inward.x * 300, y: door.at.y + door.inward.y * 300 };
-    presets.push({ id: 'doorway', label: 'Doorway', position: v3(p.x, EYE_HEIGHT, p.y), target: v3(mid.x, 300, mid.y) });
+    presets.push({ id: 'doorway', label: 'Doorway', position: v3(p.x, EYE_HEIGHT, p.y), target: across(p, door.inward) });
   } else {
     // The longest edge of the main outline; outward is away from the middle.
     const v = main.vertices;
@@ -247,9 +259,9 @@ export function floorPresets(outlines: Polygon[], doors: Doorway[] = []): Camera
     const m = { x: (a.x + q.x) / 2, y: (a.y + q.y) / 2 };
     let out = { x: -(q.y - a.y) / best, y: (q.x - a.x) / best };
     if ((m.x + out.x - mid.x) ** 2 + (m.y + out.y - mid.y) ** 2 < (m.x - mid.x) ** 2 + (m.y - mid.y) ** 2) out = { x: -out.x, y: -out.y };
-    // Back far enough that the room's width fits, never closer than 1 m.
-    const back = Math.max(1000, fit(best / 2) * 0.55);
-    presets.push({ id: 'doorway', label: 'Doorway', position: v3(m.x + out.x * back, EYE_HEIGHT + 300, m.y + out.y * back), target: v3(mid.x, 0, mid.y) });
+    // Standing just inside that wall, as if come in through it.
+    const p = { x: m.x - out.x * 300, y: m.y - out.y * 300 };
+presets.push({ id: 'doorway', label: 'Front', position: v3(p.x, EYE_HEIGHT, p.y), target: across(p, { x: -out.x, y: -out.y }) });
   }
 
   // Corner: out past the bounding box's corner nearest the first outline vertex.
@@ -259,16 +271,21 @@ export function floorPresets(outlines: Polygon[], doors: Doorway[] = []): Camera
     const cy = Math.abs(c0.y - minY) < Math.abs(c0.y - maxY) ? minY : maxY;
     const dir = { x: cx - mid.x, y: cy - mid.y };
     const l = Math.hypot(dir.x, dir.y) || 1;
-    const d = fit(r) * 0.95;
-    // 35° down.
-    const h = d * Math.sin((35 * Math.PI) / 180);
-    const flat = d * Math.cos((35 * Math.PI) / 180);
+    const d = fit(r) * 1.05 + wallHeight * 0.5;
+    // 55° down: over the ghost walls into even a small room.
+    const h = d * Math.sin((55 * Math.PI) / 180);
+    const flat = d * Math.cos((55 * Math.PI) / 180);
     presets.push({ id: 'corner', label: 'Corner', position: v3(mid.x + (dir.x / l) * flat, h, mid.y + (dir.y / l) * flat), target: v3(mid.x, 0, mid.y) });
   }
 
-  // Overhead: nudged toward +y (the plan's bottom edge) so the plan reads as on screen.
+  // The corner view first: the whole room standing, the most telling single
+  // picture of a floor; then standing in it, then from above.
+  presets.unshift(...presets.splice(presets.findIndex((p) => p.id === 'corner'), 1));
+
+  // Overhead: nudged toward +y (the plan's bottom edge) so the plan reads as on screen;
+  // the walls stand up toward the eye, so it stands back by their height too.
   {
-    const d = fit(r);
+    const d = fit(r * 1.15) + wallHeight;
     presets.push({ id: 'overhead', label: 'Overhead', position: v3(mid.x, d, mid.y + d * 0.02), target: v3(mid.x, 0, mid.y) });
   }
   return presets;
@@ -314,7 +331,7 @@ export function singleRoomScene(
     shell: planShell(plan, opts.wallHeight ?? GHOST_WALL_HEIGHT),
     subfloor: flatSolid([outline], 0),
     blocks: cutoutBlocks(holes),
-    presets: floorPresets([outline]),
+    presets: floorPresets([outline], [], opts.wallHeight ?? GHOST_WALL_HEIGHT),
   };
 }
 
@@ -352,6 +369,6 @@ export function planFloorScene(
     shell: planShell(plan, opts.wallHeight ?? GHOST_WALL_HEIGHT),
     subfloor: flatSolid(clear, 0),
     blocks: cutoutBlocks(holes),
-    presets: floorPresets(rooms.map((r) => r.outline), doors),
+    presets: floorPresets(rooms.map((r) => r.outline), doors, opts.wallHeight ?? GHOST_WALL_HEIGHT),
   };
 }
