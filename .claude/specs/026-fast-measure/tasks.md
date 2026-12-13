@@ -112,9 +112,17 @@ the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 ×
       room (a bare `6` on desktop is inches, as in every imperial field). No page errors.
       Screenshots `shots/t6-phone-walk.png`, `t6-phone-built.png` looked at. Client tests 134.*
 
-- [ ] **T7 — Keypad straight away; taps after.** `StartChoices` focuses W in any shell.
+- [x] **T7 — Keypad straight away; taps after.** `StartChoices` focuses W in any shell.
       *Verify:* Playwright phone: Tile one room → keypad on W; rectangle taps counted after.
       (AC-4.3, AC-4.4)
+      *Verified 2026-12-13 (`rect.cjs after`, 390 × 844 touch): Tile one room → the sheet opens at
+      step 2 with the keypad already on W; **rectangle 5 ft 3 1/2 in × 8 ft 0 in = 9 taps, was 10**
+      (5, ft, 3, 1/2, Next, 8, ft, Done after the Start tap); fields read "5 ft 3 1/2 in" / "8 ft 0
+      in". The old selector only looked in the desktop `aside`, and on a phone the first focus lands
+      while the sheet is still opening, so it now retries over a few frames until the on-screen W
+      field actually has focus. `t5.cjs` 15/15 and `t6.cjs` 14/14 re-run PASS (L still 15 taps).
+      The rectangle was already close to minimal — Next already moved W → H (018), `8 ft` needs no
+      `0 in`, fractions are one tap — so nothing else was built for it.*
 
 - [ ] **T8 — Live sketch read.** Only with a key configured server-side (checked via
       `/api/ai/health`, never by reading env files).
