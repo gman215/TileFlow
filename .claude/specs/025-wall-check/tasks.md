@@ -81,9 +81,19 @@ with a mouse, and 820 × 1180 and 390 × 844 / 360 × 740 by touch.
       returns 44.6%. No page errors. Screenshots `t4-check-before`/`after` looked at. 023's set-out
       worker is shared (`getWorker`/`listenSetOut` exported, no behaviour change).*
 
-- [ ] **T5: The stats card's reason line.** `RunStatsPanel`.
+- [x] **T5: The stats card's reason line.** `RunStatsPanel`.
       *Verify:* Playwright. The Shower card shows the reason at 1280 and 360, with no overflow. Under
       10 % there is no line. (AC-3.3)
+      *Verified 2026-12-13: `t5.cjs` passes all 12 checks. At 1280 and at 360 × 740 by touch, the
+      Shower card reads "Most waste: the row ends — 36 in is 1½ tiles of 24 in, 60 in is 2½
+      tiles". The line sits inside the card (293 px in a 327 px card, wrapping), the card is inside
+      the viewport and `scrollWidth` equals the width. `t5c.cjs` shows the Backsplash example
+      reads "Most waste: 1 5/16 in rows at the top and bottom of an 18 in wall". The ≤ 10 % rule is
+      a pure `runWhyLine`, unit-tested: a 48 × 24 in wall of 12 in tiles with no joint wastes 0 %
+      and gets no line. Driving that wall in the browser through the store did not work, because a
+      dynamic import got another module instance. Added `aOrAn` after seeing "a 18 in wall" in the
+      browser. Screenshot `t5-stats-360` taken with the sheet closed and looked at. Client tests
+      130.*
 
 - [ ] **T6: Set-out cards for walls.** `RunCards` in step 4, More set-out options.
       *Verify:* Playwright. The cards draw run pictures; the current card is marked; clicking "Full

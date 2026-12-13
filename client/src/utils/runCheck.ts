@@ -1,5 +1,5 @@
-import type { RunOption, RunQuality, RunSpot, RunVariant, TileConfig, WallFeatureKind, WasteCause } from '@tileflow/geometry';
-import { MM_PER_INCH } from '@tileflow/geometry';
+import type { RunLayout, RunOption, RunQuality, RunSpot, RunVariant, TileConfig, WallFeatureKind, WallRun, WasteCause } from '@tileflow/geometry';
+import { MM_PER_INCH, runQuality } from '@tileflow/geometry';
 import { formatWaste, type MeasurementSystem } from './measurements';
 import { formatCut, type Tone } from './guide';
 
@@ -73,6 +73,11 @@ export function sizeText(mm: number, system: MeasurementSystem): string {
   return formatCut(mm, system);
 }
 
+/** "a 96 in wall", "an 18 in wall", "an 80 cm wall" — the article as the number is read. */
+export function aOrAn(text: string): string {
+  return /^(8|11(?!\d)|18(?!\d))/.test(text) ? `an ${text}` : `a ${text}`;
+}
+
 /** The sentence that says why a cause wastes tile, long (the check) or short (the stats card). */
 function causeText(c: WasteCause, tile: TileConfig, system: MeasurementSystem, short: boolean): string {
   const f = (mm: number) => sizeText(mm, system);
@@ -107,8 +112,8 @@ function causeText(c: WasteCause, tile: TileConfig, system: MeasurementSystem, s
           : [c.top !== null ? `a ${f(c.top)} row at the top` : null, c.bottom !== null ? `a ${f(c.bottom)} row at the bottom` : null]
               .filter(Boolean)
               .join(' and ');
-      if (short) return `${rows} of a ${f(c.wallHeight)} wall`;
-      const by = c.ledger ? 'the ledger leaves' : `a ${f(c.tileHeight)} tile on a ${f(c.wallHeight)} wall leaves`;
+      if (short) return `${rows} of ${aOrAn(f(c.wallHeight))} wall`;
+      const by = c.ledger ? 'the ledger leaves' : `${aOrAn(f(c.tileHeight))} tile on ${aOrAn(f(c.wallHeight))} wall leaves`;
       return `in the cut rows: ${by} ${rows}, each a row of part tiles.`;
     }
     case 'features': {
@@ -128,6 +133,12 @@ export function wasteReason(q: RunQuality, tile: TileConfig, system: Measurement
     text += ` Also ${more}.`;
   }
   return text;
+}
+
+/** The stats card's line for a laid run: the reason when the waste is over 10 %, else null. */
+export function runWhyLine(run: WallRun, layout: RunLayout | undefined, system: MeasurementSystem): string | null {
+  if (!layout || layout.runId !== run.id || layout.total.wastePercentage <= RUN_WASTE_OK) return null;
+  return wasteReasonShort(runQuality(run, layout), run.tileConfig, system);
 }
 
 /** The stats card's one line. */

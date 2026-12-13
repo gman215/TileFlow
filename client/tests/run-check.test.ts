@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_OPTIMIZATION_CONFIG as cfg,
+  layoutRun,
   applyRunChange,
   chooseRunFixes,
   evaluateRunOption,
@@ -10,7 +11,7 @@ import {
 } from '@tileflow/geometry';
 import { buildRun, defaultFeature } from '../src/store/wallRuns';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
-import { runCardText, runFixResult, runHeadline, runRows, spotWords, tilesText, usualGrouts, wasteReason, wasteReasonShort } from '../src/utils/runCheck';
+import { aOrAn, runWhyLine, runCardText, runFixResult, runHeadline, runRows, spotWords, tilesText, usualGrouts, wasteReason, wasteReasonShort } from '../src/utils/runCheck';
 
 // 025 T3 — a wall run's check in plain words, and its fixes as one undo step.
 
@@ -133,5 +134,31 @@ describe('applyRunChange in the store (AC-2.3)', () => {
     store.getState().undoShape();
     expect(store.getState().wallRuns.find((r) => r.id === run.id)).toEqual(run);
     store.setState(initial, true);
+  });
+});
+
+describe('the stats card line (AC-3.3)', () => {
+  it('shows the reason over 10 % and nothing on a wall of whole tiles', () => {
+    const shower = showerExample('imperial');
+    expect(runWhyLine(shower, layoutRun(shower, cfg), 'imperial')).toBe('Most waste: the row ends — 36 in is 1½ tiles of 24 in, 60 in is 2½ tiles');
+    const whole: WallRun = {
+      ...buildRun('single', 'imperial', cfg.weights, 'Wall'),
+      tileConfig: { width: 304.8, height: 304.8, grout: 0, pattern: 'grid' },
+      alignment: 'center-grout',
+    };
+    whole.panels = [{ ...whole.panels[0], width: 1219.2, height: 609.6 }];
+    const layout = layoutRun(whole, cfg);
+    expect(layout.total.wastePercentage).toBe(0);
+    expect(runWhyLine(whole, layout, 'imperial')).toBeNull();
+    expect(runWhyLine(whole, undefined, 'imperial')).toBeNull();
+  });
+
+  it('reads the article as the number is said', () => {
+    expect(aOrAn('18 in')).toBe('an 18 in');
+    expect(aOrAn('11 3/4 in')).toBe('an 11 3/4 in');
+    expect(aOrAn('80 cm')).toBe('an 80 cm');
+    expect(aOrAn('96 in')).toBe('a 96 in');
+    expect(aOrAn('110 cm')).toBe('a 110 cm');
+    expect(aOrAn('1 5/16 in')).toBe('a 1 5/16 in');
   });
 });
