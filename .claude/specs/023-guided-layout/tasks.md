@@ -1,0 +1,70 @@
+# 023 — Guided Layout · Tasks
+
+Engine first (tested), then the steps shell, hint and Start card, the set-out picker, the check and
+job actions, the shells, the close-out. Browser checks: headless Chromium at 1280 × 800 mouse,
+820 × 1180 touch, 390 × 844 touch, against `vite --port 5301`.
+
+- [x] **T0 — Branch, baseline, findings, spec.** `feat/023-guided-layout` from `4170837`.
+      *Verify:* `git rev-parse --abbrev-ref HEAD`; `npm test` baseline; findings and spec written.
+      *Verified 2026-12-12: branch at 4170837; `npm test` 442 geometry (plan-perf flaked once under
+      load, passes alone at 4.19 ms) + 104 client + 46 server = 592. Walkthrough of tasks (a)–(c)
+      at three sizes, screenshots in `shots/`, findings ranked in `findings.md`.*
+
+- [ ] **T1 — `layoutQuality` in the engine.** `cuts/quality.ts`, `SLIVER_FRACTION`, exported;
+      worker message types; `api.ts` `sliverRisk` uses the constant.
+      *Verify:* tests — a 10 × 12 ft room, 12 × 24 tile: centre-joint smallest cut equals the
+      hand-computed half-remainder and both sides match; a layout with a 1 in strip is thin at the
+      named side; a corner piece's cut size is its smaller short side; shaves are not cuts; a
+      no-cut layout has no smallest cut and is centred; pieces next to a cut-out are "around
+      cut-out n"; area-rule pieces are thin; diagonal layouts report no sides. `npm test`.
+      (AC-4.1, AC-4.4)
+
+- [ ] **T2 — Guide store, step model and words.** `guideStore.ts`, `utils/guide.ts`
+      (`STEPS`, `stepLine`, `qualityWords`), `components/Guide/setout.ts` (`setOutVariants`,
+      `matchVariant`, `chooseFixes`); `client/tests/guide.test.ts`.
+      *Verify:* step lines for each step/kind, touch lines name no key; words for fine / thin /
+      off-centre / high waste; variants for a rectangle (4 walls), an L (axis walls only) and cut-
+      outs (≤ 2); point anchors sit inside the floor (`anchorIssue` null); matching; fixes pick the
+      engine-better option and return none when nothing is better. `npm test`. (AC-2.1, AC-2.2,
+      AC-3.1, AC-3.3, AC-4.2, AC-4.3)
+
+- [ ] **T3 — Steps in the sidebar.** `GuidedPanels`, `StepRail`, `StepNav`, `StartChoices`;
+      `SidebarPanels` switch; `.guided .step` CSS; Show all / Guided toggle.
+      *Verify:* Playwright 1280: rail with 5 steps, step 2 shows the size fields, Next/Back walk all
+      five, a rail click jumps, "Show all controls" shows today's sidebar text identical to the
+      baseline and survives a reload; a selected plan wall shows above the step. `npm test`,
+      `build:client`. (AC-1.1–AC-1.6)
+
+- [ ] **T4 — Hint line and Start card.** `HintBar` step line + Next; `StartCard` uses
+      `StartChoices` and the five steps; picking moves to step 2; `CompactShell` opens panels on
+      request.
+      *Verify:* Playwright: after "Tile one room" the hint reads "Step 2 of 5 · The space…";
+      Next in the hint advances; on 390 touch the line names no key and Next opens the sheet at the
+      step; drawing/selection hints unchanged; `?` still opens help with shortcuts. (AC-2.1–AC-2.4)
+
+- [ ] **T5 — Set-out options in the worker.** `setout-options` in `layout.worker.ts`;
+      `useSetOutOptions` (debounced, step 4/5 only, latest wins).
+      *Verify:* Playwright: on step 4 the worker answers for every card; on step 2 no request is
+      sent; least-waste card waste equals the stats card's when Least waste is current. (AC-3.2,
+      AC-3.4)
+
+- [ ] **T6 — Set-out picker.** `SetOutStep`, `SetOutCard` (SVG preview, verdict), wall choice,
+      cut-out cards, Pick a spot, Current card, More set-out options (`CentreOn`, `FineTune`), group
+      and wall-run fallbacks.
+      *Verify:* Playwright 1280 on task (a) and (b): cards render pictures; clicking one changes the
+      canvas and the stats card and Ctrl+Z undoes it; the island card centres on the island; the
+      marked card follows; screenshots looked at. (AC-3.1–AC-3.6)
+
+- [ ] **T7 — Check and job actions.** `QualityCheck`, `JobActions` in step 5.
+      *Verify:* Playwright: a layout with thin cuts shows "Worth a look" and a fix; clicking the fix
+      changes the settings and the row turns fine; Print opens the sheet, Job mode opens, Proposal
+      opens. (AC-4.1–AC-4.3, AC-5.1, AC-5.2)
+
+- [ ] **T8 — Shells.** Tablet drawer and phone sheet show the rail and steps; targets ≥ 48 px on
+      touch; no horizontal overflow at 390.
+      *Verify:* Playwright at 820 and 390 touch: rail, step body, Next; `scrollWidth` ≤ width;
+      screenshots looked at. (AC-1.6, AC-2.3)
+
+- [ ] **T9 — Close-out.** Re-run tasks (a)–(c) and count actions and dead ends; after screenshots;
+      review gate (`npm test`, `typecheck:api`, `build:client`, key grep, no-key run, slow 3G).
+      *Verify:* the counts recorded in `findings.md`; every gate item reported.
