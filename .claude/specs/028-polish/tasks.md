@@ -16,11 +16,18 @@ desktop 1280 × 800. Scripts and shots in the agent scratchpad; key shots copied
       tile: no row marked, nothing happens (`shots/before-3-desktop-click.png`). `GET /api/projects`
       with 4 projects × 2 photos: 179 057 bytes.*
 
-- [ ] **T1 — Light projects list (R4).** Server `?view=summary` with `PROJECT_SUMMARY_SELECT`;
+- [x] **T1 — Light projects list (R4).** Server `?view=summary` with `PROJECT_SUMMARY_SELECT`;
       client `listProjectSummaries` + `ProjectSummaryDTO`; `handleLoad` gets by id.
       *Verify:* server test pins the select (no Json column); curl sizes with 4 projects × 2 photos
       before/after; default list byte-identical in shape; Load in the browser opens the latest
       project with its looks; `npm test`, server + client `tsc`.
+      *Verified 2026-12-13: 4 projects × 2 photos (~88 KB each as base64): `GET /api/projects`
+      179 057 B (unchanged — old clients); `?view=summary` **941 B**. Load in the browser (desktop,
+      all controls): `GET /api/projects?view=summary` 941 B then `GET /api/projects/<id>` 44 776 B
+      — 45.7 KB against 179 KB, and the list part no longer grows with photos; "Loaded: Job 4",
+      both photos back in the looks, no console errors. Server test `project-list.test.ts` pins the
+      select; `load-project.test.ts` now serves summaries + by-id (11 pass, one new: never calls
+      the full list). Server and client `tsc` clean.*
 
 - [ ] **T2 — One live region (R5).** `Announcer`, `announce`; HintBar, SaveBadge, RestoredNotice.
       *Verify:* in the browser `[role=status],[aria-live]` count is 1 (outside the keypad's own

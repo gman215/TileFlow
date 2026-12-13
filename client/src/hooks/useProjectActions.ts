@@ -56,14 +56,15 @@ export function useProjectActions() {
 
   const handleLoad = async () => {
     try {
-      const projects = await api.listProjects();
+      // 028 R4 — the light list, then the one project in full.
+      const projects = await api.listProjectSummaries();
       if (projects.length === 0) {
         setMessage('No saved projects');
         setTimeout(() => setMessage(''), 3000);
         return;
       }
       // Load most recent project
-      const latest = projects[0];
+      const latest = await api.getProject(projects[0].id);
       const outcome = applyProject(latest);
       if (!outcome.ok) {
         setMessage(outcome.message);
