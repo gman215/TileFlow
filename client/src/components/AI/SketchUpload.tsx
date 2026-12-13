@@ -172,7 +172,7 @@ export default function SketchUpload({ onTypeInstead }: { onTypeInstead: () => v
                      hover:bg-[#F7F6F3] disabled:cursor-not-allowed disabled:opacity-60 coarse:min-h-12"
         >
           <div className="text-[12px] font-semibold text-ink">
-            {busy ? 'Reading your sketch…' : '📷 Measure from a sketch photo'}
+            {busy ? 'Reading your sketch…' : 'Measure from a sketch photo'}
           </div>
           <div className="text-[11px] text-ink-muted">
             Photograph your paper sketch with the sizes written on it — you check every size before it is used.

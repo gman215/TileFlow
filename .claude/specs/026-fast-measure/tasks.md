@@ -79,12 +79,23 @@ the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 ×
       `shots/t4-confirm.png`, `t4-mismatch-card.png` looked at. `DimensionField` takes `mm: null`
       (empty field + placeholder); a commit that does not change a size does not count as an edit.*
 
-- [ ] **T5 — Entry points and no key.** RoomPanel button, step 2 sentence, no-key / offline
+- [x] **T5 — Entry points and no key.** RoomPanel button, step 2 sentence, no-key / offline
       message with Type the sizes instead.
       *Verify:* Playwright phone 390 × 844 touch and 1280: step 2 shows the button under the size
       fields; with the real (unconfigured) health it explains and "Type the sizes instead" opens
       the keypad on W (phone) / focuses W (desktop); with the network offline the same. The sketch
       flow on the phone with a generated sketch image end to end (stubbed). (AC-3.1, AC-3.2, AC-5.1)
+      *Verified 2026-12-13 (`t5.cjs` 15/15 PASS): phone 390 × 844 touch with the real health route
+      (`configured: false`): the button sits under W × H (69 px tall), disabled, with "Reading a
+      sketch needs the AI connection. AI features are not configured on this deployment. Type the
+      sizes instead"; that button opens the keypad on W. Offline after load: "…You're offline — AI
+      features need a connection." Desktop: Type the sizes instead focuses W; the step-2 sentence
+      reads "Type the room size, or measure it from a photo of your sketch. For an L-shape walk the
+      walls or draw it (D)…". Phone with the reading stubbed: upload, keypad on W2 from its field,
+      no horizontal overflow (390), Use these sizes 48 px, applied → 100.0 ft². No page errors.
+      Screenshot review: the 📷 in the button label drew as a box without an emoji font — removed.
+      The phone sheet opens a third of the way up, so the confirm card is scrolled (or the sheet
+      dragged up) to see photo and fields together.*
 
 - [ ] **T6 — Walk the walls.** `WallWalk`, keypad `actions`.
       *Verify:* Playwright phone: the L-shaped kitchen walked with Turn right / Turn left and Close
