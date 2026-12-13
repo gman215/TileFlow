@@ -1,0 +1,129 @@
+import React, { useState } from 'react';
+import { useTileFlowStore } from '../../store/tileFlowStore';
+import { TEMPLATES, type TemplateId } from '../../store/templates';
+import { RUN_PRESETS, MAX_RUNS } from '../../store/wallRuns';
+import { useGuideStore } from '../../store/guideStore';
+
+/**
+ * 023 — "What are you tiling?": the ways to start, shared by the Start card and
+ * step 1 so the two never disagree (AC-2.4). Picking one moves to step 2 and,
+ * on a phone or tablet, opens the panels there.
+ */
+export default function StartChoices({ inCard = false, onPicked }: { inCard?: boolean; onPicked?: () => void }) {
+  const inPlan = useTileFlowStore((s) => s.plan !== null);
+  const runs = useTileFlowStore((s) => s.wallRuns);
+  const view = useTileFlowStore((s) => s.view);
+  const activeRunId = useTileFlowStore((s) => s.activeRunId);
+  const loadTemplate = useTileFlowStore((s) => s.loadTemplate);
+  const startEmptyPlan = useTileFlowStore((s) => s.startEmptyPlan);
+  const addRun = useTileFlowStore((s) => s.addRun);
+  const setView = useTileFlowStore((s) => s.setView);
+  const setActiveRun = useTileFlowStore((s) => s.setActiveRun);
+  const [wallsOpen, setWallsOpen] = useState(false);
+
+  const pick = (action: () => void) => {
+    action();
+    const g = useGuideStore.getState();
+    g.setStep(2);
+    g.requestPanels();
+    onPicked?.();
+  };
+  const oneRoom = () => {
+    // From a floor plan there is no single room to go back to: start one.
+    if (useTileFlowStore.getState().plan) loadTemplate('bathroom');
+    if (useTileFlowStore.getState().view === 'walls') setView('floor');
+    // The size fields are the first thing step 2 shows (desktop: focus them).
+    window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('aside [data-guide-step="2"] input')?.focus());
+  };
+
+  const choice = (title: string, body: string, onClick: () => void, accent = false, testId?: string) => (
+    <button
+      onClick={onClick}
+      data-testid={testId}
+      className={`flex-1 rounded-xl border text-left transition-colors coarse:min-h-12 ${inCard ? 'p-4' : 'px-3 py-2.5'} ${
+        accent ? 'border-ink bg-ink text-white hover:bg-[#333230]' : 'border-hairline bg-white hover:bg-[#F7F6F3]'
+      }`}
+    >
+      <div className={`${inCard ? 'text-[14px]' : 'text-[13px]'} font-semibold`}>{title}</div>
+      <div className={`mt-1 text-[12px] leading-snug ${accent ? 'text-white/75' : 'text-ink-muted'}`}>{body}</div>
+    </button>
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* What is open now, when there is more than the floor to choose from (step 1 only). */}
+      {!inCard && runs.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[11px] text-ink-muted">Now tiling</div>
+          <div className="flex flex-wrap gap-1">
+            <button
+              onClick={() => setActiveRun(null)}
+              className={`seg px-2.5 py-1 text-[11px] coarse:min-h-12 ${view !== 'walls' || !activeRunId ? 'seg-active' : 'seg-idle'}`}
+            >
+              Floor
+            </button>
+            {runs.map((r) => (
+              <button
+                key={r.id}
+                onClick={() => setActiveRun(r.id)}
+                className={`seg px-2.5 py-1 text-[11px] coarse:min-h-12 ${view === 'walls' && activeRunId === r.id ? 'seg-active' : 'seg-idle'}`}
+              >
+                {r.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className={`flex flex-col gap-2 ${inCard ? 'sm:flex-row sm:gap-3' : ''}`}>
+        {choice(
+          inPlan ? 'Start one room instead' : 'Tile one room',
+          'A floor: type its size, pick a tile. Draw an L-shape or add an island or tub any time.',
+          () => pick(oneRoom),
+          true,
+          'start-room'
+        )}
+        {choice(
+          'Draw a floor plan',
+          'Several rooms with real walls — studs, drywall, doors — and a materials list.',
+          () => pick(startEmptyPlan),
+          false,
+          'start-plan'
+        )}
+        {choice('Tile walls', 'A shower, a tub surround or a backsplash: the walls laid out flat.', () => setWallsOpen((v) => !v), false, 'start-walls')}
+      </div>
+
+      {wallsOpen && (
+        <div className="grid grid-cols-2 gap-1.5" data-testid="start-wall-presets">
+          {RUN_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              disabled={runs.length >= MAX_RUNS}
+              onClick={() => pick(() => addRun(p.id))}
+              className="rounded-md border border-hairline px-2 py-1.5 text-left hover:bg-[#F0EFEB] disabled:opacity-40 coarse:min-h-12"
+            >
+              <span className="block text-[12px] font-medium text-ink">{p.name}</span>
+              <span className="block text-[10px] text-ink-muted">{p.blurb}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Or open an example to change</div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => pick(() => loadTemplate(t.id as TemplateId))}
+              className="rounded-lg border border-hairline px-3 py-2 text-left hover:bg-[#F7F6F3] coarse:min-h-12"
+            >
+              <div className="text-[13px] font-medium text-ink">{t.name}</div>
+              <div className="text-[11px] text-ink-muted">{t.blurb}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

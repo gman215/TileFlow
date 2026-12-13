@@ -48,12 +48,19 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       fix has none; a worse-on-every-count alternative gives no fix. `npm test` 452 + 118 + 46.
       Added `wallSides` and `measureCut` to the geometry exports.*
 
-- [ ] **T3 — Steps in the sidebar.** `GuidedPanels`, `StepRail`, `StepNav`, `StartChoices`;
+- [x] **T3 — Steps in the sidebar.** `GuidedPanels`, `StepRail`, `StepNav`, `StartChoices`;
       `SidebarPanels` switch; `.guided .step` CSS; Show all / Guided toggle.
       *Verify:* Playwright 1280: rail with 5 steps, step 2 shows the size fields, Next/Back walk all
       five, a rail click jumps, "Show all controls" shows today's sidebar text identical to the
       baseline and survives a reload; a selected plan wall shows above the step. `npm test`,
       `build:client`. (AC-1.1–AC-1.6)
+      *Verified 2026-12-12 (Playwright 1280 × 800, `t3.cjs` 11/11 PASS): rail has 5 steps; a rail
+      click jumps to 1; Next walks The space → The tile → Where the tiles start → Check & take it
+      to the job; no Next on 5; Back; step 2 shows the size fields and no `.step` badge is visible;
+      Show all controls renders 1 Room · Room shape · 2 Tile · 3 Layout · Walls · … · Project and
+      survives a reload, as do Guided steps and the step. Two rooms example: clicking the top wall
+      puts *Selected W1* above the rail. Screenshot `t3-step2` looked at. Step 4 and 5 bodies are
+      today's panels until T6/T7. `npm test` 452 + 118 + 46; `build:client` OK.*
 
 - [ ] **T4 — Hint line and Start card.** `HintBar` step line + Next; `StartCard` uses
       `StartChoices` and the five steps; picking moves to step 2; `CompactShell` opens panels on

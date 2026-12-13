@@ -1,0 +1,172 @@
+import React from 'react';
+import RoomPanel from '../Controls/RoomPanel';
+import ShapePanel from '../Controls/ShapePanel';
+import PlanPanel from '../Controls/PlanPanel';
+import WallPanel from '../Controls/WallPanel';
+import { NodePanel } from '../Controls/WallFraming';
+import TakeoffPanel from '../Controls/TakeoffPanel';
+import TilePanel from '../Controls/TilePanel';
+import OptimizationPanel from '../Controls/OptimizationPanel';
+import AssistantPanel from '../AI/AssistantPanel';
+import EstimatePanel from '../AI/EstimatePanel';
+import ProjectPanel from '../Controls/ProjectPanel';
+import WallRunPanel from '../Controls/WallRunPanel';
+import StartChoices from './StartChoices';
+import { selectWallsView } from '../../store/tileTarget';
+import { useTileFlowStore } from '../../store/tileFlowStore';
+import { useGuideStore } from '../../store/guideStore';
+import { STEP_IDS, nextLabel, stepDo, stepShort, stepTitle, type SpaceKind, type StepId } from '../../utils/guide';
+import { TOUCH } from '../../utils/device';
+
+/** What the steps are about right now: an open wall run, a floor plan, or one room. */
+export function useSpaceKind(): SpaceKind {
+  const walls = useTileFlowStore(selectWallsView);
+  const inPlan = useTileFlowStore((s) => s.plan !== null);
+  return walls ? 'walls' : inPlan ? 'plan' : 'room';
+}
+
+/**
+ * 023 R1 — the panels as five steps: a rail that shows where you are and jumps,
+ * one sentence of what to do, the step's own controls, and Next. A selection
+ * (a plan wall or junction) still shows first, whatever the step (AC-1.4).
+ */
+export default function GuidedPanels() {
+  const step = useGuideStore((s) => s.step);
+  const kind = useSpaceKind();
+  const inPlan = kind === 'plan';
+  const wallSelected = useTileFlowStore((s) => s.selectedWallId !== null);
+  const nodeSelected = useTileFlowStore((s) => s.selectedNodeId !== null);
+
+  return (
+    <div className="guided divide-y divide-divider" data-testid="guided-panels">
+      {inPlan && wallSelected && <WallPanel />}
+      {inPlan && nodeSelected && <NodePanel />}
+      <StepRail step={step} kind={kind} />
+      <div data-guide-step={step} className="divide-y divide-divider">
+        <StepBody step={step} kind={kind} />
+      </div>
+      <StepNav step={step} kind={kind} />
+    </div>
+  );
+}
+
+function StepRail({ step, kind }: { step: StepId; kind: SpaceKind }) {
+  const setStep = useGuideStore((s) => s.setStep);
+  const setMode = useGuideStore((s) => s.setMode);
+  return (
+    <nav aria-label="Steps" className="px-4 pt-3 pb-3" data-testid="step-rail">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] text-ink-muted" data-testid="step-count">
+          Step {step} of 5
+        </span>
+        <button
+          onClick={() => setMode('all')}
+          className="text-[11px] text-ink-muted underline-offset-2 hover:text-ink hover:underline coarse:min-h-12"
+          title="Show every panel at once, as one long sidebar"
+          data-testid="show-all"
+        >
+          Show all controls
+        </button>
+      </div>
+      <ol className="mt-2 grid grid-cols-5 gap-1">
+        {STEP_IDS.map((id) => {
+          const current = id === step;
+          const done = id < step;
+          return (
+            <li key={id}>
+              <button
+                onClick={() => setStep(id)}
+                aria-current={current ? 'step' : undefined}
+                title={stepTitle(id, kind)}
+                className={`flex w-full flex-col items-center gap-1 rounded-lg px-0.5 py-1 text-[10px] font-medium transition-colors coarse:min-h-12 ${
+                  current ? 'text-ink' : 'text-ink-muted hover:bg-[#F7F6F3] hover:text-ink'
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
+                    current ? 'bg-ink text-white' : done ? 'bg-[#E5E3DD] text-ink' : 'border border-hairline bg-white text-ink-muted'
+                  }`}
+                >
+                  {id}
+                </span>
+                <span className="leading-none">{stepShort(id, kind)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <h2 className="mt-3 text-[15px] font-bold text-ink" data-testid="step-title">
+        {stepTitle(step, kind)}
+      </h2>
+      <p className="mt-0.5 text-[12px] leading-snug text-ink-secondary">{stepDo(step, kind, TOUCH)}</p>
+    </nav>
+  );
+}
+
+function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
+  switch (step) {
+    case 1:
+      return (
+        <div className="px-4 py-4">
+          <StartChoices />
+        </div>
+      );
+    case 2:
+      return kind === 'walls' ? (
+        <WallRunPanel />
+      ) : kind === 'plan' ? (
+        <PlanPanel />
+      ) : (
+        <>
+          <RoomPanel />
+          <ShapePanel />
+        </>
+      );
+    case 3:
+      return <TilePanel />;
+    case 4:
+      return <OptimizationPanel />;
+    case 5:
+      return (
+        <>
+          <EstimatePanel />
+          {kind === 'plan' && <TakeoffPanel />}
+          <AssistantPanel />
+          <ProjectPanel />
+        </>
+      );
+  }
+}
+
+function StepNav({ step, kind }: { step: StepId; kind: SpaceKind }) {
+  const next = useGuideStore((s) => s.next);
+  const back = useGuideStore((s) => s.back);
+  const label = nextLabel(step, kind);
+  return (
+    <div className="flex items-center gap-2 px-4 py-3" data-testid="step-nav">
+      {step > 1 && (
+        <button onClick={back} className="btn-secondary px-3 py-1.5 text-[12px] coarse:min-h-12">
+          ← Back
+        </button>
+      )}
+      {label && (
+        <button onClick={next} className="btn-primary flex-1 py-1.5 text-[13px] coarse:min-h-12" data-testid="step-next">
+          {label} →
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** "Show all controls" mode: a one-line way back to the steps above today's sidebar. */
+export function AllControlsBar() {
+  const setMode = useGuideStore((s) => s.setMode);
+  return (
+    <div className="flex items-center justify-between px-4 py-2 text-[11px] text-ink-muted" data-testid="all-controls-bar">
+      <span>All controls</span>
+      <button onClick={() => setMode('guided')} className="font-medium text-ink-secondary hover:text-ink hover:underline coarse:min-h-12" data-testid="show-guided">
+        Guided steps
+      </button>
+    </div>
+  );
+}
