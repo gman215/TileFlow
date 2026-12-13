@@ -56,8 +56,25 @@ export interface ProjectDTO {
   proposal?: unknown;
 }
 
+/**
+ * 028 R4 — one line of the projects list: no plan, walls, looks or proposal.
+ * Its own type, so a summary cannot be opened as a project by mistake.
+ */
+export interface ProjectSummaryDTO {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  room: { width: number; height: number; unit: string } | null;
+  tileConfig: { width: number; height: number; pattern: string } | null;
+}
+
 export const api = {
+  /** Every project with its full payload — heavy; kept for older callers. Prefer `listProjectSummaries`. */
   listProjects: () => request<ProjectDTO[]>('/projects'),
+
+  /** Most recently changed first; open one with `getProject`. */
+  listProjectSummaries: () => request<ProjectSummaryDTO[]>('/projects?view=summary'),
 
   getProject: (id: string) => request<ProjectDTO>(`/projects/${id}`),
 

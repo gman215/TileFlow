@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { api } from '../src/api/client';
+import { api, type ProjectDTO } from '../src/api/client';
 import { useProjectActions } from '../src/hooks/useProjectActions';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { useOrderStore, bufferOf, EMPTY_ORDER, SINGLE_ROOM } from '../src/store/orderStore';
@@ -11,6 +11,15 @@ const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
 const looks = setFinishIn(EMPTY_FINISHES, '300x300', { color: '#2E3C5A', grout: '#ECEAE5', texture: photo });
 
 const initialState = store.getState();
+
+/** 028 R4 — Load lists the light summaries, then fetches the newest by id. */
+function serve(projects: ProjectDTO[]) {
+  const list = vi.spyOn(api, 'listProjectSummaries').mockResolvedValue(
+    projects.map(({ id, name, createdAt, updatedAt, room, tileConfig }) => ({ id, name, createdAt, updatedAt, room, tileConfig }))
+  );
+  const get = vi.spyOn(api, 'getProject').mockImplementation(async (id) => projects.find((p) => p.id === id)!);
+  return { list, get };
+}
 
 async function clickLoad() {
   let actions!: ReturnType<typeof useProjectActions>;
@@ -41,7 +50,7 @@ afterEach(() => {
 it('keeps the open project and its save target when a saved plan is rejected', async () => {
   const before = store.getState();
   const plan = before.plan!;
-  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+  serve([{
     id: 'rejected', name: 'Other room', createdAt: '', updatedAt: '', room: null, tileConfig: null,
     plan: { ...plan, walls: plan.walls.map((wall) => ({ ...wall, a: 'missing-node' })) },
   }]);
@@ -64,7 +73,7 @@ it('keeps the open project and its save target when a saved plan is rejected', a
 it('opens a legacy metric plan with its saved units and quantities', async () => {
   const plan = store.getState().plan!;
   const wallRuns = store.getState().wallRuns;
-  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+  serve([{
     id: 'loaded', name: 'Metric bathroom', createdAt: '', updatedAt: '',
     room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: null,
     plan: { ...plan, version: 1 } as unknown as typeof plan,
@@ -85,7 +94,7 @@ it('opens a legacy metric plan with its saved units and quantities', async () =>
 });
 
 it.each(['room', 'plan'])('restores the looks saved with a %s project (019 AC-5.1)', async (kind) => {
-  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+  serve([{
     id: 'looks', name: 'Bathroom', createdAt: '', updatedAt: '',
     room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: null,
     plan: kind === 'plan' ? store.getState().plan! : null,
@@ -101,7 +110,7 @@ it.each(['room', 'plan'])('starts fresh undo history after loading a %s project'
   store.getState().captureAiSnapshot();
   store.getState().undoShape();
   expect(store.getState().shapeFuture.length).toBeGreaterThan(0);
-  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+  serve([{
     id: 'new-project', name: 'Other room', createdAt: '', updatedAt: '',
     room: { width: 3130, height: 2150, unit: 'm' }, tileConfig: null,
     plan: kind === 'plan' ? store.getState().plan! : null,
@@ -122,7 +131,7 @@ it.each(['room', 'plan'])('starts fresh undo history after loading a %s project'
 // 015 AC-5.2 — a project saved before 015 keeps its 10 %; one saved since follows the defaults.
 const herringbone = { width: 300, height: 600, grout: 3, pattern: 'herringbone', alpha: 0.7, beta: 0.3 };
 it('loads a pre-015 herringbone room at 10 %', async () => {
-  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+  serve([{
     id: 'old', name: 'Old hall', createdAt: '', updatedAt: '',
     room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: herringbone, plan: null,
   }]);
@@ -131,7 +140,7 @@ it('loads a pre-015 herringbone room at 10 %', async () => {
 });
 
 it('loads a 015 herringbone room at its 15 % default, and its overrides and attic stock', async () => {
-  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+  serve([{
     id: 'new', name: 'New hall', createdAt: '', updatedAt: '',
     room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: herringbone, plan: null,
     ordering: { rooms: {}, runs: { r1: 20 }, attic: { '300x600': { count: 1, unit: 'boxes' } } },
@@ -159,7 +168,7 @@ it('saves the order settings, pruned to rooms and runs that exist', async () => 
 
 // 015 AC-5.2 — an old project's 10 % pin and its overrides do not follow the user into a new one.
 it('drops a legacy pin and overrides on a new example, keeps attic stock, and saves no pin', async () => {
-  vi.spyOn(api, 'listProjects').mockResolvedValue([{
+  serve([{
     id: 'old', name: 'Old hall', createdAt: '', updatedAt: '',
     room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: herringbone, plan: null,
   }]);
@@ -186,4 +195,17 @@ it('drops a legacy pin and overrides on a new example, keeps attic stock, and sa
   useOrderStore.getState().load({ rooms: { x: 5 }, runs: {}, attic: {}, fallback: 10 });
   store.getState().startEmptyPlan();
   expect(useOrderStore.getState()).toMatchObject({ rooms: {}, fallback: undefined });
+});
+
+it('lists the light summaries and opens the newest by id, never the full list (028 AC-4.3)', async () => {
+  const full = vi.spyOn(api, 'listProjects');
+  const { list, get } = serve([
+    { id: 'newest', name: 'Newest', createdAt: '', updatedAt: '', room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: null },
+    { id: 'older', name: 'Older', createdAt: '', updatedAt: '', room: { width: 1000, height: 1000, unit: 'm' }, tileConfig: null },
+  ]);
+  await clickLoad();
+  expect(list).toHaveBeenCalledTimes(1);
+  expect(get).toHaveBeenCalledWith('newest');
+  expect(full).not.toHaveBeenCalled();
+  expect(store.getState().projectId).toBe('newest');
 });
