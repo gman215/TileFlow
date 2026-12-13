@@ -8,7 +8,7 @@
  * Also the snapshot a client is sent, and the fingerprint that tells the
  * installer an acceptance was for an earlier version (AC-5.4). Pure.
  */
-import type { DerivedFloors, LayoutResult, Plan, RunLayout, TileConfig, WallRun } from '@tileflow/geometry';
+import { resolveRun, type DerivedFloors, type LayoutResult, type Plan, type RunLayout, type TileConfig, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
 import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
 import { colourOrders } from '../../utils/order';
@@ -89,9 +89,30 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
       skipped++;
       continue;
     }
-    surfaces.push(surfaceOf(run.id, 'wall', run.name, run.tileConfig, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern), s));
+    const surface = surfaceOf(run.id, 'wall', run.name, run.tileConfig, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern), s);
+    surfaces.push({ ...surface, ...runEdges(resolveRun(run, s.plan, s.derived).run) });
   }
   return { surfaces, skipped };
+}
+
+/**
+ * 027 AC-2.3 — what a wall run needs in edge trim and how many niches it has.
+ * Trim: the top edge of every panel, the step where two panels' heights
+ * differ, and the lower panel's height at an outside corner. The run's two
+ * ends are taken to meet a wall. An estimate the installer can override.
+ */
+export function runEdges(run: Pick<WallRun, 'panels'>): { trimMm: number; niches: number } {
+  let trim = 0;
+  let niches = 0;
+  run.panels.forEach((p, i) => {
+    trim += p.width;
+    niches += p.features.filter((f) => f.kind === 'niche').length;
+    const next = run.panels[i + 1];
+    if (!next) return;
+    trim += Math.abs(p.height - next.height);
+    if (p.corner === 'outside') trim += Math.min(p.height, next.height);
+  });
+  return { trimMm: Math.round(trim), niches };
 }
 
 /**
@@ -141,8 +162,10 @@ export function fnv64(text: string): string {
  * (pictures, capture times). Equal fingerprints: the client saw this proposal.
  */
 export function fingerprint(draft: ProposalDraft, currentGeometry: string): string {
+  // 027 — the price list is installer cost data and the before photo a picture: neither changes the offer.
+  const { priceList: _l, before: _b, ...rest } = draft;
   const core = {
-    ...draft,
+    ...rest,
     options: draft.options.map(({ pictures: _p, capturedAt: _c, ...o }) => o),
     geometry: currentGeometry,
   };
@@ -191,6 +214,8 @@ export function buildSnapshot(
     timeline: draft.timeline.filter((t) => t.step.trim() || t.when.trim()),
     validUntil: draft.validUntil,
     notes: draft.notes,
+    // 027 — the before photo; never the price list (installer-only, AC-1.4)
+    ...(draft.before ? { before: draft.before } : {}),
     fingerprint: fingerprint(draft, meta.geometry),
   };
 }

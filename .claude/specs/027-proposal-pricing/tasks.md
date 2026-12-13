@@ -23,12 +23,25 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
       + 175.00 + 98.97 + 49.00 + 600.00 = 2,320.60, tax 7.25 % 168.24, total $2,488.84, deposit 622.21;
       the client Zod takes the new fields, refuses an SVG before photo and an unknown list field; the
       snapshot schema has no `priceList`. Client 130 tests, `tsc` clean.*
-- [ ] **T2 — Fill and edges.** `fill.ts`, `capture.ts` (`trimMm`, `niches`), tests.
+- [x] **T2 — Fill and edges.** `fill.ts`, `capture.ts` (`trimMm`, `niches`), tests.
       *Verify:* tile price by product key; boxes from pieces per box (= `boxesForOrders`) and from
       coverage; project box size wins with a note; floor / wall labour; trim length of a run with a
       step and an outside corner; niche count; materials ⌈area ÷ coverage⌉; ft² → m² rate converted
       to the cent; edited lines kept, list lines replaced; old option skips trim / niches with a
       note. `npm test`. (AC-2.1–2.8)
+      *Verified 2026-12-13: 12 tests in `proposal-fill.test.ts` + one capture assertion — key match
+      either way round and hexagon; 6.50 / ft² → 69.97 / m², 4.25 / ft → 13.94 / m (once, to the
+      cent); 90.00 ft² at 45 → 2 bags (an mm²-rounding 3 found and fixed: units now from the area as
+      shown), 90.1 → 3; checkerboard by coverage 2 + 2 boxes; trim 1500 + 900 + 600 + 300 step + 2100
+      outside corner, 1 niche (a valve ignored); a full fill: tile prices, floor boxes =
+      `boxesForOrders([25], 8)`, labour 6.50 / wall 9, trim 18.5 ft, niche, thinset 3 bags on 130 ft²,
+      membrane 1 roll on walls only, no notes, and the costed sum equal to the hand sum; project box
+      size 6 kept over the list's 8 with a note; m² proposal: wall 96.88 / m², trim 5.64 m at 13.94;
+      refill keeps an edited trim (qty 20), a typed line, a drain's count with the list's price, and
+      does not duplicate materials; a pre-027 run skips trim / niches with "recapture"; an unlisted
+      size named in the app's units; no wall rate → null with a note; an empty list changes nothing;
+      the fingerprint ignores the price list and the before photo. The capture test: the run surface
+      equals `runEdges(run)`, floors carry no trim. Client 143, `tsc` clean.*
 - [ ] **T3 — Supplier order.** `supplier.ts`, tests.
       *Verify:* lines per product and colour, attic added, boxes, area; materials; CSV quoting;
       `mailto:` encoded and capped. `npm test`. (AC-3.1, 3.2)

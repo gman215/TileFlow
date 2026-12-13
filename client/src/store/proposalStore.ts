@@ -48,8 +48,8 @@ export const useProposalStore = create<ProposalState>()((set) => ({
   ...EMPTY_DRAFT,
   estimateLines: null,
   patch: (p) => set(p),
-  load: (d) => set({ ...EMPTY_DRAFT, ...d }),
-  reset: () => set({ ...EMPTY_DRAFT }),
+  load: (d) => set({ ...EMPTY_DRAFT, priceList: undefined, before: undefined, ...d }),
+  reset: () => set({ ...EMPTY_DRAFT, priceList: undefined, before: undefined }),
   addOption: (o) => set((s) => (s.options.length >= MAX_OPTIONS ? {} : { options: [...s.options, o], recommended: s.recommended ?? o.id })),
   replaceOption: (id, o) => set((s) => ({ options: mapOption(s.options, id, (old) => ({ ...old, ...o })) })),
   patchOption: (id, p) => set((s) => ({ options: mapOption(s.options, id, (o) => ({ ...o, ...p })) })),
@@ -102,6 +102,9 @@ export function draftOf(s: ProposalDraft): ProposalDraft {
     timeline: s.timeline,
     validUntil: s.validUntil,
     notes: s.notes,
+    // 027 — absent unless set, so a 022 draft saves and fingerprints as it did
+    ...(s.priceList ? { priceList: s.priceList } : {}),
+    ...(s.before ? { before: s.before } : {}),
   };
 }
 
