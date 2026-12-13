@@ -10,11 +10,19 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
 
 ### Pure modules
 
-- [ ] **T1 — Price list and arithmetic.** `priceList.ts`, `math.ts` (wall labour, items, job group),
+- [x] **T1 — Price list and arithmetic.** `priceList.ts`, `math.ts` (wall labour, items, job group),
       `types.ts` additions, `client/tests/proposal-pricing.test.ts`.
       *Verify:* parse drops bad fields and caps; a 022 option and snapshot cost exactly as before;
       wall labour rate; items under their surface and under "Materials and other work"; a worked
       total equals hand arithmetic to the cent. `npm test`. (AC-1.1, 1.2, 2.9, 5.2)
+      *Verified 2026-12-13: 11 tests in `proposal-pricing.test.ts` — bad products / rates / materials
+      dropped one by one, extra supplier field dropped, 60-product cap, garbage → empty, key-order-free
+      equality; 022's fixture option still $488.75 (deposit $146.63) with no job lines; a 022 wall
+      uses the single rate; wall rate 9 vs floor 6.50, null → no wall labour; items under their run,
+      job lines for null / vanished runs; the worked example: 208.00 + 325.00 + 66.00 + 720.00 + 78.63
+      + 175.00 + 98.97 + 49.00 + 600.00 = 2,320.60, tax 7.25 % 168.24, total $2,488.84, deposit 622.21;
+      the client Zod takes the new fields, refuses an SVG before photo and an unknown list field; the
+      snapshot schema has no `priceList`. Client 130 tests, `tsc` clean.*
 - [ ] **T2 — Fill and edges.** `fill.ts`, `capture.ts` (`trimMm`, `niches`), tests.
       *Verify:* tile price by product key; boxes from pieces per box (= `boxesForOrders`) and from
       coverage; project box size wins with a note; floor / wall labour; trim length of a run with a

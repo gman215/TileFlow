@@ -15,7 +15,7 @@
  * installer's view of an acceptance all call the same functions.
  */
 import { tileFaceArea, type PatternType } from '@tileflow/geometry';
-import type { AreaUnit, ExtraItem, OptionPrices, OptionSurface } from './types';
+import type { AreaUnit, ExtraItem, OptionItem, OptionPrices, OptionSurface } from './types';
 
 export const MM2_PER: Record<AreaUnit, number> = { m2: 1_000_000, ft2: 92_903.04 };
 export const AREA_LABEL: Record<AreaUnit, string> = { m2: 'm²', ft2: 'ft²' };
@@ -33,6 +33,13 @@ export const round2 = (x: number) => Math.round(x * 100) / 100;
 
 /** An area in the proposal's unit, to 2 dp. */
 export const areaQty = (mm2: number, unit: AreaUnit) => round2(mm2 / MM2_PER[unit]);
+
+/** 027 — lengths follow the area unit: m with m², ft with ft². */
+export const MM_PER: Record<AreaUnit, number> = { m2: 1000, ft2: 304.8 };
+export const LENGTH_UNIT: Record<AreaUnit, string> = { m2: 'm', ft2: 'ft' };
+
+/** A length in the proposal's unit, to 2 dp. */
+export const lenQty = (mm: number, unit: AreaUnit) => round2(mm / MM_PER[unit]);
 
 /** qty × price, in cents: qty in hundredths times price in cents, over 100, rounded once. */
 export function lineCents(qty: number, unitPrice: number): number {
@@ -73,6 +80,8 @@ export interface ExtraLine extends CostLine {
 
 export interface OptionCost {
   groups: SurfaceCost[];
+  /** 027 — lines not tied to one room or run: materials, drain, demolition … */
+  job: CostLine[];
   extras: ExtraLine[];
   /** Cents */
   subtotal: number;
@@ -122,14 +131,24 @@ export function costOption(
   ticked?: ReadonlySet<string>
 ): OptionCost {
   const unit = terms.areaUnit;
+  const items = option.prices.items ?? [];
+  const ids = new Set(option.surfaces.map((s) => s.id));
+  const itemLine = (it: OptionItem): CostLine => {
+    const qty = round2(it.qty);
+    return { key: `item:${it.id}`, label: it.label, qty, unit: it.unit, unitPrice: it.unitPrice, amount: lineCents(qty, it.unitPrice) };
+  };
   const groups: SurfaceCost[] = option.surfaces.map((s) => {
     const lines = [tileLine(s, option.prices, unit)];
-    if (option.prices.labour !== null) {
+    // 027 — walls take the wall rate when there is one; without it, 022's single rate.
+    const rate = s.kind === 'wall' && option.prices.labourWall !== undefined ? option.prices.labourWall : option.prices.labour;
+    if (rate !== null) {
       const qty = areaQty(s.areaMm2, unit);
-      lines.push({ key: `${s.id}:labour`, label: 'Installation labour', qty, unit: AREA_LABEL[unit], unitPrice: option.prices.labour, amount: lineCents(qty, option.prices.labour) });
+      lines.push({ key: `${s.id}:labour`, label: 'Installation labour', qty, unit: AREA_LABEL[unit], unitPrice: rate, amount: lineCents(qty, rate) });
     }
+    for (const it of items) if (it.surfaceId === s.id) lines.push(itemLine(it));
     return { surfaceId: s.id, name: s.name, kind: s.kind, lines };
   });
+  const job = items.filter((it) => it.surfaceId === null || !ids.has(it.surfaceId)).map(itemLine);
   const areaMm2 = option.surfaces.reduce((a, s) => a + s.areaMm2, 0);
   const extraLines: ExtraLine[] = extras.map((e) => {
     const qty = e.qtyMode === 'area' ? areaQty(areaMm2, unit) : round2(e.qty);
@@ -149,10 +168,11 @@ export function costOption(
   let subtotal = 0;
   let gaps = 0;
   for (const g of groups) for (const l of g.lines) l.amount === null ? gaps++ : (subtotal += l.amount);
+  for (const l of job) if (l.amount !== null) subtotal += l.amount;
   for (const l of extraLines) if (l.on && l.amount !== null) subtotal += l.amount;
   const tax = pctOf(subtotal, terms.taxPct);
   const total = subtotal + tax;
-  return { groups, extras: extraLines, subtotal, tax, total, deposit: pctOf(total, terms.depositPct), gaps, areaMm2 };
+  return { groups, job, extras: extraLines, subtotal, tax, total, deposit: pctOf(total, terms.depositPct), gaps, areaMm2 };
 }
 
 /** "$1,234.56" — the currency symbol is display only; nothing is converted. */
