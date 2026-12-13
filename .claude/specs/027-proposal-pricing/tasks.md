@@ -121,6 +121,12 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
       total, and **no request** for the store, the price-list store, Konva, three, a worker, App or the
       photo editor; no page errors. Also a one-option proposal prints its card at half width (it was
       squeezed into a third by 022's print grid).*
+      *3D "after" (`agent027/t9.cjs`, Chromium with ANGLE SwiftShader WebGL), 5 / 5 PASS: capture
+      took 2 3D pictures (the run, then the floor room); a new before photo defaults to "3D"; the
+      after is the option's first 3D picture — the shower run with its floor (it first preferred the
+      ghost-walled floor picture; changed after looking at it); switching to "Floor plan picture"
+      shows the plan; no page errors. `afterPicture` unit-tested. The PDF has 2 pages and 2 image
+      objects (the card's plan and the after are one deduplicated image, plus the photo).*
 
 ### Close-out
 
@@ -137,4 +143,8 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
       the shared page with its before photo loads on slow 3G (2 s latency, 400 kbps) in 13.1 s at
       390 px; capture + fill and the supplier order work throttled (both local); share shows
       "Sharing…" and completes in 9.4 s; offline share gives a plain message and the button is usable
-      again; no page errors. No Prisma change — **no `db:push` for 027**.*
+      again; no page errors. No Prisma change — **no `db:push` for 027**.
+      Phone (`agent027/t10.cjs`, 390 × 844 touch), 4 / 4 PASS: Job mode's header keeps Exit, the
+      title (truncating), the 48 px Order button and "0 / 65 cut" inside 390 px, Order opens the
+      supplier tab; My prices and Prices have no sideways scroll. After review, without a wall rate
+      walls take the floor rate as 022 did (with a note); `npm test` 473 + 149 + 59.*

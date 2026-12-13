@@ -5,10 +5,14 @@ import React from 'react';
  * Store-free and planner-free: the public page (`/p/<token>`) renders it.
  */
 
-/** The option picture that shows the result: its 3D view (a floor's first) when asked for, else the plan. */
+/**
+ * The option picture that shows the result: its first 3D picture when asked
+ * for — a wall run with its floor when there is a run (022 captures runs
+ * first), else the floor room (024) — otherwise the plan.
+ */
 export function afterPicture(pictures: { plan: string | null; walls: { name: string; url: string }[] }, after: 'plan' | '3d'): { url: string; name: string | null } | null {
   if (after === '3d' && pictures.walls.length) {
-    const w = pictures.walls.find((x) => / floor$/i.test(x.name)) ?? pictures.walls[0];
+    const w = pictures.walls[0];
     return { url: w.url, name: w.name };
   }
   if (pictures.plan) return { url: pictures.plan, name: null };
