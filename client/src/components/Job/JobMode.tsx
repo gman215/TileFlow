@@ -6,6 +6,7 @@ import { progress, ticksKey, useTicks } from './ticks';
 import CutRows from './CutRows';
 import MarksView from './MarksView';
 import PhoneSheet from './PhoneSheet';
+import { openProposal } from '../Proposal/ProposalButton';
 import type { MeasurementSystem } from '../../utils/measurements';
 
 type Tab = 'cuts' | 'marks' | 'sheet';
@@ -89,6 +90,17 @@ export default function JobMode({ scope, onClose }: { scope: JobScope; onClose: 
             <div className="truncate text-[18px] font-bold leading-tight">{job?.title ?? 'Job'}</div>
             <div className="truncate text-[13px] text-neutral-700">Job mode{scope === 'run' ? ' · walls' : ''}</div>
           </div>
+          {/* 027 R3 — the supplier order for what is on screen, in the proposal panel */}
+          <button
+            onClick={() => {
+              onClose();
+              openProposal('supplier');
+            }}
+            className="min-h-12 shrink-0 rounded-lg border-2 border-black px-3 text-[15px] font-semibold hover:bg-black hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
+            data-testid="job-order"
+          >
+            Order
+          </button>
           <div className="shrink-0 text-right" aria-live="polite" data-testid="job-progress">
             <div className="font-mono text-[22px] font-bold leading-none">
               {ticks.stale ? '–' : done} / {total}

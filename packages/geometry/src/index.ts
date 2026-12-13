@@ -54,6 +54,20 @@ export {
   type ShapeSummary,
 } from './shape';
 
+// 026 — a room from wall lengths and directions (sketch photo, walk the walls)
+export {
+  outlineFromRuns,
+  closeRuns,
+  turn,
+  RUNS_TOLERANCE_MM,
+  type Run,
+  type RunDir,
+  type RunsOutline,
+  type RunsProblem,
+  type AxisCheck,
+  type CloseProblem,
+} from './shape/runs';
+
 // Optimization
 export {
   computeLayout,
@@ -93,6 +107,28 @@ export {
 } from './walls/surface';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 export { nicheSnap, runWarnings, type RunWarning } from './walls/warnings';
+export {
+  runQuality,
+  runVariants,
+  applyRunChange,
+  isCurrentChange,
+  evaluateRunOption,
+  chooseRunFixes,
+  topRowLedger,
+  evenRowsLedger,
+  MAX_FEATURE_CARDS,
+  RUN_WASTE_FIX_POINTS,
+  type RunQuality,
+  type RunSpot,
+  type RunRow,
+  type RunCorner,
+  type WasteCause,
+  type RunChange,
+  type RunVariant,
+  type RunVariantKind,
+  type RunOption,
+  type RunFix,
+} from './walls/quality';
 export { runCutList, runSetOut, type RunCutList, type RunCutPiece, type RunHoleRow, type RunSetOut, type PlumbLine } from './walls/cuts';
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
 // Wall runs in 3D (020)

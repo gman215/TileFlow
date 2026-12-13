@@ -43,14 +43,15 @@ export function stepDo(step: StepId, kind: SpaceKind, touch: boolean): string {
         return touch
           ? 'Tap Room and drag a rectangle to add a room; tap a wall to change it.'
           : 'Press R and drag a rectangle to add a room; click a wall to change it.';
+      // 026 AC-5.1 — the sketch photo, and Walk the walls for an L, are named here.
       return touch
-        ? 'Type the room size. For an L-shape tap Draw shape; for an island or tub add a cut-out.'
-        : 'Type the room size. For an L-shape draw its shape (D); for an island or tub add a cut-out (C).';
+        ? 'Type the room size, or measure it from a photo of your sketch. For an L-shape tap Walk the walls; for an island or tub add a cut-out.'
+        : 'Type the room size, or measure it from a photo of your sketch. For an L-shape walk the walls or draw it (D); for an island or tub add a cut-out (C).';
     case 3:
       return 'Pick the tile size, the grout joint and the pattern.';
     case 4:
       return kind === 'walls'
-        ? 'Pick how the tiles line up on the walls.'
+        ? 'Pick how the tiles line up along the walls and where the rows start. Each picture is these walls, worked out tile by tile.'
         : 'Pick where the first full tile goes. Each picture is this room, worked out tile by tile.';
     case 5:
       return 'Check the cuts, then print the set-out sheet or open Job mode for the saw.';

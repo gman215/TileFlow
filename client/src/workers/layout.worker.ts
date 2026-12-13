@@ -17,6 +17,7 @@ import {
   layoutGroup,
   layoutRun,
   evaluateSetOut,
+  evaluateRunOption,
 } from '@tileflow/geometry';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -125,6 +126,18 @@ ctx.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
           options: request.variants.map((v) =>
             evaluateSetOut(v.id, v.room, v.tileConfig ?? request.tileConfig, request.optimizationConfig, v.alignment)
           ),
+          requestId: request.requestId,
+          computeTimeMs: performance.now() - start,
+        };
+        ctx.postMessage(response);
+        break;
+      }
+
+      case 'run-options': {
+        // 025 — a wall run laid once per variant, for the check's fixes and the cards.
+        const response: WorkerResponse = {
+          type: 'run-options-result',
+          options: request.variants.map((v) => evaluateRunOption(v.id, v.run, request.optimizationConfig)),
           requestId: request.requestId,
           computeTimeMs: performance.now() - start,
         };

@@ -721,11 +721,27 @@ export interface SetOutOptionsResponse {
   computeTimeMs: number;
 }
 
-export type WorkerRequest = LayoutRequest | OptimizeRequest | OptimizeGroupRequest | LayoutRunRequest | SetOutOptionsRequest;
+/** 025 R2 — lay a wall run once per variant (and as it is), for the check's fixes and the cards */
+export interface RunOptionsRequest {
+  type: 'run-options';
+  optimizationConfig: OptimizationConfig;
+  variants: { id: string; run: WallRun }[];
+  requestId: string;
+}
+
+export interface RunOptionsResponse {
+  type: 'run-options-result';
+  options: import('../walls/quality').RunOption[];
+  requestId: string;
+  computeTimeMs: number;
+}
+
+export type WorkerRequest = LayoutRequest | OptimizeRequest | OptimizeGroupRequest | LayoutRunRequest | SetOutOptionsRequest | RunOptionsRequest;
 export type WorkerResponse =
   | LayoutResponse
   | OptimizeResponse
   | GroupResultResponse
   | RunResultResponse
   | SetOutOptionsResponse
+  | RunOptionsResponse
   | WorkerErrorResponse;

@@ -9,6 +9,7 @@ import CanvasStage from './CanvasStage';
 import { ShellContext } from './ShellContext';
 import { useVisualViewport } from '../../hooks/useVisualViewport';
 import { useGuideStore } from '../../store/guideStore';
+import { useSheetStore } from './sheetStore';
 
 /**
  * 018 R1 — the app on a phone or a tablet. The canvas gets the screen; the
@@ -52,6 +53,12 @@ export default function CompactShell({
     if (phone) setStop((s) => Math.max(s, 1));
     else setDrawerOpen(true);
   }, [panelsRequest, phone]);
+
+  // 028 R1 — the notes over the stage step aside from the open drawer.
+  useEffect(() => {
+    useSheetStore.setState({ drawer: !phone && drawerOpen });
+    return () => useSheetStore.setState({ drawer: false });
+  }, [phone, drawerOpen]);
 
   return (
     <ShellContext.Provider value={{ mode, toolsSlot }}>

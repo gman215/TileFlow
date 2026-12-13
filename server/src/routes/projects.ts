@@ -10,11 +10,36 @@ import {
 
 const router = Router();
 
+/**
+ * 028 R4 — what a list of projects needs: names, dates and a line of summary.
+ * None of the Json columns (plan, walls, finishes and their photos, ordering,
+ * proposal, boxes) is read; a project is opened by id.
+ */
+export const PROJECT_SUMMARY_SELECT = {
+  id: true,
+  name: true,
+  createdAt: true,
+  updatedAt: true,
+  room: { select: { width: true, height: true, unit: true } },
+  tileConfig: { select: { width: true, height: true, pattern: true } },
+} as const satisfies Prisma.ProjectSelect;
+
 // ─── List Projects ────────────────────────────────────────────────────────────
 
 router.get(
   '/',
-  asyncHandler(async (_req: Request, res: Response) => {
+  asyncHandler(async (req: Request, res: Response) => {
+    // `?view=summary` is the light list (028). Without it the answer is the
+    // full payload, as before: an older client — a PWA can keep one on a phone —
+    // opens the list's first item as the project, and must not get a stub.
+    if (req.query.view === 'summary') {
+      const projects = await prisma.project.findMany({
+        orderBy: { updatedAt: 'desc' },
+        select: PROJECT_SUMMARY_SELECT,
+      });
+      res.json(projects);
+      return;
+    }
     const projects = await prisma.project.findMany({
       orderBy: { updatedAt: 'desc' },
       include: { room: true, tileConfig: true },

@@ -3,6 +3,7 @@ import { formatWaste } from '../../utils/measurements';
 import { costOption, formatMoney, formatPrice, formatQty, optionFigures, type OptionCost } from './math';
 import { area, dateText, patternName, tileSize, groutWidth } from './format';
 import type { ProposalSnapshot, SnapshotOption } from './types';
+import { BeforeAfterBlock } from './BeforeAfterBlock';
 
 /**
  * 022 R3 — the page a client reads: the preview, the PDF and `/p/<token>` are
@@ -91,7 +92,7 @@ function OptionCard({ o, s, cost, selected, onSelect }: { o: SnapshotOption; s: 
           <dd className="text-right tabular-nums">{fig.placed}</dd>
           <dt className="text-[#7A7873]">Tiles to buy</dt>
           <dd className="text-right tabular-nums">{fig.order}{fig.boxes !== null && ` (${fig.boxes} ${fig.boxes === 1 ? 'box' : 'boxes'})`}</dd>
-          <dt className="text-[#7A7873]">Cut-off waste</dt>
+          <dt className="text-[#7A7873]">Offcuts (waste)</dt>
           <dd className="text-right tabular-nums">{formatWaste(fig.wastePct)}</dd>
         </dl>
         <div className="mt-auto flex items-baseline justify-between border-t border-[#E6E4DF] pt-2">
@@ -119,6 +120,7 @@ function Details({ o, s, cost, onToggle }: { o: SnapshotOption; s: ProposalSnaps
       <h3 className="mb-1 text-[16px] font-semibold">
         Option {o.label}: {o.name}
       </h3>
+      <p className="text-[12px] text-[#7A7873]">Each line is quantity × price. Areas are the tiled surface; tiles are what will be bought, spare included.</p>
       <table className="w-full text-[13px]">
         <tbody>
           {cost.groups.map((g) => (
@@ -135,6 +137,12 @@ function Details({ o, s, cost, onToggle }: { o: SnapshotOption; s: ProposalSnaps
               )}
             </React.Fragment>
           ))}
+          {cost.job.length > 0 && (
+            <tr>
+              <td colSpan={3} className="pb-0.5 pt-3 text-[11px] font-semibold uppercase tracking-wide text-[#7A7873]">Materials and other work</td>
+            </tr>
+          )}
+          {cost.job.map((l) => row(l.label, `${formatQty(l.qty)} ${l.unit} × ${formatPrice(l.unitPrice, cur)}`, l.amount, l.key))}
           {cost.extras.some((e) => e.kind === 'included') && (
             <tr>
               <td colSpan={3} className="pb-0.5 pt-3 text-[11px] font-semibold uppercase tracking-wide text-[#7A7873]">Other items</td>
@@ -184,7 +192,7 @@ function Details({ o, s, cost, onToggle }: { o: SnapshotOption; s: ProposalSnaps
           </tr>
           {s.depositPct > 0 && (
             <tr>
-              <td colSpan={2}>Deposit to book ({s.depositPct} %)</td>
+              <td colSpan={2}>Deposit to book the work ({s.depositPct} % of the total)</td>
               <td className="text-right font-semibold" data-testid={`doc-deposit-${o.label}`}>{formatMoney(cost.deposit, cur)}</td>
             </tr>
           )}
@@ -242,7 +250,7 @@ export default function ProposalDocument({ snapshot: s, selected, onSelect, tick
 
       <section className="mt-5">
         <h2 className="mb-2 text-[17px] font-semibold">{s.options.length > 1 ? `${s.options.length} options` : 'Your option'}</h2>
-        <div className={`grid gap-3 ${s.options.length === 3 ? 'sm:grid-cols-3' : s.options.length === 2 ? 'sm:grid-cols-2' : 'sm:max-w-sm'} print:grid-cols-3`}>
+        <div className={`grid gap-3 ${s.options.length === 3 ? 'sm:grid-cols-3 print:grid-cols-3' : s.options.length === 2 ? 'sm:grid-cols-2 print:grid-cols-2' : 'sm:max-w-sm print:max-w-[45%]'}`}>
           {s.options.map((o, i) => (
             <OptionCard key={o.id} o={o} s={s} cost={costs[i]} selected={o.id === sel.id} onSelect={onSelect ? () => onSelect(o.id) : undefined} />
           ))}
@@ -251,6 +259,9 @@ export default function ProposalDocument({ snapshot: s, selected, onSelect, tick
           Colours on screen and in print are a guide — check a real tile and grout sample. Tile counts are measured from the layout of your rooms; “to buy” includes spare for cuts and breakage.
         </p>
       </section>
+
+      {/* 027 R4 — before / after, for the option on screen (on paper: the one chosen, the recommended by default) */}
+      {s.before && <BeforeAfterBlock before={s.before} option={sel} />}
 
       {/* On screen: the chosen option. On paper: every option (AC-3.4). */}
       <section className="mt-6 print:hidden">

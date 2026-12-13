@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useProposalStore } from '../../store/proposalStore';
+import { effectiveList, usePriceListStore } from '../../store/priceListStore';
+import { eachItem, fillOption, materialItem } from './fill';
+import { isEmptyList, LABOUR, type PriceList } from './priceList';
 import type { MeasurementSystem } from '../../utils/measurements';
 import { newId } from './capture';
-import { AREA_LABEL, costOption, formatMoney, formatPrice, formatQty } from './math';
+import { AREA_LABEL, costOption, formatMoney, formatPrice, formatQty, round2 } from './math';
 import { tileSize } from './format';
-import { OPTION_LETTERS, type ExtraItem, type ProposalOption, type TilePriceUnit } from './types';
+import { OPTION_LETTERS, type AreaUnit, type ExtraItem, type OptionItem, type ProposalOption, type TilePriceUnit } from './types';
 
 const CURRENCIES = ['$', '€', '£', '¥', '₹', 'R', 'C$', 'A$'];
 
@@ -27,22 +30,144 @@ export function MoneyInput({ value, onChange, label, className = '' }: { value: 
   );
 }
 
+/**
+ * 027 R2 — price one option from My prices; returns the notes to show. The
+ * list used is copied into the draft, so the project keeps what it was priced
+ * with.
+ */
+export function fillFromList(o: ProposalOption, list: PriceList, unit: AreaUnit, system: MeasurementSystem): string[] {
+  const r = fillOption(o, list, unit, (s) => tileSize(s.tile, system));
+  const { applyFill, patch } = useProposalStore.getState();
+  applyFill(o.id, { surfaces: r.surfaces, prices: r.prices });
+  patch({ priceList: list });
+  return r.filled === 0 ? ['Nothing in My prices matched this option.', ...r.notes] : r.notes;
+}
+
+/** Whether there is a list to price with: this browser's, or the project's. */
+function useHasList(): boolean {
+  const own = usePriceListStore((s) => s.list);
+  const project = useProposalStore((s) => s.priceList);
+  return !isEmptyList(own) || !isEmptyList(project);
+}
+
+/** 027 AC-2.5, 2.6 — the option's other lines: trim, niches, materials, drain / demolition / prep, typed lines. */
+function ItemsEditor({ o, letter }: { o: ProposalOption; letter: string }) {
+  const currency = useProposalStore((s) => s.currency);
+  const { addItem, patchItem, removeItem } = useProposalStore.getState();
+  const list = usePriceListStore((s) => s.list);
+  const items = o.prices.items ?? [];
+  const where = (it: OptionItem) => (it.surfaceId === null ? 'whole job' : o.surfaces.find((s) => s.id === it.surfaceId)?.name ?? 'whole job');
+  const runs = o.surfaces.filter((s) => s.kind === 'wall');
+  // What "Add from my prices" offers: each-rates and priced materials.
+  const offers = [
+    ...LABOUR.filter((l) => l.per === 'each' && list.labour[l.key] !== undefined).map((l) => ({ id: `l:${l.key}`, label: `${l.label} — ${formatPrice(list.labour[l.key]!, currency)} each` })),
+    ...list.materials.filter((m) => m.price > 0).map((m) => ({ id: `m:${m.id}`, label: `${m.name || m.kind} — ${formatPrice(m.price, currency)} per ${m.unit}` })),
+  ];
+  const add = (id: string) => {
+    if (id.startsWith('l:')) {
+      const key = id.slice(2) as 'drain' | 'demo' | 'prep' | 'niche';
+      const it = eachItem(key, list, key === 'niche' && runs.length === 1 ? runs[0].id : null);
+      if (it) addItem(o.id, it);
+    } else if (id.startsWith('m:')) {
+      const m = list.materials.find((x) => x.id === id.slice(2));
+      const it = m && materialItem(m, o.surfaces, list);
+      if (it) addItem(o.id, it);
+    }
+  };
+  return (
+    <div className="mt-3 rounded border border-hairline p-2" data-testid={`items-${letter}`}>
+      <div className="text-[11px] font-medium">Other lines for this option</div>
+      {items.length === 0 && <p className="text-[10px] text-ink-muted">Trim, niches and materials come in with Fill from my prices. Add drains, demolition or anything else here.</p>}
+      <div className="mt-1 space-y-1">
+        {items.map((it) => (
+          <div key={it.id} className="flex flex-wrap items-center gap-1 text-[11px]" data-testid="item-row">
+            <input value={it.label} maxLength={120} onChange={(e) => patchItem(o.id, it.id, { label: e.target.value || ' ' })} aria-label="Line" className="input-field w-48 py-1" />
+            <span className="text-[10px] text-ink-muted">({where(it)})</span>
+            <MoneyInput value={it.qty} onChange={(v) => patchItem(o.id, it.id, { qty: round2(v ?? 0) })} label={`Quantity of ${it.label}`} className="w-20" />
+            <input value={it.unit} maxLength={24} onChange={(e) => patchItem(o.id, it.id, { unit: e.target.value })} aria-label="Unit" className="input-field w-14 py-1" />
+            <span className="text-ink-muted">× {currency}</span>
+            <MoneyInput value={it.unitPrice} onChange={(v) => patchItem(o.id, it.id, { unitPrice: v ?? 0 })} label={`Price of ${it.label}`} className="w-20" />
+            {it.source === 'list' && (
+              <span className="rounded border border-hairline px-1 text-[9px] text-ink-muted" title={it.edited ? 'You changed this line — Fill from my prices keeps it' : 'From My prices — Fill works it out again'}>
+                {it.edited ? 'changed by you' : 'from my prices'}
+              </span>
+            )}
+            <button onClick={() => removeItem(o.id, it.id)} aria-label={`Remove ${it.label}`} className="px-1 text-[14px] text-ink-muted hover:text-red-700">
+              ×
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => addItem(o.id, { id: newId('e').replace(/^e/, 'i'), surfaceId: null, label: 'New line', qty: 1, unit: 'each', unitPrice: 0, source: 'manual' })}
+          className="btn-secondary py-0.5 text-[11px]"
+          data-testid={`add-item-${letter}`}
+        >
+          Add line
+        </button>
+        {offers.length > 0 && (
+          <select
+            value=""
+            onChange={(e) => {
+              add(e.target.value);
+              e.target.value = '';
+            }}
+            aria-label={`Option ${letter}: add from my prices`}
+            className="rounded border border-hairline bg-[#F7F6F3] px-1 py-1 text-[11px]"
+            data-testid={`add-from-list-${letter}`}
+          >
+            <option value="">Add from my prices…</option>
+            {offers.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function OptionPrices({ o, letter, system }: { o: ProposalOption; letter: string; system: MeasurementSystem }) {
   const areaUnit = useProposalStore((s) => s.areaUnit);
   const currency = useProposalStore((s) => s.currency);
   const extras = useProposalStore((s) => s.extras);
   const taxPct = useProposalStore((s) => s.taxPct);
   const depositPct = useProposalStore((s) => s.depositPct);
-  const { setTilePrice, setLabour } = useProposalStore.getState();
+  const { setTilePrice, setLabour, setLabourWall } = useProposalStore.getState();
+  const [notes, setNotes] = useState<string[] | null>(null);
+  const hasList = useHasList();
+  const hasWall = o.surfaces.some((s) => s.kind === 'wall');
   // One price per product, whichever rooms and runs use it.
   const products = [...new Map(o.surfaces.map((s) => [s.product, s])).values()];
   const cost = costOption(o, extras, { areaUnit, taxPct, depositPct });
   const unit = AREA_LABEL[areaUnit];
   return (
     <div className="rounded-lg border border-hairline bg-white p-4" data-testid={`prices-${letter}`}>
-      <h4 className="text-[13px] font-semibold">
-        Option {letter} <span className="font-normal text-ink-secondary">— {o.name}</span>
-      </h4>
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="text-[13px] font-semibold">
+          Option {letter} <span className="font-normal text-ink-secondary">— {o.name}</span>
+        </h4>
+        <button
+          onClick={() => {
+            const list = effectiveList();
+            if (list) setNotes(fillFromList(o, list, areaUnit, system));
+          }}
+          disabled={!hasList}
+          title={hasList ? 'Tile prices, labour, trim, niches and materials from My prices, with this option’s quantities' : 'Add your prices in My prices first'}
+          className="btn-secondary ml-auto py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
+          data-testid={`fill-${letter}`}
+        >
+          Fill from my prices
+        </button>
+      </div>
+      {notes && (
+        <div className="mt-1 text-[11px] text-ink-secondary" data-testid={`fill-notes-${letter}`}>
+          {notes.length === 0 ? 'Filled from your prices.' : notes.map((n, i) => <p key={i}>{n}</p>)}
+        </div>
+      )}
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         {products.map((s) => {
           const price = o.prices.tile[s.product];
@@ -77,14 +202,39 @@ function OptionPrices({ o, letter, system }: { o: ProposalOption; letter: string
           );
         })}
         <div className="rounded border border-hairline p-2">
-          <div className="text-[11px] font-medium">Installation labour</div>
+          <div className="text-[11px] font-medium">Installation labour{hasWall ? ' — floors' : ''}</div>
           <div className="mt-1 flex items-center gap-1">
             <span className="text-[11px] text-ink-muted">{currency}</span>
             <MoneyInput value={o.prices.labour} label={`Option ${letter} labour rate`} onChange={(v) => setLabour(o.id, v)} className="w-24" />
             <span className="text-[11px] text-ink-muted">per {unit} tiled</span>
           </div>
         </div>
+        {hasWall && (
+          <div className="rounded border border-hairline p-2">
+            <div className="text-[11px] font-medium">Installation labour — walls</div>
+            <div className="mt-1 flex items-center gap-1">
+              <span className="text-[11px] text-ink-muted">{currency}</span>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                value={o.prices.labourWall ?? ''}
+                placeholder={o.prices.labourWall === undefined ? 'as floors' : ''}
+                aria-label={`Option ${letter} wall labour rate`}
+                onChange={(e) => {
+                  const v = e.target.value === '' ? undefined : Number(e.target.value);
+                  setLabourWall(o.id, v !== undefined && Number.isFinite(v) && v >= 0 && v <= 10_000_000 ? v : undefined);
+                }}
+                className="input-field w-24 py-1 font-mono text-[12px]"
+              />
+              <span className="text-[11px] text-ink-muted">per {unit} of wall{o.prices.labourWall === null ? ' — none' : ''}</span>
+            </div>
+          </div>
+        )}
       </div>
+
+      <ItemsEditor o={o} letter={letter} />
 
       <table className="mt-3 w-full text-[11px]">
         <tbody>
@@ -105,6 +255,20 @@ function OptionPrices({ o, letter, system }: { o: ProposalOption; letter: string
                 </tr>
               ))}
             </React.Fragment>
+          ))}
+          {cost.job.length > 0 && (
+            <tr>
+              <td colSpan={3} className="pt-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Materials and other work</td>
+            </tr>
+          )}
+          {cost.job.map((l) => (
+            <tr key={l.key} className="border-t border-hairline">
+              <td className="py-0.5">{l.label}</td>
+              <td className="py-0.5 text-right font-mono text-ink-secondary">
+                {formatQty(l.qty)} {l.unit} × {formatPrice(l.unitPrice, currency)}
+              </td>
+              <td className="py-0.5 text-right font-mono">{l.amount === null ? '—' : formatMoney(l.amount, currency)}</td>
+            </tr>
           ))}
           {cost.extras.length > 0 && (
             <tr>
@@ -158,6 +322,8 @@ export default function PricesTab({ system }: { system: MeasurementSystem }) {
   const depositPct = useProposalStore((s) => s.depositPct);
   const estimateLines = useProposalStore((s) => s.estimateLines);
   const { patch, addExtra, patchExtra, removeExtra } = useProposalStore.getState();
+  const hasList = useHasList();
+  const [filledAll, setFilledAll] = useState(false);
 
   const addFromEstimate = () => {
     for (const l of estimateLines ?? []) {
@@ -196,6 +362,25 @@ export default function PricesTab({ system }: { system: MeasurementSystem }) {
         <span className="text-[10px] text-ink-muted">The currency is a label — nothing is converted. Every total is worked out here from your prices.</span>
       </div>
 
+      {options.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <button
+            onClick={() => {
+              const list = effectiveList();
+              if (!list) return;
+              for (const o of useProposalStore.getState().options) fillFromList(o, list, areaUnit, system);
+              setFilledAll(true);
+            }}
+            disabled={!hasList}
+            title={hasList ? undefined : 'Add your prices in My prices first'}
+            className="btn-secondary py-1 text-[12px] disabled:cursor-not-allowed disabled:opacity-50"
+            data-testid="fill-all"
+          >
+            Fill every option from my prices
+          </button>
+          {filledAll && <span className="text-ink-secondary">Done — lines you changed by hand were kept.</span>}
+        </div>
+      )}
       {options.length === 0 && <p className="text-[12px] text-ink-muted">Capture an option first to price its tiles and labour.</p>}
       {options.map((o, i) => <OptionPrices key={o.id} o={o} letter={OPTION_LETTERS[i]} system={system} />)}
 

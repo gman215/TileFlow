@@ -5,6 +5,7 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatDisplayFromMM, roomDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
 import PlanUpload from '../AI/PlanUpload';
+import WallWalk from './WallWalk';
 import { TOUCH } from '../../utils/device';
 
 const MM2_PER_M2 = 1_000_000;
@@ -45,6 +46,9 @@ export default function ShapePanel() {
   const display = roomDisplay(system);
   const imperial = system === 'imperial';
   const drawing = draft !== null;
+  // 026 R4 — Walk the walls replaces the action list while it is open.
+  const [walking, setWalking] = React.useState(false);
+  const [built, setBuilt] = React.useState<string | null>(null);
 
   const shape = room.shape;
   const walls = useMemo(
@@ -74,9 +78,25 @@ export default function ShapePanel() {
         >
           Cancel drawing (Esc)
         </button>
+      ) : walking ? (
+        <WallWalk
+          onDone={(text) => {
+            setWalking(false);
+            setBuilt(text ?? null);
+          }}
+        />
       ) : (
         <div className="space-y-1">
           {[
+            {
+              label: 'Walk the walls',
+              key: '',
+              blurb: 'Type each wall and the way it turns; the app closes the room. Quickest for an L-shape.',
+              onClick: () => {
+                setBuilt(null);
+                setWalking(true);
+              },
+            },
             {
               label: shape ? 'Redraw shape' : 'Draw shape',
               key: 'D',
@@ -112,7 +132,13 @@ export default function ShapePanel() {
         </div>
       )}
 
-      {shape && !drawing && (
+      {built && !walking && (
+        <div className="rounded-lg bg-green-50 px-2.5 py-2 text-[11px] text-green-800" data-testid="walk-built">
+          {built}
+        </div>
+      )}
+
+      {shape && !drawing && !walking && (
         <button
           onClick={resetToRect}
           className="w-full rounded-lg px-2 py-1.5 text-[12px] text-ink-muted

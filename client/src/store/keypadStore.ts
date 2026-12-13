@@ -17,6 +17,18 @@ export interface KeypadField {
   next: () => void;
   /** Commit and close. */
   done: () => void;
+  /**
+   * 026 — keys that replace Next / Done for this field (Walk the walls: Turn
+   * left, Turn right, Close it). Each gets the text typed so far.
+   */
+  actions?: KeypadAction[];
+}
+
+export interface KeypadAction {
+  label: string;
+  run: (text: string) => void;
+  primary?: boolean;
+  testId?: string;
 }
 
 interface KeypadState {

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { RunLayout, WallRun } from '@tileflow/geometry';
 import { runCutList, type RunCutList } from '@tileflow/geometry';
+import { runWhyLine } from '../../utils/runCheck';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
@@ -45,6 +46,8 @@ export default function RunStatsPanel() {
   const buffer = useRunBuffer(run?.id, run?.tileConfig.pattern);
   const setRunBuffer = useOrderStore((s) => s.setRunBuffer);
   const [job, setJob] = useState(false);
+  // 025 AC-3.3 — why the waste, in one line, from the engine's reading of the run.
+  const why = useMemo(() => (run ? runWhyLine(run, layout, system) : null), [run, layout, system]);
   if (!run) return null;
 
   const total = layout?.total;
@@ -112,6 +115,12 @@ export default function RunStatsPanel() {
             </div>
           ))}
         </div>
+        {why && (
+          // As wide as the card, never wider: it wraps rather than stretching it.
+          <div className="mt-2 w-0 min-w-full text-[11px] leading-snug text-white/75" data-testid="run-waste-why">
+            {why}
+          </div>
+        )}
         <div className="mt-3 flex items-center gap-2">
           <span className="text-[11px] text-white/55">{run.name}</span>
           {/* 014 AC-7.1 — the brief is written from a floor's figures only, for now. */}

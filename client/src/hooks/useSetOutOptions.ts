@@ -16,7 +16,15 @@ let worker: Worker | null = null;
 let seq = 0;
 const listeners = new Set<(r: WorkerResponse) => void>();
 
-function getWorker(): Worker | null {
+/** 025 — the wall check shares this worker: its answers go to every listener, each keeps its own ids. */
+export function listenSetOut(l: (r: WorkerResponse) => void): () => void {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+export function getWorker(): Worker | null {
   if (worker) return worker;
   try {
     worker = new Worker(new URL('../workers/layout.worker.ts', import.meta.url), { type: 'module' });

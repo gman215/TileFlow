@@ -8,6 +8,7 @@ import { cardVerdict, type Tone } from '../../utils/guide';
 import { formatWaste } from '../../utils/measurements';
 import { anchorOf, cardText, matchVariant, sameAnchor, type SetOutVariant } from './setout';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
+import RunCards from './RunCards';
 
 const FULL = '#8FB3D9';
 const CUT = '#E0A074';
@@ -29,12 +30,13 @@ export function applyVariant(v: SetOutVariant) {
 
 /**
  * 023 R3 — step 4 for a floor: where the tiles start, as pictures of this room.
- * A wall run keeps its own set-out (the walls step) and the layout panel; a
- * room in a pattern group shares one layout, so it gets the group's control.
+ * A wall run gets 025's run cards; a room in a pattern group shares one
+ * layout, so it gets the group's control.
  */
 export default function SetOutStep({ walls }: { walls: boolean }) {
   const set = useSetOutOptions(!walls);
-  if (walls) return <OptimizationPanel />;
+  // 025 — a wall run gets its own cards: along the walls and up them.
+  if (walls) return <RunCards />;
   if (set.grouped) {
     return (
       <>

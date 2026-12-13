@@ -7,6 +7,7 @@
  * `server/src/validation.ts`; the caps below are the same numbers.
  */
 import { z } from 'zod';
+import { PriceListSchema, type PriceList } from './priceList';
 
 export type AreaUnit = 'm2' | 'ft2';
 export type TilePriceUnit = 'tile' | 'area' | 'box';
@@ -47,6 +48,10 @@ export interface OptionSurface {
   boxes: number | null;
   /** The engine's waste % */
   wastePct: number;
+  /** 027 — a wall run's exposed edge for trim, mm (top edges, steps, outside corners); absent before 027 */
+  trimMm?: number;
+  /** 027 — niches on a wall run; absent before 027 */
+  niches?: number;
 }
 
 export interface TilePrice {
@@ -54,11 +59,38 @@ export interface TilePrice {
   per: TilePriceUnit;
 }
 
+/**
+ * 027 — a priced line that is neither tile nor area labour: edge trim, a niche,
+ * a material, drain / demolition / prep, or one the installer typed. Its
+ * quantity is frozen when filled, so a snapshot costs without the store.
+ */
+export interface OptionItem {
+  id: string;
+  /** The room / run it is grouped under; null = "Materials and other work" */
+  surfaceId: string | null;
+  label: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+  /** 'list' = filled from My prices; 'manual' = typed */
+  source: 'list' | 'manual';
+  /** What it was filled from: 'trim', 'niche', 'drain', 'demo', 'prep', 'material:<id>' */
+  ref?: string;
+  /** The installer changed it: a refill keeps it */
+  edited?: boolean;
+}
+
+export const MAX_ITEMS = 60;
+
 export interface OptionPrices {
   /** By product key */
   tile: Record<string, TilePrice>;
-  /** Labour per m² / ft² of tiled area; null = no labour line */
+  /** Labour per m² / ft² of tiled area; null = no labour line. Walls too, unless `labourWall` is set. */
   labour: number | null;
+  /** 027 — labour per m² / ft² of wall; absent = walls use `labour` (022) */
+  labourWall?: number | null;
+  /** 027 — trim, niches, materials and other lines */
+  items?: OptionItem[];
 }
 
 export interface OptionPictures {
@@ -96,6 +128,12 @@ export interface TimelineStep {
   when: string;
 }
 
+/** 027 R4 — the "before" photo, and which of the option's pictures is the "after". */
+export interface BeforeAfter {
+  photo: string;
+  after: 'plan' | '3d';
+}
+
 export interface ProposalDraft {
   v: 1;
   currency: string;
@@ -112,6 +150,10 @@ export interface ProposalDraft {
   timeline: TimelineStep[];
   validUntil: string | null;
   notes: string;
+  /** 027 — the price list this proposal was last priced with (installer-only; never in a snapshot) */
+  priceList?: PriceList;
+  /** 027 — before photo and after choice; absent = none */
+  before?: BeforeAfter | null;
 }
 
 export const EMPTY_DRAFT: ProposalDraft = {
@@ -178,6 +220,8 @@ export interface ProposalSnapshot {
   timeline: TimelineStep[];
   validUntil: string | null;
   notes: string;
+  /** 027 — before / after block; absent = none */
+  before?: BeforeAfter | null;
   /** Of the draft and the design it was built from — "an earlier version" when it differs (AC-5.4) */
   fingerprint: string;
 }
@@ -211,8 +255,26 @@ export const SurfaceSchema = z
     perBox: z.number().int().min(1).max(10_000).nullable(),
     boxes: count.nullable(),
     wastePct: z.number().finite().min(0).max(100),
+    trimMm: z.number().finite().min(0).max(1e7).optional(),
+    niches: z.number().int().min(0).max(100).optional(),
   })
   .strict();
+
+export const ItemSchema = z
+  .object({
+    id,
+    surfaceId: id.nullable(),
+    label: z.string().min(1).max(120),
+    qty: z.number().finite().min(0).max(1_000_000),
+    unit: text(24),
+    unitPrice: money,
+    source: z.enum(['list', 'manual']),
+    ref: z.string().regex(/^(trim|niche|drain|demo|prep|material:[A-Za-z0-9_-]{1,40})$/).optional(),
+    edited: z.boolean().optional(),
+  })
+  .strict();
+
+export const BeforeSchema = z.object({ photo: picture, after: z.enum(['plan', '3d']) }).strict();
 
 export const PricesSchema = z
   .object({
@@ -220,6 +282,8 @@ export const PricesSchema = z
       .record(z.string().regex(/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/), z.object({ amount: money, per: z.enum(['tile', 'area', 'box']) }).strict())
       .refine((r) => Object.keys(r).length <= 60, 'At most 60 tile prices'),
     labour: money.nullable(),
+    labourWall: money.nullable().optional(),
+    items: z.array(ItemSchema).max(MAX_ITEMS).optional(),
   })
   .strict();
 
@@ -289,6 +353,7 @@ export const SnapshotSchema = z
     taxPct: z.number().finite().min(0).max(30),
     depositPct: z.number().finite().min(0).max(100),
     ...lists,
+    before: BeforeSchema.nullable().optional(),
     fingerprint: z.string().regex(/^[0-9a-f]{16}$/),
   })
   .strict();
@@ -318,5 +383,7 @@ export const DraftSchema = z
     taxPct: z.number().finite().min(0).max(30),
     depositPct: z.number().finite().min(0).max(100),
     ...lists,
+    priceList: PriceListSchema.optional(),
+    before: BeforeSchema.nullable().optional(),
   })
   .strict();

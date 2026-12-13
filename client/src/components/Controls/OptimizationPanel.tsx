@@ -37,7 +37,7 @@ export default function OptimizationPanel() {
             key={value}
             onClick={() => setAlignment(value)}
             title={blurb}
-            className={`seg py-1.5 text-[11px] ${alignment === value ? 'seg-active' : 'seg-idle'}`}
+            className={`seg py-1.5 text-[11px] coarse:min-h-12 ${alignment === value ? 'seg-active' : 'seg-idle'}`}
           >
             {label}
           </button>
@@ -73,7 +73,7 @@ export function FineTune() {
   const { alpha, beta } = weights;
   return (
     <details className="group">
-      <summary className="cursor-pointer text-[11px] font-medium text-ink-secondary hover:text-ink">
+      <summary className="cursor-pointer text-[11px] font-medium text-ink-secondary hover:text-ink coarse:py-4">
         Fine-tune (advanced)
       </summary>
       <div className="mt-2 space-y-3">

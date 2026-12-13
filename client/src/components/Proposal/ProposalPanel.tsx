@@ -4,6 +4,8 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import type { MeasurementSystem } from '../../utils/measurements';
 import OptionsTab from './OptionsTab';
 import PricesTab from './PricesTab';
+import MyPricesTab from './MyPricesTab';
+import SupplierTab from './SupplierTab';
 import { BusinessTab, TermsTab } from './TermsTab';
 import PreviewTab, { useSnapshotNow } from './PreviewTab';
 import SharedTab, { ShareButton } from './SharedTab';
@@ -13,14 +15,16 @@ import { draftOf, useProposalStore } from '../../store/proposalStore';
 import { readBusiness } from './business';
 import type { Business } from './types';
 
-type Tab = 'options' | 'prices' | 'terms' | 'business' | 'preview' | 'shared';
+export type Tab = 'options' | 'mine' | 'prices' | 'terms' | 'business' | 'preview' | 'shared' | 'supplier';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'options', label: 'Options' },
+  { id: 'mine', label: 'My prices' },
   { id: 'prices', label: 'Prices' },
   { id: 'terms', label: 'Client & terms' },
   { id: 'business', label: 'Your business' },
   { id: 'preview', label: 'Preview as client' },
   { id: 'shared', label: 'Shared & status' },
+  { id: 'supplier', label: 'Order from supplier' },
 ];
 
 /**
@@ -28,9 +32,9 @@ const TABS: { id: Tab; label: string }[] = [
  * (012): options captured from the canvas, prices, terms, the installer's own
  * details. Saved with the project by the usual Save.
  */
-export default function ProposalPanel({ onClose }: { onClose: () => void }) {
+export default function ProposalPanel({ onClose, initialTab = 'options' }: { onClose: () => void; initialTab?: Tab }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
-  const [tab, setTab] = useState<Tab>('options');
+  const [tab, setTab] = useState<Tab>(initialTab);
   // The business details live in this browser; held here so the preview follows an edit.
   const [business, setBusiness] = useState<Business>(() => readBusiness());
   const snapshot = useSnapshotNow(system, business);
@@ -74,10 +78,12 @@ export default function ProposalPanel({ onClose }: { onClose: () => void }) {
       <div className="flex-1 overflow-auto print:overflow-visible">
         <div className="mx-auto max-w-5xl p-4 print:max-w-none print:p-0">
           {tab === 'options' && <OptionsTab system={system} />}
+          {tab === 'mine' && <MyPricesTab system={system} />}
           {tab === 'prices' && <PricesTab system={system} />}
           {tab === 'terms' && <TermsTab />}
           {tab === 'business' && <BusinessTab value={business} onChange={setBusiness} />}
           {tab === 'preview' && <PreviewTab snapshot={snapshot} actions={<ShareButton ready={snapshot !== null} waiting={geometry === null} geometry={geometry} onShared={() => setShares((n) => n + 1)} />} />}
+          {tab === 'supplier' && <SupplierTab system={system} />}
           {tab === 'shared' && <SharedTab fingerprintNow={fingerprintNow} refreshKey={shares} />}
         </div>
       </div>

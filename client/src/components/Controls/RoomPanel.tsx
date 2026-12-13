@@ -2,6 +2,7 @@ import React from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { roomDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
+import SketchUpload from '../AI/SketchUpload';
 
 export default function RoomPanel() {
   const room = useTileFlowStore((s) => s.room);
@@ -13,6 +14,9 @@ export default function RoomPanel() {
   const imperial = system === 'imperial';
   // With an outline drawn, these report its extents and the outline rules.
   const drawn = Boolean(room.shape);
+  const sizes = React.useRef<HTMLDivElement>(null);
+  // 026 AC-3.1 — the way that always works: the width field (on touch, its keypad).
+  const typeSizes = () => sizes.current?.querySelector<HTMLInputElement>('input')?.focus();
 
   return (
     <div className="px-4 py-4 space-y-2.5">
@@ -28,6 +32,8 @@ export default function RoomPanel() {
       </div>
 
       <div
+        ref={sizes}
+        data-room-sizes=""
         className={`flex items-center gap-1.5 ${drawn ? 'opacity-55' : ''}`}
         title={drawn ? 'Edit the wall lengths under Shape, or reset to a rectangle' : undefined}
       >
@@ -61,6 +67,9 @@ export default function RoomPanel() {
           ? 'Type like 12 ft 6 in · ↑↓ nudges by 1 in (Shift ×10)'
           : '↑↓ nudges by 10 cm (Shift ×10) · or drag the room edges'}
       </p>
+
+      {/* 026 R1 — sizes from the installer's own paper sketch, checked before use. */}
+      <SketchUpload onTypeInstead={typeSizes} />
     </div>
   );
 }
