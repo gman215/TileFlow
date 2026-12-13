@@ -9,7 +9,7 @@ import {
   type ImperialFormat,
 } from '../../utils/measurements';
 import { TOUCH } from '../../utils/device';
-import { nextLengthField, useKeypadStore } from '../../store/keypadStore';
+import { nextLengthField, useKeypadStore, type KeypadAction } from '../../store/keypadStore';
 import { useSiteStore } from '../../store/siteStore';
 
 /** Default arrow-key step per unit, in mm. */
@@ -41,6 +41,7 @@ export default function DimensionField({
   title,
   className = '',
   keypadLabel,
+  keypadActions,
 }: {
   label: string;
   /** 026 — null shows an empty field (a size still to give); its placeholder can say more. */
@@ -55,6 +56,8 @@ export default function DimensionField({
   className?: string;
   /** 018 — what the keypad calls this field when the visible label is empty (a wall row). */
   keypadLabel?: string;
+  /** 026 — keypad keys that replace Next / Done for this field. */
+  keypadActions?: KeypadAction[];
 }) {
   const formatted = mm === null ? '' : formatDisplayFromMM(mm, unit, imperialFormat);
   const [text, setText] = React.useState(formatted);
@@ -150,6 +153,7 @@ export default function DimensionField({
           else el.blur();
         },
         done: () => el.blur(),
+        actions: keypadActions,
       },
       text
     );

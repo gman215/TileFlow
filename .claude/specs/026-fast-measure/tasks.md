@@ -97,11 +97,20 @@ the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 ×
       The phone sheet opens a third of the way up, so the confirm card is scrolled (or the sheet
       dragged up) to see photo and fields together.*
 
-- [ ] **T6 — Walk the walls.** `WallWalk`, keypad `actions`.
+- [x] **T6 — Walk the walls.** `WallWalk`, keypad `actions`.
       *Verify:* Playwright phone: the L-shaped kitchen walked with Turn right / Turn left and Close
       it gives a 6-wall outline of 12 × 10 ft and 100 ft² (engine summary); a turn away from the
       start says why and changes nothing; desktop typing works with Enter and buttons. Taps
       counted. `npm test`. (AC-4.1, AC-4.2, AC-4.4)
+      *Verified 2026-12-13 (`t6.cjs` 14/14 PASS): phone — Walk the walls opens the keypad on "W1 →"
+      with ↰ Left / ↱ Right / Close it in place of Next / Done; 12 ft ↱ 6 ft ↱ 5 ft ↰ 4 ft Close it →
+      "Room built: 6 walls · 100.0 ft²", stats 100.0 ft², wall table 12 / 6 / 5 / 4 / 7 / 10 ft,
+      keypad closed. **L-shaped kitchen: 15 taps from the Start card (14 from step 2), was 30** —
+      and nothing drawn by finger. 10 ft ↱ 8 ft ↰ Close it → "That turn leads away from the start —
+      turn the other way, or Back a wall", area unchanged; Back, ↱, Close it → 4 walls 80.0 ft².
+      Desktop: field focused on open, typing + Enter + the panel's buttons builds the same 100 ft²
+      room (a bare `6` on desktop is inches, as in every imperial field). No page errors.
+      Screenshots `shots/t6-phone-walk.png`, `t6-phone-built.png` looked at. Client tests 134.*
 
 - [ ] **T7 — Keypad straight away; taps after.** `StartChoices` focuses W in any shell.
       *Verify:* Playwright phone: Tile one room → keypad on W; rectangle taps counted after.
