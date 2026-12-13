@@ -33,7 +33,9 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
     if (useTileFlowStore.getState().plan) loadTemplate('bathroom');
     if (useTileFlowStore.getState().view === 'walls') setView('floor');
     // The size fields are the first thing step 2 shows (desktop: focus them).
-    window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('aside [data-guide-step="2"] input')?.focus());
+    window.requestAnimationFrame(() =>
+      (document.querySelector<HTMLInputElement>('aside [data-guide-step="2"] input') ?? document.querySelector<HTMLInputElement>('aside input'))?.focus()
+    );
   };
 
   const choice = (title: string, body: string, onClick: () => void, accent = false, testId?: string) => (

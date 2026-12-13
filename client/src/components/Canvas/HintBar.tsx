@@ -1,5 +1,8 @@
 import React from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
+import { useGuideStore } from '../../store/guideStore';
+import { isStepLine, stepLine } from '../../utils/guide';
+import { TOUCH } from '../../utils/device';
 
 /**
  * One line that always says what the current tool does and what to do next
@@ -15,6 +18,10 @@ export function useHint(rectActive: boolean, anchorPicking = false): string {
   const selectedWallId = useTileFlowStore((s) => s.selectedWallId);
   const selectedNodeId = useTileFlowStore((s) => s.selectedNodeId);
   const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
+  // 023 — with nothing else to say, the line says which step you are on (AC-2.1).
+  const guided = useGuideStore((s) => s.mode === 'guided');
+  const step = useGuideStore((s) => s.step);
+  const idle = (fallback: string) => (guided ? stepLine(step, plan ? 'plan' : 'room', TOUCH) : fallback);
 
   if (editMode) return 'Drag any tile to nudge it · click Edit tiles again when done';
   if (anchorPicking)
@@ -25,9 +32,11 @@ export function useHint(rectActive: boolean, anchorPicking = false): string {
       return 'Click each corner · type a length to place it exactly · click the first corner to finish';
     if (draft?.kind === 'hole')
       return "Cut-out: click the corners of an area that isn't tiled · click the first corner to finish";
-    return room.shape
-      ? 'Drag a corner to reshape · retype wall lengths in step 1 · C adds a cut-out'
-      : 'Type the room size in step 1, or drag its edges · D draws an L-shape · then pick a tile';
+    return idle(
+      room.shape
+        ? 'Drag a corner to reshape · retype wall lengths in step 1 · C adds a cut-out'
+        : 'Type the room size in step 1, or drag its edges · D draws an L-shape · then pick a tile'
+    );
   }
 
   const activeName = plan.rooms.find((r) => r.id === activeRoomId)?.name ?? 'the room';
@@ -48,15 +57,26 @@ export function useHint(rectActive: boolean, anchorPicking = false): string {
   if (plan.rooms.length === 0) return 'No rooms yet — press R and drag a rectangle to add one';
   const open = plan.rooms.find((r) => derived?.rooms.get(r.id)?.status === 'not-enclosed');
   if (open) return `${open.name} isn't enclosed — press R and click it to see the open wall ends`;
-  return 'Click a room to pick its tile · click a wall to change it · R adds a room';
+  return idle('Click a room to pick its tile · click a wall to change it · R adds a room');
 }
 
 export default function HintBar({ text }: { text: string }) {
+  // 023 — a step line carries its Next; on a phone or tablet Next also opens
+  // the panels at that step, the one place the step's controls are (AC-2.3).
+  const step = useGuideStore((s) => s.step);
+  const stepped = isStepLine(text);
+  const action = stepped && (step < 5 || TOUCH) ? (step < 5 ? 'Next' : 'Show') : null;
+  const onAction = () => {
+    const g = useGuideStore.getState();
+    if (g.step < 5) g.next();
+    g.requestPanels();
+  };
   return (
     <div
       role="status"
       title={text}
-      className="max-w-[min(640px,90vw)] truncate rounded-full px-3.5 py-1.5 text-[12px] text-white/80 shadow-lg"
+      data-testid="hint"
+      className="flex max-w-[min(640px,92vw)] items-center gap-2 rounded-full py-1.5 pl-3.5 pr-1.5 text-[12px] text-white/80 shadow-lg"
       style={{
         background: 'var(--pill-bg, rgba(36,35,33,.86))',
         backdropFilter: 'blur(8px)',
@@ -64,7 +84,18 @@ export default function HintBar({ text }: { text: string }) {
         border: '1px solid var(--pill-border, rgba(255,255,255,.08))',
       }}
     >
-      {text}
+      <span className="min-w-0 truncate">{text}</span>
+      {action ? (
+        <button
+          onClick={onAction}
+          className="pointer-events-auto shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:bg-white/90 coarse:min-h-10 coarse:px-3.5"
+          data-testid="hint-next"
+        >
+          {action} ›
+        </button>
+      ) : (
+        <span className="w-2 shrink-0" />
+      )}
     </div>
   );
 }

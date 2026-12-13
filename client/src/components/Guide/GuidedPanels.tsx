@@ -17,6 +17,7 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useGuideStore } from '../../store/guideStore';
 import { STEP_IDS, nextLabel, stepDo, stepShort, stepTitle, type SpaceKind, type StepId } from '../../utils/guide';
 import { TOUCH } from '../../utils/device';
+import { useShell } from '../Shell/ShellContext';
 
 /** What the steps are about right now: an open wall run, a floor plan, or one room. */
 export function useSpaceKind(): SpaceKind {
@@ -52,23 +53,12 @@ export default function GuidedPanels() {
 
 function StepRail({ step, kind }: { step: StepId; kind: SpaceKind }) {
   const setStep = useGuideStore((s) => s.setStep);
-  const setMode = useGuideStore((s) => s.setMode);
+  // A phone's sheet opens a third of the way up: the hint line already says
+  // what to do, so the sentence gives its room to the step's controls.
+  const phone = useShell().mode === 'phone';
   return (
-    <nav aria-label="Steps" className="px-4 pt-3 pb-3" data-testid="step-rail">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] text-ink-muted" data-testid="step-count">
-          Step {step} of 5
-        </span>
-        <button
-          onClick={() => setMode('all')}
-          className="text-[11px] text-ink-muted underline-offset-2 hover:text-ink hover:underline coarse:min-h-12"
-          title="Show every panel at once, as one long sidebar"
-          data-testid="show-all"
-        >
-          Show all controls
-        </button>
-      </div>
-      <ol className="mt-2 grid grid-cols-5 gap-1">
+    <nav aria-label="Steps" className={`px-4 ${phone ? 'pt-0 pb-2' : 'pt-3 pb-3'}`} data-testid="step-rail">
+      <ol className="grid grid-cols-5 gap-1">
         {STEP_IDS.map((id) => {
           const current = id === step;
           const done = id < step;
@@ -95,10 +85,15 @@ function StepRail({ step, kind }: { step: StepId; kind: SpaceKind }) {
           );
         })}
       </ol>
-      <h2 className="mt-3 text-[15px] font-bold text-ink" data-testid="step-title">
-        {stepTitle(step, kind)}
-      </h2>
-      <p className="mt-0.5 text-[12px] leading-snug text-ink-secondary">{stepDo(step, kind, TOUCH)}</p>
+      <div className="mt-2.5 flex items-baseline justify-between gap-2">
+        <h2 className="text-[15px] font-bold text-ink" data-testid="step-title">
+          {stepTitle(step, kind)}
+        </h2>
+        <span className="shrink-0 text-[11px] text-ink-muted" data-testid="step-count">
+          Step {step} of 5
+        </span>
+      </div>
+      {!phone && <p className="mt-0.5 text-[12px] leading-snug text-ink-secondary">{stepDo(step, kind, TOUCH)}</p>}
     </nav>
   );
 }
@@ -141,9 +136,11 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
 function StepNav({ step, kind }: { step: StepId; kind: SpaceKind }) {
   const next = useGuideStore((s) => s.next);
   const back = useGuideStore((s) => s.back);
+  const setMode = useGuideStore((s) => s.setMode);
   const label = nextLabel(step, kind);
   return (
-    <div className="flex items-center gap-2 px-4 py-3" data-testid="step-nav">
+    <div className="px-4 py-3" data-testid="step-nav">
+      <div className="flex items-center gap-2">
       {step > 1 && (
         <button onClick={back} className="btn-secondary px-3 py-1.5 text-[12px] coarse:min-h-12">
           ← Back
@@ -154,6 +151,16 @@ function StepNav({ step, kind }: { step: StepId; kind: SpaceKind }) {
           {label} →
         </button>
       )}
+      </div>
+      {/* Experts: every panel at once, remembered (AC-1.5). */}
+      <button
+        onClick={() => setMode('all')}
+        className="mt-2 text-[11px] text-ink-muted underline-offset-2 hover:text-ink hover:underline coarse:min-h-12"
+        title="Show every panel at once, as one long sidebar"
+        data-testid="show-all"
+      >
+        Show all controls
+      </button>
     </div>
   );
 }

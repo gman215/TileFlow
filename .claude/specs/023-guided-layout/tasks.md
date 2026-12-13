@@ -62,12 +62,22 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       puts *Selected W1* above the rail. Screenshot `t3-step2` looked at. Step 4 and 5 bodies are
       today's panels until T6/T7. `npm test` 452 + 118 + 46; `build:client` OK.*
 
-- [ ] **T4 — Hint line and Start card.** `HintBar` step line + Next; `StartCard` uses
+- [x] **T4 — Hint line and Start card.** `HintBar` step line + Next; `StartCard` uses
       `StartChoices` and the five steps; picking moves to step 2; `CompactShell` opens panels on
       request.
       *Verify:* Playwright: after "Tile one room" the hint reads "Step 2 of 5 · The space…";
       Next in the hint advances; on 390 touch the line names no key and Next opens the sheet at the
       step; drawing/selection hints unchanged; `?` still opens help with shortcuts. (AC-2.1–AC-2.4)
+      *Verified 2026-12-12 (`t4.cjs` 12/12 PASS, `t3.cjs` re-run PASS): 1280 — after "Tile one room"
+      the hint reads "Step 2 of 5 · The space — type the room size · D draws a shape · C adds a
+      cut-out" with Next, the W field has focus; hint Next → step 3 in both rail and hint; D shows
+      the unchanged drawing hint with no Next; `?` opens help with shortcuts; an example from the
+      card lands on step 2. 390 touch — the line names no key, the card's choice opens the sheet at
+      step 2 (W/H visible at the sheet's first stop after dropping the sentence on phones), hint
+      Next with the sheet closed opens it at step 3. 820 touch — the drawer opens at step 2.
+      Screenshots `t4-card`, `t4-phone-step2`, `t4-tablet` looked at. The Next button needed
+      `pointer-events-auto` (the hint sits in a pass-through overlay). Client tests 118 pass;
+      `build:client` OK.*
 
 - [ ] **T5 — Set-out options in the worker.** `setout-options` in `layout.worker.ts`;
       `useSetOutOptions` (debounced, step 4/5 only, latest wins).
