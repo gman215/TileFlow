@@ -20,7 +20,8 @@ export interface ListProduct {
   width: number;
   height: number;
   hex: boolean;
-  price: number;
+  /** Null until typed: a product without a price prices nothing (never $0) */
+  price: number | null;
   per: 'box' | 'area' | 'tile';
   /** Pieces in a box, when known */
   perBox: number | null;
@@ -85,7 +86,7 @@ export const ListProductSchema = z
     width: z.number().positive().max(10_000),
     height: z.number().positive().max(10_000),
     hex: z.boolean(),
-    price: money,
+    price: money.nullable(),
     per: z.enum(['box', 'area', 'tile']),
     perBox: z.number().int().min(1).max(10_000).nullable(),
     coverage: z.number().positive().max(10_000).nullable(),

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { DraftSchema, EMPTY_DRAFT, MAX_EXTRAS, MAX_OPTIONS, type ExtraItem, type ProposalDraft, type ProposalOption, type TilePrice } from '../components/Proposal/types';
+import { DraftSchema, EMPTY_DRAFT, MAX_EXTRAS, MAX_ITEMS, MAX_OPTIONS, type ExtraItem, type OptionItem, type ProposalDraft, type ProposalOption, type TilePrice } from '../components/Proposal/types';
 
 /**
  * 022 — the customer proposal being written: options, prices, extras, terms.
@@ -35,6 +35,14 @@ interface ProposalState extends ProposalDraft {
   moveOption: (id: string, by: -1 | 1) => void;
   setTilePrice: (optionId: string, product: string, price: TilePrice | null) => void;
   setLabour: (optionId: string, rate: number | null) => void;
+  /** 027 — the wall rate; undefined = walls use the labour rate (022) */
+  setLabourWall: (optionId: string, rate: number | null | undefined) => void;
+  /** 027 — an option priced from My prices: its prices, and surfaces with boxes worked out */
+  applyFill: (optionId: string, fill: Pick<ProposalOption, 'surfaces' | 'prices'>) => void;
+  addItem: (optionId: string, item: OptionItem) => void;
+  /** An installer's change: the line is marked edited, so a refill keeps it */
+  patchItem: (optionId: string, itemId: string, p: Partial<Pick<OptionItem, 'label' | 'qty' | 'unit' | 'unitPrice'>>) => void;
+  removeItem: (optionId: string, itemId: string) => void;
   addExtra: (e: ExtraItem) => void;
   patchExtra: (id: string, p: Partial<Omit<ExtraItem, 'id'>>) => void;
   removeExtra: (id: string) => void;
@@ -77,6 +85,33 @@ export const useProposalStore = create<ProposalState>()((set) => ({
       }),
     })),
   setLabour: (optionId, rate) => set((s) => ({ options: mapOption(s.options, optionId, (o) => ({ ...o, prices: { ...o.prices, labour: rate } })) })),
+  setLabourWall: (optionId, rate) =>
+    set((s) => ({
+      options: mapOption(s.options, optionId, (o) => {
+        const { labourWall: _w, ...prices } = o.prices;
+        return { ...o, prices: rate === undefined ? prices : { ...prices, labourWall: rate } };
+      }),
+    })),
+  applyFill: (optionId, fill) => set((s) => ({ options: mapOption(s.options, optionId, (o) => ({ ...o, surfaces: fill.surfaces, prices: fill.prices })) })),
+  addItem: (optionId, item) =>
+    set((s) => ({
+      options: mapOption(s.options, optionId, (o) => {
+        const items = o.prices.items ?? [];
+        return items.length >= MAX_ITEMS ? o : { ...o, prices: { ...o.prices, items: [...items, item] } };
+      }),
+    })),
+  patchItem: (optionId, itemId, p) =>
+    set((s) => ({
+      options: mapOption(s.options, optionId, (o) => ({ ...o, prices: { ...o.prices, items: (o.prices.items ?? []).map((i) => (i.id === itemId ? { ...i, ...p, ...(i.source === 'list' ? { edited: true } : {}) } : i)) } })),
+    })),
+  removeItem: (optionId, itemId) =>
+    set((s) => ({
+      options: mapOption(s.options, optionId, (o) => {
+        const items = (o.prices.items ?? []).filter((i) => i.id !== itemId);
+        const { items: _i, ...prices } = o.prices;
+        return { ...o, prices: items.length ? { ...prices, items } : prices };
+      }),
+    })),
   addExtra: (e) => set((s) => (s.extras.length >= MAX_EXTRAS ? {} : { extras: [...s.extras, e] })),
   patchExtra: (id, p) => set((s) => ({ extras: s.extras.map((e) => (e.id === id ? { ...e, ...p } : e)) })),
   removeExtra: (id) => set((s) => ({ extras: s.extras.filter((e) => e.id !== id) })),

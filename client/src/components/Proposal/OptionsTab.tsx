@@ -7,6 +7,8 @@ import { formatWaste } from '../../utils/measurements';
 import { captureSurfaces, geometrySig, isStale, newId } from './capture';
 import { planPicture, wallPictures } from './picture';
 import { captureStateNow, useCurrentCapture } from './useCapture';
+import { effectiveList } from '../../store/priceListStore';
+import { fillFromList } from './PricesTab';
 import { costOption, formatMoney, optionFigures } from './math';
 import { area, patternName, tileSize } from './format';
 import { MAX_OPTIONS, OPTION_LETTERS, type OptionSurface, type ProposalOption } from './types';
@@ -55,23 +57,36 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
     try {
       const pictures = { plan: planPicture(state), walls: await wallPictures(state) };
       const taken = { capturedAt: new Date().toISOString(), geometrySig: geometrySig(surfaces), surfaces, pictures };
+      // 027 R2 — with My prices, every capture is priced from them (lines changed by hand are kept).
+      const list = effectiveList();
+      let fillNotes: string[] = [];
       if (replaceId) {
         replaceOption(replaceId, taken);
+        const o = useProposalStore.getState().options.find((x) => x.id === replaceId);
+        if (list && o) fillNotes = fillFromList(o, list, useProposalStore.getState().areaUnit, system);
       } else {
         const last = useProposalStore.getState().options.at(-1);
         // A new option starts with the last one's prices for the products they share.
         const tile = Object.fromEntries(Object.entries(last?.prices.tile ?? {}).filter(([k]) => surfaces.some((s) => s.product === k)));
-        const option: ProposalOption = { id: newId('o'), name: defaultName(surfaces, system), note: '', ...taken, prices: { tile, labour: last?.prices.labour ?? null } };
-        // The first option sets the proposal's area unit from the app's system.
-        if (useProposalStore.getState().options.length === 0) patch({ areaUnit: system === 'imperial' ? 'ft2' : 'm2' });
+        const option: ProposalOption = {
+          id: newId('o'),
+          name: defaultName(surfaces, system),
+          note: '',
+          ...taken,
+          prices: { tile, labour: last?.prices.labour ?? null, ...(last && last.prices.labourWall !== undefined ? { labourWall: last.prices.labourWall } : {}) },
+        };
+        // The first option sets the proposal's area unit: your prices' unit, else the app's system.
+        if (useProposalStore.getState().options.length === 0) patch({ areaUnit: list ? list.unit : system === 'imperial' ? 'ft2' : 'm2' });
         addOption(option);
+        if (list) fillNotes = fillFromList(option, list, useProposalStore.getState().areaUnit, system);
       }
       const floors = surfaces.filter((s) => s.kind === 'floor').length;
       const runs = surfaces.length - floors;
       setNote(
         `Captured ${floors} ${floors === 1 ? 'floor' : 'floors'}${runs ? ` and ${runs} wall ${runs === 1 ? 'run' : 'runs'}` : ''}` +
           (skipped ? ` — ${skipped} without a finished layout ${skipped === 1 ? 'was' : 'were'} left out.` : '.') +
-          (state.wallRuns.length > 0 && pictures.walls.length === 0 ? ' No 3D picture: this browser has no WebGL.' : '')
+          (state.wallRuns.length > 0 && pictures.walls.length === 0 ? ' No 3D picture: this browser has no WebGL.' : '') +
+          (list ? ` Priced from My prices.${fillNotes.length ? ' ' + fillNotes.join(' ') : ''}` : '')
       );
     } finally {
       setBusy(null);

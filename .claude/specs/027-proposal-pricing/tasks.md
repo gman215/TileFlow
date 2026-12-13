@@ -70,11 +70,24 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
 
 ### UI
 
-- [ ] **T5 — My prices and filling.** `priceListStore.ts`, `MyPricesTab.tsx`, `PricesTab.tsx`,
+- [x] **T5 — My prices and filling.** `priceListStore.ts`, `MyPricesTab.tsx`, `PricesTab.tsx`,
       `OptionsTab.tsx` (fill on capture).
       *Verify (browser):* enter products, rates, materials, supplier; reload → kept; capture → lines
       filled with the engine's quantities; override a line, refill → kept; Save / Load on a
       disposable Postgres → list in the project; another browser profile adopts it. (R1, R2)
+      *Verified 2026-12-13 (`agent027/t5.cjs`, Vite :5341 → API :3053 → Postgres 16 :5473 after
+      `prisma db push`), 17 / 17 PASS on the Shower example (2 in floor + 24 × 12 in 3-wall run with a
+      niche): "Add the 2 sizes in this design" adds both; names, $48.50 per box of 30, $2.25 / ft² with
+      10 ft² a box, floor 6.50, wall 9, trim 4.25, niche 175, drain 85, thinset 32.99 / 45 ft², supplier
+      typed → in `localStorage` and back after a reload; capture A says "Priced from My prices"; the
+      Prices card has trim (11 ft), niche (1), thinset (3 bags) lines; every one of 7 lines checks as
+      qty × price = amount by hand and the subtotal $2,544.72 = Σ lines; trim changed to 20 → "changed
+      by you", Fill again keeps 20; a drain added from "Add from my prices…"; Create → the project
+      row's `proposal.priceList` and the option's items, wall rate 9, `trimMm`, `niches: 1` are stored
+      (no new column); a fresh browser context Loads it and My prices adopts the project's list ("This
+      browser had no prices…") into its own storage; no page errors. Screenshots looked at.
+      Also: `openProposal(tab)` ignores a click event passed as the tab (CheckStep passes it to
+      onClick).*
 - [ ] **T6 — Supplier order.** `SupplierTab.tsx`, `ProposalButton.tsx` tab, `JobMode.tsx` button.
       *Verify (browser):* lines equal the option's figures; Copy → clipboard; CSV downloaded and
       parsed; mailto href decoded equals the text; email disabled without an address; opened from

@@ -86,7 +86,7 @@ export const PriceListSchema = z
             width: z.number().positive().max(10_000),
             height: z.number().positive().max(10_000),
             hex: z.boolean(),
-            price: money,
+            price: money.nullable(),
             per: z.enum(['box', 'area', 'tile']),
             perBox: z.number().int().min(1).max(10_000).nullable(),
             coverage: z.number().positive().max(10_000).nullable(),

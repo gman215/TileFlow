@@ -94,7 +94,8 @@ export function fillOption(
   const notes: string[] = [];
   let filled = 0;
   const conv = (rate: number, per: 'area' | 'length') => convertRate(rate, list.unit, unit, per);
-  const byKey = new Map(list.products.map((p) => [listProductKey(p), p]));
+  // A product without a price prices nothing: its size reads as "not in your prices".
+  const byKey = new Map(list.products.filter((p) => p.price !== null).map((p) => [listProductKey(p), p as ListProduct & { price: number }]));
 
   // ── Tiles: price, and boxes where the project has no box size ──
   const tile: Record<string, TilePrice> = { ...option.prices.tile };
@@ -169,7 +170,8 @@ export function fillOption(
   }
   if (old027) notes.push('This option was captured before trim and niches were measured — recapture it to price them.');
   for (const m of list.materials) {
-    if (has(`material:${m.id}`, null)) continue;
+    // A material without a price is for the supplier order only — never a $0 line.
+    if (!(m.price > 0) || has(`material:${m.id}`, null)) continue;
     const it = materialItem(m, surfaces, list);
     if (it) fresh.push(it);
   }
