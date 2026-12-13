@@ -45,11 +45,21 @@ the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 ×
       unsure/assumed; `smudge` → unparsed + inferred; two missing → both `missing`; angled → no
       apply; a 4-wall result is `rect` 12 × 10 ft. Client `tsc` clean.*
 
-- [ ] **T3 — `room-from-sketch` route.** Prompt, schema pair, DTO, demo, `ai.roomFromSketch`.
+- [x] **T3 — `room-from-sketch` route.** Prompt, schema pair, DTO, demo, `ai.roomFromSketch`.
       *Verify:* tests — the composed system instruction contains the V1 prompt; the Zod mirror
       accepts a fixture and rejects 2 walls, 30 walls, a multi-line label, a bad direction;
       `DEMO_SKETCH` passes the mirror and reviews to an L that closes; the handler with no key
       returns a `config` error (no throw). `npm run typecheck:api`, `npm test`. (AC-1.1–AC-1.4)
+      *Verified 2026-12-13: 7 tests in `client/tests/sketch-route.test.ts` pass — the instruction
+      is `SYSTEM_COMMON_V1` + `ROOM_FROM_SKETCH_V1`; a fixture parses and `""` becomes null; 2 walls,
+      30 walls, a label with a newline, `north`, a 25-character label, a 301-character note and
+      confidence 2 are rejected, non-JSON is `upstream`; `isSketch: false` with no walls is valid;
+      `DEMO_SKETCH` passes the mirror and the client re-check and reviews to the 100 ft² L (W2
+      unsure, W5 inferred); the client re-check refuses a wrong shape; the handler with no key
+      answers 503 `config` without naming the variable, and a `data:` URI body 400. The request
+      schema is 002's (`RoomFromSketchIn = RoomFromImageIn`); the JSON schema asks for `""` rather
+      than null for a missing label (the provider's schema subset). `typecheck:api`, client `tsc`
+      clean; `npm test` 487 + 134.*
 
 - [ ] **T4 — Confirm screen.** `SketchUpload` (photo, fields, flags, closure, apply/discard).
       *Verify:* Playwright 1280 with health and the route stubbed: an L fixture with one unsure

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { outlineFromRuns, type RunDir, type RunsOutline, type RoomShape } from '@tileflow/geometry';
 import { parseDisplayToMM, type MeasurementSystem } from './measurements';
 
@@ -107,6 +108,34 @@ export interface SketchRow {
   unparsed: boolean;
   /** The user has typed into this field — their number stands, flags clear. */
   edited: boolean;
+}
+
+/**
+ * The server validated the reading already; the client checks the shape again
+ * before it builds a single field from it (as `ai/estimate.ts` does), so a
+ * proxy or a mismatched deploy cannot put anything else on screen.
+ */
+const SketchResponse = z.object({
+  isSketch: z.boolean(),
+  walls: z
+    .array(
+      z.object({
+        direction: z.enum(['right', 'down', 'left', 'up', 'angled']),
+        label: z.string().max(24).regex(/^[^\r\n]*$/).nullable(),
+        unsure: z.boolean(),
+      })
+    )
+    .max(24),
+  confidence: z.number().min(0).max(1),
+  notes: z.string().max(300),
+  demoMode: z.boolean().optional(),
+});
+export type SketchResponse = z.infer<typeof SketchResponse>;
+
+/** The reading, re-checked; null when it is not the shape we asked for. */
+export function sketchFromResponse(body: unknown): SketchResponse | null {
+  const r = SketchResponse.safeParse(body);
+  return r.success ? r.data : null;
 }
 
 export type RowFlag = 'unsure' | 'unparsed' | 'assumed' | 'missing' | 'inferred' | 'mismatch';
