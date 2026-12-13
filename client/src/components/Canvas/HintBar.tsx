@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { announce } from '../Shell/Announcer';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useGuideStore } from '../../store/guideStore';
 import { isStepLine, stepLine } from '../../utils/guide';
@@ -66,14 +67,21 @@ export default function HintBar({ text }: { text: string }) {
   const step = useGuideStore((s) => s.step);
   const stepped = isStepLine(text);
   const action = stepped && (step < 5 || TOUCH) ? (step < 5 ? 'Next' : 'Show') : null;
+  // 028 R5 — what the line says is read out by the app's one live region when it
+  // changes (a tool, a draft, a selection, a step), not on first render.
+  const said = useRef(text);
+  useEffect(() => {
+    if (said.current === text) return;
+    said.current = text;
+    announce(text);
+  }, [text]);
   const onAction = () => {
     const g = useGuideStore.getState();
     if (g.step < 5) g.next();
     g.requestPanels();
   };
   return (
-    // Not a live region (028 R5): it changes with every tool; the step it names is
-    // read out by the app's one region when the step changes.
+    // Not a live region itself (028 R5): its changes go through `announce`.
     <div
       title={text}
       data-testid="hint"

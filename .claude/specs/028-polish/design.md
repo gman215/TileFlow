@@ -64,6 +64,10 @@ Choices considered:
    drawer), then polls a few frames (≤ 1.2 s) for the row to be shown and scrolls to it and marks
    it as before. Nothing moves unless asked.
 
+Trade-off accepted: on a phone with the sheet closed (the usual state) every tile tap now shows
+the 260 px card for up to 8 s instead of 024's small 3 s tip; it carries the tip's text, and near
+the top of the view it can sit over the camera chips until dismissed (a tap elsewhere closes it).
+
 The card is `pointer-events-auto` (the hover tip stays `pointer-events-none`), closes on ×, Esc, the
 next pointerdown on the canvas, an orbit start, or 8 s.
 
@@ -91,10 +95,12 @@ client does not use them, noted for later, not changed. No other client code lis
 `Shell/Announcer.tsx`: a visually hidden `<div role="status" aria-live="polite">`, mounted once in
 `App` above the shell split, empty on first render, fed by `useAnnounce` (`announce(text)`; the
 same text twice in a row is re-announced by clearing first and setting on the next frame).
-`HintBar`, `SaveBadge` and `RestoredNotice` lose `role="status"` (keep their testids; the badge
-keeps its `aria-label`). They call `announce` on: step line change (HintBar, only when the line is a
-step line and the step changed — tool hints change too often to read out), save status change after
-mount, restored shown.
+`HintBar`, `SaveBadge` and `RestoredNotice` lose `role="status"` (testids kept). `HintBar` calls
+`announce(text)` when its line changes after mount — the line is driven by state (tool, draft,
+anchor picking, selection, step), not by hover, so a screen reader still hears "Click each
+corner…" as before. `Announcer` itself subscribes to the guide step (the wall view has no hint
+pill) and to the device copy (status changes between known states, restored). When the hint and the
+step subscription say the same thing in one tick, `announce`'s last-wins timer says it once.
 
 ## 6. Small things found (R6)
 
@@ -111,7 +117,8 @@ Fixed (small, in files this spec owns):
 Left (outside this spec's files, or not small):
 
 - 023: *undo after an example* doesn't restore the tile; `startEmptyPlan` not undoable — store
-  work. In this run `undoShape` also left a typed width as it was; not investigated.
+  work. Typed room sizes are not in undo history at all (the toolbar Undo stays greyed after
+  typing W × H); so R2 makes no undo claim.
 - 023: *"Least waste" is not always least*, *a notched tile reported as a shave* — engine (025).
 - 023: `vite preview` answers `/api/ai/health` with 500 — `api/ai` dev middleware (026).
 - 023 #10: picking 12×24 turns *Lay* to vertical silently — `TilePanel` (not owned).

@@ -28,8 +28,8 @@ opens (a Start card choice, the hint's Next, the Controls button, a drag)
 
 ## R2 — The floor view refits after a size change
 
-**WHEN** the room's or plan's extents change from a typed value (a size field, a keypad entry,
-undo/redo) **THE SYSTEM SHALL** refit the view to the new extents, as **Fit** does.
+**WHEN** the room's or plan's extents change from a typed value (a size field, a keypad entry)
+**THE SYSTEM SHALL** refit the view to the new extents, as **Fit** does.
 
 - **AC-2.1** Typing 20 × 14 ft over 10 × 8 ft leaves the whole room in view above the stats card.
 - **AC-2.2** **WHILE** an edge or corner is being dragged on the canvas, or within the gesture that
@@ -52,7 +52,9 @@ marks it, as a click does when the row is visible.
   behaves as before: scroll and mark the row, no card.
 - **AC-3.2** The card never changes the step or opens a panel by itself; only its button does.
 - **AC-3.3** The card closes on its ×, on Esc, on the next click or orbit, and after 8 s.
-- **AC-3.4** Touch: the tap tip (024 AC-5.2) still shows; the card's button is ≥ 48 px.
+- **AC-3.4** Touch: where the row is shown, the tap tip (024 AC-5.2) shows as before. Where it is
+  not (the usual case on a phone, sheet closed), the card takes the tip's place — it carries the
+  same text — for up to 8 s; its button and × are ≥ 48 px.
 
 ## R4 — The projects list is light
 
@@ -72,8 +74,10 @@ a project's full payload by id when it is opened.
 
 - **AC-5.1** The page has exactly one `role="status"` / `aria-live` region for app announcements
   (the hint pill, the save badge and the restored notice are not live regions themselves).
-- **AC-5.2** It announces: the guided step line when the step changes; the save status when it
-  changes (not on first render); "Restored from this device" when that notice appears.
+- **AC-5.2** It announces: the hint line when it changes (a tool, a draft, a selection, the guided
+  step — not on first render); the step line on a step change in the wall view too (no hint pill
+  there); the save status when it changes between known states; "Restored from this device" when
+  that notice appears.
 - **AC-5.3** The region is in the page, empty, from first render (so the first message is read).
 - **AC-5.4** The 022 public proposal page, a separate page, is out of scope.
 
