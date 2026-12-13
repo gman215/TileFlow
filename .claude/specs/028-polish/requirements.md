@@ -22,7 +22,9 @@ opens (a Start card choice, the hint's Next, the Controls button, a drag)
 - **AC-1.3** Where there is no room above the sheet (its top stop) the tip waits — hidden, not
   dismissed — and comes back when the sheet comes down. It never covers the sheet.
 - **AC-1.4** The "Restored from this device" notice follows the same rule (it had the same fault).
-- **AC-1.5** Tablet and desktop are unchanged.
+- **AC-1.5** Tablet: with the drawer open (023 opens it on a Start choice, just as the phone's
+  sheet) the tip and the notice sit to the right of the drawer, in front of its scrim. Desktop is
+  unchanged.
 
 ## R2 — The floor view refits after a size change
 

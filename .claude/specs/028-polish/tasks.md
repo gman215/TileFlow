@@ -39,11 +39,19 @@ desktop 1280 × 800. Scripts and shots in the agent scratchpad; key shots copied
       while the keypad is open and is left alone. SaveBadge's `aria-label` (not allowed on a plain
       span) became an `sr-only` long text in the compact badge.*
 
-- [ ] **T3 — Install tip and restored notice above the sheet (R1).** `sheetStore`, BottomSheet
+- [x] **T3 — Install tip and restored notice above the sheet (R1).** `sheetStore`, BottomSheet
       publishes, `useAboveSheet`.
       *Verify:* iPhone UA 390 × 844 and 360 × 780: after an example the tip's box ends above the
       sheet's top and `elementFromPoint` at its centre is the tip; × dismisses; at the top stop it
       hides and returns at the middle stop; tablet and desktop unchanged.
+      *Verified 2026-12-13, iPhone UA: 390 × 844 after *Bathroom* the sheet is at stop 1 (top 559),
+      tip 475–547 and on top at its centre (`shots/after-1-phone-example.png`); top stop → tip
+      absent; back to stop 1 → back; sheet closed → bottom-3 again; × dismisses. 360 × 780 the same
+      (sheet top 514, tip 430–502). Restored notice with the tip: closed 607–663 over 691–763; sheet
+      open 391–447 over the tip 475–547, no overlap (`shots/after-1-phone-restored.png`). Tablet
+      (iPad UA) after *Bathroom* the drawer is open: the tip is right of it and on top
+      (`shots/after-1-tablet.png`); restored notice beside it, one line. Desktop unchanged. No
+      console errors.*
 
 - [ ] **T4 — Refit on extents change (R2).**
       *Verify:* desktop: 10 × 8 → 20 × 14 ft typed refits (whole room in view); edge drag does not

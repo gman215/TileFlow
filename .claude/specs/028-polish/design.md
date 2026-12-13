@@ -16,6 +16,11 @@ area }`), from an effect; only subscribers re-render, so dragging does not re-re
 - not enough room (the 90 % stop) → not rendered until the sheet comes down (hidden, not
   dismissed: the flag in `siteStore` is untouched).
 
+Found while verifying: the **tablet** had the same fault — a Start choice opens the drawer, whose
+scrim dims the tip and whose body hides its text. `CompactShell` writes `drawer` into the same
+store and `useNoteSpot` places the notes right of `min(400px, 88%)` (the drawer's width), in front
+of the scrim. When both notes show, the restored notice keeps its 100 px over the tip, as before.
+
 *Alternative rejected:* moving the tip under the top bar. On a phone that strip already holds the
 view chips and the hint pill with its Next; the tip there would cover the step line 023 made the
 only guidance a closed sheet leaves.

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { sheetStops, snapSheet } from '../../utils/sheet';
+import { useSheetStore } from './sheetStore';
 
 /**
  * 018 R1 / D3 — the phone's controls: a sheet over the canvas that rests closed,
@@ -32,6 +33,12 @@ export default function BottomSheet({
 
   const stops = sheetStops(areaH);
   const height = dragH ?? stops[stop] ?? 0;
+
+  // 028 R1 — the notes over the stage move above the sheet's top.
+  useEffect(() => {
+    useSheetStore.setState({ height, area: areaH });
+  }, [height, areaH]);
+  useEffect(() => () => useSheetStore.setState({ height: 0, area: 0 }), []);
 
   const onPointerDown = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
