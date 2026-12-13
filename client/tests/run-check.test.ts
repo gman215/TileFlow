@@ -46,7 +46,7 @@ describe('the Shower in plain words (imperial)', () => {
     expect(by.thin.text).toMatch(/^24 thin cuts \(under a third of a tile\), as small as 1 7\/8 in, at the corner between walls 1 and 2, at the left end of wall 1 and \d+ more$/);
     expect(by.rows.text).toBe('Top row 5 3/4 in, bottom row 5 3/4 in (of 12 in)');
     expect(by.rows.tone).toBe('good');
-    expect(by.corners.text).toMatch(/^Slivers at the corner between walls 1 and 2 \(1 7\/8 in\) and the corner between walls 2 and 3/);
+    expect(by.corners.text).toMatch(/^Thin cuts at the corner between walls 1 and 2 \(1 7\/8 in\) and the corner between walls 2 and 3/);
     expect(runHeadline(q, run.tileConfig, 'imperial').text).toBe('Worth a look: thin cuts at the corner between walls 1 and 2 and at the left end of wall 1');
     for (const r of rows) expect(r.text).not.toMatch(KEYS);
   });

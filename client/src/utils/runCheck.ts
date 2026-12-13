@@ -206,14 +206,14 @@ export function runRows(q: RunQuality, tile: TileConfig, system: MeasurementSyst
         ? {
             id: 'corners',
             tone: 'warn',
-            text: `Slivers at ${joinWords(
+            text: `Thin cuts at ${joinWords(
               thinCorners.map((c) => {
                 const mm = Math.min(...[c.left, c.right].filter((v): v is number => v !== null));
                 return `the ${c.type === 'outside' ? 'outside ' : ''}corner between walls ${c.index + 1} and ${c.index + 2} (${f(mm)})`;
               })
             )}`,
           }
-        : { id: 'corners', tone: 'good', text: 'No slivers at the corners' }
+        : { id: 'corners', tone: 'good', text: 'No thin cuts at the corners' }
     );
   }
   for (const w of q.warnings) {
