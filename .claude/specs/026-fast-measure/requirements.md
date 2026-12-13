@@ -1,6 +1,6 @@
 # 026 — Fast Measure · Requirements
 
-**Status:** In progress
+**Status:** Complete except T8 (live AI read — no key configured here) — 2026-12-13
 **Depends on:** 002 (photo → room, its client downscale and error mapping), 018 (keypad, feet-inch
 entry, `nextLengthField`), 023 (guided step 2) — all on `main` at `7d28fe0`.
 **Gemini capability:** vision (`modelFor('vision')`), one new structured route.

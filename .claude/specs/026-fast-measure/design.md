@@ -69,4 +69,5 @@ the selector only found inputs in the desktop `aside`. It now finds the W field 
 
 ## Tap counts (AC-4.4) — counted from "step 2 is on screen" (phone, imperial)
 
-Recorded in `tasks.md` T7/T8 after measuring in the browser.
+Measured in the browser (T0, T6, T7): rectangle 10 → 9 taps; L-shaped kitchen 30 (plus a
+careful finger drawing and a scroll to the wall table) → 15. See the table in `tasks.md`.

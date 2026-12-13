@@ -127,7 +127,28 @@ the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 ×
 - [ ] **T8 — Live sketch read.** Only with a key configured server-side (checked via
       `/api/ai/health`, never by reading env files).
       *Verify:* the generated sketch read live returns walls whose fields match the written sizes.
+      *Not verified (left unticked): `/api/ai/health` on this worktree's dev server answers
+      `configured: false` — no key is configured for it, and none was added. The prompt, schema
+      and confirm flow are tested with fixtures (T3–T6); the first live read is still to do.*
 
-- [ ] **T9 — Close-out / review gate.** `npm test`, `npm run typecheck:api`,
+- [x] **T9 — Close-out / review gate.** `npm test`, `npm run typecheck:api`,
       `npm run build:client`, client and server `npx tsc --noEmit`, no-key run, slow-3G run,
       key grep prints nothing.
+      *Verified 2026-12-13: `npm test` 487 geometry + 134 client + 46 server, all pass;
+      `typecheck:api`, client and server `tsc --noEmit` clean; `build:client` OK, and the bundle
+      holds neither the prompt text nor `GEMINI_API_KEY`; the key grep printed nothing. No key:
+      the whole of T5 ran against the real unconfigured health route. Slow 3G (`t9slow.cjs`,
+      400 ms / 500 kbit/s, phone): unconfigured → explained, no errors; configured (stubbed) → a
+      4 s reading shows "Reading your sketch…", Cancel restores the button and the late answer
+      never appears; a dropped request → "Could not reach the server…"; a 502 → "Could not read
+      that sketch. Try again, or type the sizes."; no spinner left; the slow reading then arrives
+      with six fields; no page errors or unhandled rejections (only the two expected failed
+      resource loads). Branch `feat/026-fast-measure`, not pushed or merged.*
+
+## Tap counts (AC-4.4) — phone 390 × 844, imperial, from the Start card
+
+| Task | Before | After | How |
+|---|---|---|---|
+| 5 ft 3 1/2 in × 8 ft 0 in | 10 | **9** | keypad opens on W from Tile one room |
+| L-shaped kitchen 12 × 10 ft, 5 × 4 ft notch | 30 + a careful finger drawing + a scroll | **15** | Walk the walls: 12 ft ↱ 6 ft ↱ 5 ft ↰ 4 ft Close it |
+| Either, from a sketch photo | — | pick photo, check, Use these sizes | the AI reads, the engine checks, the user confirms |
