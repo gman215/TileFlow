@@ -110,10 +110,18 @@ with a mouse, and 820 × 1180 and 390 × 844 / 360 × 740 by touch.
       looked at. The old segmented control and weights now sit under More set-out options. Step 4's
       sentence for walls now names both choices.*
 
-- [ ] **T7: Shells.** Tablet drawer and phone sheet.
+- [x] **T7: Shells.** Tablet drawer and phone sheet.
       *Verify:* Playwright at 820 and 390 by touch (and 360). Steps 4 and 5 for the Shower: every
       card, fix and nav button is ≥ 48 px tall and `scrollWidth` ≤ the width. Screenshots looked
       at. (AC-3.4)
+      *Verified 2026-12-13: `t7.cjs` passes all checks by touch at 820 × 1180, 390 × 844 and
+      360 × 740. On step 4, all 19 rail, card, summary and nav targets are ≥ 48 px. On step 5,
+      all 11 targets (rail, fixes, job actions, nav) are too. Opened, the old layout controls under
+      More set-out options needed `coarse:` sizes for the segmented control and the Fine-tune
+      summary (31 / 17 px before). 010's ⓘ tips are left at 14 px, as everywhere. There is no
+      horizontal overflow and the panel fits. The cards draw over 200 shapes; the check has
+      "Worth a look" and a fix. No page errors. Screenshots `t7-tablet-Start` and
+      `t7-phone360-Check` looked at.*
 
 - [ ] **T8: Close-out.** Before/after for the Shower; review gate.
       *Verify:* `npm test`, `typecheck:api`, `build:client`, client and server `tsc --noEmit`, the
