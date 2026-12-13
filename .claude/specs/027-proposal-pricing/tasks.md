@@ -42,9 +42,16 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
       size named in the app's units; no wall rate → null with a note; an empty list changes nothing;
       the fingerprint ignores the price list and the before photo. The capture test: the run surface
       equals `runEdges(run)`, floors carry no trim. Client 142, `tsc` clean.*
-- [ ] **T3 — Supplier order.** `supplier.ts`, tests.
+- [x] **T3 — Supplier order.** `supplier.ts`, tests.
       *Verify:* lines per product and colour, attic added, boxes, area; materials; CSV quoting;
       `mailto:` encoded and capped. `npm test`. (AC-3.1, 3.2)
+      *Verified 2026-12-13: 6 tests in `proposal-supplier.test.ts` — two floors of one product: 25 + 10
+      = 35 pcs, ⌈35 ÷ 8⌉ = 5 boxes (combined, as 012's takeoff), 70 ft²; a checkerboard wall split
+      Light 30 / Dark 31, a separate line from the floor (as the takeoff's walls), no box size → noted;
+      attic 1 box = 8 pcs on its own line; thinset 150 ft² at 45 → 4 bags; text and CSV agree; CSV
+      header and a name with a comma and quotes quoted RFC 4180; without a list sizes are the names and
+      no materials; `mailto:` subject / body percent-encoded and decoding back, a bad or header-injecting
+      address refused, a 200-line body cut at a line under 1 800 chars with "attached CSV". Client 148.*
 
 ### Server and data
 
