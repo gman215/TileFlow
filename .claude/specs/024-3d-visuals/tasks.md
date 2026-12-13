@@ -150,11 +150,28 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
   `shots/t9-proposal-bathroom.jpg`, `t9-proposal-apartment.jpg`, `t9-floor-save-finish.png`.
   Tests: geometry 463, client 104, server 46. Build (gzip): App 228.36, index 46.62 (main +0.66
   KB total); lazy thumbnail 1.46, scene 133.89.
-- [ ] **T10 — Regression sweep and review gate.** 020 checks (tips, highlight, click-to-row,
+- [x] **T10 — Regression sweep and review gate.** 020 checks (tips, highlight, click-to-row,
   presets, keys, cutaway, save, sheet thumbnail), no-WebGL, slow 3G (3D chunk loading state),
   no-key, `npm test`, `npm run typecheck:api`, `cd client && npx tsc --noEmit`, build sizes, the
   key grep.
   *Verify:* all of the above, output recorded here.
+  *Verified 2026-12-12:* every browser check re-run in sequence after the last change, ALL PASS:
+  t4 (Warm white Δ5, blue stays blue, Cuts 107,135,163 as 020, GPU memory 20/5 → 0/0), t5 (tub,
+  counter, matte, prefs), t6 (damping, idle 0 frames, keys, double-click/tap, hover and tap tips,
+  cutaway), t7, t8, t9, and t10: 020 cut tip + same-letter highlight ("E — 22 1/8 × 12 in, straight
+  · 4 pieces · Wall 1", 4 highlighted), click → wall row picked, sheet thumbnail 900×600 drawn;
+  no `/api` request from either 3D view (no key or server needed; server/api untouched); no WebGL
+  (`--disable-3d-apis`): a stored 3D floor opens flat, the 3D button is disabled with the reason,
+  wall 3D says "3D isn't available in this browser, so the walls are shown flat", proposals keep
+  the flat plan picture and no 3D ones. Production build (`vite preview`): no 3D chunk requested
+  before 3D opens; slow 3G (400 ms / 500 kbps, 4 s on the 3D chunks, service worker blocked as on
+  a first visit) shows "Loading 3D…" then the view after 7.2 s, Flat still works, no page error
+  (the only console line is the app's own `/api` 500 with no server behind the preview). Found on
+  the way: the wider camera bar covered Gloss/Matte at 1280 px — both bars now share one wrapping
+  row in both views. Gate: geometry 463/463, client 104/104, server 46/46; `typecheck:api` and
+  client tsc clean; the key grep prints nothing. Build (gzip): App 228.36 (baseline 227.70),
+  index 46.63 (46.62) → main +0.67 KB; lazy scene 133.89 (126.65), shared 3D 5.64, WallRun3D 5.65
+  (8.99), Floor3D 4.90, thumbnail 1.46 (0.74).
 - [ ] **T11 — Real hardware.** ≥ 30 fps orbiting a 3,000-tile floor on a mid phone (Fast), smooth
   on a laptop GPU (Nice), touch gestures on a real phone/tablet.
   *Verify:* by hand on devices — **cannot be checked in this environment.**

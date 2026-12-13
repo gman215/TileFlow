@@ -505,66 +505,68 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     `rounded-full px-2.5 py-0.5 text-[11px] ${on ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`;
   return (
     <div ref={boxRef} className="absolute inset-0" data-testid="wall-3d">
-      {/* 020 AC-3.2, 3.4, 5.3 — what the view shows */}
-      <div className="absolute left-3 top-2 z-10 flex items-center gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" data-testid="wall-3d-toggles">
-        <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the flat view's colours">
-          Cuts
-        </button>
-        <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="The tile colour or photo and the grout colour, as the wall will look">
-          Finish
-        </button>
-        <span className="mx-1 h-4 w-px bg-white/15" />
-        <button className={chip(floorOn)} onClick={() => setWall3d({ floor: !floorOn })} aria-pressed={floorOn}>
-          Floor
-        </button>
-        <button className={chip(ledgerOn)} onClick={() => setWall3d({ ledger: !ledgerOn })} aria-pressed={ledgerOn} title="The ledger line, when a start height is set">
-          Ledger
-        </button>
-        {/* 024 AC-3.2 — what the run stands on (drawing only; the walls keep their sizes) */}
-        <span className="mx-1 h-4 w-px bg-white/15" />
-        <label className="flex items-center gap-1 pl-1 text-[11px] text-white/70" title="What the walls stand on in 3D — the walls keep their own sizes">
-          On
-          <select
-            value={base}
-            onChange={(e) => setBase(e.target.value as RunBase)}
-            className="rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] text-white coarse:min-h-12"
-            data-testid="wall-3d-base"
-            aria-label="Stands on"
-          >
-            <option value="floor">Floor</option>
-            <option value="tub">Tub</option>
-            <option value="counter">Counter</option>
-          </select>
-        </label>
-        {/* 024 AC-1.3 — glazed or honed, Finish only */}
-        {mode === 'finish' && (
-          <>
-            <span className="mx-1 h-4 w-px bg-white/15" />
-            {(['gloss', 'matte'] as const).map((v) => (
-              <button key={v} className={chip(sheen === v)} onClick={() => chooseSheen(v)} aria-pressed={sheen === v} data-testid={`wall-3d-sheen-${v}`}>
-                {v === 'gloss' ? 'Gloss' : 'Matte'}
-              </button>
-            ))}
-          </>
-        )}
-      </div>
-      {/* AC-6.2 — where to look from */}
-      <div className="absolute right-3 top-14 z-10 flex max-w-[calc(100%-24px)] flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 sm:top-2 sm:max-w-none sm:rounded-full" role="group" aria-label="Camera">
-        <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
-          Save image
-        </button>
-        <QualityPicker q={q} testId="wall-3d-quality" />
-        <span className="mx-0.5 h-4 w-px bg-white/15" />
-        {presets.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => goTo(p.id)}
-            className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10"
-            title={p.id === 'front' ? 'From the opening (0, or double-click)' : p.id.startsWith('wall-') ? `Square on to ${p.label} (${p.id.slice(5)})` : p.label}
-          >
-            {p.label}
+      <div className="pointer-events-none absolute inset-x-3 top-2 z-10 flex flex-wrap items-start justify-between gap-2" data-testid="wall-3d-bars">
+        {/* 020 AC-3.2, 3.4, 5.3 — what the view shows */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" data-testid="wall-3d-toggles">
+          <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the flat view's colours">
+            Cuts
           </button>
-        ))}
+          <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="The tile colour or photo and the grout colour, as the wall will look">
+            Finish
+          </button>
+          <span className="mx-1 h-4 w-px bg-white/15" />
+          <button className={chip(floorOn)} onClick={() => setWall3d({ floor: !floorOn })} aria-pressed={floorOn}>
+            Floor
+          </button>
+          <button className={chip(ledgerOn)} onClick={() => setWall3d({ ledger: !ledgerOn })} aria-pressed={ledgerOn} title="The ledger line, when a start height is set">
+            Ledger
+          </button>
+          {/* 024 AC-3.2 — what the run stands on (drawing only; the walls keep their sizes) */}
+          <span className="mx-1 h-4 w-px bg-white/15" />
+          <label className="flex items-center gap-1 pl-1 text-[11px] text-white/70" title="What the walls stand on in 3D — the walls keep their own sizes">
+            On
+            <select
+              value={base}
+              onChange={(e) => setBase(e.target.value as RunBase)}
+              className="rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] text-white coarse:min-h-12"
+              data-testid="wall-3d-base"
+              aria-label="Stands on"
+            >
+              <option value="floor">Floor</option>
+              <option value="tub">Tub</option>
+              <option value="counter">Counter</option>
+            </select>
+          </label>
+          {/* 024 AC-1.3 — glazed or honed, Finish only */}
+          {mode === 'finish' && (
+            <>
+              <span className="mx-1 h-4 w-px bg-white/15" />
+              {(['gloss', 'matte'] as const).map((v) => (
+                <button key={v} className={chip(sheen === v)} onClick={() => chooseSheen(v)} aria-pressed={sheen === v} data-testid={`wall-3d-sheen-${v}`}>
+                  {v === 'gloss' ? 'Gloss' : 'Matte'}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+        {/* AC-6.2 — where to look from */}
+        <div className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 sm:rounded-full" role="group" aria-label="Camera">
+          <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
+            Save image
+          </button>
+          <QualityPicker q={q} testId="wall-3d-quality" />
+          <span className="mx-0.5 h-4 w-px bg-white/15" />
+          {presets.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => goTo(p.id)}
+              className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10"
+              title={p.id === 'front' ? 'From the opening (0, or double-click)' : p.id.startsWith('wall-') ? `Square on to ${p.label} (${p.id.slice(5)})` : p.label}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
       </div>
       {tip && (
         <div

@@ -476,59 +476,61 @@ export default function Floor3D() {
   const chip = (on: boolean) => `rounded-full px-2.5 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 ${on ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`;
   return (
     <div ref={boxRef} className="absolute inset-0" style={{ background: '#1B1A18' }} data-testid="floor-3d">
-      <div className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" data-testid="floor-3d-toggles">
-        <button className={chip(false)} onClick={() => setFloorView('flat')} title="Back to the flat floor, where dimensions are exact" data-testid="floor-3d-flat">
-          Flat
-        </button>
-        <span className="mx-1 h-4 w-px bg-white/15" />
-        <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the installer's colours">
-          Cuts
-        </button>
-        <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="The tile colour or photo and the grout colour, as it will look">
-          Finish
-        </button>
-        {plan && (
-          <>
-            <span className="mx-1 h-4 w-px bg-white/15" />
-            <button className={chip(scope === 'room')} onClick={() => setFloor3d({ scope: 'room' })} aria-pressed={scope === 'room'} title="The active room">
-              Room
-            </button>
-            <button className={chip(scope === 'plan')} onClick={() => setFloor3d({ scope: 'plan' })} aria-pressed={scope === 'plan'} title="Every room, as a dollhouse" data-testid="floor-3d-plan">
-              Whole plan
-            </button>
-          </>
-        )}
-        {mode === 'finish' && activeKey && (
-          <>
-            <span className="mx-1 h-4 w-px bg-white/15" />
-            {(['gloss', 'matte'] as const).map((v) => (
-              <button
-                key={v}
-                className={chip(sheen === v)}
-                onClick={() => {
-                  setSheen(activeKey, v);
-                  bumpSheen((n) => n + 1);
-                }}
-                aria-pressed={sheen === v}
-                data-testid={`floor-3d-sheen-${v}`}
-              >
-                {v === 'gloss' ? 'Gloss' : 'Matte'}
-              </button>
-            ))}
-          </>
-        )}
-      </div>
-      <div className="absolute right-3 top-14 z-10 flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 coarse:top-[4.75rem] sm:top-3 sm:rounded-full sm:coarse:top-3" role="group" aria-label="Camera">
-        <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
-          Save image
-        </button>
-        <QualityPicker q={q} testId="floor-3d-quality" />
-        <span className="mx-0.5 h-4 w-px bg-white/15" />
-        {built?.presets.map((p, i) => (
-          <button key={p.id} onClick={() => goTo(p)} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title={i === 0 ? `${p.label} (double-click or double-tap)` : p.label}>
-            {p.label}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start justify-between gap-2" data-testid="floor-3d-bars">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" data-testid="floor-3d-toggles">
+          <button className={chip(false)} onClick={() => setFloorView('flat')} title="Back to the flat floor, where dimensions are exact" data-testid="floor-3d-flat">
+            Flat
           </button>
-        ))}
+          <span className="mx-1 h-4 w-px bg-white/15" />
+          <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the installer's colours">
+            Cuts
+          </button>
+          <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="The tile colour or photo and the grout colour, as it will look">
+            Finish
+          </button>
+          {plan && (
+            <>
+              <span className="mx-1 h-4 w-px bg-white/15" />
+              <button className={chip(scope === 'room')} onClick={() => setFloor3d({ scope: 'room' })} aria-pressed={scope === 'room'} title="The active room">
+                Room
+              </button>
+              <button className={chip(scope === 'plan')} onClick={() => setFloor3d({ scope: 'plan' })} aria-pressed={scope === 'plan'} title="Every room, as a dollhouse" data-testid="floor-3d-plan">
+                Whole plan
+              </button>
+            </>
+          )}
+          {mode === 'finish' && activeKey && (
+            <>
+              <span className="mx-1 h-4 w-px bg-white/15" />
+              {(['gloss', 'matte'] as const).map((v) => (
+                <button
+                  key={v}
+                  className={chip(sheen === v)}
+                  onClick={() => {
+                    setSheen(activeKey, v);
+                    bumpSheen((n) => n + 1);
+                  }}
+                  aria-pressed={sheen === v}
+                  data-testid={`floor-3d-sheen-${v}`}
+                >
+                  {v === 'gloss' ? 'Gloss' : 'Matte'}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+        <div className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 sm:rounded-full" role="group" aria-label="Camera">
+          <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
+            Save image
+          </button>
+          <QualityPicker q={q} testId="floor-3d-quality" />
+          <span className="mx-0.5 h-4 w-px bg-white/15" />
+          {built?.presets.map((p, i) => (
+            <button key={p.id} onClick={() => goTo(p)} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title={i === 0 ? `${p.label} (double-click or double-tap)` : p.label}>
+              {p.label}
+            </button>
+          ))}
+        </div>
       </div>
       {!built && <p className="absolute left-4 top-16 text-[12px] text-white/60">Laying out the floor…</p>}
       {tip && (
