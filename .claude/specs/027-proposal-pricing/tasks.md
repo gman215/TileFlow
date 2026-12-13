@@ -41,7 +41,7 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
       does not duplicate materials; a pre-027 run skips trim / niches with "recapture"; an unlisted
       size named in the app's units; no wall rate → null with a note; an empty list changes nothing;
       the fingerprint ignores the price list and the before photo. The capture test: the run surface
-      equals `runEdges(run)`, floors carry no trim. Client 143, `tsc` clean.*
+      equals `runEdges(run)`, floors carry no trim. Client 142, `tsc` clean.*
 - [ ] **T3 — Supplier order.** `supplier.ts`, tests.
       *Verify:* lines per product and colour, attic added, boxes, area; materials; CSV quoting;
       `mailto:` encoded and capped. `npm test`. (AC-3.1, 3.2)
