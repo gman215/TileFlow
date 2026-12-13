@@ -98,4 +98,26 @@ mount, restored shown.
 
 ## 6. Small things found (R6)
 
-Filled in as found; each says fixed or left.
+Fixed (small, in files this spec owns):
+
+- **Restored notice under the phone sheet** — same fault as the tip; same fix (T3).
+- **Tablet: tip and notice under the drawer** — a Start choice opens the drawer; its scrim dimmed
+  the tip and its body hid the text (T3).
+- **Restored notice wrapped onto two lines** (`left-1/2` halves its available width) —
+  `whitespace-nowrap` (T3).
+- **SaveBadge `aria-label` on a plain span** (not allowed without a role once it stopped being a
+  status) — the compact badge carries its long words as `sr-only` text (T2).
+
+Left (outside this spec's files, or not small):
+
+- 023: *undo after an example* doesn't restore the tile; `startEmptyPlan` not undoable — store
+  work. In this run `undoShape` also left a typed width as it was; not investigated.
+- 023: *"Least waste" is not always least*, *a notched tile reported as a shave* — engine (025).
+- 023: `vite preview` answers `/api/ai/health` with 500 — `api/ai` dev middleware (026).
+- 023 #10: picking 12×24 turns *Lay* to vertical silently — `TilePanel` (not owned).
+- Phone 3D (024): the camera bar wraps over the wall labels at 390 px, and the floor tools are not
+  in the phone bar while 3D is open (`shots/after-3-phone-guided4-click.png`) — `WallRun3D`
+  toolbar layout; a design call, left for 024's owner.
+- `GET /api/projects/:id` still includes `layouts` (saved snapshots) the client never reads.
+- `LengthKeypad` keeps its own `aria-live` field echo while open (026's file); it speaks only
+  while the keypad is in use, so it does not compete with the app region in practice.

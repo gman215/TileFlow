@@ -62,8 +62,7 @@ desktop 1280 × 800. Scripts and shots in the agent scratchpad; key shots copied
       11 % during and after; wheel to 11.9 % then 12 × 10 typed → stays 11.9 %; 1.2 s later
       30 × 10 → 9.7 % (refit); *Small apartment* plan → 8.6 % (viewEpoch rule). Phone 390 × 844,
       keypad entry in W → scale 0.10 → 0.18 (refit, `shots/after-2f-phone.png`). No console
-      errors. (`undoShape` does not undo a typed size — pre-existing, room-size history is not in
-      it; not changed.)*
+      errors. (`undoShape` left a typed width as it was in this run — not investigated, design §6.)*
 
 - [x] **T5 — 3D tile click on every step (R3).**
       *Verify:* shower example, guided step 4: desktop click shows the card, **Show Wall n** goes
@@ -78,6 +77,12 @@ desktop 1280 × 800. Scripts and shots in the agent scratchpad; key shots copied
       all-controls with the sheet closed: card; the button opens the sheet, the step stays. No
       console errors.*
 
-- [ ] **T6 — Small things (R6) and close-out.** Design §6 filled; review gate: `npm test`,
+- [x] **T6 — Small things (R6) and close-out.** Design §6 filled; review gate: `npm test`,
       `npm run typecheck:api`, `npm run build:client`, client and server `npx tsc --noEmit`,
       no-key run, slow-3G run, key grep empty.
+      *Verified 2026-12-13: design §6 lists 4 fixed, 7 left. `npm test` 473 geometry + 120 client
+      + 47 server = 640 (baseline 638 + 2 new). `typecheck:api`, client and server `tsc` clean;
+      `build:client` ok (App 239.33 KB gzip, index 46.63 KB, WallRun3D 6.38 KB). Every browser run
+      above had no Gemini key (`/api/ai/health` → configured false). Slow 3G (400 ms, 500 kbit/s)
+      desktop and phone: app up in ~115 s, Load → summary + by-id → "Loaded: …", one live region,
+      no console errors or stuck spinners. Key grep printed nothing.*

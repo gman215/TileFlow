@@ -1,6 +1,6 @@
 # 028 — Polish · Requirements
 
-**Status:** In progress
+**Status:** Complete (T0–T6) — verified 2026-12-13
 **Depends on:** 018 (shells, install hint, offline copy), 023 (guided steps, panels request),
 024 (3D visuals) — all merged at `7d28fe0`.
 **Gemini capability:** none. No AI route, prompt or schema changes; `schema.prisma` untouched.
