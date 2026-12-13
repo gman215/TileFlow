@@ -16,12 +16,20 @@ the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 ×
       12 ft / 6 / 5 / 4 / 7 / 10 ft with Next between and Done) — plus a scroll to the wall table and
       a reasonably careful drawing; result 100.0 ft².*
 
-- [ ] **T1 — `outlineFromRuns` / `closeRuns` in the engine.** `shape/runs.ts`, exported.
+- [x] **T1 — `outlineFromRuns` / `closeRuns` in the engine.** `shape/runs.ts`, exported.
       *Verify:* tests — rectangle closes; L with all six walls; L with one unknown per axis solved
       and marked inferred; 1/16 in gap absorbed, 1/2 in gap is a mismatch with both totals;
       two unknowns on an axis underdetermined; doubling back refused; a crossing walk refused by
       `validateShape`; `closeRuns` adds two walls / one wall / refuses a turn away from the start;
       anticlockwise walk accepted. `npm test`. (AC-2.3, AC-2.4, AC-4.1, AC-4.2)
+      *Verified 2026-12-13: 14 tests in `shape-runs.test.ts` pass — 10 × 8 rectangle 80 ft²; the L
+      from six walls 100 ft², six corners; W5/W6 unknown → 7 ft / 10 ft, marked inferred; +1/16 in
+      absorbed by the last x wall (outline stays axis-aligned), +1/2 in → mismatch, totals 12 ft
+      1/2 in vs 12 ft, walls [0, 2, 4]; two unknown x walls underdetermined; a negative solve
+      impossible; doubling back [0, 1]; a figure-eight that closes on both axes refused by
+      `validateShape` ("crosses itself"); anticlockwise L 100 ft²; collinear walls merged;
+      `closeRuns` adds left + up for the L, one wall when level, refuses a turn away and an
+      incomplete walk. `npm test` 487 + 119; geometry `tsc` clean.*
 
 - [ ] **T2 — Written-length parser and sketch review.** `utils/sketch.ts`.
       *Verify:* tests — `12'6"`, `12' - 6 1/2"`, `12-6`, `12′ 6″`, `8'`, `6"`, `3.6m`, `3,6 m`,
