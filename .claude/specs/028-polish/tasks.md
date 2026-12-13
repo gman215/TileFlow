@@ -65,11 +65,18 @@ desktop 1280 × 800. Scripts and shots in the agent scratchpad; key shots copied
       errors. (`undoShape` does not undo a typed size — pre-existing, room-size history is not in
       it; not changed.)*
 
-- [ ] **T5 — 3D tile click on every step (R3).**
+- [x] **T5 — 3D tile click on every step (R3).**
       *Verify:* shower example, guided step 4: desktop click shows the card, **Show Wall n** goes
       to step 2 and marks the row; step 2 click marks the row directly (no card); phone tap shows
       tip + card, button opens the sheet with the row marked; tablet the drawer; all-controls mode
       unchanged.
+      *Verified 2026-12-13 (SwiftShader WebGL), shower example: guided step 4 — desktop click,
+      phone tap and tablet tap each show the card ("O — 22 1/16 × 12 in, straight · 1 piece ·
+      Wall 2", **Show Wall 2 in the panel ›**), step unchanged; the button → step 2, sidebar /
+      sheet (stop 1) / drawer open, row `panel-n` marked and visible (`shots/after-3-phone-*.png`).
+      Guided step 2 and all-controls on desktop: click marks the row directly, no card. Phone in
+      all-controls with the sheet closed: card; the button opens the sheet, the step stays. No
+      console errors.*
 
 - [ ] **T6 — Small things (R6) and close-out.** Design §6 filled; review gate: `npm test`,
       `npm run typecheck:api`, `npm run build:client`, client and server `npx tsc --noEmit`,

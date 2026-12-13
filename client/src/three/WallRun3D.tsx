@@ -13,6 +13,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RunLayout, WallRun } from '@tileflow/geometry';
 import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid, footprintSolid, toWorld, openingDirection, DEFAULT_FLOOR_OPTIONS, BASE_HEIGHT, CAMERA_FOV } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
+import { useGuideStore } from '../store/guideStore';
 import { buildRunObject, buildFloorObject, buildLabels, buildRoomObject, type RunObject, type FloorObject, type RoomObject, type Palette3D } from './scene';
 import { runBase, setRunBase, sheenOf, setSheen, type RunBase, type Sheen } from '../utils/prefs3d';
 import { createRenderer, download, QUALITY, saveView, Stage, type FinishOpts } from './look';
@@ -76,6 +77,8 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     return { wall, floor: looks.floor ? pal(looks.floor) : wall };
   }, [looks, images]);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  // 028 R3 — a clicked piece whose wall row is not on screen: what it is, and a way there.
+  const [card, setCard] = useState<{ x: number; y: number; text: string; wall: number } | null>(null);
   // 024 — what the run stands on, and gloss or matte: per browser (D9).
   const [base, setBaseState] = useState<RunBase>(() => runBase(run.id));
   useEffect(() => setBaseState(runBase(run.id)), [run.id]);
@@ -136,6 +139,20 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   );
   const live = useRef({ built, presets, cuts, labels, layout, run, system, mode, palettes, finishOpts, lift });
   live.current = { built, presets, cuts, labels, layout, run, system, mode, palettes, finishOpts, lift };
+
+  // 028 AC-3.3 — the card goes on Esc and after a while.
+  useEffect(() => {
+    if (!card) return;
+    const t = window.setTimeout(() => setCard(null), 8000);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCard(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [card]);
 
   /** Put the camera on a preset (AC-6.2). */
   function goTo(id: CameraPreset['id']) {
@@ -305,6 +322,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     };
     let down: { x: number; y: number } | null = null;
     const onDown = (e: PointerEvent) => {
+      setCard(null);
       down = { x: e.clientX, y: e.clientY };
       dragging = false;
     };
@@ -325,21 +343,21 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
           }, 3000);
         }
         const i = hit ? live.current.run.panels.findIndex((p) => p.id === hit.panelId) + 1 : 0;
-        const row = i ? document.querySelector<HTMLElement>(`[data-testid="panel-${i}"]`) : null;
-        if (row) {
-          row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-          row.classList.add('ring-2', 'ring-amber-400');
-          row.setAttribute('data-picked', 'true');
-          setTimeout(() => {
-            row.classList.remove('ring-2', 'ring-amber-400');
-            row.removeAttribute('data-picked');
-          }, 1500);
+        const row = i ? wallRow(i) : null;
+        if (row && rowShown(row)) markRow(row);
+        else if (hit && i) {
+          // 028 R3 — off step 2, or the panels closed: say what it is, offer the way
+          // there, and move nothing until asked.
+          const r = box.getBoundingClientRect();
+          setTip(null);
+          setCard({ x: e.clientX - r.left, y: e.clientY - r.top, text: live.current.mode === 'cuts' ? hit.text : `Wall ${i}`, wall: i });
         }
       }
       down = null;
     };
     const onStart = () => {
       dragging = true;
+      setCard(null);
       setTip(null);
       setHighlight(null);
     };
@@ -568,6 +586,37 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
           ))}
         </div>
       </div>
+      {card && (
+        <div
+          role="dialog"
+          aria-label={`Wall ${card.wall}`}
+          className="pointer-events-auto absolute z-30 flex w-[260px] max-w-[calc(100%-16px)] flex-col gap-2 rounded-lg bg-white p-2.5 text-[12px] text-ink shadow-xl"
+          style={{
+            left: Math.max(8, Math.min(card.x - 130, (boxRef.current?.clientWidth ?? 0) - 268)),
+            top: Math.max(8, card.y - 12),
+            transform: card.y > 140 ? 'translateY(-100%)' : 'translateY(24px)',
+          }}
+          data-testid="wall-3d-card"
+        >
+          <div className="flex items-start gap-2">
+            <span className="flex-1 leading-snug">{card.text}</span>
+            <button onClick={() => setCard(null)} aria-label="Close" className="-m-1 h-7 w-7 shrink-0 rounded-full text-[15px] text-ink-muted hover:bg-[#F0EFEB] coarse:h-12 coarse:w-12">
+              ×
+            </button>
+          </div>
+          <button
+            onClick={() => {
+              const wall = card.wall;
+              setCard(null);
+              showWallRow(wall);
+            }}
+            className="rounded-md bg-ink px-3 py-1.5 text-left text-[12px] font-semibold text-white hover:bg-ink/90 coarse:min-h-12"
+            data-testid="wall-3d-go"
+          >
+            Show Wall {card.wall} in the panel ›
+          </button>
+        </div>
+      )}
       {tip && (
         <div
           className="pointer-events-none absolute z-20 max-w-[320px] rounded-md bg-[rgba(36,35,33,.92)] px-2 py-1 text-[11px] text-white shadow"
@@ -579,4 +628,51 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       )}
     </div>
   );
+}
+
+// ── 028 R3 — a wall's row in the panels (WallRunPanel's `panel-n`) ──
+
+function wallRow(n: number): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-testid="panel-${n}"]`);
+}
+
+/** On screen to be scrolled to: laid out, not in a hidden sheet or an off-screen drawer. */
+function rowShown(row: HTMLElement): boolean {
+  if (row.getClientRects().length === 0 || getComputedStyle(row).visibility === 'hidden') return false;
+  const r = row.getBoundingClientRect();
+  return r.right > 0 && r.left < window.innerWidth;
+}
+
+function markRow(row: HTMLElement) {
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  row.classList.add('ring-2', 'ring-amber-400');
+  row.setAttribute('data-picked', 'true');
+  setTimeout(() => {
+    row.classList.remove('ring-2', 'ring-amber-400');
+    row.removeAttribute('data-picked');
+  }, 1500);
+}
+
+/**
+ * The card's button: step 2 (where the walls are) in guided mode, the panels
+ * open (sidebar shown; sheet or drawer via 023's request), then the row marked
+ * once it is on screen — the sheet and drawer slide in over ~200 ms.
+ */
+function showWallRow(n: number) {
+  const guide = useGuideStore.getState();
+  if (guide.mode === 'guided' && guide.step !== 2) guide.setStep(2);
+  const app = useTileFlowStore.getState();
+  if (app.sidebarHidden) app.toggleSidebar();
+  guide.requestPanels();
+  const until = performance.now() + 1200;
+  const look = () => {
+    const row = wallRow(n);
+    if (row && rowShown(row)) {
+      // Let a sliding sheet or drawer settle before scrolling inside it.
+      setTimeout(() => markRow(row), 250);
+      return;
+    }
+    if (performance.now() < until) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
 }
