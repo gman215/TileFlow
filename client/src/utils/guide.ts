@@ -58,7 +58,7 @@ export function stepDo(step: StepId, kind: SpaceKind, touch: boolean): string {
 }
 
 /** The step as the hint line says it, short enough for a phone. */
-export function stepLine(step: StepId, kind: SpaceKind, touch: boolean): string {
+export function stepLine(step: StepId, kind: SpaceKind, touch: boolean, shaped = false): string {
   const what = (() => {
     switch (step) {
       case 1:
@@ -66,6 +66,8 @@ export function stepLine(step: StepId, kind: SpaceKind, touch: boolean): string 
       case 2:
         if (kind === 'walls') return 'set each wall’s size';
         if (kind === 'plan') return touch ? 'drag to add a room' : 'R and drag to add a room';
+        // Once the outline is drawn, the next thing is a cut-out or the tile.
+        if (shaped) return touch ? 'drag a corner or add a cut-out, then Next' : 'drag a corner · C adds a cut-out · then Next';
         return touch ? 'type the room size or draw its shape' : 'type the room size · D draws a shape · C adds a cut-out';
       case 3:
         return 'pick a tile size and pattern';

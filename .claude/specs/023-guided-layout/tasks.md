@@ -149,3 +149,20 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       against `npm run dev`: 105 s to first paint of the card, cards computed with no "working
       out…" left, the check shown, no page errors and no unhandled rejections. On branch
       `feat/023-guided-layout`.*
+
+- [x] **T10 — Review follow-ups.** Step 1's project-replacing choices behind "Start something
+      new"; "Start one room instead" no longer loads the Bathroom example; a stale set-out answer can
+      no longer win during the debounce; step-2 hint once an outline exists; untested paths run.
+      *Verify:* Playwright — step 1 hides the replace actions, "Tile the floor" keeps the room, an
+      example from step 1 is undone by Ctrl+Z; (b) step 5 offers a fix; a picked spot shows as the
+      Current card; an ungrouped plan room gets cards, a card's waste equals the stats card, its
+      check names the room, and its fix applies. Earlier scripts re-run. `npm test`.
+      *Verified 2026-12-12 (`t10.cjs` 9/9 PASS; t3, t4, t6, t6b, t7, t8, after re-run ALL PASS):
+      L kitchen 128.0 ft² → Bathroom example 40.0 → Ctrl+Z 128.0 (the room comes back; the tile
+      the example set does not — `loadTemplate` history covers room, plan and runs only,
+      pre-existing); "Start something new" is closed by default and says a new floor plan cannot
+      be undone (`startEmptyPlan` commits without history — pre-existing, now behind the
+      disclosure). (b) check: "Worth a look: thin cuts at the right wall and wall W4" with a fix.
+      Spot pick → "Now: A point on the floor" card. Small apartment, Living: cards, Joint card
+      waste = stats card, check "For Living — click another room…", fix "Full tiles from the left
+      wall" → stats card 7.6 % as the fix said. `stepLine` shaped variant tested (client 119).*

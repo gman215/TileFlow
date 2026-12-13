@@ -30,6 +30,8 @@ describe('steps and the hint line (023 R1, R2)', () => {
     }
     expect(stepLine(2, 'room', false)).toBe('Step 2 of 5 · The space — type the room size · D draws a shape · C adds a cut-out');
     expect(isStepLine('Wall: click to start a wall')).toBe(false);
+    expect(stepLine(2, 'room', false, true)).toBe('Step 2 of 5 · The space — drag a corner · C adds a cut-out · then Next');
+    expect(stepLine(2, 'room', true, true)).not.toMatch(KEYS);
   });
 
   it('Next names the next step; the last has none', () => {

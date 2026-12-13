@@ -21,7 +21,7 @@ export function useHint(rectActive: boolean, anchorPicking = false): string {
   // 023 — with nothing else to say, the line says which step you are on (AC-2.1).
   const guided = useGuideStore((s) => s.mode === 'guided');
   const step = useGuideStore((s) => s.step);
-  const idle = (fallback: string) => (guided ? stepLine(step, plan ? 'plan' : 'room', TOUCH) : fallback);
+  const idle = (fallback: string) => (guided ? stepLine(step, plan ? 'plan' : 'room', TOUCH, Boolean(room.shape)) : fallback);
 
   if (editMode) return 'Drag any tile to nudge it · click Edit tiles again when done';
   if (anchorPicking)

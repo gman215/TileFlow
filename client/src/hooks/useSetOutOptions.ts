@@ -80,6 +80,8 @@ export function useSetOutOptions(enabled: boolean): SetOutOptionsState {
   }, []);
 
   useEffect(() => {
+    // Whatever is in flight now answers a question nobody is asking any more.
+    latest.current = null;
     if (!enabled || grouped) return;
     setComputing(true);
     const timer = setTimeout(() => {

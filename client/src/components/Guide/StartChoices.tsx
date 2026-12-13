@@ -28,9 +28,8 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
     g.requestPanels();
     onPicked?.();
   };
+  // Nothing is replaced: the floor on screen is the room (010's "Tile one room").
   const oneRoom = () => {
-    // From a floor plan there is no single room to go back to: start one.
-    if (useTileFlowStore.getState().plan) loadTemplate('bathroom');
     if (useTileFlowStore.getState().view === 'walls') setView('floor');
     // The size fields are the first thing step 2 shows (desktop: focus them).
     window.requestAnimationFrame(() =>
@@ -49,6 +48,24 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
       <div className={`${inCard ? 'text-[14px]' : 'text-[13px]'} font-semibold`}>{title}</div>
       <div className={`mt-1 text-[12px] leading-snug ${accent ? 'text-white/75' : 'text-ink-muted'}`}>{body}</div>
     </button>
+  );
+
+  const examples = (
+    <div>
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Or open an example to change</div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {TEMPLATES.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => pick(() => loadTemplate(t.id as TemplateId))}
+            className="rounded-lg border border-hairline px-3 py-2 text-left hover:bg-[#F7F6F3] coarse:min-h-12"
+          >
+            <div className="text-[13px] font-medium text-ink">{t.name}</div>
+            <div className="text-[11px] text-ink-muted">{t.blurb}</div>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 
   return (
@@ -78,21 +95,24 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
       )}
 
       <div className={`flex flex-col gap-2 ${inCard ? 'sm:flex-row sm:gap-3' : ''}`}>
-        {choice(
-          inPlan ? 'Start one room instead' : 'Tile one room',
-          'A floor: type its size, pick a tile. Draw an L-shape or add an island or tub any time.',
-          () => pick(oneRoom),
-          true,
-          'start-room'
-        )}
-        {choice(
-          'Draw a floor plan',
-          'Several rooms with real walls — studs, drywall, doors — and a materials list.',
-          () => pick(startEmptyPlan),
-          false,
-          'start-plan'
-        )}
-        {choice('Tile walls', 'A shower, a tub surround or a backsplash: the walls laid out flat.', () => setWallsOpen((v) => !v), false, 'start-walls')}
+        {(inCard || !inPlan) &&
+          choice(
+            inCard ? 'Tile one room' : 'Tile the floor',
+            'A floor: type its size, pick a tile. Draw an L-shape or add an island or tub any time.',
+            () => pick(oneRoom),
+            true,
+            'start-room'
+          )}
+        {/* Replaces what is on screen, and is not undoable — in step 1 it waits under "Start something new". */}
+        {inCard &&
+          choice(
+            'Draw a floor plan',
+            'Several rooms with real walls — studs, drywall, doors — and a materials list.',
+            () => pick(startEmptyPlan),
+            false,
+            'start-plan'
+          )}
+        {choice('Tile walls', 'A shower, a tub surround or a backsplash: the walls laid out flat. Adds to the floor.', () => setWallsOpen((v) => !v), false, 'start-walls')}
       </div>
 
       {wallsOpen && (
@@ -111,21 +131,28 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
         </div>
       )}
 
-      <div>
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Or open an example to change</div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => pick(() => loadTemplate(t.id as TemplateId))}
-              className="rounded-lg border border-hairline px-3 py-2 text-left hover:bg-[#F7F6F3] coarse:min-h-12"
-            >
-              <div className="text-[13px] font-medium text-ink">{t.name}</div>
-              <div className="text-[11px] text-ink-muted">{t.blurb}</div>
-            </button>
-          ))}
-        </div>
-      </div>
+      {inCard ? (
+        examples
+      ) : (
+        <details data-testid="start-new">
+          <summary className="cursor-pointer text-[12px] font-medium text-ink-secondary hover:text-ink coarse:min-h-12">
+            Start something new — replaces what is on screen
+          </summary>
+          <div className="mt-2 space-y-3">
+            {choice(
+              'Draw a floor plan',
+              'Several rooms with real walls, doors and a materials list. Clears the current project.',
+              () => pick(startEmptyPlan),
+              false,
+              'start-plan'
+            )}
+            {examples}
+            <p className="text-[11px] text-ink-muted">
+              An example can be undone (Ctrl+Z); a new floor plan cannot — save first if you want to keep this one.
+            </p>
+          </div>
+        </details>
+      )}
     </div>
   );
 }
