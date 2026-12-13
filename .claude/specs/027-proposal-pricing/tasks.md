@@ -39,7 +39,8 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
       size 6 kept over the list's 8 with a note; m² proposal: wall 96.88 / m², trim 5.64 m at 13.94;
       refill keeps an edited trim (qty 20), a typed line, a drain's count with the list's price, and
       does not duplicate materials; a pre-027 run skips trim / niches with "recapture"; an unlisted
-      size named in the app's units; no wall rate → null with a note; an empty list changes nothing;
+      size named in the app's units; no wall rate → walls at the floor rate (as 022, AC-2.3) with a note
+      (changed after review: it first left walls without labour); an empty list changes nothing;
       the fingerprint ignores the price list and the before photo. The capture test: the run surface
       equals `runEdges(run)`, floors carry no trim. Client 142, `tsc` clean.*
 - [x] **T3 — Supplier order.** `supplier.ts`, tests.

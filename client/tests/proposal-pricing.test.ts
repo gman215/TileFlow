@@ -198,3 +198,16 @@ describe('client schemas accept 027 fields', () => {
     expect('before' in shape).toBe(true);
   });
 });
+
+describe('the "after" picture', () => {
+  it('3D prefers a floor picture, then the first wall; plan otherwise or as the fallback', async () => {
+    const { afterPicture } = await import('../src/components/Proposal/BeforeAfterBlock');
+    const walls = [{ name: 'Shower', url: 'data:w' }, { name: 'Bathroom floor', url: 'data:f' }];
+    expect(afterPicture({ plan: 'data:p', walls }, '3d')).toEqual({ url: 'data:f', name: 'Bathroom floor' });
+    expect(afterPicture({ plan: 'data:p', walls: walls.slice(0, 1) }, '3d')).toEqual({ url: 'data:w', name: 'Shower' });
+    expect(afterPicture({ plan: 'data:p', walls }, 'plan')).toEqual({ url: 'data:p', name: null });
+    expect(afterPicture({ plan: 'data:p', walls: [] }, '3d')).toEqual({ url: 'data:p', name: null });
+    expect(afterPicture({ plan: null, walls: walls.slice(0, 1) }, 'plan')).toEqual({ url: 'data:w', name: 'Shower' });
+    expect(afterPicture({ plan: null, walls: [] }, '3d')).toBeNull();
+  });
+});

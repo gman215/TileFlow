@@ -136,9 +136,9 @@ export function fillOption(
   if (list.labour.wall !== undefined) {
     labourWall = conv(list.labour.wall, 'area');
     if (hasWall) filled++;
-  } else if (hasWall && list.labour.floor !== undefined) {
-    labourWall = null;
-    notes.push('No wall rate in My prices — walls have no labour line. Add a wall rate, or type one here.');
+  } else if (hasWall && labourWall === undefined && labour !== null) {
+    // As 022: without a wall rate, walls take the floor rate — said, so it is a choice, not a surprise.
+    notes.push('No wall rate in My prices — walls are priced at the floor rate. Add a wall rate, or type one here.');
   }
 
   // ── Items ──

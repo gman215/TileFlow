@@ -33,7 +33,7 @@ integer cents through 022's `math.ts`. No model call is added. No email is sent 
   used on floors, walls or both; a supplier name and email. Caps: 60 products, 20 materials.
 - **AC-1.2** The list is saved in this browser's local settings on every edit and read on start;
   stored data that does not parse is dropped field by field (as 022's business details).
-- **AC-1.3** The list the proposal was last priced with is saved with the project
+- **AC-1.3** The list last used or edited with the open project is saved with it
   (`Project.proposal.priceList`, inside 022's draft — no new column). Opening a project on a browser
   with an empty list adopts it; when the two differ, *My prices* offers "Use this project's prices".
 - **AC-1.4** The price list is never part of the client's snapshot or of the proposal fingerprint
@@ -51,8 +51,9 @@ integer cents through 022's `math.ts`. No model call is added. No email is sent 
   boxes = Σ per colour ⌈order × tile face ÷ coverage⌉. When the project's box size and the list's
   differ, the project's is used and the fill says so.
 - **AC-2.3** Labour: the floor rate prices floors, the wall rate walls (an option without a wall
-  rate uses one labour rate for both, as in 022). Edge trim is a line per wall run with the run's
-  exposed edge length (top edge of every panel plus each outside corner's height), niches a line
+  rate uses one labour rate for both, as in 022, and the fill says so). Edge trim is a line per wall run with the run's
+  exposed edge length (top edge of every panel, steps between panel heights, each outside corner's
+  height; the run's ends taken to meet a wall — an estimate to override), niches a line
   per run with the run's niche count — both captured from the wall run at capture time.
 - **AC-2.4** Materials: one line per list material, quantity ⌈tiled area it is used on ÷
   coverage⌉ whole units, under "Materials and other work".

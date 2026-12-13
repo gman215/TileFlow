@@ -94,6 +94,7 @@ subtotal          = Σ surface lines (tile, labour, items) + Σ job items + extr
 
 | Condition | Result |
 |---|---|
+| No wall rate in the list | Walls at the floor rate (022), with a note |
 | Empty list | Fill disabled: "Add your prices in My prices first" |
 | No list product for a size | Tile price left as it was; the fill names the sizes not in the list |
 | Box size differs | Project's used; note |

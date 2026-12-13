@@ -147,10 +147,12 @@ describe('fillOption', () => {
     expect(r.notes.join(' ')).toMatch(/recapture it to price them/);
     expect(r.notes.join(' ')).toMatch(/Not in your prices: 12 × 12 in/);
   });
-  it('no wall rate: walls get no labour line, and the fill says so', () => {
+  it('no wall rate: walls take the floor rate (as 022), and the fill says so', () => {
     const r = fillOption(option([floor, wall]), { ...list, labour: { floor: 6.5 } }, 'ft2');
-    expect(r.prices.labourWall).toBeNull();
-    expect(r.notes.join(' ')).toMatch(/No wall rate/);
+    expect(r.prices.labourWall).toBeUndefined();
+    expect(r.notes.join(' ')).toMatch(/walls are priced at the floor rate/);
+    const c = costOption({ surfaces: r.surfaces, prices: r.prices }, [], { areaUnit: 'ft2', taxPct: 0, depositPct: 0 });
+    expect(c.groups[1].lines.find((l) => l.label === 'Installation labour')).toMatchObject({ qty: 80, unitPrice: 6.5, amount: 52000 });
   });
   it('an empty list changes nothing that was priced', () => {
     const prices = { tile: { '304.8x609.6': { amount: 50, per: 'box' as const } }, labour: 7 };
