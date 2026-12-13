@@ -88,10 +88,20 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
       browser had no prices…") into its own storage; no page errors. Screenshots looked at.
       Also: `openProposal(tab)` ignores a click event passed as the tab (CheckStep passes it to
       onClick).*
-- [ ] **T6 — Supplier order.** `SupplierTab.tsx`, `ProposalButton.tsx` tab, `JobMode.tsx` button.
+- [x] **T6 — Supplier order.** `SupplierTab.tsx`, `ProposalButton.tsx` tab, `JobMode.tsx` button.
       *Verify (browser):* lines equal the option's figures; Copy → clipboard; CSV downloaded and
       parsed; mailto href decoded equals the text; email disabled without an address; opened from
       job mode. (R3)
+      *Verified 2026-12-13 (`agent027/t6.cjs`, My prices seeded in localStorage, Shower example),
+      11 / 11 PASS: option A's supplier lines — "Mosaic 2x2, matte" 575 pcs = the option card's floor
+      order, 20 × 30 boxes (⌈575 ÷ 30⌉), 15.97 ft²; "Porcelain 12x24 "Ash" (walls)" 85 pcs = the run's
+      order, 170 ft² = 85 × 2 ft², 17 boxes by 10 ft² coverage; thinset 3 bags and Kerdi 1 roll; Copy
+      → the clipboard equals the text shown; Download CSV → `Untitled-Project-order.csv` with the
+      header and the quoted name; the Email button's `mailto:orders@example.com?subject=…` body
+      decodes to contain the order text; supplier email cleared → button disabled with "Add your
+      supplier's email in My prices."; "The design on screen now" lists 2 lines; job mode → Order
+      closes job mode and opens this tab; at 390 px nothing is wider than the screen (colour column
+      only when a checkerboard needs it); no page errors. Screenshots looked at.*
 - [ ] **T7 — Before / after and wording.** `BeforeAfter.tsx`, `ProposalDocument.tsx`.
       *Verify (browser):* upload a photo → shown beside the plan / 3D picture in preview at 390 px
       and 1280 px; printed PDF has it; shared `/p/` page shows it and requests no planner chunk;

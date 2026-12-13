@@ -5,6 +5,7 @@ import type { MeasurementSystem } from '../../utils/measurements';
 import OptionsTab from './OptionsTab';
 import PricesTab from './PricesTab';
 import MyPricesTab from './MyPricesTab';
+import SupplierTab from './SupplierTab';
 import { BusinessTab, TermsTab } from './TermsTab';
 import PreviewTab, { useSnapshotNow } from './PreviewTab';
 import SharedTab, { ShareButton } from './SharedTab';
@@ -23,6 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'business', label: 'Your business' },
   { id: 'preview', label: 'Preview as client' },
   { id: 'shared', label: 'Shared & status' },
+  { id: 'supplier', label: 'Order from supplier' },
 ];
 
 /**
@@ -81,6 +83,7 @@ export default function ProposalPanel({ onClose, initialTab = 'options' }: { onC
           {tab === 'terms' && <TermsTab />}
           {tab === 'business' && <BusinessTab value={business} onChange={setBusiness} />}
           {tab === 'preview' && <PreviewTab snapshot={snapshot} actions={<ShareButton ready={snapshot !== null} waiting={geometry === null} geometry={geometry} onShared={() => setShares((n) => n + 1)} />} />}
+          {tab === 'supplier' && <SupplierTab system={system} />}
           {tab === 'shared' && <SharedTab fingerprintNow={fingerprintNow} refreshKey={shares} />}
         </div>
       </div>
