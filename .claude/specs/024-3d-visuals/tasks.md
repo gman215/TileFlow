@@ -1,0 +1,85 @@
+# 024 — 3D Visuals · Tasks
+
+Each task: verify, tick with a *Verified* note of what was actually checked, commit
+`024 Tn: …`. Screenshots in `shots/` (before) and `/tmp/…/agent024/shots` (working).
+
+- [x] **T0 — Branch, findings, spec.** `git switch -c feat/024-3d-visuals 4170837`; baseline tests;
+  before screenshots; `findings.md`, `requirements.md`, `design.md`, this file.
+  *Verify:* branch printed; 592 tests (geometry 442, client 104, server 46) with the known
+  plan-perf flake noted; screenshots looked at.
+  *Verified:* HEAD `feat/024-3d-visuals` at 4170837; geometry 442/442 (plan-perf passes alone,
+  failed once in the parallel run), client 104/104, server 46/46; 11 before screenshots viewed.
+
+## Engine (pure, tested)
+
+- [ ] **T1 — Grout recess, jambs, tile sizes in the run mesh.** `walls/mesh.ts`: `groutRecess`
+  option (backing and side bands from `t − recess`), niche returns from the backing level, `jamb`
+  features (100 mm returns) for window/door/cut-out, per-vertex `sizes` on faces (0 for non-quad
+  tiles). Same in `floorMeshData`.
+  *Files:* `packages/geometry/src/walls/mesh.ts`, `__tests__/walls-mesh.test.ts`.
+  *Verify:* tests — piece count/`triTile` unchanged; backing at `t − 1.5`; side bands span 1.5 mm;
+  a window has 4 jamb quads 100 mm deep; `sizes` = tile w/h on a rectangle, 0 on a hexagon.
+- [ ] **T2 — Room round a run.** `walls/room.ts`: `upperWall(frames, ceiling)`,
+  `baseFixture(frames, 'tub' | 'counter')`, `BASE_HEIGHT`.
+  *Files:* `packages/geometry/src/walls/room.ts`, `index.ts`, `__tests__/walls-room.test.ts`.
+  *Verify:* tests — upper wall spans panel top → ceiling for each panel, nothing for a panel at
+  ceiling; tub fills the shower U at 380 mm; counter is 610 mm deep in front of each panel.
+- [ ] **T3 — Floors in 3D data.** `scene3d/floor.ts`: `floorTiles`, `floorGrout`, `planShell`
+  (doors gaps, window sill), `cutoutBlocks`, `floorPresets`, `roomScene` (single room via
+  `planFromRoom`).
+  *Files:* `packages/geometry/src/scene3d/floor.ts`, `index.ts`, `__tests__/scene3d-floor.test.ts`.
+  *Verify:* tests — every floor piece emitted once with its tile id; a 2-room plan's shell has a
+  gap at the door; a window keeps the sill wall; blocks only from `room.holes`; presets: Doorway at
+  1600 mm inside the room; 3,000-tile floor builds < 150 ms.
+
+## Rendering
+
+- [ ] **T4 — Shared look: renderer, colour, light, materials.** `three/look.ts` (renderer factory,
+  Neutral tone mapping, PMREM RoomEnvironment, key light + shadow, quality profile, Finish
+  Standard materials with sheen, edge-easing shader, tile variation, metal trim); `scene.ts`
+  uses it; grout colours; labels hidden in Finish; thumbnail uses it.
+  *Files:* `client/src/three/look.ts`, `scene.ts`, `WallRun3D.tsx`, `thumbnail.ts`.
+  *Verify:* SwiftShader screenshots (shower/tub/backsplash/linked, Cuts+Finish) looked at; Warm
+  white square-on within 12 levels; Cuts pixel matches 020's; `renderer.info.memory` → 0 on close.
+- [ ] **T5 — Room context and choices for runs.** Upper painted wall, jambs, tub/counter base
+  (chip "On: Floor · Tub · Counter"), presets lifted; Gloss/Matte chip; per-browser storage (D9);
+  the Tub surround / Backsplash presets default their base.
+  *Files:* `client/src/three/WallRun3D.tsx`, `scene.ts`, `client/src/three/prefs.ts`,
+  `client/src/store/tileFlowStore.ts` (addRun writes the base pref).
+  *Verify:* screenshots — tub under the tub surround, counter under the backsplash; gloss vs matte
+  visible; reload keeps choices.
+- [ ] **T6 — Camera: damping, touch, double tap, idle = 0 frames.** `three/controls.ts`.
+  *Files:* `client/src/three/controls.ts`, `WallRun3D.tsx`.
+  *Verify:* Playwright: drag → frames drawn then stop; 2 s idle → 0 frames; touch emulation
+  (hasTouch) double tap → Front; keys 0–9, presets, cutaway, tips still work.
+
+## Floors UI
+
+- [ ] **T7 — Floor 3D view.** Store `floorView` + `floor3d`; 3D button in the Look pill;
+  `CanvasStage` swap; `FloorView3D` wrapper (lazy, WebGL check); `Floor3D.tsx`: single room, plan
+  room, whole plan; Cuts/Finish; tips + highlight; presets; Save image.
+  *Files:* `client/src/three/Floor3D.tsx`, `client/src/components/Canvas/FloorView3D.tsx`,
+  `components/Shell/CanvasStage.tsx`, `components/Canvas/TileCanvas.tsx` (one button),
+  `store/tileFlowStore.ts`.
+  *Verify:* screenshots — bathroom, L-kitchen (island block), apartment room + whole plan, Cuts and
+  Finish; tip text equals the cut list's label; no-WebGL → button disabled with reason.
+
+## Quality, sharing, sweep
+
+- [ ] **T8 — Quality levels.** Fast/Nice chip, auto rules, fps drop; perf numbers.
+  *Files:* `client/src/three/look.ts`, `WallRun3D.tsx`, `Floor3D.tsx`.
+  *Verify:* auto = Fast with `hasTouch`/coarse pointer, Nice on desktop; shadow map only in Nice;
+  frame-time measurement on a 3,000-tile floor (SwiftShader, relative) recorded; build sizes.
+- [ ] **T9 — Save image and proposal pictures.** 3× Finish save, no labels; `floorThumbnail`;
+  `wallPictures` fills free slots with the floor room in 3D.
+  *Files:* `client/src/three/look.ts`, `thumbnail.ts`, `components/Proposal/picture.ts`.
+  *Verify:* download size = 3× view; proposal capture with no runs carries one floor 3D picture
+  < `MAX_PICTURE_CHARS`; with two runs, two wall pictures (unchanged).
+- [ ] **T10 — Regression sweep and review gate.** 020 checks (tips, highlight, click-to-row,
+  presets, keys, cutaway, save, sheet thumbnail), no-WebGL, slow 3G (3D chunk loading state),
+  no-key, `npm test`, `npm run typecheck:api`, `cd client && npx tsc --noEmit`, build sizes, the
+  key grep.
+  *Verify:* all of the above, output recorded here.
+- [ ] **T11 — Real hardware.** ≥ 30 fps orbiting a 3,000-tile floor on a mid phone (Fast), smooth
+  on a laptop GPU (Nice), touch gestures on a real phone/tablet.
+  *Verify:* by hand on devices — **cannot be checked in this environment.**
