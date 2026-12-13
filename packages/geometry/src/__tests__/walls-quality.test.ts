@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { layoutRun } from '../walls/layout';
-import { runQuality } from '../walls/quality';
+import { runQuality, runVariants, applyRunChange, isCurrentChange, evaluateRunOption, chooseRunFixes, topRowLedger, evenRowsLedger, type RunQuality } from '../walls/quality';
 import { DEFAULT_OPTIMIZATION_CONFIG, MM_PER_INCH, tileFaceArea } from '../types';
 import type { TileConfig, WallFeature, WallPanel, WallRun } from '../types';
 
@@ -179,5 +179,142 @@ describe('runQuality — places and edge cases', () => {
 
     const hb = mkRun([{ ...panel('a', 40, 40), corner: undefined }], { width: 4 * IN, height: 12 * IN, grout: 3, pattern: 'herringbone' });
     expect(runQuality(hb, layoutRun(hb, cfg)).rows).toBeNull();
+  });
+});
+
+// 025 T2 — variants, changes and the fixes the engine stands behind.
+
+describe('run variants and changes', () => {
+  const grouts = [IN / 16, IN / 8, (3 * IN) / 16];
+
+  it('offers the Shower its cards, the corner flip, a turn and the other grouts', () => {
+    const ids = runVariants(shower(), { grouts }).map((v) => v.id);
+    expect(ids).toEqual([
+      'centre-tile',
+      'centre-joint',
+      'best',
+      'best-each',
+      'feature-n',
+      'feature-v',
+      'rows-auto',
+      'ledger-floor',
+      'ledger-top',
+      'ledger-even',
+      'continuity',
+      'turn',
+      `grout-${(IN / 8).toFixed(3)}`,
+      `grout-${((3 * IN) / 16).toFixed(3)}`,
+    ]);
+  });
+
+  it('a one-wall square-tile herringbone run gets no corner, turn or ledger variants', () => {
+    const hb = mkRun([{ ...panel('a', 40, 40), corner: undefined }], { width: 6 * IN, height: 6 * IN, grout: 3, pattern: 'herringbone' });
+    const kinds = runVariants(hb).map((v) => v.kind);
+    expect(kinds).toEqual(['centre-tile', 'centre-joint', 'best']);
+  });
+
+  it('the top-row ledger puts a course top at the wall height', () => {
+    const r = shower();
+    const s = topRowLedger(r)!;
+    const pitch = 12 * IN + IN / 16;
+    const k = Math.round((96 * IN - 12 * IN - s) / pitch);
+    expect(s + k * pitch + 12 * IN).toBeCloseTo(96 * IN, 6);
+    const q = runQuality(applyRunChange(r, { startHeight: s }), layoutRun(applyRunChange(r, { startHeight: s }), cfg));
+    expect(q.rows!.top).toBeNull();
+  });
+
+  it('the even-rows ledger cuts the top and bottom rows alike', () => {
+    const tile12: TileConfig = { width: 12 * IN, height: 12 * IN, grout: 0, pattern: 'grid' };
+    const r = mkRun([{ ...panel('a', 24, 26), corner: undefined }], tile12, { alignment: 'center-grout' });
+    expect(evenRowsLedger(r)! / IN).toBeCloseTo(7, 6);
+    const laid = applyRunChange(r, { startHeight: evenRowsLedger(r)! });
+    const q = runQuality(laid, layoutRun(laid, cfg));
+    expect(q.rows!.top!.mm / IN).toBeCloseTo(7, 3);
+    expect(q.rows!.bottom!.mm / IN).toBeCloseTo(7, 3);
+    // The Shower: even rows of about 11 ¾ in, not 5 ¾ in.
+    const sh = shower();
+    const lq = runQuality(applyRunChange(sh, { startHeight: evenRowsLedger(sh)! }), layoutRun(applyRunChange(sh, { startHeight: evenRowsLedger(sh)! }), cfg));
+    expect(lq.rows!.top!.mm).toBeCloseTo(lq.rows!.bottom!.mm, 3);
+    expect(lq.rows!.top!.mm / IN).toBeGreaterThan(11.5);
+  });
+
+  it('applies a change in one go and knows when a card is current', () => {
+    const r = shower({ anchor: { kind: 'feature-centre', featureId: 'n' }, startHeight: 100 });
+    const each = applyRunChange(r, { alignment: 'optimize', continuity: 'restart' });
+    expect(each.alignment).toBe('optimize');
+    expect(each.panels.map((p) => p.continuity)).toEqual(['restart', 'restart', undefined]);
+    expect(each.anchor).toEqual(r.anchor);
+    const plain = applyRunChange(r, { anchor: null, startHeight: null, tile: { grout: 3 } });
+    expect('anchor' in plain).toBe(false);
+    expect('startHeight' in plain).toBe(false);
+    expect(plain.tileConfig).toEqual({ ...r.tileConfig, grout: 3 });
+    expect(r.startHeight).toBe(100); // the input is untouched
+
+    expect(isCurrentChange(r, { alignment: 'center-tile', anchor: { kind: 'feature-centre', featureId: 'n' }, continuity: 'wrap' })).toBe(true);
+    expect(isCurrentChange(r, { alignment: 'center-tile', anchor: null, continuity: 'wrap' })).toBe(false);
+    expect(isCurrentChange(r, { startHeight: 100 })).toBe(true);
+    expect(isCurrentChange(r, { startHeight: null })).toBe(false);
+    expect(isCurrentChange(shower(), { anchor: { kind: 'run-centre' } })).toBe(true);
+    expect(isCurrentChange(each, { continuity: 'restart' })).toBe(true);
+    expect(isCurrentChange(each, { continuity: 'wrap' })).toBe(false);
+  });
+});
+
+describe('evaluateRunOption and chooseRunFixes', () => {
+  const r = shower();
+  const current = evaluateRunOption('current', r, cfg);
+
+  it('lays the run exactly as layoutRun does, with a picture in run space', () => {
+    const layout = layoutRun(r, cfg);
+    expect(current.wastePct).toBe(layout.total.wastePercentage);
+    expect(current.fullCount).toBe(13);
+    expect(current.preview!.full).toHaveLength(13);
+    expect(current.preview!.thin.length).toBeGreaterThan(0);
+    // Wall 3's pieces sit past walls 1 and 2 (96 in along the run).
+    const xs = current.preview!.cut.flatMap((p) => p.filter((_, i) => i % 2 === 0));
+    expect(Math.max(...xs)).toBeCloseTo(132 * IN, 0);
+  });
+
+  it('offers the Shower a fix the engine shows is better, and never the ⅛ in turned tile', () => {
+    const variants = runVariants(r, { grouts: [IN / 16, IN / 8] });
+    const options = variants.map((v) => ({ id: v.id, quality: evaluateRunOption(v.id, applyRunChange(r, v.change), cfg).quality }));
+    const fixes = chooseRunFixes(current.quality, options);
+    expect(fixes.length).toBeGreaterThan(0);
+    for (const f of fixes) {
+      const q = options.find((o) => o.id === f.id)!.quality;
+      expect(f.id).not.toBe('turn');
+      if (f.row === 'thin') {
+        expect(q.thin.count).toBeLessThan(current.quality.thin.count);
+        expect(q.smallestCut!.mm).toBeGreaterThan(current.quality.smallestCut!.mm);
+      }
+      if (f.row === 'waste') expect(q.wastePct).toBeLessThanOrEqual(current.quality.wastePct - 2);
+    }
+    // The turned tile wastes less but leaves a sliver at the wall ends — the guard sees it.
+    const turn = options.find((o) => o.id === 'turn')!.quality;
+    expect(turn.wastePct).toBeLessThan(current.quality.wastePct - 2);
+    expect(turn.smallestCut!.mm).toBeLessThan(current.quality.smallestCut!.mm);
+    // One button: the thin-cut fix here also saves the waste.
+    expect(fixes.map((f) => f.row)).toEqual(['thin']);
+    const best = options.find((o) => o.id === fixes[0].id)!.quality;
+    expect(best.wastePct).toBeLessThan(current.quality.wastePct - 2);
+  });
+
+  it('offers nothing when nothing is better', () => {
+    const worse = (q: RunQuality): RunQuality => ({ ...q, wastePct: q.wastePct + 5, thin: { ...q.thin, count: q.thin.count + 1 } });
+    expect(chooseRunFixes(current.quality, [{ id: 'x', quality: worse(current.quality) }])).toEqual([]);
+    expect(chooseRunFixes(current.quality, [{ id: 'same', quality: current.quality }])).toEqual([]);
+  });
+
+  it('a thin top row gets a rows fix that is no worse', () => {
+    const tile12: TileConfig = { width: 12 * IN, height: 12 * IN, grout: 0, pattern: 'grid' };
+    const thinTop = mkRun([{ ...panel('a', 24, 26), corner: undefined }], tile12, { alignment: 'center-grout', startHeight: 0 });
+    const cur = evaluateRunOption('current', thinTop, cfg).quality;
+    expect(cur.rows!.top!.thin).toBe(true);
+    const opts = runVariants(thinTop).map((v) => ({ id: v.id, quality: evaluateRunOption(v.id, applyRunChange(thinTop, v.change), cfg).quality }));
+    const fixes = chooseRunFixes(cur, opts);
+    const fix = fixes.find((f) => f.row === 'rows' || f.row === 'thin')!;
+    const q = opts.find((o) => o.id === fix.id)!.quality;
+    expect(q.rows!.top?.thin ?? false).toBe(false);
+    expect(q.rows!.bottom?.thin ?? false).toBe(false);
   });
 });

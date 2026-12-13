@@ -8,11 +8,11 @@
  * (Constitution I); the client only words it.
  */
 
-import type { LayoutResult, Polygon, RunLayout, WallFeatureKind, WallRun } from '../types';
+import type { AlignmentMode, LayoutResult, OptimizationConfig, Polygon, RunAnchor, RunLayout, TileConfig, WallFeatureKind, WallRun } from '../types';
 import { tileFaceArea } from '../types';
 import { cutPieces } from '../cuts';
-import { measureCut, SLIVER_FRACTION } from '../cuts/quality';
-import { coursesOf } from './layout';
+import { measureCut, SLIVER_FRACTION, PREVIEW_TILE_CAP } from '../cuts/quality';
+import { coursesOf, layoutRun } from './layout';
 import { runSurfaces, type PanelSurface, type RunSurfaces } from './surface';
 import { runWarnings, type RunWarning } from './warnings';
 
@@ -393,4 +393,302 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
     warnings: runWarnings(run, layout, surfaces),
     waste: { lost, parts: { sides, rows: rowLoss, features, other: otherLoss }, causes },
   };
+}
+
+// ─── 025 R2 — changes, their layouts and the fixes worth offering ─────────────
+
+/**
+ * One change to a run's set-out or tile. A field left out is kept; `null`
+ * removes it (`anchor: null` sets out from the run centre, `startHeight: null`
+ * drops the ledger). `continuity` applies to every corner.
+ */
+export interface RunChange {
+  alignment?: AlignmentMode;
+  anchor?: RunAnchor | null;
+  startHeight?: number | null;
+  continuity?: 'wrap' | 'restart';
+  tile?: Partial<Pick<TileConfig, 'width' | 'height' | 'grout'>>;
+}
+
+export type RunVariantKind =
+  | 'centre-tile'
+  | 'centre-joint'
+  | 'best'
+  | 'best-each'
+  | 'feature'
+  | 'rows-auto'
+  | 'ledger-floor'
+  | 'ledger-top'
+  | 'ledger-even'
+  | 'continuity'
+  | 'turn'
+  | 'grout';
+
+/**
+ * A card or a fix: `along` cards set the run out along the walls, `up` cards
+ * place the rows; `fix` variants are offered only as fixes.
+ */
+export interface RunVariant {
+  id: string;
+  kind: RunVariantKind;
+  group: 'along' | 'up' | 'fix';
+  change: RunChange;
+  /** Feature cards: which feature, of what kind, on which wall (0-based) */
+  feature?: { id: string; kind: WallFeatureKind; panel: number };
+}
+
+/** Feature cards per run, the ones a tiler lines up on first. */
+export const MAX_FEATURE_CARDS = 2;
+const FEATURE_ORDER: WallFeatureKind[] = ['niche', 'valve', 'window', 'cut-out', 'outlet'];
+
+/** The ledger height that puts a full row at the top of the tallest wall, or null (no rows, or it is the floor). */
+export function topRowLedger(run: WallRun): number | null {
+  const courses = coursesOf(run.tileConfig);
+  if ('reason' in courses || run.panels.length === 0) return null;
+  const H = Math.max(...run.panels.map((p) => p.height));
+  const s = (((H - courses.bottom) % courses.pitch) + courses.pitch) % courses.pitch;
+  if (s < 1 || courses.pitch - s < 1) return null;
+  return s;
+}
+
+/**
+ * The ledger height that cuts the top and bottom rows of the tallest wall to
+ * the same height, as big as fits (a row up to a whole tile); null without rows.
+ * Bottom row 0 → s − g; full rows s … s + m·pitch − g; top row H − s − m·pitch.
+ */
+export function evenRowsLedger(run: WallRun): number | null {
+  const courses = coursesOf(run.tileConfig);
+  if ('reason' in courses || run.panels.length === 0) return null;
+  const H = Math.max(...run.panels.map((p) => p.height));
+  const g = courses.pitch - courses.bottom;
+  if (H <= courses.bottom + g) return null;
+  const r = (((H - g) % courses.pitch) + courses.pitch) % courses.pitch;
+  const big = (r + courses.pitch) / 2;
+  const c = big <= courses.bottom + 1e-6 ? big : r / 2;
+  if (c < 1) return null;
+  return c + g;
+}
+
+/**
+ * Every variant worth laying for this run. `grouts`: the usual joint widths in
+ * the user's units (the engine does not pick units); the current one is skipped.
+ */
+export function runVariants(run: WallRun, opts: { grouts?: number[] } = {}): RunVariant[] {
+  const multi = run.panels.length > 1;
+  const wrap = multi ? { continuity: 'wrap' as const } : {};
+  const out: RunVariant[] = [
+    { id: 'centre-tile', kind: 'centre-tile', group: 'along', change: { alignment: 'center-tile', anchor: null, ...wrap } },
+    { id: 'centre-joint', kind: 'centre-joint', group: 'along', change: { alignment: 'center-grout', anchor: null, ...wrap } },
+    { id: 'best', kind: 'best', group: 'along', change: { alignment: 'optimize', ...wrap } },
+  ];
+  if (multi) out.push({ id: 'best-each', kind: 'best-each', group: 'along', change: { alignment: 'optimize', continuity: 'restart' } });
+  const features = run.panels
+    .flatMap((p, panel) => p.features.map((f) => ({ id: f.id, kind: f.kind, panel })))
+    .sort((a, b) => FEATURE_ORDER.indexOf(a.kind) - FEATURE_ORDER.indexOf(b.kind) || a.panel - b.panel)
+    .slice(0, MAX_FEATURE_CARDS);
+  for (const f of features) {
+    out.push({
+      id: `feature-${f.id}`,
+      kind: 'feature',
+      group: 'along',
+      change: { alignment: 'center-tile', anchor: { kind: 'feature-centre', featureId: f.id }, ...wrap },
+      feature: f,
+    });
+  }
+  if (!('reason' in coursesOf(run.tileConfig))) {
+    out.push({ id: 'rows-auto', kind: 'rows-auto', group: 'up', change: { startHeight: null } });
+    out.push({ id: 'ledger-floor', kind: 'ledger-floor', group: 'up', change: { startHeight: 0 } });
+    const top = topRowLedger(run);
+    if (top !== null) out.push({ id: 'ledger-top', kind: 'ledger-top', group: 'up', change: { startHeight: top } });
+    const even = evenRowsLedger(run);
+    if (even !== null) out.push({ id: 'ledger-even', kind: 'ledger-even', group: 'up', change: { startHeight: even } });
+  }
+  if (multi) {
+    const allWrap = run.panels.every((p, i) => i === run.panels.length - 1 || (p.continuity ?? 'wrap') === 'wrap');
+    out.push({ id: 'continuity', kind: 'continuity', group: 'fix', change: { continuity: allWrap ? 'restart' : 'wrap' } });
+  }
+  const t = run.tileConfig;
+  if (t.pattern !== 'hexagon' && Math.abs(t.width - t.height) >= 0.5) {
+    out.push({ id: 'turn', kind: 'turn', group: 'fix', change: { tile: { width: t.height, height: t.width } } });
+  }
+  for (const g of opts.grouts ?? []) {
+    if (!(g > 0) || Math.abs(g - t.grout) < 0.05) continue;
+    out.push({ id: `grout-${g.toFixed(3)}`, kind: 'grout', group: 'fix', change: { tile: { grout: g } } });
+  }
+  return out;
+}
+
+/** The run with one change made. Pure; the store wraps it in one undo step. */
+export function applyRunChange(run: WallRun, change: RunChange): WallRun {
+  let next: WallRun = { ...run };
+  if (change.alignment) next.alignment = change.alignment;
+  if (change.anchor !== undefined) {
+    if (change.anchor === null || change.anchor.kind === 'run-centre') {
+      const { anchor: _a, ...rest } = next;
+      next = rest;
+    } else next.anchor = change.anchor;
+  }
+  if (change.startHeight !== undefined) {
+    if (change.startHeight === null || !(change.startHeight >= 0)) {
+      const { startHeight: _s, ...rest } = next;
+      next = rest;
+    } else next.startHeight = change.startHeight;
+  }
+  if (change.continuity) {
+    const c = change.continuity;
+    next.panels = run.panels.map((p, i) => (i < run.panels.length - 1 ? { ...p, continuity: c } : p));
+  }
+  if (change.tile) next.tileConfig = { ...run.tileConfig, ...change.tile };
+  return next;
+}
+
+const near = (a: number, b: number, tol = 0.05) => Math.abs(a - b) < tol;
+
+function sameRunAnchor(a: RunAnchor | undefined | null, b: RunAnchor | undefined | null): boolean {
+  const ca = !a || a.kind === 'run-centre' ? null : a;
+  const cb = !b || b.kind === 'run-centre' ? null : b;
+  if (!ca || !cb) return !ca && !cb;
+  if (ca.kind !== cb.kind) return false;
+  if (ca.kind === 'panel-centre' && cb.kind === 'panel-centre') return ca.panelId === cb.panelId;
+  if (ca.kind === 'feature-centre' && cb.kind === 'feature-centre') return ca.featureId === cb.featureId;
+  if (ca.kind === 'feature-edge' && cb.kind === 'feature-edge')
+    return ca.featureId === cb.featureId && ca.edge === cb.edge && Boolean(ca.fullTilesFromEdge) === Boolean(cb.fullTilesFromEdge);
+  if (ca.kind === 'point' && cb.kind === 'point') return near(ca.at.x, cb.at.x) && near(ca.at.y, cb.at.y);
+  return false;
+}
+
+/** True when the change would leave the run as it is — its card is the current one. */
+export function isCurrentChange(run: WallRun, change: RunChange): boolean {
+  if (change.alignment && change.alignment !== run.alignment) return false;
+  if (change.anchor !== undefined && !sameRunAnchor(change.anchor, run.anchor)) return false;
+  if (change.startHeight !== undefined) {
+    const s = change.startHeight === null || !(change.startHeight >= 0) ? undefined : change.startHeight;
+    if ((s === undefined) !== (run.startHeight === undefined)) return false;
+    if (s !== undefined && !near(s, run.startHeight!)) return false;
+  }
+  if (change.continuity) {
+    const c = change.continuity;
+    if (!run.panels.every((p, i) => i === run.panels.length - 1 || (p.continuity ?? 'wrap') === c)) return false;
+  }
+  if (change.tile) {
+    for (const k of ['width', 'height', 'grout'] as const) {
+      const v = change.tile[k];
+      if (v !== undefined && !near(v, run.tileConfig[k])) return false;
+    }
+  }
+  return true;
+}
+
+/** One laid variant: its figures, its check and a light picture in run engine space (y down). */
+export interface RunOption {
+  id: string;
+  wastePct: number;
+  fullCount: number;
+  cutCount: number;
+  quality: RunQuality;
+  /** Flat [x0, y0, x1, y1, …] polygons, 0.1 mm; null above `PREVIEW_TILE_CAP` tiles */
+  preview: { full: number[][]; cut: number[][]; thin: number[][] } | null;
+}
+
+const flatAt = (p: Polygon, dx: number, dy: number) =>
+  p.vertices.flatMap((v) => [Math.round((v.x + dx) * 10) / 10, Math.round((v.y + dy) * 10) / 10]);
+
+/** Lay a run exactly as the main pipeline does and read it (worker side). */
+export function evaluateRunOption(id: string, run: WallRun, config: OptimizationConfig): RunOption {
+  const surfaces = runSurfaces(run);
+  const layout = layoutRun(run, config, surfaces);
+  const quality = runQuality(run, layout, surfaces);
+  const count = layout.panels.reduce((n, p) => n + p.result.tiles.length, 0);
+  let preview: RunOption['preview'] = null;
+  if (count <= PREVIEW_TILE_CAP) {
+    preview = { full: [], cut: [], thin: [] };
+    for (const entry of layout.panels) {
+      const s = surfaces.panels.find((q) => q.panelId === entry.panelId);
+      if (!s) continue;
+      const thin = new Set<string>();
+      for (const piece of cutPieces(entry.result, run.tileConfig)) {
+        if (measureCut(piece, run.tileConfig)?.thin) thin.add(`${piece.tileId}:${piece.piece}`);
+      }
+      for (const t of entry.result.tiles) {
+        if (t.isOutside) continue;
+        if (t.isFull) {
+          preview.full.push(flatAt(t.original, s.origin.x, s.origin.y));
+          continue;
+        }
+        const polys = t.pieces?.length ? t.pieces : [t.clipped];
+        polys.forEach((poly, i) => {
+          if (poly.vertices.length < 3) return;
+          (thin.has(`${t.id}:${i}`) ? preview!.thin : preview!.cut).push(flatAt(poly, s.origin.x, s.origin.y));
+        });
+      }
+    }
+  }
+  return {
+    id,
+    wastePct: layout.total.wastePercentage,
+    fullCount: layout.total.fullTileCount,
+    cutCount: layout.total.cutTileCount,
+    quality,
+    preview,
+  };
+}
+
+/** Waste points a fix has to save, or may cost, before it counts (as 023). */
+export const RUN_WASTE_FIX_POINTS = 2;
+/** A smallest cut this much bigger is bigger, mm. */
+const CUT_GAIN = 1;
+
+export interface RunFix {
+  row: 'thin' | 'waste' | 'rows';
+  id: string;
+}
+
+const smallest = (q: RunQuality) => q.smallestCut?.mm ?? Infinity;
+const rowsThin = (q: RunQuality) => Boolean(q.rows && (q.rows.top?.thin || q.rows.bottom?.thin));
+
+/**
+ * One fix per problem, only where the engine's layout of the change is better
+ * than the current one (design D6). `current` is the current settings laid in
+ * the same batch as the candidates.
+ */
+export function chooseRunFixes(current: RunQuality, candidates: { id: string; quality: RunQuality }[]): RunFix[] {
+  const cur = current;
+  const fixes: RunFix[] = [];
+  const byWaste = (a: { quality: RunQuality }, b: { quality: RunQuality }) =>
+    a.quality.wastePct - b.quality.wastePct || smallest(b.quality) - smallest(a.quality);
+
+  let thinFix: { id: string; quality: RunQuality } | undefined;
+  if (cur.thin.count > 0) {
+    thinFix = candidates
+      .filter(
+        (c) =>
+          c.quality.thin.count < cur.thin.count &&
+          smallest(c.quality) > smallest(cur) + CUT_GAIN &&
+          c.quality.wastePct <= cur.wastePct + RUN_WASTE_FIX_POINTS
+      )
+      .sort((a, b) => a.quality.thin.count - b.quality.thin.count || byWaste(a, b))[0];
+    if (thinFix) fixes.push({ row: 'thin', id: thinFix.id });
+  }
+
+  const leaner = candidates
+    .filter(
+      (c) =>
+        c.quality.wastePct <= cur.wastePct - RUN_WASTE_FIX_POINTS &&
+        c.quality.thin.count <= cur.thin.count &&
+        smallest(c.quality) >= smallest(cur) - CUT_GAIN
+    )
+    .sort(byWaste)[0];
+  const thinSaves = thinFix && cur.wastePct - thinFix.quality.wastePct >= RUN_WASTE_FIX_POINTS;
+  if (leaner && !thinSaves) fixes.push({ row: 'waste', id: leaner.id });
+
+  if (rowsThin(cur)) {
+    const chosen = fixes.map((f) => candidates.find((c) => c.id === f.id)!);
+    if (!chosen.some((c) => c && c.quality.rows && !rowsThin(c.quality))) {
+      const rows = candidates
+        .filter((c) => c.quality.rows && !rowsThin(c.quality) && c.quality.thin.count <= cur.thin.count && c.quality.wastePct <= cur.wastePct + 0.05)
+        .sort(byWaste)[0];
+      if (rows) fixes.push({ row: 'rows', id: rows.id });
+    }
+  }
+  return fixes;
 }
