@@ -77,6 +77,8 @@ export {
   type SetOut,
   type SetOutLine,
 } from './cuts';
+// Layout quality and set-out cards (023)
+export { layoutQuality, evaluateSetOut, measureCut, wallSides, SLIVER_FRACTION, PREVIEW_TILE_CAP, type LayoutQuality, type CutSpot, type Side, type SetOutOption } from './cuts/quality';
 // Offcut reuse (015)
 export { offcutReuse, layoutOffcutReuse, runOffcutReuse, DEFAULT_KERF_MM, type OffcutReuse, type OffcutMatch, type PieceRef } from './cuts/reuse';
 

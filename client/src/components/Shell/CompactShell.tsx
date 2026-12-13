@@ -8,6 +8,7 @@ import SidebarPanels from './SidebarPanels';
 import CanvasStage from './CanvasStage';
 import { ShellContext } from './ShellContext';
 import { useVisualViewport } from '../../hooks/useVisualViewport';
+import { useGuideStore } from '../../store/guideStore';
 
 /**
  * 018 R1 — the app on a phone or a tablet. The canvas gets the screen; the
@@ -41,6 +42,16 @@ export default function CompactShell({
   useEffect(() => {
     if (phone && keypadField && sheetBox.current?.contains(keypadField.input)) setStop((s) => Math.max(s, 2));
   }, [phone, keypadField]);
+
+  // 023 — the hint line's Next and a Start card choice open the panels at the step.
+  const panelsRequest = useGuideStore((s) => s.panelsRequest);
+  const seenRequest = useRef(panelsRequest);
+  useEffect(() => {
+    if (panelsRequest === seenRequest.current) return;
+    seenRequest.current = panelsRequest;
+    if (phone) setStop((s) => Math.max(s, 1));
+    else setDrawerOpen(true);
+  }, [panelsRequest, phone]);
 
   return (
     <ShellContext.Provider value={{ mode, toolsSlot }}>

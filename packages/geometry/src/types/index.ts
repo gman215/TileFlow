@@ -696,10 +696,36 @@ export interface RunResultResponse {
   computeTimeMs: number;
 }
 
-export type WorkerRequest = LayoutRequest | OptimizeRequest | OptimizeGroupRequest | LayoutRunRequest;
+/** 023 — one set-out card: an alignment, and the room with that card's anchor */
+export interface SetOutVariantInput {
+  id: string;
+  alignment: AlignmentMode;
+  room: Room;
+  /** A different tile (turned) for this variant; the request's tile otherwise */
+  tileConfig?: TileConfig;
+}
+
+/** 023 R3 — lay the room out once per set-out card, for the pictures and the check */
+export interface SetOutOptionsRequest {
+  type: 'setout-options';
+  tileConfig: TileConfig;
+  optimizationConfig: OptimizationConfig;
+  variants: SetOutVariantInput[];
+  requestId: string;
+}
+
+export interface SetOutOptionsResponse {
+  type: 'setout-options-result';
+  options: import('../cuts/quality').SetOutOption[];
+  requestId: string;
+  computeTimeMs: number;
+}
+
+export type WorkerRequest = LayoutRequest | OptimizeRequest | OptimizeGroupRequest | LayoutRunRequest | SetOutOptionsRequest;
 export type WorkerResponse =
   | LayoutResponse
   | OptimizeResponse
   | GroupResultResponse
   | RunResultResponse
+  | SetOutOptionsResponse
   | WorkerErrorResponse;
