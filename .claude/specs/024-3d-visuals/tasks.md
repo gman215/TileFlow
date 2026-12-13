@@ -66,13 +66,22 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
   with shadow, metal valve plate grey not black, door jamb in the linked run, labels gone in
   Finish, a close-up (`shots/t4-closeup.png`) shows joints in grout colour and cut edges sharp.
   Client tsc clean, client 104/104. Floor under a linked run still has no grout plane → T5.
-- [ ] **T5 — Room context and choices for runs.** Upper painted wall, jambs, tub/counter base
+- [x] **T5 — Room context and choices for runs.** Upper painted wall, jambs, tub/counter base
   (chip "On: Floor · Tub · Counter"), presets lifted; Gloss/Matte chip; per-browser storage (D9);
   the Tub surround / Backsplash presets default their base.
   *Files:* `client/src/three/WallRun3D.tsx`, `scene.ts`, `client/src/three/prefs.ts`,
   `client/src/store/tileFlowStore.ts` (addRun writes the base pref).
   *Verify:* screenshots — tub under the tub surround, counter under the backsplash; gloss vs matte
   visible; reload keeps choices.
+  *Verified:* `t5check.cjs`: a new Tub surround opens On = Tub with a `tub` mesh; Gloss/Matte
+  sets the tile faces' roughness (0.07 / 0.62); choosing Counter draws `counter-top`; base and
+  sheen land in `localStorage` keyed by run id / finish key (a fresh mount reads them back —
+  `useState(() => runBase(run.id))`). Gloss vs matte differ by > 8 levels on 13.6 k pixels (white
+  tile: the sheen shows mostly at grazing angles, as on real white glaze). Looked at
+  `shots/t5-tub-finish.png` (tub with rim and basin, painted wall to the ceiling),
+  `t5-backsplash-finish.png` (counter, cabinet, wall above), `t5-linked-finish.png` (floor joints
+  now in grout colour over a grout surface). T4 check re-run: Warm white Δ4, Cuts unchanged,
+  memory → 0. Client tsc clean, 104/104. Thumbnail uses the same room/base/floor.
 - [ ] **T6 — Camera: damping, touch, double tap, idle = 0 frames.** `three/controls.ts`.
   *Files:* `client/src/three/controls.ts`, `WallRun3D.tsx`.
   *Verify:* Playwright: drag → frames drawn then stop; 2 s idle → 0 frames; touch emulation

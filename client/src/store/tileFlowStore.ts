@@ -66,6 +66,7 @@ import {
 } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 import { EMPTY_FINISHES, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
+import { setRunBase } from '../utils/prefs3d';
 import { buildTemplate, type TemplateId } from './templates';
 import { useOrderStore } from './orderStore';
 import { useProposalStore } from './proposalStore';
@@ -1502,6 +1503,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           back.features.push(defaultFeature('niche', back, s.system));
           side.features.push(defaultFeature('valve', side, s.system));
         }
+        if (result.walls === 'backsplash') setRunBase(run.id, 'counter');
         set({ wallRuns: [run], activeRunId: run.id, view: 'walls' });
       }
     },
@@ -1779,6 +1781,8 @@ export const useTileFlowStore = create<TileFlowState>()(
       if (s.wallRuns.length >= MAX_RUNS) return false;
       const name = nextRunName(s.wallRuns, RUN_PRESETS.find((p) => p.id === preset)!.name);
       const run = buildRun(preset, s.system, s.optimizationConfig.weights, name);
+      // 024 — in 3D a tub surround stands on its tub, a backsplash on its counter.
+      if (preset === 'tub' || preset === 'backsplash') setRunBase(run.id, preset === 'tub' ? 'tub' : 'counter');
       editRuns((runs) => [...runs, run]);
       set({ activeRunId: run.id, view: 'walls', editMode: false, draft: null });
       return true;

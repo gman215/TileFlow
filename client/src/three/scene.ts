@@ -4,8 +4,8 @@
  * materials and copies arrays into buffers.
  */
 import * as THREE from 'three';
-import type { Bucket, MeshBucket, PanelFrame, RunMesh, Solid } from '@tileflow/geometry';
-import { BUCKETS } from '@tileflow/geometry';
+import type { Bucket, MeshBucket, PanelFrame, RunMesh, Solid, RunBase } from '@tileflow/geometry';
+import { BUCKETS, BASE_HEIGHT, CEILING, upperWall, baseFixture } from '@tileflow/geometry';
 import { easeEdges, paint, tileTone, QUALITY, ROUGHNESS, DEFAULT_FINISH_OPTS, type FinishOpts, type Sheen } from './look';
 
 // The flat view's palette (TileCanvas / WallRunView), so the two views match.
@@ -253,7 +253,7 @@ function geometryOf(b: (Pick<MeshBucket, 'positions' | 'indices'> | Solid) & { u
 class Plain {
   readonly mesh: THREE.Mesh;
   private cuts: THREE.MeshLambertMaterial;
-  private finish: THREE.MeshStandardMaterial;
+  readonly finish: THREE.MeshStandardMaterial;
   constructor(geo: THREE.BufferGeometry, cutsColour: THREE.ColorRepresentation, side: THREE.Side = THREE.FrontSide) {
     this.cuts = new THREE.MeshLambertMaterial({ color: cutsColour, side, toneMapped: false });
     this.finish = paint(WALL_PAINT, 0.9, { side });
@@ -397,7 +397,9 @@ export function buildFloorObject(
   plain: Solid | null,
   look: 'cuts' | 'finish',
   palette: Palette3D = DEFAULT_PALETTE,
-  opts: FinishOpts = { ...DEFAULT_FINISH_OPTS, sheen: 'matte' }
+  opts: FinishOpts = { ...DEFAULT_FINISH_OPTS, sheen: 'matte' },
+  /** 024 — the grout's surface under a tiled floor (shows in the joints) */
+  grout: Solid | null = null
 ): FloorObject {
   const group = new THREE.Group();
   group.name = 'floor';
@@ -428,9 +430,18 @@ export function buildFloorObject(
     plane.mesh.name = 'floor-plain';
     group.add(plane.mesh);
   }
+  let groutPlane: Plain | null = null;
+  if (grout && grout.indices.length) {
+    const g = geometryOf(grout);
+    geometries.push(g);
+    groutPlane = new Plain(g, GROUT);
+    groutPlane.mesh.name = 'floor-grout';
+    group.add(groutPlane.mesh);
+  }
   const setLook = (l: 'cuts' | 'finish', pal: Palette3D, o: FinishOpts = opts) => {
     buckets.forEach((b) => b.setLook(l, pal, textures, o));
     plane?.setLook(l, PLAIN_FLOOR_FINISH);
+    groutPlane?.setLook(l, pal.grout);
   };
   setLook(look, palette);
   return {
@@ -440,7 +451,65 @@ export function buildFloorObject(
       geometries.forEach((g) => g.dispose());
       buckets.forEach((b) => b.dispose());
       plane?.dispose();
+      groutPlane?.dispose();
       textures.dispose();
+      group.clear();
+    },
+  };
+}
+
+// ─── The room round a run (024 R3) ───────────────────────────────────────────
+
+const ROOM_CUTS = 0x4a4843;
+const TUB = 0xf7f6f2;
+const CABINET = 0xd9d2c5;
+const COUNTER_TOP = 0x8c8984;
+
+export interface RoomObject {
+  group: THREE.Group;
+  /** How far the run is lifted: it stands on the tub or the counter */
+  lift: number;
+  setLook: (look: 'cuts' | 'finish') => void;
+  dispose: () => void;
+}
+
+/**
+ * Painted wall above the tile to the ceiling, and the tub or counter the run
+ * stands on (024 AC-3.1, 3.2). Drawing only — no figure comes from here.
+ */
+export function buildRoomObject(frames: PanelFrame[], base: RunBase): RoomObject {
+  const group = new THREE.Group();
+  group.name = 'room';
+  const lift = BASE_HEIGHT[base];
+  const geometries: THREE.BufferGeometry[] = [];
+  const parts: { p: Plain; finish: number }[] = [];
+  const add = (solid: Solid | null | undefined, cuts: number, finish: number, name: string, side: THREE.Side = THREE.FrontSide, roughness?: number) => {
+    if (!solid || !solid.indices.length) return;
+    const g = geometryOf(solid);
+    geometries.push(g);
+    const p = new Plain(g, cuts, side);
+    if (roughness !== undefined) p.finish.roughness = roughness;
+    p.mesh.name = name;
+    group.add(p.mesh);
+    parts.push({ p, finish });
+  };
+  const ceiling = Math.max(CEILING, ...frames.map((f) => f.height + lift));
+  add(upperWall(frames, ceiling, lift), ROOM_CUTS, WALL_PAINT, 'upper-wall');
+  const fx = baseFixture(frames, base);
+  if (fx && base === 'tub') {
+    add(fx.body, 0x8a8680, TUB, 'tub', THREE.DoubleSide, 0.18);
+    add(fx.top, 0x6f6b65, TUB, 'tub-basin', THREE.DoubleSide, 0.18);
+  } else if (fx) {
+    add(fx.body, 0x6f6b65, CABINET, 'cabinet', THREE.DoubleSide, 0.6);
+    add(fx.top, 0x8a8680, COUNTER_TOP, 'counter-top', THREE.DoubleSide, 0.3);
+  }
+  return {
+    group,
+    lift,
+    setLook: (l) => parts.forEach(({ p, finish }) => p.setLook(l, finish)),
+    dispose() {
+      geometries.forEach((g) => g.dispose());
+      parts.forEach(({ p }) => p.dispose());
       group.clear();
     },
   };

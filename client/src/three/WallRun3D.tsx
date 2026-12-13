@@ -11,9 +11,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RunLayout, WallRun } from '@tileflow/geometry';
-import { runSurfaces, foldRun, runMeshData, cameraPresets, floorMeshData, footprintSolid, toWorld, openingDirection, CAMERA_FOV } from '@tileflow/geometry';
+import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid, footprintSolid, toWorld, openingDirection, DEFAULT_FLOOR_OPTIONS, BASE_HEIGHT, CAMERA_FOV } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
-import { buildRunObject, buildFloorObject, buildLabels, type RunObject, type FloorObject, type Palette3D } from './scene';
+import { buildRunObject, buildFloorObject, buildLabels, buildRoomObject, type RunObject, type FloorObject, type RoomObject, type Palette3D } from './scene';
+import { runBase, setRunBase, sheenOf, setSheen, type RunBase, type Sheen } from '../utils/prefs3d';
 import { createRenderer, Stage, type FinishOpts } from './look';
 import { finishKey, resolveFinish, type ResolvedFinish } from '../utils/finish';
 import { useTextureImages } from '../hooks/useTextureImages';
@@ -70,6 +71,21 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     return { wall, floor: looks.floor ? pal(looks.floor) : wall };
   }, [looks, images]);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  // 024 — what the run stands on, and gloss or matte: per browser (D9).
+  const [base, setBaseState] = useState<RunBase>(() => runBase(run.id));
+  useEffect(() => setBaseState(runBase(run.id)), [run.id]);
+  const setBase = (b: RunBase) => {
+    setRunBase(run.id, b);
+    setBaseState(b);
+  };
+  const wallKey = finishKey(run.tileConfig, 'wall');
+  const [sheen, setSheenState] = useState<Sheen>(() => sheenOf(wallKey, 'wall'));
+  useEffect(() => setSheenState(sheenOf(wallKey, 'wall')), [wallKey]);
+  const chooseSheen = (v: Sheen) => {
+    setSheen(wallKey, v);
+    setSheenState(v);
+  };
+  const derivedRoom = useTileFlowStore((s) => (roomId ? s.derived?.rooms.get(roomId) : undefined));
 
   const boxRef = useRef<HTMLDivElement>(null);
   const three = useRef<{
@@ -81,6 +97,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     stage: Stage;
     run?: RunObject;
     floor?: FloorObject;
+    room?: RoomObject;
     labels?: { group: THREE.Group; dispose: () => void };
     framed?: string;
     highlight?: { label: string; mesh: THREE.Mesh };
@@ -103,14 +120,20 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   const labels = useMemo(() => labelIndex(cuts), [cuts]);
   // Latest values for the canvas listeners, which are bound once.
   // 024 — gloss or matte, Fast or Nice (T5/T8 make these choosable).
-  const finishOpts = useMemo<FinishOpts>(() => ({ sheen: 'gloss', quality: 'nice' }), []);
-  const live = useRef({ built, cuts, labels, layout, run, system, mode, palettes, finishOpts });
-  live.current = { built, cuts, labels, layout, run, system, mode, palettes, finishOpts };
+  const finishOpts = useMemo<FinishOpts>(() => ({ sheen, quality: 'nice' }), [sheen]);
+  // A run on a tub or a counter is lifted whole; its presets with it.
+  const lift = BASE_HEIGHT[base];
+  const presets = useMemo(
+    () => built.presets.map((p) => ({ ...p, position: { ...p.position, y: p.position.y + lift }, target: { ...p.target, y: p.target.y + lift } })),
+    [built, lift]
+  );
+  const live = useRef({ built, presets, cuts, labels, layout, run, system, mode, palettes, finishOpts, lift });
+  live.current = { built, presets, cuts, labels, layout, run, system, mode, palettes, finishOpts, lift };
 
   /** Put the camera on a preset (AC-6.2). */
   function goTo(id: CameraPreset['id']) {
     const t = three.current;
-    const p = live.current.built.presets.find((q) => q.id === id);
+    const p = live.current.presets.find((q) => q.id === id);
     if (!t || !p) return;
     t.camera.position.set(p.position.x, p.position.y, p.position.z);
     t.controls.target.set(p.target.x, p.target.y, p.target.z);
@@ -257,7 +280,8 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       if (label) {
         const h = highlightMesh(t.run, live.current.labels, label);
         if (h) {
-          scene.add(h.mesh);
+          // In the run's group, so it rides with a lifted run.
+          t.run.group.add(h.mesh);
           t.highlight = { label, mesh: h.mesh };
           pieces = h.pieces;
         }
@@ -342,6 +366,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       three.current?.run?.dispose();
       three.current?.floor?.dispose();
       three.current?.labels?.dispose();
+      three.current?.room?.dispose();
       stage.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
@@ -368,6 +393,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       env: t.stage.env,
       opts: live.current.finishOpts,
     });
+    obj.group.position.y = live.current.lift;
     t.scene.add(obj.group);
     t.run = obj;
     // The key light from where the run opens, over the whole run (024 D1).
@@ -376,7 +402,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     // Frame the run on first show, or when it becomes a different run; an
     // edit keeps the camera where the user put it.
     if (t.framed !== run.id) {
-      const front = built.presets[0];
+      const front = live.current.presets[0];
       if (front) {
         t.camera.position.set(front.position.x, front.position.y, front.position.z);
         t.controls.target.set(front.target.x, front.target.y, front.target.z);
@@ -393,8 +419,10 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     if (!t) return;
     t.floor?.group.removeFromParent();
     t.floor?.dispose();
-    const tiled = roomLayout && roomOrigin ? floorMeshData(roomLayout, roomOrigin) : null;
-    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor, { ...live.current.finishOpts, sheen: 'matte' });
+    // 024 — the linked room's floor with its joints: tiles with edges over the grout's surface.
+    const tiled = roomLayout && roomOrigin ? floorTiles(roomLayout, roomOrigin) : null;
+    const grout = tiled && derivedRoom?.tileBoundary ? flatSolid([derivedRoom.tileBoundary], DEFAULT_FLOOR_OPTIONS.tileThickness - DEFAULT_FLOOR_OPTIONS.groutRecess) : null;
+    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor, { ...live.current.finishOpts, sheen: 'matte' }, grout);
     obj.group.visible = useTileFlowStore.getState().wall3d.floor;
     t.scene.add(obj.group);
     t.floor = obj;
@@ -402,10 +430,39 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.labels?.group.removeFromParent();
     t.labels?.dispose();
     const labels = buildLabels(built.frames.map((f, i) => ({ text: `Wall ${i + 1}`, at: toWorld(f, f.width / 2, 0) })));
+    labels.group.position.y = live.current.lift;
     t.scene.add(labels.group);
     t.labels = labels;
     t.render();
-  }, [built, roomLayout, roomOrigin]);
+  }, [built, roomLayout, roomOrigin, derivedRoom]);
+
+  // 024 R3 — the room round the run: painted wall above, the tub or counter under it.
+  useEffect(() => {
+    const t = three.current;
+    if (!t) return;
+    t.room?.group.removeFromParent();
+    t.room?.dispose();
+    const room = buildRoomObject(built.frames, base);
+    room.setLook(useTileFlowStore.getState().look);
+    t.scene.add(room.group);
+    t.room = room;
+    if (t.run) t.run.group.position.y = room.lift;
+    if (t.labels) t.labels.group.position.y = room.lift;
+    // Keep the view: move the camera with the run.
+    const dy = room.lift - (t.camera.userData.lift ?? room.lift);
+    t.camera.userData.lift = room.lift;
+    if (dy) {
+      t.camera.position.y += dy;
+      t.controls.target.y += dy;
+      t.controls.update();
+    }
+    const o = openingDirection(built.frames);
+    const box = new THREE.Box3();
+    if (t.run) box.expandByObject(t.run.group);
+    box.expandByObject(room.group);
+    t.stage.aim(box, new THREE.Vector3(o.x, 0, o.z));
+    t.render();
+  }, [built, base]);
 
   // Cuts / Finish, the ledger and the floor change in place — no rebuild.
   useEffect(() => {
@@ -415,6 +472,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.run.setLook(mode, palettes.wall, finishOpts);
     t.run.setLedger(ledgerOn);
     t.floor?.setLook(mode, palettes.floor, { ...finishOpts, sheen: 'matte' });
+    t.room?.setLook(mode);
     if (t.floor) t.floor.group.visible = floorOn;
     t.render();
   }, [mode, ledgerOn, floorOn, palettes, finishOpts]);
@@ -438,6 +496,33 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
         <button className={chip(ledgerOn)} onClick={() => setWall3d({ ledger: !ledgerOn })} aria-pressed={ledgerOn} title="The ledger line, when a start height is set">
           Ledger
         </button>
+        {/* 024 AC-3.2 — what the run stands on (drawing only; the walls keep their sizes) */}
+        <span className="mx-1 h-4 w-px bg-white/15" />
+        <label className="flex items-center gap-1 pl-1 text-[11px] text-white/70" title="What the walls stand on in 3D — the walls keep their own sizes">
+          On
+          <select
+            value={base}
+            onChange={(e) => setBase(e.target.value as RunBase)}
+            className="rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] text-white coarse:min-h-12"
+            data-testid="wall-3d-base"
+            aria-label="Stands on"
+          >
+            <option value="floor">Floor</option>
+            <option value="tub">Tub</option>
+            <option value="counter">Counter</option>
+          </select>
+        </label>
+        {/* 024 AC-1.3 — glazed or honed, Finish only */}
+        {mode === 'finish' && (
+          <>
+            <span className="mx-1 h-4 w-px bg-white/15" />
+            {(['gloss', 'matte'] as const).map((v) => (
+              <button key={v} className={chip(sheen === v)} onClick={() => chooseSheen(v)} aria-pressed={sheen === v} data-testid={`wall-3d-sheen-${v}`}>
+                {v === 'gloss' ? 'Gloss' : 'Matte'}
+              </button>
+            ))}
+          </>
+        )}
       </div>
       {/* AC-6.2 — where to look from */}
       <div className="absolute right-3 top-14 z-10 flex max-w-[calc(100%-24px)] flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 sm:top-2 sm:max-w-none sm:rounded-full" role="group" aria-label="Camera">
@@ -445,7 +530,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
           Save image
         </button>
         <span className="mx-0.5 h-4 w-px bg-white/15" />
-        {built.presets.map((p) => (
+        {presets.map((p) => (
           <button
             key={p.id}
             onClick={() => goTo(p.id)}

@@ -30,7 +30,7 @@ export const FINISH_BG = 0xf1efeb;
 export const CUTS_BG = 0x1b1a18;
 
 /** Gloss reads as glazed ceramic; matte as honed porcelain or stone (AC-1.3). */
-export const ROUGHNESS: Record<Sheen, number> = { gloss: 0.16, matte: 0.62 };
+export const ROUGHNESS: Record<Sheen, number> = { gloss: 0.07, matte: 0.62 };
 
 // Tuned against AC-1.1 (Warm white square on within 12 levels): see tasks T4.
 const EXPOSURE = 1.0;
