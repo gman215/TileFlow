@@ -31,11 +31,19 @@ the close-out. Browser checks: headless Chromium at 1280 × 800 mouse and 390 ×
       `closeRuns` adds left + up for the L, one wall when level, refuses a turn away and an
       incomplete walk. `npm test` 487 + 119; geometry `tsc` clean.*
 
-- [ ] **T2 — Written-length parser and sketch review.** `utils/sketch.ts`.
+- [x] **T2 — Written-length parser and sketch review.** `utils/sketch.ts`.
       *Verify:* tests — `12'6"`, `12' - 6 1/2"`, `12-6`, `12′ 6″`, `8'`, `6"`, `3.6m`, `3,6 m`,
       `360 cm`, `3600`, `4.2` (assumed m), `12` imperial (assumed ft), junk → null, 200 m → null;
       `reviewSketch` flags unsure, unparsed, assumed, inferred and mismatch rows and picks
       rectangle vs outline. `npm test`. (AC-2.1–AC-2.5)
+      *Verified 2026-12-13: 8 tests in `client/tests/sketch.test.ts` pass — every form listed reads
+      to the hand-computed mm (also `12ft6in`, `5' 3 1/2"`, `12-6 1/2`, marks winning over a metric
+      job); bare `3600` → mm, `4.2`/`4` → m, `12` → ft, each flagged assumed; `45` metric, junk,
+      200 m, 2 mm, 1 in and an instruction-shaped label → null. Review: the L fixture flags the
+      unsure wall, works out W5 = 7 ft (`inferred`), offers an outline; W1 edited to 12 ft 6 in →
+      x mismatch flagged on W1/W3/W5 only, apply null, back to 12 ft → apply; an edit clears
+      unsure/assumed; `smudge` → unparsed + inferred; two missing → both `missing`; angled → no
+      apply; a 4-wall result is `rect` 12 × 10 ft. Client `tsc` clean.*
 
 - [ ] **T3 — `room-from-sketch` route.** Prompt, schema pair, DTO, demo, `ai.roomFromSketch`.
       *Verify:* tests — the composed system instruction contains the V1 prompt; the Zod mirror
