@@ -111,6 +111,10 @@ export class Stage {
     cam.near = r * 0.5;
     cam.far = r * 5;
     cam.updateProjectionMatrix();
+    // Push the lookup off the surface by about a shadow-map texel: a fixed bias
+    // speckles a big floor ("acne") once a texel is several millimetres wide.
+    const texel = (2.2 * r) / QUALITY.nice.shadowSize;
+    this.key.shadow.normalBias = Math.max(3, texel * 1.5);
     this.key.shadow.needsUpdate = true;
   }
 

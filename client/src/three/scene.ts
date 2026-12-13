@@ -52,6 +52,10 @@ class Textures {
       }
       t.needsUpdate = true;
       this.map.set(img, t);
+    } else if (t.anisotropy !== anisotropy) {
+      // Fast ↔ Nice: the sampler setting changes, the upload is kept.
+      t.anisotropy = anisotropy;
+      t.needsUpdate = true;
     }
     return t;
   }

@@ -21,8 +21,10 @@ import { useTextureImages } from '../hooks/useTextureImages';
 import { buildCutList, cutKindText, cutLength, pieceKey, type CutList } from '../hooks/useCutList';
 import { sheenOf, setSheen, type Sheen } from '../utils/prefs3d';
 import { buildFloorObject, buildSolidObject, WALL_PAINT, type FloorObject, type Palette3D } from './scene';
-import { createRenderer, Stage, type FinishOpts } from './look';
+import { createRenderer, QUALITY, Stage, type FinishOpts } from './look';
 import { driveControls } from './controls';
+import { useQuality } from './quality';
+import QualityPicker from './QualityPicker';
 
 declare global {
   interface Window {
@@ -121,7 +123,9 @@ export default function Floor3D() {
     return m;
     // sheenVersion: a chip click re-reads the stored choice.
   }, [parts, images, sheenVersion]);
-  const finishOpts = useMemo<FinishOpts>(() => ({ sheen: 'matte', quality: 'nice' }), []);
+  // 024 R6 — Fast / Nice (Auto by device, and down a step if the view gets slow).
+  const q = useQuality();
+  const finishOpts = useMemo<FinishOpts>(() => ({ sheen: 'matte', quality: q.quality }), [q.quality]);
 
   // The cut list per floor: the letters the tip and highlight use (AC-4.4).
   const cutLists = useMemo(() => {
@@ -150,7 +154,14 @@ export default function Floor3D() {
   function goTo(p: CameraPreset | undefined) {
     const t = three.current;
     if (!t || !p) return;
-    t.camera.position.set(p.position.x, p.position.y, p.position.z);
+    // Presets fit the room top to bottom; on a portrait screen the width is
+    // what limits, so stand back further (not from the doorway: that is a place).
+    const back = p.id === 'doorway' ? 1 : Math.max(1, 0.9 / t.camera.aspect);
+    t.camera.position.set(
+      p.target.x + (p.position.x - p.target.x) * back,
+      p.target.y + (p.position.y - p.target.y) * back,
+      p.target.z + (p.position.z - p.target.z) * back
+    );
     t.controls.target.set(p.target.x, p.target.y, p.target.z);
     t.controls.update();
     t.render();
@@ -186,7 +197,8 @@ export default function Floor3D() {
     const box = boxRef.current;
     if (!box) return;
     const renderer = createRenderer();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    q.detect(renderer);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[q.quality].pixelRatio));
     box.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('data-testid', 'floor-3d-canvas');
     const scene = new THREE.Scene();
@@ -206,7 +218,7 @@ export default function Floor3D() {
       if (import.meta.env.DEV && window.__tileflowFloor3d) window.__tileflowFloor3d.frames = (window.__tileflowFloor3d.frames ?? 0) + 1;
     };
     controls.addEventListener('change', render);
-    const drive = driveControls(controls, { onDoubleTap: () => goTo(live.current.built?.presets[0]) });
+    const drive = driveControls(controls, { onDoubleTap: () => goTo(live.current.built?.presets[0]), onFrame: q.onFrame });
     const resize = () => {
       const w = box.clientWidth;
       const h = box.clientHeight;
@@ -432,6 +444,13 @@ export default function Floor3D() {
     t.floors.forEach((f) => box.expandByObject(f.group));
     box.expandByObject(solids[0].mesh);
     if (p0) t.stage.aim(box, new THREE.Vector3(p0.position.x - p0.target.x, 0, p0.position.z - p0.target.z).normalize());
+    // Depth precision for the 1.5 mm grout recess across a big floor: a near
+    // plane of 10 mm leaves under-a-millimetre steps only up close, and the far
+    // tiles z-fight with the grout. Scale it with the floor (≥ 10 mm, ≤ 100 mm).
+    const radius = box.getSize(new THREE.Vector3()).length() / 2;
+    t.camera.near = Math.min(100, Math.max(10, radius / 100));
+    t.camera.far = Math.max(50_000, radius * 30);
+    t.camera.updateProjectionMatrix();
     // Frame on first show, or a different floor (scope, room, a new room's size);
     // an edit inside the same room keeps the camera.
     const size = new THREE.Vector3();
@@ -456,6 +475,20 @@ export default function Floor3D() {
     t.solids.forEach((s) => s.setLook(mode));
     t.render();
   }, [mode, palettes, finishOpts]);
+
+  // AC-6.2 — pixel ratio and shadow map per quality; the materials follow through finishOpts.
+  useEffect(() => {
+    const t = three.current;
+    if (!t) return;
+    t.renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[q.quality].pixelRatio));
+    t.stage.setQuality(q.quality);
+    t.render();
+    if (import.meta.env.DEV) {
+      const w = window as unknown as Record<string, { quality?: string } | null | undefined>;
+      const h = w['__tileflowFloor3d'];
+      if (h) h.quality = q.quality;
+    }
+  }, [q.quality]);
 
   const chip = (on: boolean) => `rounded-full px-2.5 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 ${on ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`;
   return (
@@ -502,10 +535,11 @@ export default function Floor3D() {
           </>
         )}
       </div>
-      <div className="absolute right-3 top-14 z-10 flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 sm:top-3 sm:rounded-full" role="group" aria-label="Camera">
+      <div className="absolute right-3 top-14 z-10 flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 coarse:top-[4.75rem] sm:top-3 sm:rounded-full sm:coarse:top-3" role="group" aria-label="Camera">
         <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
           Save image
         </button>
+        <QualityPicker q={q} testId="floor-3d-quality" />
         <span className="mx-0.5 h-4 w-px bg-white/15" />
         {built?.presets.map((p, i) => (
           <button key={p.id} onClick={() => goTo(p)} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title={i === 0 ? `${p.label} (double-click or double-tap)` : p.label}>

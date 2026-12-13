@@ -20,19 +20,30 @@ export interface Drive {
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 24;
 
-export function driveControls(controls: OrbitControls, opts: { onDoubleTap: () => void }): Drive {
+export function driveControls(
+  controls: OrbitControls,
+  opts: {
+    onDoubleTap: () => void;
+    /** 024 AC-6.1 — the time between two frames while the camera moves (ms), for Auto quality */
+    onFrame?: (ms: number) => void;
+  }
+): Drive {
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   const el = controls.domElement as HTMLElement;
   let raf = 0;
   let still = 0;
   let held = false;
-  const tick = () => {
+  let lastTick = 0;
+  const tick = (now: number) => {
     raf = 0;
+    if (lastTick && opts.onFrame) opts.onFrame(now - lastTick);
+    lastTick = now;
     // `update` fires 'change' (and so a render) when the camera moved.
     const moved = controls.update();
     still = moved ? 0 : still + 1;
     if (held || still < 2) raf = requestAnimationFrame(tick);
+    else lastTick = 0;
   };
   const kick = () => {
     still = 0;

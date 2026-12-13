@@ -116,10 +116,23 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
 
 ## Quality, sharing, sweep
 
-- [ ] **T8 — Quality levels.** Fast/Nice chip, auto rules, fps drop; perf numbers.
+- [x] **T8 — Quality levels.** Fast/Nice chip, auto rules, fps drop; perf numbers.
   *Files:* `client/src/three/look.ts`, `WallRun3D.tsx`, `Floor3D.tsx`.
   *Verify:* auto = Fast with `hasTouch`/coarse pointer, Nice on desktop; shadow map only in Nice;
   frame-time measurement on a 3,000-tile floor (SwiftShader, relative) recorded; build sizes.
+  *Verified 2026-12-12:* `t8check` ALL PASS on a 3,136-tile floor (9 m square, 160 mm tiles):
+  desktop Auto → "Auto · Nice" (DPR 2, shadow map on, tile tones on); Fast → DPR 1.5, no shadow
+  map, no tones, remembered; touch context (coarse pointer, DPR 2.6) Auto → Fast at 1.5; dragging
+  at 4 fps under Auto steps down to "Auto · Fast" once. Frame time (render + readPixels, SwiftShader
+  CPU — relative only): Finish Nice 578 ms, Finish Fast 291 ms, Cuts Nice 69 ms, Cuts Fast 49 ms —
+  Fast halves Finish. Found and fixed on the way: far tiles z-fought with the 1.5 mm grout recess
+  (floor camera near plane now scales with the floor, 10–100 mm) and the near half showed shadow
+  acne (normal bias now ~1.5 shadow texels); phone toolbars overlapped (camera bar moved down on
+  coarse pointers) and the portrait Corner view was too tight (pulls back by 0.9/aspect). Shots:
+  `shots/t8-nice.png`, `t8-fast.png`, `t8-phone.png`. Build (gzip): App 228.36 KB (+0.66),
+  index 46.63 KB (+0.01) → main +0.67 KB of the 5 KB budget; lazy: scene 133.51, shared 3D
+  chunk 5.65, WallRun3D 5.80, Floor3D 5.04, thumbnail 1.00. T4/T6/T7 checks re-run: ALL PASS.
+  Real phone ≥ 30 fps is T11.
 - [ ] **T9 — Save image and proposal pictures.** 3× Finish save, no labels; `floorThumbnail`;
   `wallPictures` fills free slots with the floor room in 3D.
   *Files:* `client/src/three/look.ts`, `thumbnail.ts`, `components/Proposal/picture.ts`.

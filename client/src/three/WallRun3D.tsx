@@ -15,8 +15,10 @@ import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { buildRunObject, buildFloorObject, buildLabels, buildRoomObject, type RunObject, type FloorObject, type RoomObject, type Palette3D } from './scene';
 import { runBase, setRunBase, sheenOf, setSheen, type RunBase, type Sheen } from '../utils/prefs3d';
-import { createRenderer, Stage, type FinishOpts } from './look';
+import { createRenderer, QUALITY, Stage, type FinishOpts } from './look';
 import { driveControls } from './controls';
+import { useQuality } from './quality';
+import QualityPicker from './QualityPicker';
 import { finishKey, resolveFinish, type ResolvedFinish } from '../utils/finish';
 import { useTextureImages } from '../hooks/useTextureImages';
 import { settingsOf } from '../store/planHelpers';
@@ -123,7 +125,9 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   const labels = useMemo(() => labelIndex(cuts), [cuts]);
   // Latest values for the canvas listeners, which are bound once.
   // 024 — gloss or matte, Fast or Nice (T5/T8 make these choosable).
-  const finishOpts = useMemo<FinishOpts>(() => ({ sheen, quality: 'nice' }), [sheen]);
+  // 024 R6 — Fast / Nice (Auto by device, and down a step if the view gets slow).
+  const q = useQuality();
+  const finishOpts = useMemo<FinishOpts>(() => ({ sheen, quality: q.quality }), [sheen, q.quality]);
   // A run on a tub or a counter is lifted whole; its presets with it.
   const lift = BASE_HEIGHT[base];
   const presets = useMemo(
@@ -193,7 +197,8 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     const box = boxRef.current;
     if (!box) return;
     const renderer = createRenderer();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    q.detect(renderer);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[q.quality].pixelRatio));
     box.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('data-testid', 'wall-3d-canvas');
 
@@ -239,7 +244,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     };
     controls.addEventListener('change', render);
     // 024 R5 — damping that stops when the camera settles; double tap = Front.
-    const drive = driveControls(controls, { onDoubleTap: () => goTo('front') });
+    const drive = driveControls(controls, { onDoubleTap: () => goTo('front'), onFrame: q.onFrame });
 
     const resize = () => {
       const w = box.clientWidth;
@@ -499,6 +504,20 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.render();
   }, [mode, ledgerOn, floorOn, palettes, finishOpts]);
 
+  // AC-6.2 — pixel ratio and shadow map per quality; the materials follow through finishOpts.
+  useEffect(() => {
+    const t = three.current;
+    if (!t) return;
+    t.renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[q.quality].pixelRatio));
+    t.stage.setQuality(q.quality);
+    t.render();
+    if (import.meta.env.DEV) {
+      const w = window as unknown as Record<string, { quality?: string } | null | undefined>;
+      const h = w['__tileflow3d'];
+      if (h) h.quality = q.quality;
+    }
+  }, [q.quality]);
+
   const chip = (on: boolean) =>
     `rounded-full px-2.5 py-0.5 text-[11px] ${on ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`;
   return (
@@ -551,6 +570,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
         <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
           Save image
         </button>
+        <QualityPicker q={q} testId="wall-3d-quality" />
         <span className="mx-0.5 h-4 w-px bg-white/15" />
         {presets.map((p) => (
           <button
