@@ -166,6 +166,8 @@ export function useLayoutWorker() {
           response.computeTimeMs
         );
         if (!settled) setIsComputing(true);
+      } else if (response.type === 'setout-options-result') {
+        // 023's set-out cards ask their own worker; this one never sends them.
       } else if (key === SINGLE) {
         setLayout(response.result, response.computeTimeMs);
       } else {

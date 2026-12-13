@@ -35,6 +35,11 @@
     @apply mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-ink text-[10px] font-bold text-white align-[1px];
   }
 
+  /* 023 — inside the guided steps the rail is the only numbering */
+  .guided .step {
+    @apply hidden;
+  }
+
   .input-label {
     @apply text-xs font-medium text-ink-secondary mb-1;
   }

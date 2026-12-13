@@ -195,8 +195,52 @@ describe('runMeshData — wall and features', () => {
       deepest = Math.min(deepest, off);
     }
     expect(deepest).toBeCloseTo(-89, 3); // Float32 positions
-    // Back + returns: 12 × 24 in back, returns 89 mm deep round its 72 in perimeter.
-    expect(area3D(n.solid) / 1e6).toBeCloseTo((12 * 24 * IN * IN + 72 * IN * 89) / 1e6, 4);
+    // Back + returns: 12 × 24 in back, returns round its 72 in perimeter from
+    // the grout's surface (024: 8 − 1.5 mm off the wall) to 89 mm into it.
+    const g = DEFAULT_MESH_OPTIONS.tileThickness - DEFAULT_MESH_OPTIONS.groutRecess;
+    expect(area3D(n.solid) / 1e6).toBeCloseTo((12 * 24 * IN * IN + 72 * IN * (89 + g)) / 1e6, 4);
+  });
+
+  // 024 T1 — grout below the face, the wall's thickness in openings.
+  it('the grout surface sits 1.5 mm below the tile face; tile edges span only that lip', () => {
+    // One wall, so every backing vertex is on its plane.
+    const one: WallRun = { ...showerRun('grid', 300, 300), panels: [panel('B', 60 * IN, 96 * IN)] };
+    const { fr, m } = meshOf(one);
+    const fB = fr[0];
+    const off = (P: Float32Array, i: number) => (P[i] - fB.origin.x) * fB.normal.x + (P[i + 2] - fB.origin.z) * fB.normal.z;
+    const P = m.backing.positions;
+    expect(P.length).toBeGreaterThan(0);
+    for (let i = 0; i < P.length; i += 3) expect(off(P, i)).toBeCloseTo(8 - 1.5, 3);
+    const S = m.sides.full;
+    const offs = new Set<number>();
+    for (let t = 0; t < S.triTile.length; t++) {
+      if (m.tiles[S.triTile[t]].panelId !== 'B') continue;
+      for (let c = 0; c < 3; c++) offs.add(Math.round(off(S.positions, S.indices[t * 3 + c] * 3) * 10) / 10);
+    }
+    expect([...offs].sort((a, b) => a - b)).toEqual([6.5, 8]);
+  });
+
+  it('a window has jambs: a return 100 mm into the wall round the opening', () => {
+    const { m } = meshOf(showerRun('grid', 300, 300, [[win], [], []]));
+    const jamb = m.features.find((f) => f.featureId === 'w' && f.role === 'jamb')!;
+    expect(jamb).toBeDefined();
+    expect(jamb.solid.indices.length / 3).toBe(4 * 2);
+    expect(area3D(jamb.solid) / 1e6).toBeCloseTo((96 * IN * (100 + 6.5)) / 1e6, 4);
+    // The pane is still there, and a niche gets no jamb (it has its own box).
+    expect(m.features.some((f) => f.featureId === 'w' && f.role === 'pane')).toBe(true);
+    const n = meshOf(showerRun('grid', 300, 300, [[], [niche], []])).m;
+    expect(n.features.filter((f) => f.role === 'jamb')).toHaveLength(0);
+  });
+
+  it('faces carry the uncut tile size for edge easing; hexagons carry none', () => {
+    const { m } = meshOf(showerRun('offset-1/2', 600, 300));
+    const sz = m.faces.full.sizes!;
+    expect(sz.length).toBe((m.faces.full.positions.length / 3) * 2);
+    expect(Math.max(sz[0], sz[1])).toBeCloseTo(600, 3);
+    expect(Math.min(sz[0], sz[1])).toBeCloseTo(300, 3);
+    const hex = meshOf(showerRun('hexagon', 200, 200)).m;
+    for (const b of BUCKETS) for (const v of hex.faces[b].sizes ?? []) expect(v).toBe(0);
+    for (const b of BUCKETS) expect(m.sides[b].sizes).toBeUndefined();
   });
 
   it('a drilled valve is a plate on its tile, not an opening', () => {

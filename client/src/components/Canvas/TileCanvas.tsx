@@ -6,6 +6,7 @@ import React, {
   useEffect,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { hasWebGL } from '../../utils/webgl';
 import { Stage, Layer, Rect, Line, Group, Text } from 'react-konva';
 import Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
@@ -320,6 +321,8 @@ export default function TileCanvas() {
   // 018 R1: on a phone the tools go to the bottom bar (portalled), the legend and
   // the view controls stay at the top.
   const shell = useShell();
+  const setFloorView = useTileFlowStore((st) => st.setFloorView);
+  const webgl = useMemo(hasWebGL, []);
   const phone = shell.mode === 'phone';
   const toolsSlot = phone ? shell.toolsSlot : null;
   // Where the second row (length box, hint) starts: under the pills, which are
@@ -1067,6 +1070,16 @@ export default function TileCanvas() {
               {v === 'cuts' ? 'Cuts' : 'Finish'}
             </button>
           ))}
+          {/* 024 R4 — the floor standing in its room */}
+          <button
+            onClick={() => setFloorView('3d')}
+            disabled={!webgl}
+            title={webgl ? 'The floor in 3D, in its room' : "3D isn't available in this browser — WebGL is off or not supported."}
+            className="rounded-full px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 coarse:min-h-12 coarse:min-w-12 coarse:px-3.5 coarse:text-[13px]"
+            data-testid="floor-3d-toggle"
+          >
+            3D
+          </button>
         </span>
         {!phone && (
         <>
@@ -1248,6 +1261,9 @@ export default function TileCanvas() {
         className="absolute top-3 right-3 z-10 flex items-center gap-1 rounded-full px-1.5 py-1 text-white shadow-lg"
         style={PILL_STYLE}
       >
+        {/* On a phone the pills share 360–390 px: pinch and Fit zoom there, so the
+            −/+ buttons give their room to the Look pill and its 3D button. */}
+        {!phone && (
         <button
           onClick={() => zoomButtons(1 / 1.25)}
           title="Zoom out (scroll down)"
@@ -1256,11 +1272,13 @@ export default function TileCanvas() {
         >
           −
         </button>
+        )}
         {!phone && (
           <span className="w-12 text-center text-[11px] text-white/70 font-mono select-none">
             {Math.round(scale * 100 * 10) / 10}%
           </span>
         )}
+        {!phone && (
         <button
           onClick={() => zoomButtons(1.25)}
           title="Zoom in (scroll up)"
@@ -1269,6 +1287,7 @@ export default function TileCanvas() {
         >
           +
         </button>
+        )}
         <button
           onClick={fitToScreen}
           title="Fit to screen (F)"

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useTileFlowStore } from '../store/tileFlowStore';
-import { TEMPLATES, type TemplateId } from '../store/templates';
 import { useLocalStore } from '../offline/localProject';
+import StartChoices from './Guide/StartChoices';
+import { STEP_IDS, stepTitle } from '../utils/guide';
 
 const SEEN_KEY = 'tileflow.startSeen';
 
@@ -39,15 +40,13 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 /**
- * The first thing a new visitor sees (010 R1): three ways to start, each in
- * one sentence, and a handful of examples. `?` brings it back with the
- * keyboard shortcuts.
+ * The first thing a new visitor sees (010 R1): the ways to start — step 1 of
+ * the guided steps (023) — and a handful of examples. `?` brings it back with
+ * the keyboard shortcuts.
  */
 export default function StartCard() {
   const helpOpen = useTileFlowStore((s) => s.helpOpen);
   const setHelpOpen = useTileFlowStore((s) => s.setHelpOpen);
-  const loadTemplate = useTileFlowStore((s) => s.loadTemplate);
-  const startEmptyPlan = useTileFlowStore((s) => s.startEmptyPlan);
   const [firstRun, setFirstRun] = useState(() => !seen());
   // 018 — a project restored from this device is the user's own work, not a first visit.
   const restored = useLocalStore((s) => s.restored);
@@ -69,25 +68,6 @@ export default function StartCard() {
   });
 
   if (!open) return null;
-
-  const pick = (action: () => void) => {
-    action();
-    close();
-  };
-  const focusRoomSize = () =>
-    window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('aside input')?.focus());
-
-  const choice = (title: string, body: string, onClick: () => void, accent = false) => (
-    <button
-      onClick={onClick}
-      className={`flex-1 rounded-xl border p-4 text-left transition-colors ${
-        accent ? 'border-ink bg-ink text-white hover:bg-[#333230]' : 'border-hairline bg-white hover:bg-[#F7F6F3]'
-      }`}
-    >
-      <div className="text-[14px] font-semibold">{title}</div>
-      <div className={`mt-1 text-[12px] leading-snug ${accent ? 'text-white/75' : 'text-ink-muted'}`}>{body}</div>
-    </button>
-  );
 
   return (
     <div
@@ -113,51 +93,20 @@ export default function StartCard() {
           </button>
         </div>
 
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-          {choice(
-            'Tile one room',
-            'Type the room size, pick a tile and pattern. Draw an L-shape or add an island any time.',
-            () => pick(focusRoomSize),
-            true
-          )}
-          {choice(
-            'Draw a floor plan',
-            'Several rooms with real walls — studs, drywall, doors — and a materials list. Drag rectangles to add rooms.',
-            () => pick(startEmptyPlan)
-          )}
-        </div>
-
+        {/* 023 — the same choices as step 1, so the card and the steps agree (AC-2.4). */}
         <div className="mt-5">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Or open an example</div>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {TEMPLATES.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => pick(() => loadTemplate(t.id as TemplateId))}
-                className="rounded-lg border border-hairline px-3 py-2 text-left hover:bg-[#F7F6F3]"
-              >
-                <div className="text-[13px] font-medium text-ink">{t.name}</div>
-                <div className="text-[11px] text-ink-muted">{t.blurb}</div>
-              </button>
-            ))}
-          </div>
+          <StartChoices inCard onPicked={close} />
         </div>
 
         <div className="mt-5 rounded-lg bg-[#F7F6F3] px-3 py-2.5">
-          <div className="text-[11px] font-semibold text-ink">The three steps</div>
+          <div className="text-[11px] font-semibold text-ink">Five steps, shown on the left (under Controls on a phone)</div>
           <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-[12px] text-ink-secondary">
-            <li>
-              <b>Room</b> — size or shape it (or draw a floor plan of several rooms).
-            </li>
-            <li>
-              <b>Tile</b> — pick a size, grout and pattern.
-            </li>
-            <li>
-              <b>Layout</b> — the app finds the least-waste position; read the order quantity bottom-left.
-            </li>
+            {STEP_IDS.map((id) => (
+              <li key={id}>{stepTitle(id, 'room')}</li>
+            ))}
           </ol>
           <p className="mt-1.5 text-[11px] text-ink-muted">
-            The line under the toolbar always says what to do next.
+            The line under the toolbar always says which step you are on and what to do next.
           </p>
         </div>
 

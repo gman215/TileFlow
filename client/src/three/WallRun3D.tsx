@@ -11,17 +11,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RunLayout, WallRun } from '@tileflow/geometry';
-import { runSurfaces, foldRun, runMeshData, cameraPresets, floorMeshData, footprintSolid, toWorld, CAMERA_FOV } from '@tileflow/geometry';
+import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid, footprintSolid, toWorld, openingDirection, DEFAULT_FLOOR_OPTIONS, BASE_HEIGHT, CAMERA_FOV } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
-import { buildRunObject, buildFloorObject, buildLabels, type RunObject, type FloorObject, type Palette3D } from './scene';
+import { buildRunObject, buildFloorObject, buildLabels, buildRoomObject, type RunObject, type FloorObject, type RoomObject, type Palette3D } from './scene';
+import { runBase, setRunBase, sheenOf, setSheen, type RunBase, type Sheen } from '../utils/prefs3d';
+import { createRenderer, download, QUALITY, saveView, Stage, type FinishOpts } from './look';
+import { driveControls } from './controls';
+import { useQuality } from './quality';
+import QualityPicker from './QualityPicker';
 import { finishKey, resolveFinish, type ResolvedFinish } from '../utils/finish';
 import { useTextureImages } from '../hooks/useTextureImages';
 import { settingsOf } from '../store/planHelpers';
 import { describeHit, highlightMesh, labelIndex, type TileHit } from './interact';
 import { buildRunCutList } from '../components/Controls/RunStatsPanel';
 import type { CameraPreset } from '@tileflow/geometry';
-
-const BG = 0x1b1a18;
 
 /** Dev-only handle for the browser checks: the renderer's counters and the scene. */
 declare global {
@@ -34,6 +37,8 @@ declare global {
       render: () => void;
       hover?: TileHit | null;
       highlighted?: number;
+      /** 024 — frames drawn, for the render-on-demand check */
+      frames?: number;
     } | null;
   }
 }
@@ -71,6 +76,21 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     return { wall, floor: looks.floor ? pal(looks.floor) : wall };
   }, [looks, images]);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  // 024 — what the run stands on, and gloss or matte: per browser (D9).
+  const [base, setBaseState] = useState<RunBase>(() => runBase(run.id));
+  useEffect(() => setBaseState(runBase(run.id)), [run.id]);
+  const setBase = (b: RunBase) => {
+    setRunBase(run.id, b);
+    setBaseState(b);
+  };
+  const wallKey = finishKey(run.tileConfig, 'wall');
+  const [sheen, setSheenState] = useState<Sheen>(() => sheenOf(wallKey, 'wall'));
+  useEffect(() => setSheenState(sheenOf(wallKey, 'wall')), [wallKey]);
+  const chooseSheen = (v: Sheen) => {
+    setSheen(wallKey, v);
+    setSheenState(v);
+  };
+  const derivedRoom = useTileFlowStore((s) => (roomId ? s.derived?.rooms.get(roomId) : undefined));
 
   const boxRef = useRef<HTMLDivElement>(null);
   const three = useRef<{
@@ -79,8 +99,10 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     render: () => void;
+    stage: Stage;
     run?: RunObject;
     floor?: FloorObject;
+    room?: RoomObject;
     labels?: { group: THREE.Group; dispose: () => void };
     framed?: string;
     highlight?: { label: string; mesh: THREE.Mesh };
@@ -102,13 +124,23 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   const cuts = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
   const labels = useMemo(() => labelIndex(cuts), [cuts]);
   // Latest values for the canvas listeners, which are bound once.
-  const live = useRef({ built, cuts, labels, layout, run, system, mode, palettes });
-  live.current = { built, cuts, labels, layout, run, system, mode, palettes };
+  // 024 — gloss or matte, Fast or Nice (T5/T8 make these choosable).
+  // 024 R6 — Fast / Nice (Auto by device, and down a step if the view gets slow).
+  const q = useQuality();
+  const finishOpts = useMemo<FinishOpts>(() => ({ sheen, quality: q.quality }), [sheen, q.quality]);
+  // A run on a tub or a counter is lifted whole; its presets with it.
+  const lift = BASE_HEIGHT[base];
+  const presets = useMemo(
+    () => built.presets.map((p) => ({ ...p, position: { ...p.position, y: p.position.y + lift }, target: { ...p.target, y: p.target.y + lift } })),
+    [built, lift]
+  );
+  const live = useRef({ built, presets, cuts, labels, layout, run, system, mode, palettes, finishOpts, lift });
+  live.current = { built, presets, cuts, labels, layout, run, system, mode, palettes, finishOpts, lift };
 
   /** Put the camera on a preset (AC-6.2). */
   function goTo(id: CameraPreset['id']) {
     const t = three.current;
-    const p = live.current.built.presets.find((q) => q.id === id);
+    const p = live.current.presets.find((q) => q.id === id);
     if (!t || !p) return;
     t.camera.position.set(p.position.x, p.position.y, p.position.z);
     t.controls.target.set(p.target.x, p.target.y, p.target.z);
@@ -117,34 +149,14 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   }
 
   /**
-   * AC-8.1 — the view as a PNG at twice its on-screen size (white behind it in
-   * Finish mode). Drawn once at that size and read straight away, while the
-   * drawing buffer still holds it; then the view is put back as it was.
+   * AC-8.1, 024 AC-7.1 — the view as a PNG: Finish at 3× (≤ 4096 px), Cuts at
+   * 2×, without the same-cut highlight; the tip is HTML and never in it.
    */
   function saveImage() {
     const t = three.current;
     if (!t) return;
-    const { renderer, camera } = t;
-    const w = renderer.domElement.clientWidth;
-    const h = renderer.domElement.clientHeight;
-    const ratio = renderer.getPixelRatio();
-    const finish = live.current.mode === 'finish';
-    renderer.setPixelRatio(1);
-    renderer.setSize(w * 2, h * 2, false);
-    if (finish) renderer.setClearColor(0xffffff);
-    t.render();
-    const url = renderer.domElement.toDataURL('image/png');
-    renderer.setClearColor(BG);
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(w, h, false);
-    camera.updateProjectionMatrix();
-    t.render();
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(live.current.run.name || 'walls').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'walls'}-3d.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const url = saveView(t.renderer, t.render, live.current.mode, [t.highlight?.mesh]);
+    download(url, live.current.run.name || 'walls');
   }
 
   // Keys 1–9 face that wall, 0 is Front — not while typing in a field.
@@ -167,17 +179,16 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
   useEffect(() => {
     const box = boxRef.current;
     if (!box) return;
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(BG);
+    const renderer = createRenderer();
+    q.detect(renderer);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[q.quality].pixelRatio));
     box.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('data-testid', 'wall-3d-canvas');
 
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444038, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-    sun.position.set(3000, 6000, 5000);
-    scene.add(sun);
+    // 024 — the light rig and environment, per look (Cuts as 020, Finish lit like a room).
+    const stage = new Stage(renderer, scene);
+    stage.setLook(useTileFlowStore.getState().look);
 
     // Millimetres: near 10 mm, far 100 m.
     const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 10, 100_000);
@@ -206,13 +217,17 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       }
       if (t?.run) {
         t.run.cutaway(camera);
-        // A wall's label goes with it (labels are built in wall order).
+        // A wall's label goes with it (labels are built in wall order); none in Finish (024 AC-3.4).
         const walls = t.run.group.children;
-        t.labels?.group.children.forEach((l, i) => (l.visible = walls[i]?.visible ?? true));
+        const labelled = live.current.mode === 'cuts';
+        t.labels?.group.children.forEach((l, i) => (l.visible = labelled && (walls[i]?.visible ?? true)));
       }
       renderer.render(scene, camera);
+      if (import.meta.env.DEV && window.__tileflow3d) window.__tileflow3d.frames = (window.__tileflow3d.frames ?? 0) + 1;
     };
     controls.addEventListener('change', render);
+    // 024 R5 — damping that stops when the camera settles; double tap = Front.
+    const drive = driveControls(controls, { onDoubleTap: () => goTo('front'), onFrame: q.onFrame });
 
     const resize = () => {
       const w = box.clientWidth;
@@ -227,7 +242,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     };
     const ro = new ResizeObserver(resize);
     ro.observe(box);
-    three.current = { renderer, scene, camera, controls, render };
+    three.current = { renderer, scene, camera, controls, render, stage };
     if (import.meta.env.DEV) window.__tileflow3d = three.current;
     resize();
 
@@ -259,7 +274,8 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       if (label) {
         const h = highlightMesh(t.run, live.current.labels, label);
         if (h) {
-          scene.add(h.mesh);
+          // In the run's group, so it rides with a lifted run.
+          t.run.group.add(h.mesh);
           t.highlight = { label, mesh: h.mesh };
           pieces = h.pieces;
         }
@@ -281,7 +297,9 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
         setHighlight(hit?.label ?? null);
       });
     };
-    const onLeave = () => {
+    const onLeave = (e: PointerEvent) => {
+      // A finger lifting also "leaves": keep a tapped tip (024 AC-5.2).
+      if (e.pointerType !== 'mouse') return;
       setTip(null);
       setHighlight(null);
     };
@@ -290,10 +308,22 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       down = { x: e.clientX, y: e.clientY };
       dragging = false;
     };
+    let tapTimer = 0;
     const onUp = (e: PointerEvent) => {
       // A click, not the end of an orbit: select that wall's row (AC-7.3).
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < (e.pointerType === 'mouse' ? 4 : 10)) {
         const hit = pick(e);
+        // 024 AC-5.2 — on touch there is no hover: a tap shows the tip for a while.
+        if (e.pointerType !== 'mouse' && live.current.mode === 'cuts') {
+          const r = box.getBoundingClientRect();
+          setTip(hit ? { x: e.clientX - r.left, y: e.clientY - r.top, text: hit.text } : null);
+          setHighlight(hit?.label ?? null);
+          window.clearTimeout(tapTimer);
+          tapTimer = window.setTimeout(() => {
+            setTip(null);
+            setHighlight(null);
+          }, 3000);
+        }
         const i = hit ? live.current.run.panels.findIndex((p) => p.id === hit.panelId) + 1 : 0;
         const row = i ? document.querySelector<HTMLElement>(`[data-testid="panel-${i}"]`) : null;
         if (row) {
@@ -330,6 +360,8 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     return () => {
       // Free the GPU when the view closes (AC-9.3).
       cancelAnimationFrame(frame);
+      window.clearTimeout(tapTimer);
+      drive.dispose();
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerleave', onLeave);
       el.removeEventListener('pointerdown', onDown);
@@ -344,6 +376,8 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       three.current?.run?.dispose();
       three.current?.floor?.dispose();
       three.current?.labels?.dispose();
+      three.current?.room?.dispose();
+      stage.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
@@ -365,13 +399,20 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       (t.highlight.mesh.material as THREE.Material).dispose();
       t.highlight = undefined;
     }
-    const obj = buildRunObject(built.walls, useTileFlowStore.getState().look, live.current.palettes.wall, useTileFlowStore.getState().wall3d.ledger);
+    const obj = buildRunObject(built.walls, useTileFlowStore.getState().look, live.current.palettes.wall, useTileFlowStore.getState().wall3d.ledger, {
+      env: t.stage.env,
+      opts: live.current.finishOpts,
+    });
+    obj.group.position.y = live.current.lift;
     t.scene.add(obj.group);
     t.run = obj;
+    // The key light from where the run opens, over the whole run (024 D1).
+    const o = openingDirection(built.frames);
+    t.stage.aim(new THREE.Box3().setFromObject(obj.group), new THREE.Vector3(o.x, 0, o.z));
     // Frame the run on first show, or when it becomes a different run; an
     // edit keeps the camera where the user put it.
     if (t.framed !== run.id) {
-      const front = built.presets[0];
+      const front = live.current.presets[0];
       if (front) {
         t.camera.position.set(front.position.x, front.position.y, front.position.z);
         t.controls.target.set(front.target.x, front.target.y, front.target.z);
@@ -388,8 +429,10 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     if (!t) return;
     t.floor?.group.removeFromParent();
     t.floor?.dispose();
-    const tiled = roomLayout && roomOrigin ? floorMeshData(roomLayout, roomOrigin) : null;
-    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor);
+    // 024 — the linked room's floor with its joints: tiles with edges over the grout's surface.
+    const tiled = roomLayout && roomOrigin ? floorTiles(roomLayout, roomOrigin) : null;
+    const grout = tiled && derivedRoom?.tileBoundary ? flatSolid([derivedRoom.tileBoundary], DEFAULT_FLOOR_OPTIONS.tileThickness - DEFAULT_FLOOR_OPTIONS.groutRecess) : null;
+    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor, { ...live.current.finishOpts, sheen: 'matte' }, grout);
     obj.group.visible = useTileFlowStore.getState().wall3d.floor;
     t.scene.add(obj.group);
     t.floor = obj;
@@ -397,58 +440,133 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.labels?.group.removeFromParent();
     t.labels?.dispose();
     const labels = buildLabels(built.frames.map((f, i) => ({ text: `Wall ${i + 1}`, at: toWorld(f, f.width / 2, 0) })));
+    labels.group.position.y = live.current.lift;
     t.scene.add(labels.group);
     t.labels = labels;
     t.render();
-  }, [built, roomLayout, roomOrigin]);
+  }, [built, roomLayout, roomOrigin, derivedRoom]);
+
+  // 024 R3 — the room round the run: painted wall above, the tub or counter under it.
+  useEffect(() => {
+    const t = three.current;
+    if (!t) return;
+    t.room?.group.removeFromParent();
+    t.room?.dispose();
+    const room = buildRoomObject(built.frames, base);
+    room.setLook(useTileFlowStore.getState().look);
+    t.scene.add(room.group);
+    t.room = room;
+    if (t.run) t.run.group.position.y = room.lift;
+    if (t.labels) t.labels.group.position.y = room.lift;
+    // Keep the view: move the camera with the run.
+    const dy = room.lift - (t.camera.userData.lift ?? room.lift);
+    t.camera.userData.lift = room.lift;
+    if (dy) {
+      t.camera.position.y += dy;
+      t.controls.target.y += dy;
+      t.controls.update();
+    }
+    const o = openingDirection(built.frames);
+    const box = new THREE.Box3();
+    if (t.run) box.expandByObject(t.run.group);
+    box.expandByObject(room.group);
+    t.stage.aim(box, new THREE.Vector3(o.x, 0, o.z));
+    t.render();
+  }, [built, base]);
 
   // Cuts / Finish, the ledger and the floor change in place — no rebuild.
   useEffect(() => {
     const t = three.current;
     if (!t?.run) return;
-    t.run.setLook(mode, palettes.wall);
+    t.stage.setLook(mode);
+    t.run.setLook(mode, palettes.wall, finishOpts);
     t.run.setLedger(ledgerOn);
-    t.floor?.setLook(mode, palettes.floor);
+    t.floor?.setLook(mode, palettes.floor, { ...finishOpts, sheen: 'matte' });
+    t.room?.setLook(mode);
     if (t.floor) t.floor.group.visible = floorOn;
     t.render();
-  }, [mode, ledgerOn, floorOn, palettes]);
+  }, [mode, ledgerOn, floorOn, palettes, finishOpts]);
+
+  // AC-6.2 — pixel ratio and shadow map per quality; the materials follow through finishOpts.
+  useEffect(() => {
+    const t = three.current;
+    if (!t) return;
+    t.renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[q.quality].pixelRatio));
+    t.stage.setQuality(q.quality);
+    t.render();
+    if (import.meta.env.DEV) {
+      const w = window as unknown as Record<string, { quality?: string } | null | undefined>;
+      const h = w['__tileflow3d'];
+      if (h) h.quality = q.quality;
+    }
+  }, [q.quality]);
 
   const chip = (on: boolean) =>
     `rounded-full px-2.5 py-0.5 text-[11px] ${on ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`;
   return (
     <div ref={boxRef} className="absolute inset-0" data-testid="wall-3d">
-      {/* 020 AC-3.2, 3.4, 5.3 — what the view shows */}
-      <div className="absolute left-3 top-2 z-10 flex items-center gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" data-testid="wall-3d-toggles">
-        <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the flat view's colours">
-          Cuts
-        </button>
-        <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="The tile colour or photo and the grout colour, as the wall will look">
-          Finish
-        </button>
-        <span className="mx-1 h-4 w-px bg-white/15" />
-        <button className={chip(floorOn)} onClick={() => setWall3d({ floor: !floorOn })} aria-pressed={floorOn}>
-          Floor
-        </button>
-        <button className={chip(ledgerOn)} onClick={() => setWall3d({ ledger: !ledgerOn })} aria-pressed={ledgerOn} title="The ledger line, when a start height is set">
-          Ledger
-        </button>
-      </div>
-      {/* AC-6.2 — where to look from */}
-      <div className="absolute right-3 top-14 z-10 flex max-w-[calc(100%-24px)] flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 sm:top-2 sm:max-w-none sm:rounded-full" role="group" aria-label="Camera">
-        <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
-          Save image
-        </button>
-        <span className="mx-0.5 h-4 w-px bg-white/15" />
-        {built.presets.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => goTo(p.id)}
-            className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10"
-            title={p.id === 'front' ? 'From the opening (0, or double-click)' : p.id.startsWith('wall-') ? `Square on to ${p.label} (${p.id.slice(5)})` : p.label}
-          >
-            {p.label}
+      <div className="pointer-events-none absolute inset-x-3 top-2 z-10 flex flex-wrap items-start justify-between gap-2" data-testid="wall-3d-bars">
+        {/* 020 AC-3.2, 3.4, 5.3 — what the view shows */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-full bg-[rgba(36,35,33,.86)] p-1" data-testid="wall-3d-toggles">
+          <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the flat view's colours">
+            Cuts
           </button>
-        ))}
+          <button className={chip(mode === 'finish')} onClick={() => setLook('finish')} title="The tile colour or photo and the grout colour, as the wall will look">
+            Finish
+          </button>
+          <span className="mx-1 h-4 w-px bg-white/15" />
+          <button className={chip(floorOn)} onClick={() => setWall3d({ floor: !floorOn })} aria-pressed={floorOn}>
+            Floor
+          </button>
+          <button className={chip(ledgerOn)} onClick={() => setWall3d({ ledger: !ledgerOn })} aria-pressed={ledgerOn} title="The ledger line, when a start height is set">
+            Ledger
+          </button>
+          {/* 024 AC-3.2 — what the run stands on (drawing only; the walls keep their sizes) */}
+          <span className="mx-1 h-4 w-px bg-white/15" />
+          <label className="flex items-center gap-1 pl-1 text-[11px] text-white/70" title="What the walls stand on in 3D — the walls keep their own sizes">
+            On
+            <select
+              value={base}
+              onChange={(e) => setBase(e.target.value as RunBase)}
+              className="rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] text-white coarse:min-h-12"
+              data-testid="wall-3d-base"
+              aria-label="Stands on"
+            >
+              <option value="floor">Floor</option>
+              <option value="tub">Tub</option>
+              <option value="counter">Counter</option>
+            </select>
+          </label>
+          {/* 024 AC-1.3 — glazed or honed, Finish only */}
+          {mode === 'finish' && (
+            <>
+              <span className="mx-1 h-4 w-px bg-white/15" />
+              {(['gloss', 'matte'] as const).map((v) => (
+                <button key={v} className={chip(sheen === v)} onClick={() => chooseSheen(v)} aria-pressed={sheen === v} data-testid={`wall-3d-sheen-${v}`}>
+                  {v === 'gloss' ? 'Gloss' : 'Matte'}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+        {/* AC-6.2 — where to look from */}
+        <div className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1 sm:rounded-full" role="group" aria-label="Camera">
+          <button onClick={saveImage} className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10" title="Download this view as a PNG">
+            Save image
+          </button>
+          <QualityPicker q={q} testId="wall-3d-quality" />
+          <span className="mx-0.5 h-4 w-px bg-white/15" />
+          {presets.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => goTo(p.id)}
+              className="rounded-full px-2.5 py-0.5 text-[11px] text-white/80 hover:bg-white/10"
+              title={p.id === 'front' ? 'From the opening (0, or double-click)' : p.id.startsWith('wall-') ? `Square on to ${p.label} (${p.id.slice(5)})` : p.label}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
       </div>
       {tip && (
         <div

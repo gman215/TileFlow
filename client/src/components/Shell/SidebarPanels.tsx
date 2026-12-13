@@ -13,13 +13,22 @@ import ProjectPanel from '../Controls/ProjectPanel';
 import WallRunPanel from '../Controls/WallRunPanel';
 import { selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
+import { useGuideStore } from '../../store/guideStore';
+import GuidedPanels, { AllControlsBar } from '../Guide/GuidedPanels';
 
 /**
  * The sidebar's panels, in order (010 R6): what is selected first, then the
  * steps. 018 D2 — one list, mounted in exactly one container per viewport:
  * the desktop sidebar, the tablet drawer or the phone's bottom sheet.
+ * 023 — as five guided steps by default; "Show all controls" is the list below.
  */
 export default function SidebarPanels() {
+  const guided = useGuideStore((s) => s.mode === 'guided');
+  return guided ? <GuidedPanels /> : <AllPanels />;
+}
+
+/** Today's sidebar, every panel at once (023 AC-1.5). */
+function AllPanels() {
   const inPlan = useTileFlowStore((s) => s.plan !== null);
   const wallSelected = useTileFlowStore((s) => s.selectedWallId !== null);
   const nodeSelected = useTileFlowStore((s) => s.selectedNodeId !== null);
@@ -28,6 +37,7 @@ export default function SidebarPanels() {
 
   return (
     <>
+      <AllControlsBar />
       {walls ? (
         <WallRunPanel />
       ) : inPlan ? (

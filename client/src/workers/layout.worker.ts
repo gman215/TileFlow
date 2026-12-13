@@ -16,6 +16,7 @@ import {
   optimizeGroup,
   layoutGroup,
   layoutRun,
+  evaluateSetOut,
 } from '@tileflow/geometry';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -112,6 +113,20 @@ ctx.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
           requestId: request.requestId,
           computeTimeMs: performance.now() - start,
           candidatesEvaluated,
+        };
+        ctx.postMessage(response);
+        break;
+      }
+
+      case 'setout-options': {
+        // 023 — one layout per set-out card, for its picture and its check.
+        const response: WorkerResponse = {
+          type: 'setout-options-result',
+          options: request.variants.map((v) =>
+            evaluateSetOut(v.id, v.room, v.tileConfig ?? request.tileConfig, request.optimizationConfig, v.alignment)
+          ),
+          requestId: request.requestId,
+          computeTimeMs: performance.now() - start,
         };
         ctx.postMessage(response);
         break;

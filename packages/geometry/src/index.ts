@@ -77,6 +77,8 @@ export {
   type SetOut,
   type SetOutLine,
 } from './cuts';
+// Layout quality and set-out cards (023)
+export { layoutQuality, evaluateSetOut, measureCut, wallSides, SLIVER_FRACTION, PREVIEW_TILE_CAP, type LayoutQuality, type CutSpot, type Side, type SetOutOption } from './cuts/quality';
 // Offcut reuse (015)
 export { offcutReuse, layoutOffcutReuse, runOffcutReuse, DEFAULT_KERF_MM, type OffcutReuse, type OffcutMatch, type PieceRef } from './cuts/reuse';
 
@@ -95,10 +97,32 @@ export { runCutList, runSetOut, type RunCutList, type RunCutPiece, type RunHoleR
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
 // Wall runs in 3D (020)
 export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';
-export { runMeshData, floorMeshData, footprintSolid, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
+export { runMeshData, floorMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
 export { triangulate, bandsOf } from './walls/triangulate';
 export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPreset, type PresetId } from './walls/camera';
 // Tile photos on tiles (019)
 export { textureFrame, textureUV, type TextureFrame } from './finish/texture';
 // Running measurements — a story pole (021)
 export { jointMarks, runJointMarks, type JointMark, type LineMarks, type PanelMarks } from './cuts/joints';
+// 024 — the room round the tile, floors in 3D
+export { upperWall, baseFixture, BASE_HEIGHT, CEILING, type RunBase, type BaseFixture } from './walls/room';
+export { extrude, extrudeSolid, insetConvex } from './scene3d/solid';
+export {
+  floorTiles,
+  flatSolid,
+  cutoutBlocks,
+  planShell,
+  doorwaysInto,
+  floorPresets,
+  singleRoomScene,
+  planFloorScene,
+  DEFAULT_FLOOR_OPTIONS,
+  GHOST_WALL_HEIGHT,
+  ghostWallHeight,
+  BLOCK_HEIGHT,
+  type FloorTiles,
+  type FloorScene,
+  type FloorRoomScene,
+  type FloorMeshOptions,
+  type Doorway,
+} from './scene3d/floor';

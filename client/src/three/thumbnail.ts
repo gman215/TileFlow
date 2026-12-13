@@ -4,9 +4,12 @@
  * chunk; the sheet imports it only when WebGL is there.
  */
 import * as THREE from 'three';
-import type { DerivedFloors, LayoutResult, Plan, RunLayout, Vec2, WallRun } from '@tileflow/geometry';
-import { runSurfaces, foldRun, runMeshData, cameraPresets, floorMeshData, footprintSolid, CAMERA_FOV } from '@tileflow/geometry';
-import { buildRunObject, buildFloorObject, DEFAULT_PALETTE, type Palette3D } from './scene';
+import type { DerivedFloors, LayoutResult, Plan, Room, RoomTileSettings, RunLayout, TileConfig, Vec2, WallRun } from '@tileflow/geometry';
+import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid, footprintSolid, openingDirection, planFloorScene, singleRoomScene, DEFAULT_FLOOR_OPTIONS, CAMERA_FOV } from '@tileflow/geometry';
+import { buildRunObject, buildFloorObject, buildRoomObject, buildSolidObject, DEFAULT_PALETTE, WALL_PAINT, type Palette3D } from './scene';
+import { runBase, sheenOf } from '../utils/prefs3d';
+import { finishKey } from '../utils/finish';
+import { createRenderer, Stage } from './look';
 
 export function renderThumbnail(
   run: WallRun,
@@ -21,19 +24,19 @@ export function renderThumbnail(
   const canvas = document.createElement('canvas');
   let renderer: THREE.WebGLRenderer | null = null;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer = createRenderer({ canvas, preserveDrawingBuffer: true });
   } catch {
     return null;
   }
   try {
     renderer.setPixelRatio(1);
     renderer.setSize(size.width, size.height, false);
-    renderer.setClearColor(0xffffff);
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444038, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-    sun.position.set(3000, 6000, 5000);
-    scene.add(sun);
+    // 024 — the same light and materials as the 3D view, in the sheet's look.
+    const stage = new Stage(renderer, scene);
+    stage.setLook(look.mode);
+    // A sheet or a proposal prints on white.
+    renderer.setClearColor(0xffffff);
 
     const surfaces = runSurfaces(run);
     const frames = foldRun(run, surfaces, plan, derived);
@@ -42,12 +45,33 @@ export function renderThumbnail(
       mesh: runMeshData(run, { ...layout, panels: layout.panels.filter((p) => p.panelId === frame.panelId) }, surfaces, [frame]),
     }));
     // The sheet's look (cut colours unless it prints the finish); the ledger is printed beside it.
-    const obj = buildRunObject(walls, look.mode, look.wall, false);
-    scene.add(obj.group);
-    const fl = buildFloorObject(floor ? floorMeshData(floor.layout, floor.origin) : null, floor ? null : footprintSolid(frames), look.mode, look.floor);
+    // 024 — as the 3D view draws it: on its tub or counter, glazed or honed, the room round it.
+    const opts = { sheen: sheenOf(finishKey(run.tileConfig, 'wall'), 'wall'), quality: 'nice' as const };
+    const obj = buildRunObject(walls, look.mode, look.wall, false, { env: stage.env, opts });
+    const room = buildRoomObject(frames, runBase(run.id));
+    obj.group.position.y = room.lift;
+    room.setLook(look.mode);
+    scene.add(obj.group, room.group);
+    const roomId = run.panels.find((p) => p.source)?.source?.roomId;
+    const outline = roomId ? derived?.rooms.get(roomId)?.tileBoundary : undefined;
+    const g = DEFAULT_FLOOR_OPTIONS.tileThickness - DEFAULT_FLOOR_OPTIONS.groutRecess;
+    const fl = buildFloorObject(
+      floor ? floorTiles(floor.layout, floor.origin) : null,
+      floor ? null : footprintSolid(frames),
+      look.mode,
+      look.floor,
+      { ...opts, sheen: 'matte' },
+      floor && outline ? flatSolid([outline], g) : null
+    );
     scene.add(fl.group);
+    const o = openingDirection(frames);
+    stage.aim(new THREE.Box3().setFromObject(obj.group).expandByObject(room.group), new THREE.Vector3(o.x, 0, o.z));
 
     const front = cameraPresets(frames)[0];
+    if (front) {
+      front.position.y += room.lift;
+      front.target.y += room.lift;
+    }
     const camera = new THREE.PerspectiveCamera(CAMERA_FOV, size.width / size.height, 10, 100_000);
     if (front) {
       camera.position.set(front.position.x, front.position.y, front.position.z);
@@ -58,6 +82,67 @@ export function renderThumbnail(
     const url = canvas.toDataURL('image/png');
     obj.dispose();
     fl.dispose();
+    room.dispose();
+    stage.dispose();
+    return url;
+  } catch {
+    return null;
+  } finally {
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+}
+
+/** Which floor a proposal picture shows: a plan room, or the single room. */
+export type FloorPictureInput =
+  | { kind: 'plan'; plan: Plan; derived: DerivedFloors; roomLayouts: Record<string, LayoutResult>; roomOrigins: Record<string, Vec2>; roomId: string }
+  | { kind: 'room'; room: Room; layout: LayoutResult; tileConfig: TileConfig; settings: Omit<RoomTileSettings, 'tileConfig'> };
+
+/**
+ * 024 AC-7.3 — one floor room in 3D for a proposal: Finish, the Corner view
+ * (the whole floor standing in its walls), on white, off-screen. The same
+ * scene the floor view builds; null when it cannot be drawn.
+ */
+export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3D, size = { width: 900, height: 600 }): string | null {
+  const canvas = document.createElement('canvas');
+  let renderer: THREE.WebGLRenderer | null = null;
+  try {
+    renderer = createRenderer({ canvas, preserveDrawingBuffer: true });
+  } catch {
+    return null;
+  }
+  try {
+    renderer.setPixelRatio(1);
+    renderer.setSize(size.width, size.height, false);
+    const fs =
+      input.kind === 'plan'
+        ? planFloorScene(input.plan, input.derived, input.roomLayouts, input.roomOrigins, [input.roomId])
+        : singleRoomScene(input.room, input.layout, input.tileConfig, input.settings);
+    const r0 = fs.rooms[0];
+    if (!r0) return null;
+    const scene = new THREE.Scene();
+    const stage = new Stage(renderer, scene);
+    stage.setLook('finish');
+    renderer.setClearColor(0xffffff);
+    const fl = buildFloorObject(r0.tiles, null, 'finish', palette, { sheen: palette.sheen ?? 'matte', quality: 'nice' }, r0.grout);
+    const solids = [
+      buildSolidObject(fs.shell, WALL_PAINT, WALL_PAINT, 'floor-walls'),
+      buildSolidObject(fs.blocks, 0xdcd7ce, 0xdcd7ce, 'cutout-blocks', 0.6),
+    ];
+    solids.forEach((x) => (x.setLook('finish'), scene.add(x.mesh)));
+    scene.add(fl.group);
+    const view = fs.presets.find((p) => p.id === 'corner') ?? fs.presets[0];
+    const box = new THREE.Box3().setFromObject(fl.group).expandByObject(solids[0].mesh);
+    const radius = box.getSize(new THREE.Vector3()).length() / 2;
+    stage.aim(box, new THREE.Vector3(view.position.x - view.target.x, 0, view.position.z - view.target.z).normalize());
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, size.width / size.height, Math.min(100, Math.max(10, radius / 100)), Math.max(50_000, radius * 30));
+    camera.position.set(view.position.x, view.position.y, view.position.z);
+    camera.lookAt(view.target.x, view.target.y, view.target.z);
+    renderer.render(scene, camera);
+    const url = canvas.toDataURL('image/png');
+    fl.dispose();
+    solids.forEach((x) => x.dispose());
+    stage.dispose();
     return url;
   } catch {
     return null;
