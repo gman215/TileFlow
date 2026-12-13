@@ -172,6 +172,13 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
   client tsc clean; the key grep prints nothing. Build (gzip): App 228.36 (baseline 227.70),
   index 46.63 (46.62) → main +0.67 KB; lazy scene 133.89 (126.65), shared 3D 5.64, WallRun3D 5.65
   (8.99), Floor3D 4.90, thumbnail 1.46 (0.74).
+  Then, from review: the floor view frees its GPU memory too (AC-6.5: 8/1 open, 9/2 after Room ↔
+  Whole plan ×2, Cuts/Finish, Fast/Nice and a highlight, 0/0 closed — `t10mem`); with no active
+  plan room the first laid-out room shows, and an untiled floor says "Nothing is tiled yet — lay
+  out a room in Flat…" instead of a stuck "Laying out the floor…" (that text only while
+  computing); the floor picture's caption is its name ("Living floor") on the customer page and
+  options tab, within the server's `walls` schema (name ≤ 100, ≤ 2). Shots in `shots/` refreshed
+  from the final sweep (lower bathroom walls, shared toolbar row).
 - [ ] **T11 — Real hardware.** ≥ 30 fps orbiting a 3,000-tile floor on a mid phone (Fast), smooth
   on a laptop GPU (Nice), touch gestures on a real phone/tablet.
   *Verify:* by hand on devices — **cannot be checked in this environment.**

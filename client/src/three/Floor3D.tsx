@@ -75,12 +75,15 @@ export default function Floor3D() {
   const setFloorView = useTileFlowStore((s) => s.setFloorView);
   const finishes = useTileFlowStore((s) => s.finishes);
   const system = useTileFlowStore((s) => s.system);
+  const computing = useTileFlowStore((s) => s.isComputing);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
 
   // Which floors, from what: the same layouts the canvas draws.
   const parts = useMemo<RoomPart[]>(() => {
     if (plan) {
-      const ids = scope === 'plan' ? plan.rooms.map((r) => r.id) : activeRoomId ? [activeRoomId] : [];
+      // The active room — or, with none chosen (or it not laid out), the first that is.
+      const one = plan.rooms.find((r) => r.id === activeRoomId && roomLayouts[r.id]) ?? plan.rooms.find((r) => roomLayouts[r.id]);
+      const ids = scope === 'plan' ? plan.rooms.map((r) => r.id) : one ? [one.id] : [];
       return ids.flatMap((id) => {
         const r = plan.rooms.find((x) => x.id === id);
         const l = roomLayouts[id];
@@ -532,7 +535,11 @@ export default function Floor3D() {
           ))}
         </div>
       </div>
-      {!built && <p className="absolute left-4 top-16 text-[12px] text-white/60">Laying out the floor…</p>}
+      {!built && (
+        <p className="absolute left-4 top-28 text-[12px] text-white/60" data-testid="floor-3d-empty">
+          {computing ? 'Laying out the floor…' : 'Nothing is tiled yet — lay out a room in Flat, then come back to 3D.'}
+        </p>
+      )}
       {tip && (
         <div className="pointer-events-none absolute z-20 max-w-[320px] rounded-md bg-[rgba(36,35,33,.92)] px-2 py-1 text-[11px] text-white shadow" style={{ left: tip.x + 14, top: tip.y + 14 }} data-testid="floor-3d-tip">
           {tip.text}
