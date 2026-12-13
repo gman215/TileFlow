@@ -123,6 +123,17 @@ Pure modules first (tested), then schemas, then the UI, then the browser runs an
 
 ### Close-out
 
-- [ ] **T8 — Review gate.** README / ROADMAP rows.
+- [x] **T8 — Review gate.** README / ROADMAP rows.
       *Verify:* `npm test`, `npm run typecheck:api`, `npm run build:client`, client and server
       `tsc --noEmit`; key grep empty; no-key run; slow-3G run of the public page and fill.
+      *Verified 2026-12-13: README (My prices, Order from supplier, Before and after) and the ROADMAP
+      row. Every AC traced to T1–T7. `npm test` 473 geometry + 148 client + 59 server = 680;
+      `typecheck:api` exit 0; client and server `tsc --noEmit` clean; `build:client` clean — the public
+      route is `PublicProposal` 7.9 KB + `ProposalDocument` 19.1 KB (+ `index`, `measurements`), neither
+      imports zustand, Konva, three or a worker; the key grep prints nothing (exit 1). No key:
+      `/api/ai/health` → `configured: false`, and every browser run (T5–T8) was without one.
+      `agent027/t8.cjs` against the production build (`vite preview` :5342 → API :3053), 7 / 7 PASS:
+      the shared page with its before photo loads on slow 3G (2 s latency, 400 kbps) in 13.1 s at
+      390 px; capture + fill and the supplier order work throttled (both local); share shows
+      "Sharing…" and completes in 9.4 s; offline share gives a plain message and the button is usable
+      again; no page errors. No Prisma change — **no `db:push` for 027**.*
