@@ -17,15 +17,11 @@ export const ALIGNMENTS: { value: AlignmentMode; label: string; blurb: string }[
  * optimizer's weights are for people who want them (010 R6).
  */
 export default function OptimizationPanel() {
-  const weights = useTileFlowStore(selectWeights);
   const walls = useTileFlowStore(selectWallsView);
-  const setAlpha = useTileFlowStore((s) => s.setAlpha);
-  const setBeta = useTileFlowStore((s) => s.setBeta);
   const alignment = useTileFlowStore(selectAlignment);
   const setAlignment = useTileFlowStore((s) => s.setAlignment);
 
   const anchored = useTileFlowStore((s) => Boolean(s.room.shape?.anchor ?? s.room.anchor));
-  const { alpha, beta } = weights;
   const current = ALIGNMENTS.find((a) => a.value === alignment) ?? ALIGNMENTS[0];
 
   return (
@@ -64,49 +60,60 @@ export default function OptimizationPanel() {
       {/* A wall run picks its set-out point in the Walls step. */}
       {!walls && <CentreOn />}
 
-      <details className="group">
-        <summary className="cursor-pointer text-[11px] font-medium text-ink-secondary hover:text-ink">
-          Fine-tune (advanced)
-        </summary>
-        <div className="mt-2 space-y-3">
-          <div>
-            <div className="flex justify-between">
-              <label className="input-label">Prefer larger cuts</label>
-              <span className="text-xs text-ink-secondary font-mono">{alpha.toFixed(2)}</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={alpha}
-              onChange={(e) => setAlpha(parseFloat(e.target.value))}
-              className="w-full h-1.5 bg-hairline rounded-lg appearance-none cursor-pointer accent-accent"
-            />
-            <p className="text-[10px] text-ink-muted mt-0.5">Higher = avoid thin slivers, even at some extra waste</p>
-          </div>
-
-          <div>
-            <div className="flex justify-between">
-              <label className="input-label">Penalize waste</label>
-              <span className="text-xs text-ink-secondary font-mono">{beta.toFixed(2)}</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={beta}
-              onChange={(e) => setBeta(parseFloat(e.target.value))}
-              className="w-full h-1.5 bg-hairline rounded-lg appearance-none cursor-pointer accent-accent"
-            />
-            <p className="text-[10px] text-ink-muted mt-0.5">Higher = buy less tile, even with smaller cuts</p>
-          </div>
-
-          <p className="font-mono text-[10px] text-ink-muted">score = (α × minCutNorm) − (β × waste%)</p>
-        </div>
-      </details>
+      <FineTune />
     </div>
+  );
+}
+
+/** The optimizer's weights, folded away (010 AC-6.3); 023 reuses it under "More set-out options". */
+export function FineTune() {
+  const weights = useTileFlowStore(selectWeights);
+  const setAlpha = useTileFlowStore((s) => s.setAlpha);
+  const setBeta = useTileFlowStore((s) => s.setBeta);
+  const { alpha, beta } = weights;
+  return (
+    <details className="group">
+      <summary className="cursor-pointer text-[11px] font-medium text-ink-secondary hover:text-ink">
+        Fine-tune (advanced)
+      </summary>
+      <div className="mt-2 space-y-3">
+        <div>
+          <div className="flex justify-between">
+            <label className="input-label">Prefer larger cuts</label>
+            <span className="text-xs text-ink-secondary font-mono">{alpha.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={alpha}
+            onChange={(e) => setAlpha(parseFloat(e.target.value))}
+            className="w-full h-1.5 bg-hairline rounded-lg appearance-none cursor-pointer accent-accent"
+          />
+          <p className="text-[10px] text-ink-muted mt-0.5">Higher = avoid thin slivers, even at some extra waste</p>
+        </div>
+
+        <div>
+          <div className="flex justify-between">
+            <label className="input-label">Penalize waste</label>
+            <span className="text-xs text-ink-secondary font-mono">{beta.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={beta}
+            onChange={(e) => setBeta(parseFloat(e.target.value))}
+            className="w-full h-1.5 bg-hairline rounded-lg appearance-none cursor-pointer accent-accent"
+          />
+          <p className="text-[10px] text-ink-muted mt-0.5">Higher = buy less tile, even with smaller cuts</p>
+        </div>
+
+        <p className="font-mono text-[10px] text-ink-muted">score = (α × minCutNorm) − (β × waste%)</p>
+      </div>
+    </details>
   );
 }
 
@@ -116,7 +123,7 @@ export default function OptimizationPanel() {
  * the canvas Anchor tool; ✕ clears it; an edge anchor offers "Full tiles from
  * this edge" with the reason when the pattern cannot do it (AC-3.6).
  */
-function CentreOn() {
+export function CentreOn() {
   const room = useTileFlowStore((s) => s.room);
   const pattern = useTileFlowStore((s) => s.tileConfig.pattern);
   const picking = useTileFlowStore((s) => s.anchorPicking);

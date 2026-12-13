@@ -219,7 +219,10 @@ export function cardText(v: SetOutVariant, opts: { islands?: number; referenceWa
   const onWall = opts.referenceWall != null ? `wall W${opts.referenceWall + 1}` : null;
   switch (v.kind) {
     case 'least':
-      return { label: 'Least waste', why: 'The engine slides the tiles to where they waste the least tile.' };
+      // Not "least waste": the search trades waste against the smallest cut
+      // (Fine-tune), and on an L with an island another card can waste less.
+      // The card's own figures say which.
+      return { label: 'Engine’s best fit', why: 'The engine slides the tiles to balance waste against small cuts.' };
     case 'centre-tile':
       return onWall
         ? { label: `Tile centred on ${onWall}`, why: 'A whole tile on the middle of the squaring wall.' }

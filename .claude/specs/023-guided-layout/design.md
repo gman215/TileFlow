@@ -89,8 +89,11 @@ instead of cards (AC-3.6).
 - `pieces = cutPieces(result, tile)` (012's measured pieces, in the tile's own frame);
 - a piece's **cut size** is its dimension(s) that are short of the full tile (straight: one;
   corner/notched: the smaller); shaves are not cuts;
-- **thin** when the cut size is under `SLIVER_FRACTION` (⅓) of that tile side, *or* the piece's
-  area is under ⅓ of a tile (004's rule) — so the check flags at least whatever the brief flags;
+- **thin** when the cut size is under `SLIVER_FRACTION` (⅓) of that tile side. The brief (004)
+  applies the same fraction to the smallest piece's area; on straight cuts they agree. A first
+  version also flagged by area and called a 5 ⅜ × 11 ⅞ in corner piece "thin" on the bathroom —
+  true to the brief, wrong to a tiler, and the words ("thin cuts (5 ⅜ in)") contradicted
+  themselves, so the check measures lengths only;
 - **where**: the boundary wall or cut-out edge nearest the piece's label point; walls parallel to
   the axes get a side name (top / bottom / left / right, screen orientation);
 - **sides**: for layouts whose tiles are axis-aligned, the narrowest perpendicular cut at each of

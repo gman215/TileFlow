@@ -79,18 +79,37 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       `pointer-events-auto` (the hint sits in a pass-through overlay). Client tests 118 pass;
       `build:client` OK.*
 
-- [ ] **T5 — Set-out options in the worker.** `setout-options` in `layout.worker.ts`;
+- [x] **T5 — Set-out options in the worker.** `setout-options` in `layout.worker.ts`;
       `useSetOutOptions` (debounced, step 4/5 only, latest wins).
       *Verify:* Playwright: on step 4 the worker answers for every card; on step 2 no request is
       sent; least-waste card waste equals the stats card's when Least waste is current. (AC-3.2,
       AC-3.4)
+      *Verified 2026-12-12 (`t6.cjs`, with T6's cards as the consumer): one worker while on steps
+      1–3, a second (the set-out worker) once step 4 opens; the Least-waste card's waste (1.4 %)
+      equals the stats card on the 10 × 12 ft / 12 × 24 room, and after applying Joint down the
+      middle (1.4 %) and Full tiles from the bottom wall (1.5 %) the stats card shows the card's
+      figure each time. Latest-request-wins is by request id in `useSetOutOptions`; the debounce is
+      300 ms; the main hook ignores `setout-options-result`.*
 
-- [ ] **T6 — Set-out picker.** `SetOutStep`, `SetOutCard` (SVG preview, verdict), wall choice,
+- [x] **T6 — Set-out picker.** `SetOutStep`, `SetOutCard` (SVG preview, verdict), wall choice,
       cut-out cards, Pick a spot, Current card, More set-out options (`CentreOn`, `FineTune`), group
       and wall-run fallbacks.
       *Verify:* Playwright 1280 on task (a) and (b): cards render pictures; clicking one changes the
       canvas and the stats card and Ctrl+Z undoes it; the island card centres on the island; the
       marked card follows; screenshots looked at. (AC-3.1–AC-3.6)
+      *Verified 2026-12-12 (`t6.cjs` 10/10, `t6b.cjs` 8/8 PASS): bathroom — cards drawn from engine
+      polygons (> 100 shapes), verdicts "Smallest cut 11 3/8 in — fine", Centred 5 3/8 in / 23.3 %
+      waste; wall chips top/right/bottom/left; Ctrl+Z after the wall card returns to Joint down the
+      middle (alignment itself is not in undo, as today — AC-3.3 reworded). L-shaped kitchen
+      example — "Centred on cut-out 1" card, clicking it marks it, no "Switched to…" notice, More
+      set-out options names "Cut-out 1 — centre"; the aside starts at the top of a new step. Two
+      rooms (pattern group) — explanation + the alignment control; Shower — the layout panel, no
+      cards. Screenshots `t6-cards-a`, `t6-wall`, `t6-island` looked at. Two corrections from
+      looking: (1) the area half of the sliver rule called a 5 ⅜ × 11 ⅞ in corner "thin" — the
+      check now measures lengths only (design D6, AC-4.4 reworded); (2) on the L kitchen "Least
+      waste" wasted 24.5 % against 18.7 % for the island card (the search trades waste against the
+      smallest cut), so the card is labelled "Engine's best fit"; `AlignmentMode` labels elsewhere
+      are unchanged. `npm test` 452 + 118 + 46; `build:client` OK.*
 
 - [ ] **T7 — Check and job actions.** `QualityCheck`, `JobActions` in step 5.
       *Verify:* Playwright: a layout with thin cuts shows "Worth a look" and a fix; clicking the fix

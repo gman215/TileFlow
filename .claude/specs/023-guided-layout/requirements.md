@@ -59,8 +59,9 @@ group)
 - **AC-3.2** Each picture is the real layout for that choice in this room, drawn from engine output
   (full tiles, cuts, and thin cuts marked). Under it: the smallest cut and waste, in the user's
   units, and a verdict — "Smallest cut 5 ½ in — fine" or "Thin cuts (1 ¾ in) at the left wall".
-- **AC-3.3** Clicking a card applies it through the existing store actions (alignment, anchor) as
-  undoable edits; the card matching the current settings is marked. A setting that matches no card
+- **AC-3.3** Clicking a card applies it through the existing store actions (alignment, anchor);
+  the anchor part is undoable as 011 made it (alignment, as with today's segmented control, is
+  not part of undo); the card matching the current settings is marked. A setting that matches no card
   (an edge anchor, a picked point) shows as a **Current** card.
 - **AC-3.4** The cards are computed off the main thread, only while step 4 or 5 is shown, debounced;
   a stale answer is dropped. While computing, the cards show their labels and "working out…".
@@ -75,15 +76,16 @@ group)
 **THE SYSTEM SHALL** summarise the layout on screen in plain words, every figure from the engine.
 
 - **AC-4.1** Rows: **Waste** (percent, and whether it is usual), **Smallest cut** (a length, and
-  where), **Thin cuts** (a cut narrower than a third of the tile — the brief's sliver rule — with
-  how many and where: "left wall", "around cut-out 1"), **Looks centred** (for a room whose cuts
+  where), **Thin cuts** (a cut narrower than a third of the tile side it was cut from — the brief's
+  sliver fraction, measured as a length — with how many and where: "left wall", "around cut-out 1"), **Looks centred** (for a room whose cuts
   meet walls square: the cut at each pair of opposite walls, and whether they match).
 - **AC-4.2** A row with a problem offers one fix, one click, only when the engine shows it is
   better: another set-out from R3, or turning the tile, with its result ("Joint down the middle:
   smallest cut 5 in, waste 8 %"). No better option → a sentence on where to hide the cuts, no button.
 - **AC-4.3** A headline sums it up: "Good to go" or "Worth a look: thin cuts at the left wall".
-- **AC-4.4** The linear sliver rule and the brief's area rule (004) share one definition in the
-  geometry package; the brief's behaviour is unchanged.
+- **AC-4.4** The check's sliver rule and the brief's (004) share one fraction, defined once in the
+  geometry package; the brief's behaviour is unchanged. (The brief applies it to the smallest
+  piece's area, the check to cut lengths; they agree on straight cuts.)
 
 ## R5 — Take it to the job
 

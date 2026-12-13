@@ -6,12 +6,12 @@ import WallPanel from '../Controls/WallPanel';
 import { NodePanel } from '../Controls/WallFraming';
 import TakeoffPanel from '../Controls/TakeoffPanel';
 import TilePanel from '../Controls/TilePanel';
-import OptimizationPanel from '../Controls/OptimizationPanel';
 import AssistantPanel from '../AI/AssistantPanel';
 import EstimatePanel from '../AI/EstimatePanel';
 import ProjectPanel from '../Controls/ProjectPanel';
 import WallRunPanel from '../Controls/WallRunPanel';
 import StartChoices from './StartChoices';
+import SetOutStep from './SetOutStep';
 import { selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useGuideStore } from '../../store/guideStore';
@@ -38,8 +38,19 @@ export default function GuidedPanels() {
   const wallSelected = useTileFlowStore((s) => s.selectedWallId !== null);
   const nodeSelected = useTileFlowStore((s) => s.selectedNodeId !== null);
 
+  // A new step starts at its top, in whichever container scrolls (sidebar, drawer, sheet).
+  const root = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    for (let el = root.current?.parentElement; el; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
+        el.scrollTop = 0;
+        break;
+      }
+    }
+  }, [step]);
+
   return (
-    <div className="guided divide-y divide-divider" data-testid="guided-panels">
+    <div ref={root} className="guided divide-y divide-divider" data-testid="guided-panels">
       {inPlan && wallSelected && <WallPanel />}
       {inPlan && nodeSelected && <NodePanel />}
       <StepRail step={step} kind={kind} />
@@ -120,7 +131,7 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
     case 3:
       return <TilePanel />;
     case 4:
-      return <OptimizationPanel />;
+      return <SetOutStep walls={kind === 'walls'} />;
     case 5:
       return (
         <>

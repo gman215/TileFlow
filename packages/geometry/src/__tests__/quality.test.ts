@@ -104,12 +104,12 @@ describe('measureCut', () => {
     expect(measureCut(piece(300, 600, 'shave'), tile)).toBeNull();
     expect(measureCut(piece(300, 600), tile)).toBeNull();
   });
-  it('thin: under a third of the side it was cut from, or under a third of a tile in area (the brief rule)', () => {
+  it('thin: a cut under a third of the side it was cut from — for a straight cut, the brief\'s area rule too', () => {
     expect(measureCut(piece(99, 600), tile)!.thin).toBe(true); // 99 < 300/3
     expect(measureCut(piece(300, 199), tile)!.thin).toBe(true); // 199 < 600/3
-    // Both sides over a third, area under a third of the tile — the brief would warn, so do we.
-    expect(measureCut(piece(160, 300, 'corner'), tile)!.thin).toBe(true);
-    expect(160 * 300 < tileFaceArea(tile) * SLIVER_FRACTION).toBe(true);
+    expect(99 * 600 < tileFaceArea(tile) * SLIVER_FRACTION).toBe(true); // the brief agrees on a straight cut
+    // A corner piece with both cuts over a third is not thin, however small its area.
+    expect(measureCut(piece(110, 210, 'corner'), tile)!.thin).toBe(false);
     expect(measureCut(piece(200, 600), tile)!.thin).toBe(false);
   });
 });

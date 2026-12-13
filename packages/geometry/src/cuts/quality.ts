@@ -13,11 +13,12 @@ import { computeLayout, optimize } from '../optimization';
 import { computeAlignmentOffset } from '../patterns';
 
 /**
- * A cut narrower than this share of the tile side it was cut from — or a piece
- * smaller than this share of a whole tile — is thin: fragile to cut, likely to
- * crack, and the first thing the eye finds on a finished floor. The area half
- * of the rule is the brief's sliver rule (004), so the check flags at least
- * everything the brief warns about.
+ * A cut narrower than this share of the tile side it was cut from is thin:
+ * fragile to cut, likely to crack, and the first thing the eye finds on a
+ * finished floor. The brief (004) applies the same fraction to the smallest
+ * piece's *area*; for a straight cut the two agree. Here it is measured as a
+ * length, because a corner piece 5 in × 11 in is small in area but is not a
+ * sliver to anyone holding the cutter — and the check says the cut in inches.
  */
 export const SLIVER_FRACTION = 1 / 3;
 
@@ -155,7 +156,7 @@ export function measureCut(piece: CutPiece, tile: TileConfig): { mm: number; thi
     cuts.push({ mm: band, ratio: band / Math.min(fullW, fullH) });
   }
   const mm = Math.min(...cuts.map((c) => c.mm));
-  const thin = cuts.some((c) => c.ratio < SLIVER_FRACTION) || piece.area < tileFaceArea(tile) * SLIVER_FRACTION;
+  const thin = cuts.some((c) => c.ratio < SLIVER_FRACTION);
   return { mm, thin };
 }
 
