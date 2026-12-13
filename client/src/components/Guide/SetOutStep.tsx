@@ -102,7 +102,7 @@ function Cards({ variants, options, computing, islands, failed }: ReturnType<typ
                     onClick={() => applyVariant(w)}
                     aria-pressed={w.id === shownWall?.id && current?.id === w.id}
                     title={cardText(w).label}
-                    className={`cursor-pointer rounded border px-1.5 py-0.5 text-[10px] coarse:min-h-10 coarse:px-2.5 coarse:py-2 ${
+                    className={`cursor-pointer rounded border px-1.5 py-0.5 text-[10px] coarse:min-h-12 coarse:px-3 ${
                       w.id === shownWall?.id ? 'border-ink bg-ink text-white' : 'border-hairline text-ink-secondary hover:bg-[#F0EFEB]'
                     }`}
                   >

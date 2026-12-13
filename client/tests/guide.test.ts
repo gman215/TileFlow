@@ -173,6 +173,19 @@ describe('fixes are chosen from engine results (023 R4)', () => {
     expect(thin.option.quality.thin.count).toBe(0);
   });
 
+  it('a thin-cut fix that also saves waste is the only button; else the waste fix prefers no thin cuts', () => {
+    const variants = setOutVariants(room, t);
+    const mk = (id: string, waste: number, thin: number) => [
+      id,
+      { id, wastePct: waste, fullCount: 1, cutCount: 1, preview: null, quality: { wastePct: waste, fullCount: 1, cutCount: 1, smallestCut: { mm: 50, at: { kind: 'wall' as const, index: 0 } }, thin: { count: thin, smallestMm: 50, at: [] }, sides: null, centred: null } },
+    ] as const;
+    const options = new Map([mk('least', 24, 2), mk('centre-tile', 18, 0), mk('centre-joint', 12, 2)].map(([k, v]) => [k, v]));
+    const fixes = chooseFixes('least', variants.filter((v) => options.has(v.id)), options);
+    expect(fixes.map((f) => [f.row, f.variant.id])).toEqual([['thin', 'centre-tile']]);
+    const noThinFix = new Map([mk('least', 24, 2), mk('centre-tile', 18, 1), mk('centre-joint', 12, 2)].map(([k, v]) => [k, v]));
+    expect(chooseFixes('least', variants.filter((v) => noThinFix.has(v.id)), noThinFix).map((f) => [f.row, f.variant.id])).toEqual([['waste', 'centre-tile']]);
+  });
+
   it('nothing better → no fix', () => {
     const variants = setOutVariants(room, t).filter((v) => v.id === 'centre-tile' || v.id === 'centre-joint');
     const options = lay(variants);

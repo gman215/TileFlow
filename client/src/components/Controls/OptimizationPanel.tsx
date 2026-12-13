@@ -155,7 +155,7 @@ export function CentreOn() {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {anchor && (
-            <button onClick={() => setLayoutAnchor(null)} aria-label="Clear anchor" title="Back to the room" className="rounded px-1.5 text-[12px] text-ink-muted hover:bg-hairline hover:text-ink">
+            <button onClick={() => setLayoutAnchor(null)} aria-label="Clear anchor" title="Back to the room" className="rounded px-1.5 text-[12px] text-ink-muted hover:bg-hairline hover:text-ink coarse:min-h-12 coarse:min-w-12">
               ✕
             </button>
           )}
@@ -163,7 +163,7 @@ export function CentreOn() {
             onClick={() => setPicking(!picking)}
             aria-pressed={picking}
             title="Click a cut-out, its edge, or a spot on the canvas (A)"
-            className={`seg px-2 py-0.5 text-[10px] ${picking ? 'seg-active' : 'seg-idle'}`}
+            className={`seg px-2 py-0.5 text-[10px] coarse:min-h-12 coarse:px-3 coarse:text-[12px] ${picking ? 'seg-active' : 'seg-idle'}`}
           >
             {picking ? 'Click on the canvas…' : anchor ? 'Change' : 'Pick a feature'}
           </button>

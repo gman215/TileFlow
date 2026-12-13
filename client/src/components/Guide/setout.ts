@@ -198,10 +198,14 @@ export function chooseFixes(currentId: string, variants: SetOutVariant[], option
     const best = cands.filter((c) => c.option.quality.thin.count === 0).sort(byWaste)[0];
     if (best) fixes.push({ row: 'thin', ...best });
   }
+  // Less waste: fewest thin cuts first, then the lowest waste — and not at all
+  // when the thin-cut fix already saves the waste (one button, not two).
+  const thinFix = fixes[0];
+  const savesWaste = (c: { option: SetOutOption }) => q.wastePct - c.option.wastePct >= WASTE_FIX_POINTS;
   const leaner = cands
-    .filter((c) => c.option.quality.thin.count <= q.thin.count && q.wastePct - c.option.wastePct >= WASTE_FIX_POINTS)
-    .sort(byWaste)[0];
-  if (leaner && !fixes.some((f) => f.variant.id === leaner.variant.id)) fixes.push({ row: 'waste', ...leaner });
+    .filter((c) => c.option.quality.thin.count <= q.thin.count && savesWaste(c))
+    .sort((a, b) => a.option.quality.thin.count - b.option.quality.thin.count || byWaste(a, b))[0];
+  if (leaner && !(thinFix && savesWaste(thinFix))) fixes.push({ row: 'waste', ...leaner });
   if (q.centred && !(q.centred.x && q.centred.y)) {
     const centred = cands
       .filter((c) => c.option.quality.centred?.x && c.option.quality.centred?.y && c.option.quality.thin.count <= q.thin.count)

@@ -88,7 +88,7 @@ export default function HintBar({ text }: { text: string }) {
       {action ? (
         <button
           onClick={onAction}
-          className="pointer-events-auto shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:bg-white/90 coarse:min-h-10 coarse:px-3.5"
+          className="pointer-events-auto shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:bg-white/90 coarse:min-h-12 coarse:px-4"
           data-testid="hint-next"
         >
           {action} ›

@@ -124,10 +124,18 @@ job actions, the shells, the close-out. Browser checks: headless Chromium at 128
       card's buttons are untouched. Screenshots `t7-check-thin`, `t7-job` looked at. Client tests
       118; `build:client` OK.*
 
-- [ ] **T8 — Shells.** Tablet drawer and phone sheet show the rail and steps; targets ≥ 48 px on
+- [x] **T8 — Shells.** Tablet drawer and phone sheet show the rail and steps; targets ≥ 48 px on
       touch; no horizontal overflow at 390.
       *Verify:* Playwright at 820 and 390 touch: rail, step body, Next; `scrollWidth` ≤ width;
       screenshots looked at. (AC-1.6, AC-2.3)
+      *Verified 2026-12-12 (`t8.cjs` 18/18 PASS): L-shaped kitchen example at 820 × 1180 and
+      390 × 844 touch opens the drawer / sheet at step 2; on steps 4 and 5 every visible rail, card,
+      fix, job and nav button is ≥ 48 px tall (011's "Pick a feature" and ✕ were 21 px — given
+      `coarse:` sizes; the hint's Next too), `scrollWidth` equals the viewport, the panel does not
+      overflow, cards are drawn and the check has its headline. Looking at `t8-tablet-Check` showed
+      two fix buttons where one would do (the waste fix still had thin cuts while the thin fix also
+      saved waste); `chooseFixes` now offers one, with a new test (client 119). `t7.cjs` re-run
+      PASS; `npm test` 452 + 119 + 46; `build:client` OK.*
 
 - [ ] **T9 — Close-out.** Re-run tasks (a)–(c) and count actions and dead ends; after screenshots;
       review gate (`npm test`, `typecheck:api`, `build:client`, key grep, no-key run, slow 3G).
