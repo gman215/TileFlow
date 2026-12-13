@@ -1,0 +1,48 @@
+# 028 — Polish · Tasks
+
+Browser checks: headless Chromium (Playwright) against `vite --port 5351`, API on :3058 with a
+disposable Postgres on :5478. Phone 390 × 844 and 360 × 780 (touch), tablet 820 × 1180 (touch),
+desktop 1280 × 800. Scripts and shots in the agent scratchpad; key shots copied to `shots/`.
+
+- [x] **T0 — Branch, baseline, before.** `feat/028-polish` from `7d28fe0`; `npm test` baseline;
+      before shots of R1–R3; list payload measured.
+      *Verify:* `git branch --show-current`; shots show the tip under the sheet, the 20 × 14 room
+      cropped, a step-4 3D click doing nothing.
+      *Verified 2026-12-13: branch `feat/028-polish` at 7d28fe0. `npm test` 473 geometry + 119
+      client + 46 server = 638. iPhone UA 390 × 844, Bathroom from the Start card: tip box
+      y 691–763, sheet top 559, element at the tip's centre `guided-panels`
+      (`shots/before-1-example.png`). Desktop 10 × 8 → 20 × 14 ft typed: zoom stays 19.3 %, room
+      runs off right and bottom (`shots/before-2b-typed.png`). Shower, guided step 4, 3D click on a
+      tile: no row marked, nothing happens (`shots/before-3-desktop-click.png`). `GET /api/projects`
+      with 4 projects × 2 photos: 179 057 bytes.*
+
+- [ ] **T1 — Light projects list (R4).** Server `?view=summary` with `PROJECT_SUMMARY_SELECT`;
+      client `listProjectSummaries` + `ProjectSummaryDTO`; `handleLoad` gets by id.
+      *Verify:* server test pins the select (no Json column); curl sizes with 4 projects × 2 photos
+      before/after; default list byte-identical in shape; Load in the browser opens the latest
+      project with its looks; `npm test`, server + client `tsc`.
+
+- [ ] **T2 — One live region (R5).** `Announcer`, `announce`; HintBar, SaveBadge, RestoredNotice.
+      *Verify:* in the browser `[role=status],[aria-live]` count is 1 (outside the keypad's own
+      field echo); stepping Next puts the step line in it; Save puts the status in it.
+
+- [ ] **T3 — Install tip and restored notice above the sheet (R1).** `sheetStore`, BottomSheet
+      publishes, `useAboveSheet`.
+      *Verify:* iPhone UA 390 × 844 and 360 × 780: after an example the tip's box ends above the
+      sheet's top and `elementFromPoint` at its centre is the tip; × dismisses; at the top stop it
+      hides and returns at the middle stop; tablet and desktop unchanged.
+
+- [ ] **T4 — Refit on extents change (R2).**
+      *Verify:* desktop: 10 × 8 → 20 × 14 ft typed refits (whole room in view); edge drag does not
+      refit during or after; wheel-zoom then type → no refit, type again → refit; phone keypad entry
+      refits; plan example then undo/redo fine; no console errors.
+
+- [ ] **T5 — 3D tile click on every step (R3).**
+      *Verify:* shower example, guided step 4: desktop click shows the card, **Show Wall n** goes
+      to step 2 and marks the row; step 2 click marks the row directly (no card); phone tap shows
+      tip + card, button opens the sheet with the row marked; tablet the drawer; all-controls mode
+      unchanged.
+
+- [ ] **T6 — Small things (R6) and close-out.** Design §6 filled; review gate: `npm test`,
+      `npm run typecheck:api`, `npm run build:client`, client and server `npx tsc --noEmit`,
+      no-key run, slow-3G run, key grep empty.
