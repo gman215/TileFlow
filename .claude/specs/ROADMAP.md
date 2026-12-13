@@ -60,6 +60,8 @@ other and can be built in any order; the order below is by demo impact.
 | 020 | [wall-3d-view](020-wall-3d-view/) | `feat/020-wall-3d-view` | **Complete (9/9)** — wall runs folded into 3D from the run's own layout: Flat / 3D switch (lazy chunk, main +3.9 KB), cuts or finish, recessed niches, plates, the plan room's floor, whole-wall cutaway, camera presets and keys, cut tips with same-letter highlight, save image, sheet thumbnail; verified in the browser (SwiftShader), without a key, on slow 3G and without WebGL | — | — |
 | 021 | [job-mode](021-job-mode/) | `feat/021-job-mode` | **Complete (11/11)** — full-screen phone-first Job mode from the stats and run cards: tick-off cut rows (+1 / −1, "23 / 41 cut", kept per project / scope / units, refused for an older layout), locate drawing, story-pole marks from each start line and per wall (`jointMarks` / `runJointMarks` in the engine; staggered joints per named course, none for herringbone / hexagon), one-column phone sheet; verified in the browser at 390 and 820 px, without a key and on slow 3G | — | — |
 | 022 | [customer-proposal](022-customer-proposal/) | `feat/022-customer-proposal` | **Complete (11/11)** — options A/B/C captured from the engine's layouts with Finish and 3D pictures, Recommended; installer prices saved with the project, extras (optional for the client to tick), tax and deposit in integer cents; branded customer page that prints to PDF, previewed before sharing; `/p/<token>` share link (192-bit token, `noindex`, phone-first, no planner code) with accept (acceptance record, not an e-signature) or request changes, versions and "accepted for an earlier version"; `Proposal` table + `Project.proposal` (**needs `db:push`**); verified in the browser, against Postgres, without a key and on slow 3G. Share links need the Express API reachable at `/api` (not on Vercel today) | `/api/projects/:id/proposals`, `/api/proposals/:token` | — |
+| 023 | [guided-layout](023-guided-layout/) | `feat/023-guided-layout` | **Complete (11/11)** — five guided steps (What · Space · Tile · Start · Check) in every shell with a progress rail and a step line with Next; set-out choices as engine-drawn picture cards of this room (smallest cut, verdict, waste); a plain-words layout check with engine-checked one-click fixes and the job actions; `layoutQuality` / `evaluateSetOut` in the engine; "Show all controls" keeps the old sidebar | — | — |
+| 024 | [3d-visuals](024-3d-visuals/) | `feat/024-3d-visuals` | **10/11** — PBR finish look (grout 1.5 mm below the face, softened edges, gloss/matte, soft shadows on Nice), swatch-true colours; the room around a run (painted wall, tub/counter, floor); floors in 3D (single room, plan room, whole-plan dollhouse) from the engine's own layout; easing camera, double-tap reset, tap tips; Auto/Fast/Nice quality; 3× save image, floor picture in proposals; all lazy (main +0.67 KB gz). T11 (≥30 fps on a real phone, real-GPU look) needs hardware | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
 them.
@@ -71,7 +73,7 @@ auto-deploys the live demo, so it stays clean.
 
 ## Next: the improvement plan
 
-See [`IMPROVEMENT-PLAN.md`](IMPROVEMENT-PLAN.md) (2026-12-11) — wave 1: 015, 019, 021 in parallel; wave 2: 018, then 022.
+See [`IMPROVEMENT-PLAN.md`](IMPROVEMENT-PLAN.md) (2026-12-11) — wave 1: 015, 019, 021 in parallel; wave 2: 018, then 022. Wave 3 (2026-12-12): 023 guided layout and 024 3D visuals, in parallel.
 
 ## Earlier: from the competitive analysis
 
