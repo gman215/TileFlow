@@ -203,6 +203,8 @@ function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palett
     const mat =
       f.role === 'niche'
         ? new THREE.MeshLambertMaterial({ color: NICHE, side: THREE.DoubleSide })
+        : f.role === 'jamb'
+          ? new THREE.MeshLambertMaterial({ color: GROUT, side: THREE.DoubleSide })
         : f.role === 'plate'
           ? new THREE.MeshStandardMaterial({ color: PLATE, metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide })
           : new THREE.MeshLambertMaterial({ color: PANE, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });

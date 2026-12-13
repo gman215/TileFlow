@@ -27,6 +27,13 @@ export interface MeshBucket {
    * uncut tile in its own frame (`textureFrame`). Tile faces only.
    */
   uvs?: Float32Array;
+  /**
+   * 024 — two per vertex: the uncut tile's extent in mm along the photo's u
+   * and v (`textureFrame` w, h), so a shader can tell how far a point is from
+   * the tile's *factory* edge (eased) as opposed to a cut edge (sharp). 0, 0
+   * for a tile that is not four-sided (a hexagon's UV box is not its edges).
+   */
+  sizes?: Float32Array;
 }
 
 /** Plain triangles, for things that are not tiles. */
@@ -35,7 +42,11 @@ export interface Solid {
   indices: Uint32Array;
 }
 
-export type FeatureRole = 'pane' | 'niche' | 'plate' | 'refused';
+/**
+ * `jamb` (024): the returns round an opening (window, door, cut-out), so a
+ * wall shows its thickness instead of a cardboard edge.
+ */
+export type FeatureRole = 'pane' | 'niche' | 'plate' | 'refused' | 'jamb';
 
 export interface FeatureSolid {
   panelId: string;
@@ -68,9 +79,17 @@ export interface MeshOptions {
   tileThickness: number;
   /** A niche's depth into the wall, mm */
   nicheDepth: number;
+  /**
+   * 024 — how far the grout's surface sits below the tile face, mm. The
+   * backing (what shows in the joints) is drawn at `tileThickness − groutRecess`,
+   * so a joint shows the grout colour square on and a small lip from an angle.
+   */
+  groutRecess: number;
+  /** 024 — depth of the returns round an opening (an interior wall), mm */
+  jambDepth: number;
 }
 
-export const DEFAULT_MESH_OPTIONS: MeshOptions = { tileThickness: 8, nicheDepth: 89 };
+export const DEFAULT_MESH_OPTIONS: MeshOptions = { tileThickness: 8, nicheDepth: 89, groutRecess: 1.5, jambDepth: 100 };
 
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const crossV = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
@@ -81,6 +100,7 @@ class Builder {
   idx: number[] = [];
   tri: number[] = [];
   uv: number[] = [];
+  size: number[] = [];
   vertex(p: Vec3): number {
     this.pos.push(p.x, p.y, p.z);
     return this.pos.length / 3 - 1;
@@ -91,13 +111,21 @@ class Builder {
    * come wound either way — polygon-clipping does not promise one — so the
    * winding is checked in 3D rather than assumed. Returns triangles added.
    */
-  polygon(poly: Polygon, map: (x: number, y: number) => Vec3, facing: Vec3, tag?: number, uvOf?: (x: number, y: number) => [number, number]): number {
+  polygon(
+    poly: Polygon,
+    map: (x: number, y: number) => Vec3,
+    facing: Vec3,
+    tag?: number,
+    uvOf?: (x: number, y: number) => [number, number],
+    size?: [number, number]
+  ): number {
     const tris = triangulate(poly);
     if (!tris.length) return 0;
     const base = this.pos.length / 3;
     const pts = poly.vertices.map((v) => map(v.x, v.y));
     for (const p of pts) this.vertex(p);
     if (uvOf) for (const v of poly.vertices) this.uv.push(...uvOf(v.x, v.y));
+    if (size) for (let i = 0; i < poly.vertices.length; i++) this.size.push(size[0], size[1]);
     for (let t = 0; t < tris.length; t += 3) {
       const [a, b, c] = [pts[tris[t]], pts[tris[t + 1]], pts[tris[t + 2]]];
       const n = crossV(sub(b, a), sub(c, a));
@@ -117,6 +145,7 @@ class Builder {
     const b: MeshBucket = { positions: new Float32Array(this.pos), indices: new Uint32Array(this.idx), triTile: new Uint32Array(this.tri) };
     // Only a builder that gave every vertex a UV (the tile faces) carries them.
     if (this.uv.length && this.uv.length * 3 === this.pos.length * 2) b.uvs = new Float32Array(this.uv);
+    if (this.size.length && this.size.length * 3 === this.pos.length * 2) b.sizes = new Float32Array(this.size);
     return b;
   }
   solid(): Solid {
@@ -125,8 +154,12 @@ class Builder {
 }
 
 /** The colour bucket of a placed tile, as the flat view colours it. */
-const bucketOf = (isFull: boolean, variant?: 0 | 1): Bucket =>
+export const bucketOf = (isFull: boolean, variant?: 0 | 1): Bucket =>
   variant === 1 ? (isFull ? 'full-dark' : 'cut-dark') : isFull ? 'full' : 'cut';
+
+/** 024 — the uncut tile's extent for edge easing (see `MeshBucket.sizes`). */
+export const easeSize = (original: Polygon | undefined, tf: { w: number; h: number }): [number, number] =>
+  original && original.vertices.length === 4 ? [tf.w, tf.h] : [0, 0];
 
 /**
  * Triangles for a laid run. `run` is the resolved run (014 `resolveRun`) the
@@ -140,6 +173,8 @@ export function runMeshData(
   opts: MeshOptions = DEFAULT_MESH_OPTIONS
 ): RunMesh {
   const t = opts.tileThickness;
+  // The grout's surface: the backing, and where the tiles' edges start.
+  const g = t - opts.groutRecess;
   const frameOf = new Map(frames.map((f) => [f.panelId, f]));
   const faces = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
   const sides = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
@@ -158,11 +193,12 @@ export function runMeshData(
       const pieces = tile.pieces?.length ? tile.pieces : [tile.clipped];
       const tf = textureFrame(tile.original);
       const uvOf = (x: number, y: number) => textureUV(tf, { x, y });
+      const size = easeSize(tile.original, tf);
       pieces.forEach((poly, piece) => {
         if (poly.vertices.length < 3) return;
         const tag = tiles.length;
         tiles.push({ panelId: entry.panelId, tileId: tile.id, piece });
-        const n = faces[b].polygon(poly, (x, y) => toWorld(f, x, y, t), f.normal, tag, uvOf);
+        const n = faces[b].polygon(poly, (x, y) => toWorld(f, x, y, t), f.normal, tag, uvOf, size);
         if (n === 0) {
           tiles.pop();
           return;
@@ -171,7 +207,7 @@ export function runMeshData(
         for (let i = 0; i < v.length; i++) {
           const p = v[i];
           const q = v[(i + 1) % v.length];
-          sides[b].quad(toWorld(f, p.x, p.y, 0), toWorld(f, q.x, q.y, 0), toWorld(f, q.x, q.y, t), toWorld(f, p.x, p.y, t), tag);
+          sides[b].quad(toWorld(f, p.x, p.y, g), toWorld(f, q.x, q.y, g), toWorld(f, q.x, q.y, t), toWorld(f, p.x, p.y, t), tag);
         }
       });
     }
@@ -184,7 +220,7 @@ export function runMeshData(
     if (!f) continue;
     const rect: Polygon = { vertices: [{ x: 0, y: 0 }, { x: s.width, y: 0 }, { x: s.width, y: s.height }, { x: 0, y: s.height }] };
     const open = s.features.filter((x) => !drilledIds.has(x.id)).map((x) => x.polygon);
-    for (const band of bandsOf(rect, open)) backing.polygon(band, (x, y) => toWorld(f, x, y, 0), f.normal);
+    for (const band of bandsOf(rect, open)) backing.polygon(band, (x, y) => toWorld(f, x, y, g), f.normal);
   }
 
   // ── Features ──
@@ -204,20 +240,16 @@ export function runMeshData(
         continue;
       }
       const poly = laid.polygon;
-      const outline = poly.vertices.map((p) => toWorld(f, p.x, p.y, 0));
+      const outline = poly.vertices.map((p) => toWorld(f, p.x, p.y, g));
       const b = new Builder();
       let role: FeatureRole;
       if (feat.kind === 'niche') {
-        // A box into the wall: the back, then a return along every edge.
+        // A box into the wall: the back, then a return along every edge —
+        // from the grout's surface, so no gap opens at the niche's edge.
         role = 'niche';
         const d = -opts.nicheDepth;
         b.polygon(poly, (x, y) => toWorld(f, x, y, d), f.normal);
-        const v = poly.vertices;
-        for (let i = 0; i < v.length; i++) {
-          const p = v[i];
-          const q = v[(i + 1) % v.length];
-          b.quad(toWorld(f, p.x, p.y, 0), toWorld(f, q.x, q.y, 0), toWorld(f, q.x, q.y, d), toWorld(f, p.x, p.y, d));
-        }
+        returns(b, poly, f, g, d);
       } else if (feat.kind === 'window') {
         // A pale pane set back in the opening.
         role = 'pane';
@@ -231,6 +263,12 @@ export function runMeshData(
         role = 'pane';
       }
       features.push({ panelId: s.panelId, featureId: feat.id, kind: feat.kind, role, solid: b.solid(), outline });
+      // 024 — an opening through the wall shows the wall's thickness.
+      if (!drilled && (feat.kind === 'window' || feat.kind === 'cut-out')) {
+        const j = new Builder();
+        returns(j, poly, f, g, -opts.jambDepth);
+        features.push({ panelId: s.panelId, featureId: feat.id, kind: feat.kind, role: 'jamb', solid: j.solid(), outline });
+      }
     }
   });
 
@@ -264,6 +302,16 @@ export function runMeshData(
   };
 }
 
+/** A return along every edge of `poly`, from `from` to `to` off the wall (niche sides, jambs). */
+function returns(b: Builder, poly: Polygon, f: PanelFrame, from: number, to: number) {
+  const v = poly.vertices;
+  for (let i = 0; i < v.length; i++) {
+    const p = v[i];
+    const q = v[(i + 1) % v.length];
+    b.quad(toWorld(f, p.x, p.y, from), toWorld(f, q.x, q.y, from), toWorld(f, q.x, q.y, to), toWorld(f, p.x, p.y, to));
+  }
+}
+
 // ─── The floor under a run (020 R5) ───────────────────────────────────────────
 
 const UP_Y: Vec3 = { x: 0, y: 1, z: 0 };
@@ -284,10 +332,11 @@ export function floorMeshData(
     const b = bucketOf(t.isFull, t.variant);
     const tf = textureFrame(t.original ?? t.clipped);
     const uvOf = (x: number, y: number) => textureUV(tf, { x, y });
+    const size = easeSize(t.original, tf);
     (t.pieces?.length ? t.pieces : [t.clipped]).forEach((poly, piece) => {
       if (poly.vertices.length < 3) return;
       const tag = tiles.length;
-      if (faces[b].polygon(poly, (x, y) => ({ x: x + origin.x, y: lift, z: y + origin.y }), UP_Y, tag, uvOf)) tiles.push({ tileId: t.id, piece });
+      if (faces[b].polygon(poly, (x, y) => ({ x: x + origin.x, y: lift, z: y + origin.y }), UP_Y, tag, uvOf, size)) tiles.push({ tileId: t.id, piece });
     });
   }
   return { faces: Object.fromEntries(BUCKETS.map((k) => [k, faces[k].bucket()])) as Record<Bucket, MeshBucket>, tiles };

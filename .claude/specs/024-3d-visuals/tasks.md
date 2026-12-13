@@ -12,13 +12,18 @@ Each task: verify, tick with a *Verified* note of what was actually checked, com
 
 ## Engine (pure, tested)
 
-- [ ] **T1 — Grout recess, jambs, tile sizes in the run mesh.** `walls/mesh.ts`: `groutRecess`
+- [x] **T1 — Grout recess, jambs, tile sizes in the run mesh.** `walls/mesh.ts`: `groutRecess`
   option (backing and side bands from `t − recess`), niche returns from the backing level, `jamb`
   features (100 mm returns) for window/door/cut-out, per-vertex `sizes` on faces (0 for non-quad
   tiles). Same in `floorMeshData`.
   *Files:* `packages/geometry/src/walls/mesh.ts`, `__tests__/walls-mesh.test.ts`.
   *Verify:* tests — piece count/`triTile` unchanged; backing at `t − 1.5`; side bands span 1.5 mm;
   a window has 4 jamb quads 100 mm deep; `sizes` = tile w/h on a rectangle, 0 on a hexagon.
+  *Verified:* geometry 445/445 (3 new: backing at 6.5 mm and side bands spanning 6.5–8 mm on a
+  one-wall run; window jamb = 4 quads, area 96 in × 106.5 mm, pane kept, no jamb on a niche;
+  `sizes` 600/300 on ½-offset, all 0 on hexagon, none on sides). Niche-area test updated for
+  returns now starting at the grout level. Client tsc clean (jamb role drawn as wall), client
+  104/104. Piece counts/`triTile` tests unchanged and passing.
 - [ ] **T2 — Room round a run.** `walls/room.ts`: `upperWall(frames, ceiling)`,
   `baseFixture(frames, 'tub' | 'counter')`, `BASE_HEIGHT`.
   *Files:* `packages/geometry/src/walls/room.ts`, `index.ts`, `__tests__/walls-room.test.ts`.
