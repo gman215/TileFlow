@@ -77,5 +77,16 @@ Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390
       checkerboard rug comes back the same after a reload (restored from this device); an
       applied payload without `mix` opens with no border, no rug and no angle. `Project.mix Json?`
       is added — **needs db:push**. `npm run typecheck:api` is clean.*
-- [ ] **T8 — Close-out.** Review gate: tests, typechecks, build, no-key, slow 3G, key grep;
+- [x] **T8 — Close-out.** Review gate: tests, typechecks, build, no-key, slow 3G, key grep;
       ROADMAP.
+      *Verified 2026-12-13:
+      - `npm test`: geometry 573/573, client 188/188, server 70/70.
+      - `npm run typecheck:api`, client and server `npx tsc --noEmit`: clean.
+      - `npm run build:client`: ok. App 260.81 KB gzip, against 254.50 KB at 603570a
+        (+6.3 KB); index 46.62 KB, unchanged.
+      - No key, slow 3G (2 s latency, 400 kbit/s), production preview on a 390 touch phone: the
+        first layout shows in 13.7 s, and + Border lays "Border 3×6 88 +15 %". The only console
+        line is the app's own `/api/ai/health` 500, with no server behind the preview.
+      - Guided steps 4 and 5 with a border: the set-out cards and the check are worked out for the
+        field, with no errors.
+      - The key grep prints nothing.*
