@@ -40,9 +40,14 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       only cut round the grate. A grate centred on a 12 × 12 tile cuts that tile in two, each half
       notched. Geometry suite and `tsc` are clean.*
 
-- [ ] **T3: Movement-joint engine.** `shower/joints.ts`: `EJ171`, `movementJoints`.
+- [x] **T3: Movement-joint engine.** `shower/joints.ts`: `EJ171`, `movementJoints`.
       *Verify:* tests. 30 × 12 ft interior 2 × 1 bays; wet 3; grid lines snap to grout; a ½ bond is
       through tiles across its stagger; an L outline clips the lines; perimeter length. (AC-4.1–4.4)
+      *Verified 2026-12-13: all 6 tests in `shower-joints.test.ts` pass. A 30 × 12 ft interior floor
+      gives 2 × 1 bays with one 12 ft line at 15 ft and an 84 ft perimeter. Wet gives 3 bays. A
+      60 × 36 in shower has no field joints. On a 30 × 30 ft grid every line sits where no tile
+      straddles it. In a ½ bond the lines across the stagger run through tiles. An L clips the 20 ft
+      line to the 10 ft arm. `tsc` is clean.*
 
 - [ ] **T4: Store, save, server.** `setShower`, `moveDrain`, `makeShowerFloor` (one undo step each).
       The room setters keep `shower`. Payload `room.shower`, `applyProject` restores it. Zod
