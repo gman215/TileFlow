@@ -59,9 +59,16 @@ Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390
       30° (tileConfig.angle = 30), then + Border and + Rug; the worker lays the border and inlay
       regions. On touch every button and select in the angle row and the Border & rug section is
       ≥ 48 × 48 px. No console errors. Screenshots reviewed.*
-- [ ] **T6 — One resolver: order, cut list, sheet, brief/estimate, proposal.**
+- [x] **T6 — One resolver: order, cut list, sheet, brief/estimate, proposal.**
       *Verify:* unit tests for `productLines` and capture areas; browser — stats card lines, cut
       list sections. (AC-4.x)
+      *Verified 2026-12-13: `client/tests/products017.test.ts` (9 tests: lines and overages,
+      order = Σ lines, areas add up to the floor, chevron per hand, Versailles priced per size,
+      capture surfaces valid against SurfaceSchema, border keeps geometrySig); the client suite
+      passes 185/185. Browser (`t6.cjs`, 1280): an 8 × 10 ft room in 12 × 24 herringbone with a
+      3 × 6 mitred border shows the card lines "Field 12×24 52 +15 %" and "Border 3×6 88 +15 %",
+      140 to buy; the cut list has Field (A–I) and Border (b1–b3) sections. Versailles shows four
+      size lines. No console errors.*
 - [ ] **T7 — Saved.** Payload, server schemas, Prisma column, AI enums.
       *Verify:* server schema tests; device save → reload keeps it; old payload loads. (AC-6.1)
 - [ ] **T8 — Close-out.** Review gate: tests, typechecks, build, no-key, slow 3G, key grep;

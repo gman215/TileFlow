@@ -250,7 +250,7 @@ export const SurfaceSchema = z
     product: z.string().regex(/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/),
     look: z.object({ color: hex, color2: hex.optional(), grout: hex }).strict(),
     placed: count,
-    orders: z.array(count).min(1).max(2),
+    orders: z.array(count).min(1).max(4),
     bufferPct: z.number().int().min(0).max(50).optional(),
     perBox: z.number().int().min(1).max(10_000).nullable(),
     boxes: count.nullable(),

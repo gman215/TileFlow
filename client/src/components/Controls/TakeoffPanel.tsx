@@ -3,7 +3,7 @@ import { frameWalls, takeoff, MM_PER_FOOT } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileTotals, wallTotals } from '../../store/planHelpers';
 import { formatDisplayFromMM, roomDisplay, tileDisplay } from '../../utils/measurements';
-import { bufferLabel, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { bufferLabel, lineName, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import { productBoxes } from '../../utils/boxes';
 import { downloadCsv, fileSlug } from '../../utils/csv';
@@ -121,7 +121,7 @@ export default function TakeoffPanel() {
     for (const t of tiles) {
       const orders = rowOrders(t);
       const unit = `tiles (incl. ${bufferLabel(t.buffers)})`;
-      if (orders.length > 1) orders.forEach((o, i) => lines.push(['Tile', `${tileLabel(t)} — ${COLOUR_NAMES[i].toLowerCase()}`, area(t.area), o, unit].map(q).join(',')));
+      if (orders.length > 1) orders.forEach((o, i) => lines.push(['Tile', `${tileLabel(t)} — ${lineName(t.tileConfig, i).toLowerCase()}`, area(t.area), o, unit].map(q).join(',')));
       else lines.push(['Tile', tileLabel(t), area(t.area), orders[0], unit].map(q).join(','));
     }
     for (const b of boxes) {

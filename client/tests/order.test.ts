@@ -35,11 +35,12 @@ describe('orderQuantity', () => {
 
 describe('buffers', () => {
   it('defaults by pattern (AC-1.1)', () => {
-    const tens: PatternType[] = ['grid', 'offset-1/2', 'offset-1/3', 'offset-1/4', 'checkerboard'];
-    const fifteens: PatternType[] = ['diagonal-45', 'herringbone', 'basketweave', 'hexagon'];
+    // 017 added chevron, windmill and Versailles at 15 % and random plank at 10 %.
+    const tens: PatternType[] = ['grid', 'offset-1/2', 'offset-1/3', 'offset-1/4', 'checkerboard', 'random-plank'];
+    const fifteens: PatternType[] = ['diagonal-45', 'herringbone', 'basketweave', 'hexagon', 'chevron', 'windmill', 'versailles'];
     for (const p of tens) expect(bufferFor(p)).toBe(10);
     for (const p of fifteens) expect(bufferFor(p)).toBe(15);
-    expect(Object.keys(PATTERN_BUFFER)).toHaveLength(9);
+    expect(Object.keys(PATTERN_BUFFER)).toHaveLength(13);
   });
 
   it('takes an override over a legacy pin over the default (AC-1.5, AC-5.2)', () => {

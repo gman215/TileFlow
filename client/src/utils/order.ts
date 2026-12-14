@@ -7,7 +7,7 @@
  * per room or run (`store/orderStore.ts` holds the choices), and added attic
  * stock: spare tiles left with the owner, a line of its own.
  */
-import type { PatternType } from '@tileflow/geometry';
+import { patternParts, type LayoutResult, type PatternType, type RegionId, type RegionLayout, type TileConfig } from '@tileflow/geometry';
 import { productKey } from './boxes';
 
 /**
@@ -69,10 +69,18 @@ interface Counts {
   fullTileCount: number;
   cutTileCount: number;
   variantCounts?: { full: number; cut: number }[];
+  /** 017 — per hand or size (chevron, windmill, Versailles): each bought on its own */
+  partCounts?: { full: number; cut: number }[];
+  /** 017 — the border, rug and frame: products of their own */
+  regions?: RegionLayout[];
 }
 
-/** Tiles placed per colour: [light, dark] for a checkerboard, else [all]. */
+/**
+ * Tiles placed per product of the field: [light, dark] for a checkerboard;
+ * per hand or size for chevron, windmill and Versailles (017); else [all].
+ */
 export function colourTiles(l: Counts): number[] {
+  if (l.partCounts && l.partCounts.length > 1) return l.partCounts.map((c) => c.full + c.cut);
   return l.variantCounts ? l.variantCounts.map((c) => c.full + c.cut) : [l.fullTileCount + l.cutTileCount];
 }
 
@@ -81,9 +89,81 @@ export function colourOrders(l: Counts, pct: number): number[] {
   return colourTiles(l).map((n) => orderQuantity(n, pct));
 }
 
-/** The order for one room's or run's layout. */
+/**
+ * The order for one room's or run's layout — every product in it: the field at
+ * `pct`, and a border, rug or frame at its own overage (017 AC-4.2).
+ */
 export function layoutOrder(l: Counts, pct: number): number {
-  return colourOrders(l, pct).reduce((s, n) => s + n, 0);
+  const field = colourOrders(l, pct).reduce((s, n) => s + n, 0);
+  return (l.regions ?? []).reduce((s, r) => s + colourOrders(r.result, regionBuffer(r)).reduce((a, n) => a + n, 0), field);
+}
+
+// ─── 017 R4 — products in a room ──────────────────────────────────────────────
+
+/**
+ * A border's or frame's overage: 10 % butt-jointed, 15 % mitred (every corner
+ * piece is a cut); a rug its pattern's (017 AC-4.2).
+ */
+export function regionBuffer(r: Pick<RegionLayout, 'id' | 'corners' | 'tileConfig'>): number {
+  if (r.id === 'inlay') return defaultBuffer(r.tileConfig.pattern);
+  return r.corners === 'mitre' ? 15 : 10;
+}
+
+/**
+ * What each of `colourTiles`' entries is called: Light/Dark for a
+ * checkerboard; Left/Right for chevron; the sizes of a windmill or Versailles
+ * (017). Empty for a single product.
+ */
+export function lineNames(tile: Pick<TileConfig, 'width' | 'height' | 'pattern'> & Partial<TileConfig>, l?: Counts): string[] {
+  const parts = patternParts({ grout: 0, ...tile } as TileConfig);
+  if (parts && parts.length > 1 && (!l || (l.partCounts?.length ?? 0) > 1)) return parts.map((p) => p.name);
+  if (tile.pattern === 'checkerboard') return [...COLOUR_NAMES];
+  return [];
+}
+
+/** One entry's name, for a line "Light 40 · Dark 40" or "Left 30 · Right 30". */
+export function lineName(tile: Pick<TileConfig, 'width' | 'height' | 'pattern'> & Partial<TileConfig>, i: number): string {
+  return lineNames(tile)[i] ?? COLOUR_NAMES[i] ?? `#${i + 1}`;
+}
+
+export const REGION_NAMES: Record<'field' | RegionId, string> = { field: 'Field', border: 'Border', inlay: 'Rug', frame: 'Rug frame' };
+
+export interface ProductLine {
+  /** 'field', or the region */
+  id: 'field' | RegionId;
+  /** "Field", "Border", "Rug", "Rug frame" */
+  name: string;
+  tile: TileConfig;
+  /** 012's product key — box size and attic are per size */
+  key: string;
+  layout: LayoutResult;
+  /** Tiles placed, and to order, per colour / hand / size */
+  placed: number[];
+  orders: number[];
+  /** What each entry is called; empty for one */
+  names: string[];
+  pct: number;
+  /** Σ orders */
+  order: number;
+  /** Area this product covers (mm²): the field's is the floor less the regions' */
+  areaMm2: number;
+}
+
+/**
+ * The one list of a room's products (017 AC-4.2): the field at the room's
+ * buffer, then the border, rug and frame each at its own. The stats card, the
+ * sheet, the brief and the proposal read it, so each tile is counted once.
+ */
+export function productLines(layout: LayoutResult, tile: TileConfig, pct: number): ProductLine[] {
+  const line = (id: ProductLine['id'], t: TileConfig, l: LayoutResult, p: number, area: number): ProductLine => {
+    const placed = colourTiles(l);
+    const orders = placed.map((n) => orderQuantity(n, p));
+    return { id, name: REGION_NAMES[id], tile: t, key: productKey(t), layout: l, placed, orders, names: lineNames(t, l), pct: p, order: orders.reduce((s, n) => s + n, 0), areaMm2: area };
+  };
+  const regions = (layout.regions ?? []).map((r) => line(r.id, r.tileConfig, r.result, regionBuffer(r), r.result.roomArea));
+  const floor = layout.floorArea ?? layout.roomArea;
+  const fieldArea = regions.length ? Math.max(0, floor - regions.reduce((s, r) => s + r.areaMm2, 0)) : layout.roomArea;
+  return [line('field', tile, layout, pct, fieldArea), ...regions];
 }
 
 /**

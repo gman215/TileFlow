@@ -3,7 +3,7 @@ import { hasWebGL } from '../../utils/webgl';
 import type { Polygon, RunLayout, WallRun } from '@tileflow/geometry';
 import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, lineName } from '../../utils/order';
 import { useRunBuffer } from '../../hooks/useOrder';
 import { runReuse, reuseHeadline } from '../../utils/reuse';
 import { boxesForOrders, productKey } from '../../utils/boxes';
@@ -218,7 +218,7 @@ export default function WallRunPage({
               <tbody>
                 <Row k="Tiles placed" v={`${total.fullTileCount + total.cutTileCount} (${total.fullTileCount} full, ${total.cutTileCount} cut)`} />
                 <Row k="Order" v={<b>{order} tiles incl. {buffer.pct} %</b>} />
-                {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')} />}
+                {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')} />}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
                 {total.cutTileCount > 0 && (
                   <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), total.fullTileCount + total.cutTileCount).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />

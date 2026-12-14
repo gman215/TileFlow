@@ -374,7 +374,13 @@ export function statsDto(): LayoutStatsDTO | null {
   if (!layout) return null;
 
   const summary = summarizeShape(room.shape ?? rectShape(room.width, room.height));
-  const totalTiles = layout.fullTileCount + layout.cutTileCount;
+  // 017 — a border, rug or frame: the whole floor's area and every product's tiles,
+  // so the brief quotes what the card's lines add up to (AC-4.2).
+  const floorArea = layout.floorArea ?? layout.roomArea;
+  const regions = layout.regions ?? [];
+  const fullTiles = regions.reduce((n, r) => n + r.result.fullTileCount, layout.fullTileCount);
+  const cutTiles = regions.reduce((n, r) => n + r.result.cutTileCount, layout.cutTileCount);
+  const totalTiles = fullTiles + cutTiles;
   // Per colour for a checkerboard, so the brief quotes the card's figure.
   // 015 — the room's buffer, from the same resolver as the card (AC-3.1).
   const bufferPct = currentScreenBuffer().pct;
@@ -389,7 +395,7 @@ export function statsDto(): LayoutStatsDTO | null {
       widthMm: room.width,
       heightMm: room.height,
       // The engine's own figure — cut-outs already excluded.
-      areaMm2: layout.roomArea,
+      areaMm2: floorArea,
       perimeterMm: summary.perimeter,
       wallCount: summary.wallCount,
       holeCount: summary.holeCount,
@@ -406,26 +412,26 @@ export function statsDto(): LayoutStatsDTO | null {
       alignment,
     },
     layout: {
-      fullTileCount: layout.fullTileCount,
-      cutTileCount: layout.cutTileCount,
+      fullTileCount: fullTiles,
+      cutTileCount: cutTiles,
       totalTiles,
       wastePercentage: layout.wastePercentage,
       smallestCutPieceMm2: layout.smallestCutPiece,
-      roomAreaMm2: layout.roomArea,
+      roomAreaMm2: floorArea,
       orderQuantity: orderQty,
     },
     // Formatted exactly as the sidebar and stats card format them, by the same
     // helpers — the strings a model is allowed to say out loud.
     display: {
       roomSize: `${formatWithUnit(room.width, room_)} × ${formatWithUnit(room.height, room_)}`,
-      area: formatArea(layout.roomArea, sys),
+      area: formatArea(floorArea, sys),
       tileSize: `${formatWithUnit(tileConfig.width, tile_)} × ${formatWithUnit(tileConfig.height, tile_)}`,
       grout: formatWithUnit(tileConfig.grout, groutDisplay(sys)),
       orderQuantity: String(orderQty),
       orderBuffer: `${bufferPct}%`,
       waste: formatWaste(layout.wastePercentage),
-      fullTiles: String(layout.fullTileCount),
-      cutTiles: String(layout.cutTileCount),
+      fullTiles: String(fullTiles),
+      cutTiles: String(cutTiles),
       totalTiles: String(totalTiles),
     },
   };

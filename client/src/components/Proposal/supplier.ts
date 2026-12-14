@@ -4,9 +4,9 @@
  * overage, boxes by 015's resolver), plus the project's attic stock and the
  * materials from My prices. Plain text, CSV and a `mailto:` draft. Pure.
  */
-import { tileFaceArea, type PatternType } from '@tileflow/geometry';
-import { boxesFor } from '../../utils/boxes';
-import { COLOUR_NAMES, projectAttic, type AtticStock } from '../../utils/order';
+import { type PatternType } from '@tileflow/geometry';
+import { boxesFor, orderFaces } from '../../utils/boxes';
+import { lineNames, projectAttic, type AtticStock } from '../../utils/order';
 import { AREA_LABEL, areaQty, formatQty } from './math';
 import { boxesByCoverage, listProductKey, materialItem } from './fill';
 import type { PriceList } from './priceList';
@@ -64,14 +64,14 @@ export function supplierOrder(
     const p = products.get(s.product);
     const perBox = s.perBox ?? opts.boxSizes[s.product] ?? p?.perBox ?? null;
     if (perBox !== null && boxSizes[s.product] === undefined) boxSizes[s.product] = perBox;
-    const face = tileFaceArea({ width: s.tile.width, height: s.tile.height, pattern: s.tile.pattern as PatternType });
+    const face = orderFaces({ ...s.tile, pattern: s.tile.pattern as PatternType }, s.orders.length)[colour ?? 0];
     let boxes = perBox !== null ? boxesFor(pieces, perBox)?.boxes ?? null : null;
-    if (boxes === null && p?.coverage) boxes = boxesByCoverage({ orders: [pieces], tile: s.tile }, p.coverage, list!.unit);
+    if (boxes === null && p?.coverage) boxes = boxesByCoverage({ orders: [pieces], tile: { width: Math.sqrt(face), height: Math.sqrt(face), grout: s.tile.grout, pattern: 'grid' } }, p.coverage, list!.unit);
     if (boxes === null) notes.push(`${p?.name || opts.sizeName(s)}: no box size — order by the piece, or set Per box.`);
     tiles.push({
       name: (p?.name || `${opts.sizeName(s)} tile`) + (s.kind === 'wall' ? ' (walls)' : ''),
       size: opts.sizeName(s),
-      colour: colour === null ? '' : COLOUR_NAMES[colour],
+      colour: colour === null ? '' : lineNames({ ...s.tile, pattern: s.tile.pattern as PatternType })[colour] ?? '',
       pieces,
       perBox,
       boxes,

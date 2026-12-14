@@ -4,7 +4,7 @@ import { runCutList, type RunCutList } from '@tileflow/geometry';
 import { runWhyLine } from '../../utils/runCheck';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
-import { colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { colourOrders as colourOrdersOf, lineName, COLOUR_NAMES } from '../../utils/order';
 import { useRunBuffer } from '../../hooks/useOrder';
 import { useOrderStore } from '../../store/orderStore';
 import BufferControl from './BufferControl';
@@ -87,7 +87,7 @@ export default function RunStatsPanel() {
               <BufferControl pct={buffer.pct} override={buffer.override} auto={buffer.auto} onChange={(pct) => setRunBuffer(run.id, pct)} />
             </div>
             {colourOrders.length > 1 && (
-              <div className="mt-0.5 text-[11px] text-white/80">{colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')}</div>
+              <div className="mt-0.5 text-[11px] text-white/80">{colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')}</div>
             )}
             {box && (
               <div className="mt-0.5 text-[11px] text-white/80" data-testid="run-boxes">
