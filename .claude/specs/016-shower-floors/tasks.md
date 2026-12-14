@@ -11,12 +11,21 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       176 client and 60 server tests, all passing. EJ171 spacing and the IRC slope range were confirmed
       against the secondary sources linked in design.md.*
 
-- [ ] **T1: Slope engine.** Types (`ShowerFloor`, `Room.shower?`), `shower/rules.ts`,
+- [x] **T1: Slope engine.** Types (`ShowerFloor`, `Room.shower?`), `shower/rules.ts`,
       `shower/slope.ts` (`showerSlope`: facets, `heightAt`, rises, volume, flags), exported.
       *Verify:* tests. 60 × 36 centre: H ⅝ in, facet slopes ¼ and 5/12 in/ft, the diagonal agrees,
       volume = A·2H/3 + bed. Off-centre: the farthest wall is at s. Linear against a wall: one plane,
       H = s·60 in. Linear across: two planes. Flags: steep, rise, curb-low, curbless, outside,
       not-star (an L with the drain in the leg), holes. `npm test`. (AC-2.1–2.5)
+      *Verified 2026-12-13: all 13 tests in `shower-slope.test.ts` pass. For 60 × 36 with a centre drain,
+      H is 0.625 in, the short walls fall ¼ in/ft and the long walls 5/12 in/ft. The four lines from the
+      drain to the corners give z = H·t on both sides. The mortar is A·2H/3 + ¾ in bed, and the curb
+      top is 4⅝ in above the drain. With the drain at x = 20 in, H = 40/48 in and the near wall falls
+      ½ in/ft. A drain 6 in from the left wall is steep on that wall. The flags tested are rise
+      (120 × 120, 1 in limit), curb-low, curbless, outside and holes. An L with the drain in a leg is
+      not-star, and with the drain in the corner square it gives 6 lines. A linear drain against a
+      wall is one plane with H = 60/48 in and volume A·H/2 + bed. Across the floor it is two planes.
+      A curb along the slope takes its lowest point. A bad wall index is flagged. `tsc` is clean.*
 
 - [ ] **T2: Envelope suitability and split.** `shower/envelope.ts`: `foldStep`, `tileSuitability`,
       `splitShowerLayout`.
