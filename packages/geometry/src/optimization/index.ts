@@ -22,6 +22,7 @@ import {
   PlacedTile,
   OptimizationWeights,
   tileFaceArea,
+  type TilePolygon,
 } from '../types';
 import { generateTiles, getPatternUnit, type PatternFrame } from '../patterns';
 import { patternFrameFor } from '../shape';
@@ -50,7 +51,7 @@ export function computeLayout(
    */
   frame?: PatternFrame
 ): LayoutResult {
-  const clipShape = prepared ?? prepareClipShape(room);
+  const clipShape = prepared ?? prepareClipShape(room, tileConfig.grout);
 
   const tilePolygons = generateTiles({
     tileConfig,
@@ -61,6 +62,21 @@ export function computeLayout(
     frame: frame ?? patternFrameFor(room),
   });
 
+  return layoutFromTiles(tilePolygons, clipShape, tileConfig, weights, offsetX, offsetY);
+}
+
+/**
+ * Clip generated tiles to a prepared floor and count them — the second half of
+ * `computeLayout`, shared with 017's border and rug, which make their own tiles.
+ */
+export function layoutFromTiles(
+  tilePolygons: TilePolygon[],
+  clipShape: ClipShape,
+  tileConfig: TileConfig,
+  weights: OptimizationWeights,
+  offsetX: number,
+  offsetY: number
+): LayoutResult {
   const roomArea = clipShape.area;
   const tiles: PlacedTile[] = [];
   let fullTileCount = 0;
@@ -222,7 +238,7 @@ export function optimize(
   const locked = lockOffsetY !== undefined;
 
   // One pre-pass over the floor, reused by every candidate offset.
-  const prepared = prepareClipShape(room);
+  const prepared = prepareClipShape(room, tileConfig.grout);
 
   let bestScore = -Infinity;
   let bestLayout: LayoutResult | null = null;

@@ -27,11 +27,22 @@ Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390
       extents (ℓ + h tan θ × h) and stay within them, reconcile with the cut count, Left/Right never
       share a group; full chevrons are not cuts and set-out is from the point; Versailles cuts
       measured against their own piece; reuse refuses chevron/windmill/Versailles. Suite 561/561.*
-- [ ] **T3 — Border and rug in the engine.** `mix/`, field clip, `layoutMix`.
+- [x] **T3 — Border and rug in the engine.** `mix/`, field clip, `layoutMix`.
       *Verify:* unit tests — 8 × 10 ft, 3 in border of 3 × 6 at inset 0 and 6 in, rug with frame:
       field + regions + joints = room area; no field tile overlaps a region; field reaches the far
       walls; Centre a tile still on the room centre; L-shape; mitre and butt; a too-big inset is
       refused; perf case (large room, small tiles, border) within budget. (AC-2.x, 3.x, 6.3)
+      *Verified 2026-12-13: 12 tests in `mix017.test.ts` — 8 × 10 ft herringbone field with a 3 in
+      border of 3 × 6 at inset 0 and 6 in: band area exact, field + band + joints = floor area to
+      < 1 mm², no field piece overlaps the border, the field reaches both far walls when inset;
+      bordered grid field's full tiles are the plain room's (lattice unmoved), Centre a tile on the
+      room centre; butt corners square-cut, mitred angled, no overlaps; L-shape; a 14 in inset in a
+      2 ft room refused in words with the field the whole room; a hexagon rug with a 2 in frame
+      (areas exact, centred, nothing overlaps). Fast path: every field piece's area equals
+      polygon-clipping's for herringbone, grid, chevron and hexagon. Perf: 30 × 40 ft in 4 in tiles
+      optimizes in 250–370 ms with a border vs 105–490 ms plain (it was 1.9 s before the convex
+      clip path; polygon-clipping's sweep-line failures are retried with a micron nudge). Suite
+      569/569.*
 - [ ] **T4 — Store, worker, canvas, 3D.** `mix` state, worker regions, 2D and 3D drawing.
       *Verify:* browser — border and rug draw in Cuts and Finish and in 3D; screenshots.
 - [ ] **T5 — Tile panel.** New patterns with pictures, angle, Shuffle, Versailles size, windmill
