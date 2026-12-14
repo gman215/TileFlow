@@ -58,6 +58,8 @@ model Room {
   shape  Json?
   /// A point anchor on a plain rectangle (011). With a shape, the anchor is in the shape.
   anchor Json?
+  /// Shower floor (016): { drain, slope, curb, maxRise? } in room mm. Null = a flat floor.
+  shower Json?
 }
 
 model TileConfig {

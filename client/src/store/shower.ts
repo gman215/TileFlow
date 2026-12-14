@@ -1,0 +1,57 @@
+import type { AlignmentMode, Room, ShowerFloor, Vec2 } from '@tileflow/geometry';
+import { DEFAULT_CURB_HEIGHT, DEFAULT_GRATE, DEFAULT_SHOWER_SLOPE, MM_PER_INCH, polygonCentroid } from '@tileflow/geometry';
+import type { MeasurementSystem } from '../utils/measurements';
+
+/**
+ * 016 — the shower on the room, kept in step with its grate set-out (D5): a
+ * grate "on a tile" or "on a joint" is 011's point anchor at the drain with
+ * Centre a tile / Centre a joint. Pure, so the store's actions stay one line.
+ */
+const near = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y) < 0.5;
+
+/** The room's point anchor, wherever it lives (rectangle or outline). */
+function pointAnchor(room: Room): Vec2 | null {
+  const a = room.shape ? room.shape.anchor : room.anchor;
+  return a?.kind === 'point' ? a.at : null;
+}
+
+function withAnchor(room: Room, at: Vec2 | null): Room {
+  if (!room.shape) {
+    const { anchor: _a, ...rest } = room;
+    return at ? { ...rest, anchor: { kind: 'point', at } } : rest;
+  }
+  const { anchor: _a, ...shape } = room.shape;
+  return { ...room, shape: at ? { ...shape, anchor: { kind: 'point', at } } : shape };
+}
+
+/** The room and alignment after setting `next` as its shower (null removes it). */
+export function applyShower(room: Room, alignment: AlignmentMode, next: ShowerFloor | null): { room: Room; alignment: AlignmentMode } {
+  const prev = room.shower;
+  const prevAt = prev?.drain.kind === 'centre' && prev.drain.setOut && prev.drain.setOut !== 'free' ? prev.drain.at : null;
+  const { shower: _s, ...bare } = room;
+  let out: Room = next ? { ...bare, shower: next } : bare;
+  // An anchor this shower put on the old drain goes; an anchor the user set elsewhere stays.
+  const anchor = pointAnchor(room);
+  if (prevAt && anchor && near(anchor, prevAt)) out = withAnchor(out, null);
+  if (next?.drain.kind === 'centre' && next.drain.setOut && next.drain.setOut !== 'free') {
+    out = withAnchor(out, next.drain.at);
+    return { room: out, alignment: next.drain.setOut === 'tile' ? 'center-tile' : 'center-grout' };
+  }
+  return { room: out, alignment };
+}
+
+/** A new shower for this floor: a centre drain in the middle on a joint, ¼ in/ft, a 4 in curb on the bottom wall. */
+export function defaultShower(room: Room, system: MeasurementSystem): ShowerFloor {
+  const at = room.shape ? polygonCentroid(room.shape.boundary) : { x: room.width / 2, y: room.height / 2 };
+  const metric = system === 'metric';
+  return {
+    drain: { kind: 'centre', at, size: metric ? 100 : DEFAULT_GRATE, setOut: 'joint' },
+    slope: DEFAULT_SHOWER_SLOPE,
+    curb: { wall: 2, height: metric ? 100 : DEFAULT_CURB_HEIGHT },
+  };
+}
+
+/** The shower's starting floor: 60 × 36 in (1500 × 900 mm). */
+export function showerSize(system: MeasurementSystem): { width: number; height: number } {
+  return system === 'metric' ? { width: 1500, height: 900 } : { width: 60 * MM_PER_INCH, height: 36 * MM_PER_INCH };
+}

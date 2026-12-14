@@ -49,11 +49,19 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       straddles it. In a ½ bond the lines across the stagger run through tiles. An L clips the 20 ft
       line to the 10 ft arm. `tsc` is clean.*
 
-- [ ] **T4: Store, save, server.** `setShower`, `moveDrain`, `makeShowerFloor` (one undo step each).
+- [x] **T4: Store, save, server.** `setShower`, `moveDrain`, `makeShowerFloor` (one undo step each).
       The room setters keep `shower`. Payload `room.shower`, `applyProject` restores it. Zod
       `RoomSchema.shower`, Prisma `Room.shower Json?` (**needs db:push**), route null → DbNull.
       *Verify:* client tests (store: undo, keep on resize; payload round trip; old project loads);
       server tests (accepts / refuses / pre-016 payload). Client and server `tsc`. (AC-1.1, 1.3, 1.6)
+      *Verified 2026-12-13: all 5 tests in `client/tests/shower-store.test.ts` pass. Shower floor gives
+      60 × 36 in, a drain on a joint, the anchor and Centre a joint, and one undo step. Moving the
+      drain moves the anchor in one step, and a free grate drops it. A resize keeps the shower, and so
+      does the outline: dragging a corner 10 in left shifts the drain to x = 40 in. Reset to rectangle
+      keeps it and null removes it. The payload round-trips through `applyProject`, and a pre-016 room
+      loads flat. `validShower` refuses a bad slope, drain or type. 7 new server tests: accepts centre,
+      linear and null; a pre-016 payload; refuses five bad showers. Client 181, server 67, both
+      `tsc` clean. Prisma `Room.shower Json?` was added, so this **needs db:push**.*
 
 - [ ] **T5: Panel and step 1.** `ShowerFloorPanel` (drain, set-out, slope, curb, rise limit, figures,
       flags, suitability, joints toggle). Words in `utils/shower.ts` (tested). Step 1 "Shower floor"

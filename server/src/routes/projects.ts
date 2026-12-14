@@ -11,6 +11,16 @@ import {
 const router = Router();
 
 /**
+ * 016 — a room row: an explicit null shower clears it (Prisma needs DbNull for SQL NULL in a Json
+ * column); omitted leaves it alone.
+ */
+function roomData(room: Record<string, unknown>): Prisma.RoomCreateWithoutProjectInput {
+  const { shower, ...rest } = room;
+  const out = shower === undefined ? rest : { ...rest, shower: shower === null ? Prisma.DbNull : (shower as Prisma.InputJsonValue) };
+  return out as unknown as Prisma.RoomCreateWithoutProjectInput;
+}
+
+/**
  * 028 R4 — what a list of projects needs: names, dates and a line of summary.
  * None of the Json columns (plan, walls, finishes and their photos, ordering,
  * proposal, boxes) is read; a project is opened by id.
@@ -85,7 +95,7 @@ router.post(
         ordering: ordering ?? Prisma.DbNull,
         finishes: finishes ?? Prisma.DbNull,
         proposal: proposal ?? Prisma.DbNull,
-        room: { create: room },
+        room: { create: roomData(room) },
         tileConfig: { create: tileConfig },
       },
       include: { room: true, tileConfig: true },
@@ -117,8 +127,8 @@ router.put(
         ...(room && {
           room: {
             upsert: {
-              create: room,
-              update: room,
+              create: roomData(room),
+              update: roomData(room),
             },
           },
         }),

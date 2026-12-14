@@ -13,7 +13,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
-import type { Plan, RoomShape, WallRun } from '@tileflow/geometry';
+import type { Plan, RoomShape, ShowerFloor, WallRun } from '@tileflow/geometry';
 import type { OrderSettings } from '../store/orderStore';
 import type { FinishState } from '../utils/finish';
 import type { ProposalDraft } from '../components/Proposal/types';
@@ -31,6 +31,8 @@ export interface ProjectDTO {
     shape?: RoomShape | null;
     /** A point anchor on a plain rectangle (011) */
     anchor?: { kind: 'point'; at: { x: number; y: number } } | null;
+    /** 016 — the floor is a shower pan; null or absent for a flat floor */
+    shower?: ShowerFloor | null;
   } | null;
   tileConfig: {
     width: number;
@@ -87,6 +89,8 @@ export const api = {
       shape?: RoomShape | null;
     /** A point anchor on a plain rectangle (011) */
     anchor?: { kind: 'point'; at: { x: number; y: number } } | null;
+    /** 016 — the floor is a shower pan; null or absent for a flat floor */
+    shower?: ShowerFloor | null;
     };
     tileConfig: {
       width: number;
@@ -121,6 +125,8 @@ export const api = {
       shape?: RoomShape | null;
     /** A point anchor on a plain rectangle (011) */
     anchor?: { kind: 'point'; at: { x: number; y: number } } | null;
+    /** 016 — the floor is a shower pan; null or absent for a flat floor */
+    shower?: ShowerFloor | null;
     };
       tileConfig: {
         width: number;
