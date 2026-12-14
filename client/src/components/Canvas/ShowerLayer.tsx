@@ -5,7 +5,7 @@ import { polygonCentroid, type Vec2 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useMovementJoints, useShower } from '../../hooks/useShower';
 import { riseText } from '../../utils/shower';
-import { TOUCH, hit } from '../../utils/device';
+import { TOUCH } from '../../utils/device';
 
 const LINE = '#38BDF8';
 const DRAIN = '#1F2937';
@@ -140,7 +140,8 @@ export default function ShowerLayer({ scale, interactive }: { scale: number; int
       {room.shower.drain.kind === 'centre' &&
         (() => {
           const d = room.shower.drain;
-          const r = Math.max(d.size / 2, px(TOUCH ? hit(0) / 2 : 14));
+          // AC-5.7 — 48 px under a finger (the canvas handles elsewhere use 44).
+          const r = Math.max(d.size / 2, px(TOUCH ? 24 : 14));
           return (
             <Group
               x={d.at.x}

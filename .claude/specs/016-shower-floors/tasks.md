@@ -119,6 +119,16 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       is barely visible, and it is not exaggerated. No console errors. Screenshot:
       `shots/t8-3d.png`.*
 
-- [ ] **T9: Gate.** `npm test`, `typecheck:api`, `build:client`, client and server `tsc`, no-key
+- [x] **T9: Gate.** `npm test`, `typecheck:api`, `build:client`, client and server `tsc`, no-key
       run, slow-3G on a production build, key grep; ROADMAP row.
       *Verify:* every command clean; screenshots in `shots/`.
+      *Verified 2026-12-13. `npm test` gives 536 geometry (508 + 28), 187 client (176 + 11) and 67
+      server (60 + 7) tests, all passing. `npm run typecheck:api`, client and server `tsc --noEmit`
+      and `npm run build:client` are clean. The key grep prints nothing.
+      No key: the dev server ran with no `GEMINI_API_KEY` in the environment. The sketch panel reads
+      "AI features are not configured on this deployment" and the shower flow is unaffected.
+      Slow 3G (400 ms, 500 kbit/s) on `vite preview` of the production build, at 1280 and at 390
+      touch: the app loads, Shower floor gives 5/8 in, step 5 shows the shower rows and nothing spins.
+      The only console error is the 500 from `/api/ai/health`, since preview has no API.
+      The drain handle is 48 px on a phone (`t9b.cjs`) and 51 px on a tablet. The ROADMAP row is
+      updated. Screenshots: `shots/t9-*`.*

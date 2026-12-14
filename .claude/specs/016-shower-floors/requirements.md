@@ -1,6 +1,6 @@
 # 016 — Shower Floors & Movement Joints · Requirements
 
-**Status:** In progress
+**Status:** Complete (T0–T9), verified 2026-12-13. Prisma `Room.shower Json?` **needs db:push**.
 **Depends on:** 011 (point anchors), 012 (cut list, letters, set-out sheet), 015 (order), 018 (three
 shells), 019/024 (looks, floor 3D), 023/025 (guided steps, plain-words check), 027 (drain price
 line) — all on `main` at `603570a`.
