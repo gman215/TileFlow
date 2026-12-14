@@ -26,6 +26,12 @@ export const PATTERN_BUFFER: Record<PatternType, number> = {
   herringbone: 15,
   basketweave: 15,
   hexagon: 15,
+  // 017 — chevron, windmill and Versailles cut at every wall in several shapes;
+  // random plank's row-end offcuts start the next row.
+  chevron: 15,
+  windmill: 15,
+  versailles: 15,
+  'random-plank': 10,
 };
 
 /** Whole percentages, 0 to this. */

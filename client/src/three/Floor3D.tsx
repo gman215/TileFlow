@@ -57,6 +57,8 @@ const SHELL_CUTS = 0x4a4843;
 const SUBFLOOR_CUTS = 0x2a2926;
 const SUBFLOOR_FINISH = 0xb9b2a7;
 
+const REGION_NAMES = { border: 'Border', inlay: 'Rug', frame: 'Rug frame' } as const;
+
 export default function Floor3D() {
   const plan = useTileFlowStore((s) => s.plan);
   const derived = useTileFlowStore((s) => s.derived);
@@ -95,7 +97,12 @@ export default function Floor3D() {
     }
     if (!layout) return [];
     const fk = finishKey(tileConfig, 'floor');
-    return [{ key: 'room', name: 'Floor', layout, tileConfig, look: resolveFinish(finishes, fk), finishKey: fk }];
+    // 017 — the border, rug and frame: each its own product and look.
+    const regions = (layout.regions ?? []).map((r) => {
+      const rk = finishKey(r.tileConfig, 'floor');
+      return { key: `room:${r.id}`, name: REGION_NAMES[r.id], layout: r.result, tileConfig: r.tileConfig, look: resolveFinish(finishes, rk), finishKey: rk };
+    });
+    return [{ key: 'room', name: 'Floor', layout, tileConfig, look: resolveFinish(finishes, fk), finishKey: fk }, ...regions];
   }, [plan, scope, activeRoomId, roomLayouts, layout, tileConfig, finishes]);
 
   // The engine's part: tiles, walls, blocks and presets, only when the inputs change.

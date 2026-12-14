@@ -61,6 +61,12 @@ const CUT_TILE_COLOR = '#E0A074';
 const FULL_TILE_DARK = '#4E7299';
 const CUT_TILE_DARK = '#B0703F';
 const GROUT_COLOR = '#3A3A36';
+/** 017 — a border, rug or frame in Cuts: its own hue, so the products read apart */
+const REGION_TONES: Record<string, { full: string; cut: string }> = {
+  border: { full: '#B9A7E0', cut: '#E0A074' },
+  frame: { full: '#B9A7E0', cut: '#E0A074' },
+  inlay: { full: '#9CCFB2', cut: '#E0A074' },
+};
 const ROOM_BORDER_COLOR = 'rgba(255,255,255,0.32)';
 const ROOM_FILL_COLOR = '#26241F';
 const BG_COLOR = '#1B1A18';
@@ -87,6 +93,10 @@ const PATTERN_LABELS: Record<PatternType, string> = {
   basketweave: 'Basketweave',
   checkerboard: 'Checkerboard',
   hexagon: 'Hexagon',
+  chevron: 'Chevron',
+  windmill: 'Windmill',
+  versailles: 'Versailles',
+  'random-plank': 'Random plank',
 };
 
 
@@ -137,6 +147,7 @@ const TileShape = React.memo(
     offset,
     onDragEnd,
     finish,
+    tone,
   }: {
     tile: PlacedTile;
     scale: number;
@@ -145,6 +156,8 @@ const TileShape = React.memo(
     onDragEnd?: (tileId: number, dx: number, dy: number) => void;
     /** 019 — the Finish look; absent in Cuts, which draws exactly as before */
     finish?: FinishPaint;
+    /** 017 — a region's Cuts colours */
+    tone?: { full: string; cut: string };
   }) => {
     const pieces = useMemo(() => {
       const polys = tile.pieces?.length ? tile.pieces : [tile.clipped];
@@ -153,7 +166,11 @@ const TileShape = React.memo(
 
     const dark = tile.variant === 1;
     const lookPaint = finish ? (dark ? finish.dark : finish.light) : undefined;
-    const color = lookPaint ? lookPaint.color : tile.isFull ? (dark ? FULL_TILE_DARK : FULL_TILE_COLOR) : dark ? CUT_TILE_DARK : CUT_TILE_COLOR;
+    const color = lookPaint
+      ? lookPaint.color
+      : tone
+        ? tile.isFull ? tone.full : tone.cut
+        : tile.isFull ? (dark ? FULL_TILE_DARK : FULL_TILE_COLOR) : dark ? CUT_TILE_DARK : CUT_TILE_COLOR;
     const image = lookPaint?.image;
     const pattern = useMemo(() => (image ? patternProps(tile.original, image) : undefined), [tile.original, image]);
     // In Finish the grout is the floor showing through the real joints (AC-2.2): no outline.
@@ -1015,11 +1032,14 @@ export default function TileCanvas() {
         byRoom.set(r.id, { finish: resolveFinish(finishes, finishKey(t, 'floor')), minSide: Math.min(t.width, t.height) });
       }
     }
-    return { single: resolveFinish(finishes, finishKey(tileConfig, 'floor')), byRoom };
-  }, [look, finishes, plan, tileConfig]);
+    // 017 — each border / rug / frame product has its own look.
+    const regions = new Map<string, ReturnType<typeof resolveFinish>>();
+    for (const r of plan ? [] : layout?.regions ?? []) regions.set(r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor')));
+    return { single: resolveFinish(finishes, finishKey(tileConfig, 'floor')), byRoom, regions };
+  }, [look, finishes, plan, tileConfig, layout]);
   const textureUrls = useMemo(() => {
     if (!looks) return [];
-    const all = [looks.single, ...[...looks.byRoom.values()].map((v) => v.finish)];
+    const all = [looks.single, ...[...looks.byRoom.values()].map((v) => v.finish), ...looks.regions.values()];
     return all.flatMap((f) => [f.light.image, f.dark.image]);
   }, [looks]);
   const images = useTextureImages(textureUrls);
@@ -1043,6 +1063,24 @@ export default function TileCanvas() {
   }, [looks, images, plan, roomTexturedKey]);
   const floorFill = (roomId?: string) => (roomId ? roomPaints.get(roomId)?.grout : singlePaint?.grout) ?? ROOM_FILL_COLOR;
   const legendFinish = looks ? (plan && activeRoomId ? looks.byRoom.get(activeRoomId)?.finish : looks.single) ?? looks.single : null;
+
+  // 017 — the border, rug and frame, each in its own product's look.
+  const regionPaints = useMemo(() => {
+    const m = new Map<string, FinishPaint>();
+    if (!looks) return m;
+    for (const [id, f] of looks.regions) m.set(id, finishPaint(f, images, singleTextured));
+    return m;
+  }, [looks, images, singleTextured]);
+  const regionElements = useMemo(() => {
+    if (!layout?.regions?.length || plan) return null;
+    return layout.regions.map((r) => (
+      <Group key={r.id} listening={false} name={`region-${r.id}`}>
+        {r.result.tiles.map((tile) => (
+          <TileShape key={tile.id} tile={tile} scale={scale} editMode={false} finish={regionPaints.get(r.id)} tone={REGION_TONES[r.id]} />
+        ))}
+      </Group>
+    ));
+  }, [layout, plan, scale, regionPaints]);
 
   // Memoize tile rendering
   const tileElements = useMemo(() => {
@@ -1186,6 +1224,18 @@ export default function TileCanvas() {
               <span className="w-1.5 h-3 rounded-r-sm" style={{ background: CUT_TILE_DARK }} />
             </span>
             Dark
+          </span>
+        )}
+        {!plan && layout?.regions?.some((r) => r.id !== 'inlay') && (
+          <span className="flex items-center gap-1.5 text-[11px] text-white/80" data-testid="legend-border">
+            <span className="w-3 h-3 rounded-sm" style={{ background: REGION_TONES.border.full }} />
+            Border
+          </span>
+        )}
+        {!plan && layout?.regions?.some((r) => r.id === 'inlay') && (
+          <span className="flex items-center gap-1.5 text-[11px] text-white/80" data-testid="legend-rug">
+            <span className="w-3 h-3 rounded-sm" style={{ background: REGION_TONES.inlay.full }} />
+            Rug
           </span>
         )}
         </>
@@ -1510,6 +1560,7 @@ export default function TileCanvas() {
 
           {/* Tiles */}
           {tileElements}
+          {regionElements}
           <CutLabels scale={scale} />
 
           {/* An outline proposed from an image — above everything, never hittable */}

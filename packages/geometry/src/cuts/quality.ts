@@ -11,6 +11,7 @@ import { tileFaceArea } from '../types';
 import { cutPieces, type CutPiece } from './index';
 import { computeLayout, optimize } from '../optimization';
 import { computeAlignmentOffset } from '../patterns';
+import { mixGeometry, insetPolygon } from '../mix/geometry';
 
 /**
  * A cut narrower than this share of the tile side it was cut from is thin:
@@ -51,7 +52,14 @@ export interface LayoutQuality {
   centred: { x: boolean; y: boolean } | null;
 }
 
-function outline(room: Room): { boundary: Polygon; holes: Polygon[] } {
+function outline(room: Room, grout = 0): { boundary: Polygon; holes: Polygon[] } {
+  // 017 — a border against the walls: the field's edge is the border's inside joint.
+  const b = room.mix?.border;
+  if (b && b.inset <= grout) {
+    const mg = mixGeometry(room, grout);
+    const edge = mg?.border ? insetPolygon(mg.border.inner, grout) : null;
+    if (edge) return { boundary: edge, holes: room.shape?.holes ?? [] };
+  }
   if (room.shape) return { boundary: room.shape.boundary, holes: room.shape.holes };
   const { width: w, height: h } = room;
   return {
@@ -162,7 +170,7 @@ export function measureCut(piece: CutPiece, tile: TileConfig): { mm: number; thi
 }
 
 export function layoutQuality(result: LayoutResult, tile: TileConfig, room: Room): LayoutQuality {
-  const shape = outline(room);
+  const shape = outline(room, tile.grout);
   const box = bbox(shape.boundary);
   let smallestCut: LayoutQuality['smallestCut'] = null;
   const thinSpots: { mm: number; at: CutSpot }[] = [];

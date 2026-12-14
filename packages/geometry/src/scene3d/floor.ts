@@ -349,7 +349,11 @@ export function singleRoomScene(
   const g = (opts.mesh ?? DEFAULT_FLOOR_OPTIONS).tileThickness - (opts.mesh ?? DEFAULT_FLOOR_OPTIONS).groutRecess;
   const wallHeight = opts.wallHeight ?? ghostWallHeight([outline]);
   return {
-    rooms: [{ key: 'room', tiles: floorTiles(layout, { x: 0, y: 0 }, opts.mesh), grout: flatSolid([outline], g), outline }],
+    rooms: [
+      { key: 'room', tiles: floorTiles(layout, { x: 0, y: 0 }, opts.mesh), grout: flatSolid([outline], g), outline },
+      // 017 — the border, rug and frame, each its own product (the grout plane is the room's, above)
+      ...(layout.regions ?? []).map((r) => ({ key: `room:${r.id}`, tiles: floorTiles(r.result, { x: 0, y: 0 }, opts.mesh), grout: flatSolid([], g), outline })),
+    ],
     shell: planShell(plan, wallHeight),
     subfloor: flatSolid([outline], 0),
     blocks: cutoutBlocks(holes),

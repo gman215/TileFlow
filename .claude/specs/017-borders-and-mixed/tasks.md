@@ -43,8 +43,14 @@ Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390
       optimizes in 250–370 ms with a border vs 105–490 ms plain (it was 1.9 s before the convex
       clip path; polygon-clipping's sweep-line failures are retried with a micron nudge). Suite
       569/569.*
-- [ ] **T4 — Store, worker, canvas, 3D.** `mix` state, worker regions, 2D and 3D drawing.
+- [x] **T4 — Store, worker, canvas, 3D.** `mix` state, worker regions, 2D and 3D drawing.
       *Verify:* browser — border and rug draw in Cuts and Finish and in 3D; screenshots.
+      *Verified 2026-12-13 (Playwright 1280, `t4.cjs`): 8 × 10 ft, 12 × 24 herringbone, 3 × 6 mitred
+      border at the wall, 4 × 4 ft hexagon rug with a 2 in frame — the worker returns field 46,
+      border 60 + 16, rug 137 + 50, frame 28 + 8 and floorArea 80 ft²; Cuts draws border/frame
+      lavender and the rug green with a legend; Finish draws each product's own colour (border
+      navy); 3D shows the border and rug as their own floors. No console errors. Set-out cards and
+      the check lay the same field (`layoutRoom`). Screenshots reviewed.*
 - [ ] **T5 — Tile panel.** New patterns with pictures, angle, Shuffle, Versailles size, windmill
       warning, Border & rug section.
       *Verify:* browser at three sizes, ≥ 48 px targets on touch; guided step 3. (AC-5.1)
