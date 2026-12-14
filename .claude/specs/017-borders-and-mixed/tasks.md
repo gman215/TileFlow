@@ -1,0 +1,33 @@
+# 017 — Borders & Mixed Materials · Tasks
+
+Engine first (tested), then store/worker, UI, counts and surfaces, persistence, close-out.
+Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390 × 844 touch.
+
+- [x] **T0 — Branch and spec.** `feat/017-borders-and-mixed` from `603570a`.
+      *Verify:* `git branch --show-current`; baseline `npm test`.
+      *Verified 2026-12-13: branch at 603570a; baseline geometry 508 + client 176.*
+- [ ] **T1 — Four patterns in the engine.** Generators, parts, alignment, periods, waste.
+      *Verify:* unit tests — grout 0 exact cover (Σ clipped = room area) and no overlaps; with
+      grout no overlaps; Centre a tile / joint; part counts add up; random plank repeatable by seed,
+      stagger rule held on every row pair; the nine old patterns hash as before. (AC-1.1–1.5, 6.2)
+- [ ] **T2 — Cuts for the new patterns.** Parallelogram axes, parts in the cut key, full extents,
+      set-out, reuse refusal, full-tiles rule.
+      *Verify:* unit tests — chevron pieces within their tile; Left/Right are different groups;
+      Versailles cuts measured against their own size. (AC-1.5)
+- [ ] **T3 — Border and rug in the engine.** `mix/`, field clip, `layoutMix`.
+      *Verify:* unit tests — 8 × 10 ft, 3 in border of 3 × 6 at inset 0 and 6 in, rug with frame:
+      field + regions + joints = room area; no field tile overlaps a region; field reaches the far
+      walls; Centre a tile still on the room centre; L-shape; mitre and butt; a too-big inset is
+      refused; perf case (large room, small tiles, border) within budget. (AC-2.x, 3.x, 6.3)
+- [ ] **T4 — Store, worker, canvas, 3D.** `mix` state, worker regions, 2D and 3D drawing.
+      *Verify:* browser — border and rug draw in Cuts and Finish and in 3D; screenshots.
+- [ ] **T5 — Tile panel.** New patterns with pictures, angle, Shuffle, Versailles size, windmill
+      warning, Border & rug section.
+      *Verify:* browser at three sizes, ≥ 48 px targets on touch; guided step 3. (AC-5.1)
+- [ ] **T6 — One resolver: order, cut list, sheet, brief/estimate, proposal.**
+      *Verify:* unit tests for `productLines` and capture areas; browser — stats card lines, cut
+      list sections. (AC-4.x)
+- [ ] **T7 — Saved.** Payload, server schemas, Prisma column, AI enums.
+      *Verify:* server schema tests; device save → reload keeps it; old payload loads. (AC-6.1)
+- [ ] **T8 — Close-out.** Review gate: tests, typechecks, build, no-key, slow 3G, key grep;
+      ROADMAP.
