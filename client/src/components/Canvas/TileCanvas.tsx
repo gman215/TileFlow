@@ -1226,18 +1226,6 @@ export default function TileCanvas() {
             Dark
           </span>
         )}
-        {!plan && layout?.regions?.some((r) => r.id !== 'inlay') && (
-          <span className="flex items-center gap-1.5 text-[11px] text-white/80" data-testid="legend-border">
-            <span className="w-3 h-3 rounded-sm" style={{ background: REGION_TONES.border.full }} />
-            Border
-          </span>
-        )}
-        {!plan && layout?.regions?.some((r) => r.id === 'inlay') && (
-          <span className="flex items-center gap-1.5 text-[11px] text-white/80" data-testid="legend-rug">
-            <span className="w-3 h-3 rounded-sm" style={{ background: REGION_TONES.inlay.full }} />
-            Rug
-          </span>
-        )}
         </>
         )}
         </>

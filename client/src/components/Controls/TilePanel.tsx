@@ -11,6 +11,9 @@ import {
 import { groutDisplay, tileDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
 import FinishPanel from './FinishPanel';
+import MixPanel from './MixPanel';
+import { CHEVRON_ANGLES, DEFAULT_CHEVRON_ANGLE, patternParts, plankStagger } from '@tileflow/geometry';
+import { selectWallsView } from '../../store/tileTarget';
 import { productKey, parseBoxSize, boxArea } from '../../utils/boxes';
 import { atticInput, atticText, parseAttic } from '../../utils/order';
 import { useOrderStore } from '../../store/orderStore';
@@ -25,7 +28,20 @@ export const PATTERNS: { value: PatternType; label: string }[] = [
   { value: 'basketweave', label: 'Basketweave' },
   { value: 'diagonal-45', label: '45° Diagonal' },
   { value: 'hexagon', label: 'Hexagon' },
+  // 017
+  { value: 'chevron', label: 'Chevron' },
+  { value: 'windmill', label: 'Windmill' },
+  { value: 'versailles', label: 'Versailles' },
+  { value: 'random-plank', label: 'Random plank' },
 ];
+
+/** 017 — windmill's centre square is long − short − grout; under a tenth of the long side it is a sliver. */
+export function windmillMismatch(t: { width: number; height: number; grout: number; pattern: PatternType }): boolean {
+  if (t.pattern !== 'windmill') return false;
+  const L = Math.max(t.width, t.height);
+  const S = Math.min(t.width, t.height);
+  return L - S - t.grout < L * 0.1;
+}
 
 /**
  * ANSI A108.02: tiles with a side over 18 in → running bond at most 33 % (013 R3).
@@ -104,7 +120,15 @@ const PatternPreview = React.memo(
               ? { width: 10, height: 10, grout: 1, pattern }
               : pattern === 'checkerboard'
                 ? { width: 8, height: 8, grout: 1, pattern }
-                : { width: 17, height: 8, grout: 1, pattern },
+                : pattern === 'versailles'
+                  ? { width: 5, height: 5, grout: 1, pattern }
+                  : pattern === 'random-plank'
+                    ? { width: 26, height: 5, grout: 1, pattern, seed: 3 }
+                    : pattern === 'chevron'
+                      ? { width: 14, height: 5, grout: 1, pattern, angle: 45 }
+                      : pattern === 'windmill'
+                        ? { width: 14, height: 5, grout: 1, pattern }
+                        : { width: 17, height: 8, grout: 1, pattern },
           areaWidth: VIEW_W,
           areaHeight: VIEW_H,
           offsetX: pattern === 'diagonal-45' ? 0 : -4,
@@ -125,7 +149,7 @@ const PatternPreview = React.memo(
           <polygon
             key={i}
             points={p.vertices.map((v) => `${v.x},${v.y}`).join(' ')}
-            fill={p.variant === 1 ? (active ? '#4E7299' : '#6B6963') : active ? '#8FB3D9' : '#9A9892'}
+            fill={p.variant === 1 || p.part === 1 && pattern === 'windmill' ? (active ? '#4E7299' : '#6B6963') : active ? '#8FB3D9' : '#9A9892'}
           />
         ))}
       </svg>
@@ -167,7 +191,14 @@ export default function TilePanel() {
     : { label: '60 × 30 cm', w: 600, h: 300 };
 
   const isLandscape = tileConfig.width >= tileConfig.height;
-  const hexagon = tileConfig.pattern === 'hexagon';
+  const versailles = tileConfig.pattern === 'versailles';
+  // A hexagon and a Versailles set have one size each (013, 017).
+  const hexagon = tileConfig.pattern === 'hexagon' || versailles;
+  const setPatternOption = useTileFlowStore((s) => s.setPatternOption);
+  const noPlan = useTileFlowStore((s) => !s.plan);
+  const onWalls = useTileFlowStore(selectWallsView);
+  const singleFloor = noPlan && !onWalls;
+  const windmillBad = windmillMismatch(tileConfig);
   const weaveMismatch = basketweaveMismatch(tileConfig);
   const longTile = overOffsetWarning(tileConfig);
 
@@ -198,14 +229,14 @@ export default function TilePanel() {
       {/* Size — a hexagon has one: across the flats (013 AC-1.4) */}
       {hexagon ? (
         <DimensionField
-          label="Across flats"
+          label={versailles ? 'Small square' : 'Across flats'}
           mm={tileConfig.width}
           unit={tileFmt.unit}
           imperialFormat={tileFmt.imperialFormat}
           onChangeMM={(wMM) => setTileSizeMM(wMM, wMM)}
           minMM={10}
           stepMM={imperial ? toMM(1, 'inches') : 10}
-          title="Hexagon size, measured flat side to flat side"
+          title={versailles ? 'The smallest piece of the Versailles set — the others are 2, 4 and 6 of it, grout included' : 'Hexagon size, measured flat side to flat side'}
         />
       ) : (
       <div className="flex items-center gap-1.5">
@@ -315,6 +346,61 @@ export default function TilePanel() {
         })}
       </div>
 
+      {/* 017 — the new patterns' own settings */}
+      {tileConfig.pattern === 'chevron' && (
+        <div className="flex items-center gap-1" data-testid="chevron-angle">
+          <span className="w-12 shrink-0 text-[10px] font-semibold text-ink-muted">Angle</span>
+          {CHEVRON_ANGLES.map((a) => {
+            const on = (tileConfig.angle ?? DEFAULT_CHEVRON_ANGLE) === a;
+            return (
+              <button key={a} onClick={() => setPatternOption({ angle: a })} aria-pressed={on} className={`seg flex-1 py-1.5 text-xs coarse:min-h-12 ${on ? 'seg-active' : 'seg-idle'}`}>
+                {a}°
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {tileConfig.pattern === 'chevron' && (
+        <p className="text-[10px] leading-snug text-ink-muted">
+          Chevron tiles come cut at the angle, in left- and right-hand pieces — they are counted and ordered apart. Size is the long edge × the width.
+        </p>
+      )}
+      {tileConfig.pattern === 'random-plank' && (
+        <div className="space-y-1" data-testid="plank-shuffle">
+          <button
+            onClick={() => setPatternOption({ seed: ((tileConfig.seed ?? 1) % 9973) + 1 })}
+            className="seg seg-idle w-full py-1.5 text-xs coarse:min-h-12"
+          >
+            Shuffle the joints
+          </button>
+          <p className="text-[10px] leading-snug text-ink-muted">
+            {(() => {
+              const st = plankStagger(tileConfig);
+              const f = (mm: number) => (system === 'imperial' ? `${(mm / 25.4).toFixed(1).replace(/\.0$/, '')} in` : `${Math.round(mm / 10)} cm`);
+              return Math.max(tileConfig.width, tileConfig.height) > LONG_TILE_MM
+                ? `Each row's joints land ${f(st.min)} to ${f(st.max)} from the row before — at least 6 in, and no more than a third of a plank over 18 in (ANSI A108.02).`
+                : `Each row's joints land at least ${f(st.min)} from the row before. The same shuffle always lays the same floor.`;
+            })()}
+          </p>
+        </div>
+      )}
+      {versailles && (
+        <p className="text-[10px] leading-snug text-ink-muted" data-testid="versailles-sizes">
+          Versailles set:{' '}
+          {patternParts(tileConfig)!
+            .map((p) => `${tileFmt.unit === 'inches' ? (p.width / 25.4).toFixed(1).replace(/\.0$/, '') : (p.width / 10).toFixed(1).replace(/\.0$/, '')} × ${tileFmt.unit === 'inches' ? (p.height / 25.4).toFixed(1).replace(/\.0$/, '') : (p.height / 10).toFixed(1).replace(/\.0$/, '')}`)
+            .join(', ')}{' '}
+          {presetUnitLabel} — two of each square to one of each rectangle. Each size is counted and ordered on its own.
+        </p>
+      )}
+      {windmillBad && (
+        <div className="rounded-lg border border-amber-500/50 bg-amber-50 p-2" role="note" data-testid="windmill-warning">
+          <p className="text-[11px] text-amber-800 leading-snug">
+            Windmill needs a long tile: its centre square is long − short − grout, which is a sliver (or nothing) at this size. A 1:2 or 1:3 tile works.
+          </p>
+        </div>
+      )}
+
       {herringboneMismatch && (
         <div className="rounded-lg border border-amber-500/50 bg-amber-50 p-2 space-y-1.5">
           <p className="text-[11px] text-amber-800 leading-snug">
@@ -367,6 +453,9 @@ export default function TilePanel() {
 
       {/* 019 — what it will look like */}
       <FinishPanel />
+
+      {/* 017 — a border and a rug, each its own product (single-room floors) */}
+      {singleFloor && <MixPanel />}
     </div>
   );
 }

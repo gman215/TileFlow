@@ -51,9 +51,14 @@ Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390
       lavender and the rug green with a legend; Finish draws each product's own colour (border
       navy); 3D shows the border and rug as their own floors. No console errors. Set-out cards and
       the check lay the same field (`layoutRoom`). Screenshots reviewed.*
-- [ ] **T5 — Tile panel.** New patterns with pictures, angle, Shuffle, Versailles size, windmill
+- [x] **T5 — Tile panel.** New patterns with pictures, angle, Shuffle, Versailles size, windmill
       warning, Border & rug section.
       *Verify:* browser at three sizes, ≥ 48 px targets on touch; guided step 3. (AC-5.1)
+      *Verified 2026-12-13 (Playwright `t5.cjs`, guided step 3, at 1280 desktop, 820 × 1180 touch
+      (Panels drawer) and 390 × 844 touch (Controls sheet)): you pick Chevron from its picture, then
+      30° (tileConfig.angle = 30), then + Border and + Rug; the worker lays the border and inlay
+      regions. On touch every button and select in the angle row and the Border & rug section is
+      ≥ 48 × 48 px. No console errors. Screenshots reviewed.*
 - [ ] **T6 — One resolver: order, cut list, sheet, brief/estimate, proposal.**
       *Verify:* unit tests for `productLines` and capture areas; browser — stats card lines, cut
       list sections. (AC-4.x)
