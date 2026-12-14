@@ -32,6 +32,7 @@ import ToolIcon from './ToolIcon';
 import WallLengthEditor from './WallLengthEditor';
 import AnchorLayer from './AnchorLayer';
 import CutLabels from './CutLabels';
+import ShowerLayer, { MovementJointLayer } from './ShowerLayer';
 import { anchorAtClick } from './anchorPick';
 import { sameTarget, type RectEdge, type WallPreview, type WallTarget } from './wallEdit';
 import { regionAt } from '@tileflow/geometry';
@@ -1682,6 +1683,10 @@ export default function TileCanvas() {
               </Group>
             );
           })()}
+
+          {/* 016 — movement joints and the shower floor (single floor only), above the anchor so the drain takes the drag */}
+          {!plan && <MovementJointLayer scale={scale} />}
+          {!plan && <ShowerLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking} />}
 
           {/* A wall length being typed: the result as a dashed ghost, the walls that move in bold */}
           {wallPreview && (

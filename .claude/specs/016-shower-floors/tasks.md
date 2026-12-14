@@ -78,10 +78,18 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       tall, and the existing RoomPanel fields, at 34 px, are unchanged. No console errors.
       Screenshots are in `shots/t5-*`.*
 
-- [ ] **T6: Canvas.** `ShowerLayer`: drain (draggable, snaps), envelope lines, slope arrows, rises,
+- [x] **T6: Canvas.** `ShowerLayer`: drain (draggable, snaps), envelope lines, slope arrows, rises,
       curb. `MovementJointLayer`.
       *Verify:* browser screenshots of a centre and a linear drain, and joints on a 30 × 12 ft floor;
       dragging the drain moves it and undo puts it back. (AC-1.2, 5.1)
+      *Verified 2026-12-13 (`t6.cjs`, 1280): on a 60 × 36 in shower with a centre drain the canvas shows
+      the grate, four dashed envelope lines to the corners, a downhill arrow per plane, "↑ 13/16 in" at
+      each wall and the curb in violet on the bottom wall. Dragging the drain 120 px moved it to
+      1 ft 8 13/16 in, and the anchor and Centre a joint followed. Ctrl+Z put it back at 2 ft 6 in. A
+      linear drain draws the channel on the left wall with one arrow toward it. On a flat 30 × 12 ft
+      floor the joints overlay draws the perimeter and one field line at 15 ft on a grout line, with
+      the note "2 × 1 bays … 96 ft of joint in all". No console errors. Screenshots are in
+      `shots/t6-*`.*
 
 - [ ] **T7: Cut list, sheet, Job mode, order, check, proposal.** `useCutList` on the split layout
       with the fold and drain counts. A shower block on the set-out sheet. Shower check rows in step 5.
