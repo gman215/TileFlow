@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { cutPieces, groupCuts, type CutGroup, type CutKind, type LayoutResult, type TileConfig } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
+import { useShower } from './useShower';
 import { formatImperialInchesFraction, type MeasurementSystem } from '../utils/measurements';
 
 /** The precision an installer marks a tile to (AC-1.3). */
@@ -26,6 +27,8 @@ export interface CutList {
   precision: string;
   /** label → group, for the canvas and the sheet */
   labelOf: Map<string, string>;
+  /** 016 — on a shower floor: tiles cut along the slope lines and round the drain (counted in `tiles`) */
+  shower?: { fold: number; drain: number };
 }
 
 /** Group key per piece, so a drawing can find a piece's letter. */
@@ -51,7 +54,13 @@ export function useCutList(): CutList | null {
   const layout = useTileFlowStore((s) => s.layout);
   const tileConfig = useTileFlowStore((s) => s.tileConfig);
   const system = useTileFlowStore((s) => s.system);
-  return useMemo(() => (layout ? buildCutList(layout, tileConfig, system) : null), [layout, tileConfig, system]);
+  // 016 — a shower floor's cuts include those along the slope lines and round the drain.
+  const split = useShower()?.split ?? null;
+  return useMemo(() => {
+    if (!layout) return null;
+    if (!split) return buildCutList(layout, tileConfig, system);
+    return { ...buildCutList(split.layout, tileConfig, system), shower: { fold: split.foldTiles.length, drain: split.drainTiles.length } };
+  }, [layout, split, tileConfig, system]);
 }
 
 /**

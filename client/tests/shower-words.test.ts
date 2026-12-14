@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { movementJoints, showerSlope, tileSuitability, DEFAULT_SHOWER_SLOPE, type Room } from '@tileflow/geometry';
-import { flagText, jointsNote, lengthText, mortarText, riseText, showerCheckRows, slopeText, suitabilityText, wallName } from '../src/utils/shower';
+import { flagText, jointsNote, lengthText, mortarText, riseText, showerCheckRows, showerOrderText, slopeText, suitabilityText, wallName } from '../src/utils/shower';
 
 // 016 — the shower's figures in words; every number from the engine.
 const IN = 25.4;
@@ -52,4 +52,9 @@ it('mortar in bags, and the joints note', () => {
   expect(note).toMatch(/^Interior: EJ171 field joints every 20–25 ft each way — here 2 × 1 bays, about 15 ft × 12 ft/);
   const none = jointsNote(movementJoints(room, null, { width: 304.8, height: 304.8, grout: 3, pattern: 'grid' }, 'wet'), 'imperial');
   expect(none).toMatch(/none are needed/);
+});
+
+it('what a shower adds to the order', () => {
+  const t = showerOrderText(slope, null, 'imperial');
+  expect(t).toMatch(/^1 centre drain · \d+ × 60 lb deck mud$/);
 });

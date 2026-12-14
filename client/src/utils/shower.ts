@@ -154,3 +154,14 @@ export function showerCheckRows(
   }
   return rows;
 }
+
+/** 016 AC-5.5 — what a shower adds to the order: the drain, the mortar, and sealant for the joints. */
+export function showerOrderText(slope: ShowerSlope, joints: MovementJoints | null, system: MeasurementSystem): string {
+  const parts: string[] = [];
+  if ('at' in slope.drain) parts.push('1 centre drain');
+  else parts.push(`linear drain, ${lengthText(Math.hypot(slope.drain.line[1].x - slope.drain.line[0].x, slope.drain.line[1].y - slope.drain.line[0].y), system)}`);
+  const m = mortarText(slope.volume, system);
+  parts.push(`${m.bags} × ${BAG_WEIGHT_LB} lb deck mud`);
+  if (joints) parts.push(`${lengthText(joints.length.field + joints.length.perimeter, system)} of joint sealant`);
+  return parts.join(' · ');
+}

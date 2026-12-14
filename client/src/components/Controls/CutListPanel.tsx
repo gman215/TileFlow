@@ -139,6 +139,13 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
             {list.pieces} pieces from {list.tiles} cut tiles · {list.groups.length} sizes
           </div>
         )}
+        {list?.shower && (list.shower.fold > 0 || list.shower.drain > 0) && (
+          <div className="text-sky-300" data-testid="cutlist-shower">
+            Shower: {list.shower.fold > 0 ? `${list.shower.fold} tiles cut along the slope lines` : ''}
+            {list.shower.fold > 0 && list.shower.drain > 0 ? ', ' : ''}
+            {list.shower.drain > 0 ? `${list.shower.drain} round the drain` : ''} — the stats card's Cut counts only the cuts at the walls; a tile cut in two is still one tile to buy.
+          </div>
+        )}
         {reuse && layout && (
           <div className="text-white/70" data-testid="reuse-line" title={reuseRule(reuse)}>
             {reuseHeadline(reuse, layout.fullTileCount + layout.cutTileCount)}

@@ -170,3 +170,16 @@ describe('fingerprint ignores 027 installer-only fields', () => {
     expect(fingerprint({ ...d, taxPct: 6 }, 'g')).not.toBe(f);
   });
 });
+
+// 016 AC-5.5 — a shower floor brings its drain line.
+describe('fillOption — a shower floor', () => {
+  it('adds one drain line when the floor has a drain, and not twice', () => {
+    const r = fillOption(option([floor]), list, 'ft2', undefined, 1);
+    const drains = (r.prices.items ?? []).filter((i) => i.ref === 'drain');
+    expect(drains).toHaveLength(1);
+    expect(drains[0]).toMatchObject({ qty: 1, unitPrice: 85, unit: 'each' });
+    const again = fillOption(option([floor], r.prices), list, 'ft2', undefined, 1);
+    expect((again.prices.items ?? []).filter((i) => i.ref === 'drain')).toHaveLength(1);
+    expect((fillOption(option([floor]), list, 'ft2').prices.items ?? []).some((i) => i.ref === 'drain')).toBe(false);
+  });
+});

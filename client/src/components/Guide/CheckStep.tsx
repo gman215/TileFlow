@@ -7,6 +7,7 @@ import { formatWaste } from '../../utils/measurements';
 import { anchorOf, cardText, chooseFixes, matchVariant, type Fix } from './setout';
 import { applyVariant, TONE_TEXT } from './SetOutStep';
 import RunCheck from './RunCheck';
+import ShowerCheck from './ShowerCheck';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
 import { openProposal } from '../Proposal/ProposalButton';
@@ -27,6 +28,7 @@ export default function CheckStep({ kind }: { kind: SpaceKind }) {
   return (
     <>
       {kind !== 'walls' ? <QualityCheck /> : <RunCheck />}
+      {kind === 'room' && <ShowerCheck />}
       <JobActions walls={kind === 'walls'} />
       <EstimatePanel />
       {kind === 'plan' && <TakeoffPanel />}

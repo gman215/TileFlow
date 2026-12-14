@@ -91,12 +91,22 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       the note "2 × 1 bays … 96 ft of joint in all". No console errors. Screenshots are in
       `shots/t6-*`.*
 
-- [ ] **T7: Cut list, sheet, Job mode, order, check, proposal.** `useCutList` on the split layout
+- [x] **T7: Cut list, sheet, Job mode, order, check, proposal.** `useCutList` on the split layout
       with the fold and drain counts. A shower block on the set-out sheet. Shower check rows in step 5.
       An order "Shower" line. Fill sets the drain to 1.
       *Verify:* browser: 60 × 36 with a 4 × 4 tile lists angled cuts along the lines; 2 × 2 does not.
       The sheet shows the block and the lines. Step 5 rows. The proposal fill has drain 1. Client
       tests. (AC-3.3, 5.3–5.5)
+      *Verified 2026-12-13 (`t7.cjs`, 1280): 60 × 36 in with a 4 × 4 tile. The cut list has 12 sizes
+      (A 4 × 4 Angled ×28 … L), 128 pieces from 84 tiles. Its footer says "Shower: 44 tiles cut along
+      the slope lines, 4 round the drain" and that a split tile is still one tile to buy. The stats card
+      is unchanged (Full 112, Cut 48, Order 176). A 2 × 2 tile gives only "4 round the drain". Step 5
+      shows "Floor rises 5/8 in … 1/4 to 7/16 in per ft", "Curb top 4 5/8 in", "Shower cuts: 44 …" and
+      "Also order: 1 centre drain · 3 × 60 lb deck mud". The set-out sheet draws the split tiles with
+      letters, the blue envelope lines, the grate and the violet curb, plus a Shower floor block
+      (drain from two walls, slope, curb, mortar, also order, tile). Job mode lists the same letters.
+      Client tests: fill adds one drain line (qty 1, $85) and not twice; the order text. Client 187,
+      `tsc` clean. Screenshots are in `shots/t7-*`.*
 
 - [ ] **T8: 3D.** `floorTiles(..., heightAt)`; Floor3D passes the shower's slope.
       *Verify:* engine test (the vertex heights equal `heightAt`; no height = unchanged). Browser
