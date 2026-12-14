@@ -89,7 +89,9 @@ export function offcutReuse(
     matches,
   });
   // A hexagon's leftover is not a rectangle; nothing here models it.
-  if (tile.pattern === 'hexagon' || !(W > 0) || !(H > 0)) return result([], [0, 0]);
+  // 017 — several sizes or hands: an offcut from one is not the other's tile.
+  const multi = tile.pattern === 'chevron' || tile.pattern === 'windmill' || tile.pattern === 'versailles';
+  if (tile.pattern === 'hexagon' || multi || !(W > 0) || !(H > 0)) return result([], [0, 0]);
 
   // Only single-piece tiles: a tile split in two by a doorway is needed whole
   // for its other piece anyway, and its leftover is not one strip.

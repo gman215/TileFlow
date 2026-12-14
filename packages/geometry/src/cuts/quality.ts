@@ -142,8 +142,9 @@ function axisAligned(poly: Polygon): boolean {
  */
 export function measureCut(piece: CutPiece, tile: TileConfig): { mm: number; thin: boolean } | null {
   if (piece.kind === 'shave') return null;
-  const fullW = tile.width;
-  const fullH = tile.pattern === 'hexagon' ? (2 * tile.width) / Math.sqrt(3) : tile.height;
+  // 017 — a multi-part piece carries its own tile's extents (Versailles sizes differ; a chevron is a parallelogram).
+  const fullW = piece.full?.width ?? tile.width;
+  const fullH = piece.full?.height ?? (tile.pattern === 'hexagon' ? (2 * tile.width) / Math.sqrt(3) : tile.height);
   const cuts: { mm: number; ratio: number }[] = [];
   if (piece.width < fullW - LEN_TOL) cuts.push({ mm: piece.width, ratio: piece.width / fullW });
   if (piece.height < fullH - LEN_TOL) cuts.push({ mm: piece.height, ratio: piece.height / fullH });
@@ -151,7 +152,7 @@ export function measureCut(piece: CutPiece, tile: TileConfig): { mm: number; thi
     // A tile notched round a cut-out on all sides keeps its full extents both
     // ways; what is left is a band round the hole. Its thickness is about the
     // widest circle that fits in it (012's label depth, twice over).
-    if (piece.area >= tileFaceArea(tile) * (1 - 0.005)) return null;
+    if (piece.area >= (piece.full ? fullW * fullH : tileFaceArea(tile)) * (1 - 0.005)) return null;
     const band = piece.labelSize * Math.SQRT2;
     cuts.push({ mm: band, ratio: band / Math.min(fullW, fullH) });
   }

@@ -56,7 +56,7 @@ export interface RunSetOut {
 }
 
 /** Patterns with no straight joint: the plumb goes through the set-out point instead. */
-const NO_JOINTS = new Set(['herringbone', 'hexagon']);
+const NO_JOINTS = new Set(['herringbone', 'hexagon', 'chevron']);
 
 /**
  * One plumb line per panel, on the vertical joint nearest the panel's centre

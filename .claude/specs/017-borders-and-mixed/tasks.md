@@ -19,10 +19,14 @@ Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390
       independent of the area, every row pair within the 6 in / ⅓ band (48, 24, 12 in planks); the
       nine older patterns hash identically to 603570a (computed in a 603570a worktree). Geometry
       suite 557/557.*
-- [ ] **T2 — Cuts for the new patterns.** Parallelogram axes, parts in the cut key, full extents,
+- [x] **T2 — Cuts for the new patterns.** Parallelogram axes, parts in the cut key, full extents,
       set-out, reuse refusal, full-tiles rule.
       *Verify:* unit tests — chevron pieces within their tile; Left/Right are different groups;
       Versailles cuts measured against their own size. (AC-1.5)
+      *Verified 2026-12-13: 4 tests in `cuts017.test.ts` — chevron pieces carry part and full
+      extents (ℓ + h tan θ × h) and stay within them, reconcile with the cut count, Left/Right never
+      share a group; full chevrons are not cuts and set-out is from the point; Versailles cuts
+      measured against their own piece; reuse refuses chevron/windmill/Versailles. Suite 561/561.*
 - [ ] **T3 — Border and rug in the engine.** `mix/`, field clip, `layoutMix`.
       *Verify:* unit tests — 8 × 10 ft, 3 in border of 3 × 6 at inset 0 and 6 in, rug with frame:
       field + regions + joints = room area; no field tile overlaps a region; field reaches the far
