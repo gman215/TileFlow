@@ -56,3 +56,25 @@ for (const [name, value] of bad) {
     assert.equal(UpdateProjectSchema.safeParse({ mix: value }).success, false);
   });
 }
+
+// 017 AC-4.4 — a proposal option carries a surface per product: the border's own, and four orders for Versailles.
+import { ProposalDraftSchema, ProposalSnapshotSchema } from '../src/proposalSchemas.js';
+import { DraftSchema as ClientDraft } from '../../client/src/components/Proposal/types.js';
+import { draft, snapshot } from './fixtures/proposal.js';
+
+test('a proposal keeps a border surface and a Versailles field with four orders', () => {
+  const d = draft();
+  const field = d.options[0].surfaces[0];
+  const border = { ...field, id: 'room:border', name: 'Floor — border', product: '76.2x152.4', tile: { width: 152.4, height: 76.2, grout: 3, pattern: 'grid' }, orders: [88] };
+  const versailles = { ...field, tile: { ...field.tile, pattern: 'versailles' }, orders: [23, 13, 30, 15], boxes: null };
+  const withMix = { ...d, options: [{ ...d.options[0], surfaces: [versailles, border] }, ...d.options.slice(1)] };
+  assert.equal(ProposalDraftSchema.safeParse(withMix).success, true);
+  assert.equal(ClientDraft.safeParse(withMix).success, true);
+  const s = snapshot();
+  const sField = s.options[0].surfaces[0];
+  const sBorder = { ...sField, id: 'room:border', orders: [88] };
+  assert.equal(ProposalSnapshotSchema.safeParse({ ...s, options: [{ ...s.options[0], surfaces: [sField, sBorder] }, ...s.options.slice(1)] }).success, true);
+  // Five orders is still too many.
+  const five = { ...d, options: [{ ...d.options[0], surfaces: [{ ...versailles, orders: [1, 1, 1, 1, 1] }] }] };
+  assert.equal(ProposalDraftSchema.safeParse(five).success, false);
+});

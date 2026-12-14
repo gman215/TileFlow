@@ -475,7 +475,7 @@ function RoomPage({
   const box = multiSize || regionLines.length ? null : boxesForOrders(colourOrders, perBox);
   const sizeOf = (t: TileConfig) => (t.pattern === 'hexagon' ? `${formatWithUnit(t.width, tile)} hex` : `${formatWithUnit(Math.min(t.width, t.height), tile)} × ${formatWithUnit(Math.max(t.width, t.height), tile)}`);
   // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
-  const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length);
+  const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length, r.tileConfig.pattern);
   const atticRow = isPlan ? null : attic;
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
   const hexagon = r.tileConfig.pattern === 'hexagon';

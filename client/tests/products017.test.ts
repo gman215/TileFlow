@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeLayout, computeAlignmentOffset, withMix, type LayoutResult, type Room, type TileConfig } from '@tileflow/geometry';
-import { colourOrders, layoutOrder, lineNames, orderQuantity, productLines, regionBuffer } from '../src/utils/order';
+import { colourOrders, layoutOrder, lineNames, orderFaceArea, orderQuantity, productLines, regionBuffer } from '../src/utils/order';
 import { captureSurfaces, geometrySig, type CaptureState } from '../src/components/Proposal/capture';
 import { ordersArea } from '../src/utils/boxes';
 import { tileLine } from '../src/components/Proposal/math';
@@ -44,6 +44,14 @@ describe('productLines', () => {
   it('counts each tile once: the order is the sum of the lines', () => {
     expect(layoutOrder(layout, 15)).toBe(lines.reduce((a, l) => a + l.order, 0));
     expect(lines[1].placed[0]).toBe(layout.regions![0].result.fullTileCount + layout.regions![0].result.cutTileCount);
+  });
+
+  it('the estimate prices each ordered piece at its own face (border 3 × 6, not 12 × 24)', () => {
+    const face = orderFaceArea(layout, field, 15);
+    const want = (lines[0].order * 24 * IN * 12 * IN + lines[1].order * 6 * IN * 3 * IN) / (lines[0].order + lines[1].order);
+    expect(face).toBeCloseTo(want, 3);
+    const plain = lay({ width: 8 * FT, height: 10 * FT }, field);
+    expect(orderFaceArea(plain, field, 15)).toBeCloseTo(24 * IN * 12 * IN, 3);
   });
 
   it("the products' areas add up to the floor's", () => {

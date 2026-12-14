@@ -180,7 +180,7 @@ export default function StatsPanel() {
           return each.some((b) => b === null) ? null : each.reduce<{ boxes: number; tiles: number; spare: number }>((a, b) => ({ boxes: a.boxes + b!.boxes, tiles: a.tiles + b!.tiles, spare: a.spare + b!.spare }), { boxes: 0, tiles: 0, spare: 0 });
         })()
       : boxesForOrders(colourOrders, perBox);
-  const atticRow = isPlan ? null : atticLine(attic, perBox, colourOrders.length);
+  const atticRow = isPlan ? null : atticLine(attic, perBox, colourOrders.length, tileConfig.pattern);
   // To buy = order + attic stock, when both are countable (AC-2.2).
   const buyTiles = atticRow ? (atticRow.tiles === null ? null : buyCount + atticRow.tiles) : null;
   const buyBoxes = atticRow && box && atticRow.boxes !== null ? box.boxes + atticRow.boxes : null;
