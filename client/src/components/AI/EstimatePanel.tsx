@@ -3,10 +3,10 @@ import type { EstimateDTO } from '@api/_lib/types';
 import { useTileFlowStore, type EstimatePriceKey } from '../../store/tileFlowStore';
 import { useAiAvailability } from '../../hooks/useAiAvailability';
 import { ai, AiError, buildEstimateRequest } from '../../api/ai';
-import { atticLine, layoutOrder } from '../../utils/order';
+import { atticLine, layoutOrder, orderFaceArea } from '../../utils/order';
 import { useOrderStore } from '../../store/orderStore';
 import { productKey } from '../../utils/boxes';
-import { useScreenBuffer } from '../../hooks/useOrder';
+import { currentScreenBuffer, useScreenBuffer } from '../../hooks/useOrder';
 import { useProposalStore } from '../../store/proposalStore';
 import {
   buildEstimateView,
@@ -20,6 +20,13 @@ import {
 const CURRENCIES = ['$', '€', '£', '¥', '₹', 'R'];
 const LOW_CONFIDENCE = 0.5;
 
+/** The face area one ordered piece stands for, from the layout the request was built from. */
+function faceOfOrder(fallback: number): number {
+  const { layout, tileConfig, plan } = useTileFlowStore.getState();
+  if (!layout || plan) return fallback;
+  return orderFaceArea(layout, tileConfig, currentScreenBuffer().pct);
+}
+
 /** Engine figures the arithmetic needs, from the snapshot the request was built from. */
 function contextFrom(req: NonNullable<ReturnType<typeof buildEstimateRequest>>): EstimateContext {
   const { stats, engine } = req;
@@ -30,7 +37,8 @@ function contextFrom(req: NonNullable<ReturnType<typeof buildEstimateRequest>>):
     roomArea: engine.roomArea,
     areaUnit: engine.areaUnit,
     roomAreaM2: stats.layout.roomAreaMm2 / 1_000_000,
-    tileFaceArea: (stats.tile.widthMm * stats.tile.heightMm) / perUnitArea,
+    // 017 — per product: a border's, a rug's or a Versailles size's own face, not the field tile's.
+    tileFaceArea: faceOfOrder(stats.tile.widthMm * stats.tile.heightMm) / perUnitArea,
     pattern: stats.tile.pattern,
     orderBuffer: stats.display.orderBuffer,
     atticTiles: singleRoomAtticTiles(),

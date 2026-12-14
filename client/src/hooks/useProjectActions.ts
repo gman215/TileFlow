@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import type { Unit } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
+import { mixPayload, parseMix } from '../utils/mix';
 import { api, type ProjectDTO } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
 import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
 import { finishesPayload, validFinishes } from '../utils/finish';
 import { parseDraft, proposalPayload, useProposalStore } from '../store/proposalStore';
 import { isNetworkFailure, markPending, markSynced } from '../offline/localProject';
+import { validShower } from '../utils/shower';
 
 /**
  * Save / load logic for the current project, shared by the header Save
@@ -98,7 +100,7 @@ export function useProjectActions() {
 
 /** The open project, as it is saved — to the server or to this device. */
 export function projectPayload() {
-  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes } =
+  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes, mix } =
     useTileFlowStore.getState();
   return {
     name: projectName,
@@ -112,6 +114,8 @@ export function projectPayload() {
       shape: room.shape ?? null,
       // A point anchor on a plain rectangle (011); null clears an old one.
       anchor: room.anchor ?? null,
+      // 016 — a shower floor; null clears one the project used to have.
+      shower: room.shower ?? null,
     },
     tileConfig: {
       width: tileConfig.width,
@@ -135,6 +139,8 @@ export function projectPayload() {
     finishes: finishesPayload(finishes),
     // 022 — the proposal's options, prices and terms; null for none.
     proposal: proposalPayload(useProposalStore.getState()),
+    // 017 — a single room's border, rug, angle and shuffle (a plan's rooms keep theirs in the plan); null for none.
+    mix: plan ? null : mixPayload(tileConfig, mix),
   };
 }
 
@@ -168,6 +174,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
         return { ok: false, message: 'This plan could not be opened.' };
       }
       // Only once the plan was accepted (AC-5.4).
+      useTileFlowStore.setState({ mix: null });
       useOrderStore.getState().load(parseOrderSettings(latest.ordering));
       useProposalStore.getState().load(parseDraft(latest.proposal));
       return { ok: true };
@@ -206,8 +213,15 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
           useTileFlowStore.setState({ room: { ...r, anchor: latest.room.anchor } });
         }
       }
+      // 016 — the shower is the saved one, or none (the setters above carry the old one over).
+      const shower = validShower(latest.room.shower);
+      const { shower: _old, ...flat } = useTileFlowStore.getState().room;
+      useTileFlowStore.setState({ room: shower ? { ...flat, shower } : flat });
       store.setSystem(project.system);
     }
+    // 017 — a project saved before 017 has none: no border, no rug (AC-6.1).
+    const mix = parseMix(latest.mix);
+    useTileFlowStore.setState({ mix: mix?.border || mix?.inlay ? { ...(mix.border ? { border: mix.border } : {}), ...(mix.inlay ? { inlay: mix.inlay } : {}) } : null });
     if (latest.tileConfig) {
       const tc = latest.tileConfig;
       useTileFlowStore.setState({
@@ -216,6 +230,8 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
           height: tc.height,
           grout: tc.grout,
           pattern: tc.pattern as any,
+          ...(mix?.angle !== undefined ? { angle: mix.angle } : {}),
+          ...(mix?.seed !== undefined ? { seed: mix.seed } : {}),
         },
       });
       useTileFlowStore.getState().setAlpha(tc.alpha);

@@ -6,8 +6,8 @@
  * niche count. The arithmetic here is whole units (⌈area ÷ coverage⌉) and a
  * rate converted once to the cent; every amount is then `math.ts`'s. Pure.
  */
-import { tileFaceArea, type PatternType } from '@tileflow/geometry';
-import { boxesForOrders, productKey } from '../../utils/boxes';
+import { type PatternType } from '@tileflow/geometry';
+import { boxesForOrders, orderFaces, productKey } from '../../utils/boxes';
 import { areaQty, toCents, lenQty, LENGTH_UNIT, MM2_PER, MM_PER } from './math';
 import { LABOUR, MATERIAL_KINDS, type LabourKey, type ListMaterial, type ListProduct, type PriceList } from './priceList';
 import { MAX_ITEMS, type AreaUnit, type OptionItem, type OptionSurface, type ProposalOption, type TilePrice } from './types';
@@ -34,8 +34,8 @@ export function materialQty(areaMm2: number, m: Pick<ListMaterial, 'coverage'>, 
 
 /** Boxes from a coverage per box: each colour boxed on its own, ⌈order × face ÷ coverage⌉. */
 export function boxesByCoverage(s: Pick<OptionSurface, 'orders' | 'tile'>, coverage: number, unit: AreaUnit): number {
-  const face = tileFaceArea({ width: s.tile.width, height: s.tile.height, pattern: s.tile.pattern as PatternType });
-  return s.orders.reduce((a, n) => a + unitsFor(areaQty(n * face, unit), coverage), 0);
+  const faces = orderFaces({ ...s.tile, pattern: s.tile.pattern as PatternType }, s.orders.length);
+  return s.orders.reduce((a, n, i) => a + unitsFor(areaQty(n * faces[i], unit), coverage), 0);
 }
 
 const plural = (unit: string, n: number) => (n === 1 || /s$/.test(unit) || unit === '' ? unit : `${unit}s`);
@@ -89,7 +89,9 @@ export function fillOption(
   list: PriceList,
   unit: AreaUnit,
   /** How a tile size is named in a note — the panel passes the app's units */
-  sizeName: (s: OptionSurface) => string = (s) => `${s.product.replace('x', ' × ').replace(/^hex/, 'hexagon ')} mm`
+  sizeName: (s: OptionSurface) => string = (s) => `${s.product.replace('x', ' × ').replace(/^hex/, 'hexagon ')} mm`,
+  /** 016 — drains on the floor (a shower floor has one): a drain line is added when there is none */
+  drains = 0
 ): FillResult {
   const notes: string[] = [];
   let filled = 0;
@@ -174,6 +176,10 @@ export function fillOption(
     if (!(m.price > 0) || has(`material:${m.id}`, null)) continue;
     const it = materialItem(m, surfaces, list);
     if (it) fresh.push(it);
+  }
+  if (drains > 0 && !kept.some((k) => k.ref === 'drain')) {
+    const it = eachItem('drain', list);
+    if (it) fresh.push({ ...it, qty: drains });
   }
   filled += fresh.length;
   const items = [...kept, ...fresh].slice(0, MAX_ITEMS);

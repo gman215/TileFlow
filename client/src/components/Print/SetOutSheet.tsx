@@ -13,16 +13,21 @@ import {
   type Vec2,
   type SetOut,
   type PatternFrame,
+  movementJoints,
+  type MovementJoints,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
-import { atticLine, bufferLabel, colourOrders as colourOrdersOf, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { atticLine, bufferLabel, colourOrders as colourOrdersOf, lineName, productLines, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import { roomReuse, reuseHeadline } from '../../utils/reuse';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
-import { buildCutList, cutLength, cutKindText, pieceKey, type CutList } from '../../hooks/useCutList';
+import { buildCutList, cutLength, cutKindText, pieceKey, regionCutLists, type CutList } from '../../hooks/useCutList';
+import { showerView, type ShowerView } from '../../hooks/useShower';
+import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
+import { ShowerRows, ShowerSvg } from './ShowerSheet';
 import { boxesForOrders, productBoxes, productKey } from '../../utils/boxes';
 import {
   formatArea,
@@ -69,6 +74,11 @@ export interface SheetRoom {
   grouped: boolean;
   brief: string | null;
   handMoved: boolean;
+  /** 016 — a shower floor: its slope and tile reading; `cutLayout` is the layout the cuts were read from */
+  shower?: ShowerView;
+  cutLayout?: LayoutResult;
+  /** 016 — movement joints, when the overlay is on */
+  joints?: MovementJoints | null;
 }
 
 /** Set-out distances: whole mm, or feet and inches to 1/16. */
@@ -107,6 +117,8 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
   const projectName = useTileFlowStore((s) => s.projectName);
   const roomLayouts = useTileFlowStore((s) => s.roomLayouts);
   const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
+  const jointsOn = useJointPrefs((s) => s.joints);
+  const exposure = useJointPrefs((s) => s.exposure);
   return useMemo(() => {
     const s = { system, manualOffsets, lastBrief, plan: planSel, derived: derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId };
     const sys = s.system as MeasurementSystem;
@@ -116,6 +128,7 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
     if (!s.plan || !s.derived) {
       if (!s.layout) return { rooms: [], projectName: s.projectName, isPlan: false };
       const room = s.room;
+      const sv = room.shower ? showerView(room, s.tileConfig, s.layout) : null;
       return {
         projectName: s.projectName,
         isPlan: false,
@@ -129,7 +142,11 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
             layout: s.layout,
             setOut: setOutLines(room, s.tileConfig, s.layout),
             walls: room.shape?.boundary ?? rectPoly(room.width, room.height),
-            cuts: buildCutList(s.layout, s.tileConfig, sys),
+            cuts: sv?.split
+              ? { ...buildCutList(sv.split.layout, s.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
+              : buildCutList(s.layout, s.tileConfig, sys),
+            ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
+            joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, !!room.shower)) : null,
             anchorText: describeAnchor(room, sys, 0),
             referenceWall: room.shape?.referenceWall != null,
             grouped: false,
@@ -177,7 +194,7 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
       });
     }
     return { rooms, projectName: s.projectName, isPlan: true };
-  }, [system, manualOffsets, lastBrief, planSel, derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId]);
+  }, [system, manualOffsets, lastBrief, planSel, derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId, jointsOn, exposure]);
 }
 
 // ─── Drawing ──────────────────────────────────────────────────────────────────
@@ -320,7 +337,7 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
         </pattern>
       </defs>
       <polygon points={pts(r.walls)} fill={look ? look.grout : '#fafaf9'} />
-      {r.layout.tiles.map((t) => {
+      {(r.cutLayout ?? r.layout).tiles.map((t) => {
         const polys = t.pieces?.length ? t.pieces : [t.clipped];
         return polys.map((poly, j) => (
           <polygon
@@ -337,6 +354,7 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
         <polygon key={`h${i}`} points={pts(hole)} fill={`url(#hatch-${r.id})`} stroke="#57534e" strokeWidth={hair * 4} />
       ))}
       <polygon points={pts(r.walls)} fill="none" stroke="#1c1917" strokeWidth={hair * 6} />
+      {(r.shower || r.joints) && <ShowerSvg shower={r.shower} joints={r.joints} fs={fs} hair={hair} system={system} />}
       {/* Cut letters, the drawer's and the table's */}
       {r.cuts.groups.flatMap((g) =>
         g.pieces.map((pc) => {
@@ -466,11 +484,16 @@ function RoomPage({
   // 015 — this room's buffer (r.id is the plan room's, or the single room's key).
   const bufferPct = useBufferOf()('room', r.id, r.tileConfig.pattern);
   const colourOrders = colourOrdersOf(r.layout, bufferPct);
-  const order = colourOrders.reduce((s, n) => s + n, 0);
+  const fieldOrder = colourOrders.reduce((s, n) => s + n, 0);
+  // 017 — the border, rug and frame, each at its own overage; the order is every product's.
+  const regionLines = productLines(r.layout, r.tileConfig, bufferPct).slice(1);
+  const order = regionLines.reduce((s, l) => s + l.order, fieldOrder);
   const perBox = boxSizes[productKey(r.tileConfig)];
-  const box = boxesForOrders(colourOrders, perBox);
+  const multiSize = colourOrders.length > 1 && r.tileConfig.pattern !== 'checkerboard' && r.tileConfig.pattern !== 'chevron';
+  const box = multiSize || regionLines.length ? null : boxesForOrders(colourOrders, perBox);
+  const sizeOf = (t: TileConfig) => (t.pattern === 'hexagon' ? `${formatWithUnit(t.width, tile)} hex` : `${formatWithUnit(Math.min(t.width, t.height), tile)} × ${formatWithUnit(Math.max(t.width, t.height), tile)}`);
   // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
-  const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length);
+  const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length, r.tileConfig.pattern);
   const atticRow = isPlan ? null : attic;
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
   const hexagon = r.tileConfig.pattern === 'hexagon';
@@ -575,8 +598,12 @@ function RoomPage({
               <tbody>
                 <Row k="Tiles placed" v={`${total} (${r.layout.fullTileCount} full, ${r.layout.cutTileCount} cut)`} />
                 <Row k="Order" v={<b>{order} tiles incl. {bufferPct} %</b>} />
+                {regionLines.length > 0 && <Row k="Field" v={`${fieldOrder} tiles incl. ${bufferPct} %`} />}
+                {regionLines.map((l) => (
+                  <Row key={l.id} k={l.name} v={`${l.order} × ${sizeOf(l.tile)} incl. ${l.pct} % (${l.placed.reduce((a, n) => a + n, 0)} placed)`} />
+                ))}
                 {colourOrders.length > 1 && (
-                  <Row k="By colour" v={colourOrders.map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' · ')} />
+                  <Row k={r.tileConfig.pattern === 'checkerboard' ? 'By colour' : 'By piece'} v={colourOrders.map((n, i) => `${lineName(r.tileConfig, i)} ${n}`).join(' · ')} />
                 )}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
                 {atticRow && <Row k="Attic stock" v={`+${atticRow.text}`} />}
@@ -589,11 +616,27 @@ function RoomPage({
               </tbody>
             </table>
 
+            <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={!r.room.shape} Row={Row} h3={h3} />
+
             <div style={h3}>
               Cut list <span style={{ fontWeight: 400, color: '#78716c' }}>· {r.cuts.pieces} pieces from {r.cuts.tiles} tiles, to {r.cuts.precision}</span>
             </div>
+            {r.cuts.shower && (r.cuts.shower.fold > 0 || r.cuts.shower.drain > 0) && (
+              <p style={{ fontSize: '6.8pt', color: '#0369a1', margin: '0 0 1mm' }}>
+                Includes {[r.cuts.shower.fold > 0 ? `${r.cuts.shower.fold} tiles cut along the slope lines` : '', r.cuts.shower.drain > 0 ? `${r.cuts.shower.drain} round the drain` : ''].filter(Boolean).join(' and ')} — a tile cut in two is still one tile to buy, so the order above is unchanged.
+              </p>
+            )}
             {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : <CutTable groups={first} system={system} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
+            {/* 017 AC-4.3 — the border's, rug's and frame's cuts, labelled b1, r1, f1 */}
+            {regionCutLists(r.layout, system).map((x) => (
+              <React.Fragment key={x.id}>
+                <div style={h3}>
+                  {x.name} cuts <span style={{ fontWeight: 400, color: '#78716c' }}>· {x.pieces} pieces from {x.tiles} tiles</span>
+                </div>
+                {x.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts.</p> : <CutTable groups={x.groups} system={system} />}
+              </React.Fragment>
+            ))}
           </div>
         </div>
         <div style={{ fontSize: '6.8pt', color: '#78716c', marginTop: '2mm', display: 'flex', justifyContent: 'space-between' }}>
@@ -677,7 +720,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.cuts}</td>
               <td style={{ ...td, textAlign: 'right' }}>{bufferLabel(t.buffers)}</td>
               <td style={{ ...td, ...mono, textAlign: 'right', fontWeight: 700 }}>
-                {rowOrders(t).length > 1 ? rowOrders(t).map((n, i) => `${COLOUR_NAMES[i]} ${n}`).join(' + ') : rowOrders(t)[0]}
+                {rowOrders(t).length > 1 ? rowOrders(t).map((n, i) => `${lineName(t.tileConfig, i)} ${n}`).join(' + ') : rowOrders(t)[0]}
               </td>
             </tr>
           ))}

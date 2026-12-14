@@ -123,6 +123,18 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
             false,
             'start-plan'
           )}
+        {/* 016 — a shower pan: drain, slope and curb on a 60 × 36 in floor. One undo step; not in a plan. */}
+        {!inPlan &&
+          choice(
+            'Shower floor',
+            'A sloped shower pan: centre or linear drain, ¼ in per ft, the cuts to the drain and the curb.',
+            () => pick(() => {
+              if (useTileFlowStore.getState().view === 'walls') setView('floor');
+              useTileFlowStore.getState().makeShowerFloor();
+            }),
+            false,
+            'start-shower'
+          )}
         {choice('Tile walls', 'A shower, a tub surround or a backsplash: the walls laid out flat. Adds to the floor.', () => setWallsOpen((v) => !v), false, 'start-walls')}
       </div>
 

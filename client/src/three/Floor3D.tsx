@@ -19,6 +19,7 @@ import { settingsOf } from '../store/planHelpers';
 import { finishKey, resolveFinish, type ResolvedFinish } from '../utils/finish';
 import { useTextureImages } from '../hooks/useTextureImages';
 import { buildCutList, cutKindText, cutLength, pieceKey, type CutList } from '../hooks/useCutList';
+import { useShower } from '../hooks/useShower';
 import { sheenOf, setSheen, type Sheen } from '../utils/prefs3d';
 import { buildFloorObject, buildSolidObject, WALL_PAINT, type FloorObject, type Palette3D } from './scene';
 import { createRenderer, download, QUALITY, saveView, Stage, type FinishOpts } from './look';
@@ -57,6 +58,8 @@ const SHELL_CUTS = 0x4a4843;
 const SUBFLOOR_CUTS = 0x2a2926;
 const SUBFLOOR_FINISH = 0xb9b2a7;
 
+const REGION_NAMES = { border: 'Border', inlay: 'Rug', frame: 'Rug frame' } as const;
+
 export default function Floor3D() {
   const plan = useTileFlowStore((s) => s.plan);
   const derived = useTileFlowStore((s) => s.derived);
@@ -77,6 +80,7 @@ export default function Floor3D() {
   const system = useTileFlowStore((s) => s.system);
   const computing = useTileFlowStore((s) => s.isComputing);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const shower = useShower();
 
   // Which floors, from what: the same layouts the canvas draws.
   const parts = useMemo<RoomPart[]>(() => {
@@ -95,8 +99,14 @@ export default function Floor3D() {
     }
     if (!layout) return [];
     const fk = finishKey(tileConfig, 'floor');
-    return [{ key: 'room', name: 'Floor', layout, tileConfig, look: resolveFinish(finishes, fk), finishKey: fk }];
-  }, [plan, scope, activeRoomId, roomLayouts, layout, tileConfig, finishes]);
+    // 016 — a shower floor: the layout with its slope-line and drain cuts (the cut list's).
+    // 017 — the border, rug and frame: each its own product and look.
+    const regions = (layout.regions ?? []).map((r) => {
+      const rk = finishKey(r.tileConfig, 'floor');
+      return { key: `room:${r.id}`, name: REGION_NAMES[r.id], layout: r.result, tileConfig: r.tileConfig, look: resolveFinish(finishes, rk), finishKey: rk };
+    });
+    return [{ key: 'room', name: 'Floor', layout: shower?.split?.layout ?? layout, tileConfig, look: resolveFinish(finishes, fk), finishKey: fk }, ...regions];
+  }, [plan, scope, activeRoomId, roomLayouts, layout, tileConfig, finishes, shower]);
 
   // The engine's part: tiles, walls, blocks and presets, only when the inputs change.
   const built = useMemo<FloorScene | null>(() => {
@@ -105,8 +115,10 @@ export default function Floor3D() {
       return planFloorScene(plan, derived, roomLayouts, roomOrigins, parts.map((p) => p.key));
     }
     if (!layout) return null;
-    return singleRoomScene(room, layout, tileConfig, { alignment, weights });
-  }, [plan, derived, parts, roomLayouts, roomOrigins, layout, room, tileConfig, alignment, weights]);
+    // 016 AC-5.6 — a shower floor lies on its slope: split pieces each in their own plane.
+    const sl = shower?.slope.ok ? { heightAt: shower.slope.heightAt, planes: shower.slope.facets.map((f) => f.region) } : undefined;
+    return singleRoomScene(room, parts[0]?.layout ?? layout, tileConfig, { alignment, weights }, sl ? { slope: sl } : {});
+  }, [plan, derived, parts, roomLayouts, roomOrigins, layout, room, tileConfig, alignment, weights, shower]);
 
   const images = useTextureImages(parts.flatMap((p) => [p.look.light.image, p.look.dark.image]));
   // 024 AC-1.3 — floors default to matte; the chip sets the active floor's product.

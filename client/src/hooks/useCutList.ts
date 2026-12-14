@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { cutPieces, groupCuts, type CutGroup, type CutKind, type LayoutResult, type TileConfig } from '@tileflow/geometry';
+import { cutPieces, groupCuts, type CutGroup, type CutKind, type LayoutResult, type RegionId, type TileConfig } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
+import { useShower } from './useShower';
 import { formatImperialInchesFraction, type MeasurementSystem } from '../utils/measurements';
 
 /** The precision an installer marks a tile to (AC-1.3). */
@@ -26,6 +27,8 @@ export interface CutList {
   precision: string;
   /** label → group, for the canvas and the sheet */
   labelOf: Map<string, string>;
+  /** 016 — on a shower floor: tiles cut along the slope lines and round the drain (counted in `tiles`) */
+  shower?: { fold: number; drain: number };
 }
 
 /** Group key per piece, so a drawing can find a piece's letter. */
@@ -46,12 +49,38 @@ export function buildCutList(layout: LayoutResult, tileConfig: TileConfig, syste
   };
 }
 
+/** 017 AC-4.3 — a border's, rug's or frame's cut list: labels b1, r1, f1 so they never read as the field's A, B. */
+export interface RegionCutList extends CutList {
+  id: RegionId;
+  name: string;
+  tileConfig: TileConfig;
+}
+
+const REGION_PREFIX: Record<RegionId, string> = { border: 'b', inlay: 'r', frame: 'f' };
+const REGION_TITLE: Record<RegionId, string> = { border: 'Border', inlay: 'Rug', frame: 'Rug frame' };
+
+export function regionCutLists(layout: LayoutResult | null, system: MeasurementSystem): RegionCutList[] {
+  return (layout?.regions ?? []).map((r) => {
+    const list = buildCutList(r.result, r.tileConfig, system);
+    const groups = list.groups.map((g, i) => ({ ...g, label: `${REGION_PREFIX[r.id]}${i + 1}` }));
+    const labelOf = new Map<string, string>();
+    for (const g of groups) for (const p of g.pieces) labelOf.set(pieceKey(p.tileId, p.piece), g.label);
+    return { ...list, groups, labelOf, id: r.id, name: REGION_TITLE[r.id], tileConfig: r.tileConfig };
+  });
+}
+
 /** The layout on screen's cut list (in a floor plan, the active room's). One source for the drawer and the canvas. */
 export function useCutList(): CutList | null {
   const layout = useTileFlowStore((s) => s.layout);
   const tileConfig = useTileFlowStore((s) => s.tileConfig);
   const system = useTileFlowStore((s) => s.system);
-  return useMemo(() => (layout ? buildCutList(layout, tileConfig, system) : null), [layout, tileConfig, system]);
+  // 016 — a shower floor's cuts include those along the slope lines and round the drain.
+  const split = useShower()?.split ?? null;
+  return useMemo(() => {
+    if (!layout) return null;
+    if (!split) return buildCutList(layout, tileConfig, system);
+    return { ...buildCutList(split.layout, tileConfig, system), shower: { fold: split.foldTiles.length, drain: split.drainTiles.length } };
+  }, [layout, split, tileConfig, system]);
 }
 
 /**

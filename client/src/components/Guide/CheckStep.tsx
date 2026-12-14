@@ -7,6 +7,7 @@ import { formatWaste } from '../../utils/measurements';
 import { anchorOf, cardText, chooseFixes, matchVariant, type Fix } from './setout';
 import { applyVariant, TONE_TEXT } from './SetOutStep';
 import RunCheck from './RunCheck';
+import ShowerCheck from './ShowerCheck';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
 import { openProposal } from '../Proposal/ProposalButton';
@@ -27,6 +28,7 @@ export default function CheckStep({ kind }: { kind: SpaceKind }) {
   return (
     <>
       {kind !== 'walls' ? <QualityCheck /> : <RunCheck />}
+      {kind === 'room' && <ShowerCheck />}
       <JobActions walls={kind === 'walls'} />
       <EstimatePanel />
       {kind === 'plan' && <TakeoffPanel />}
@@ -38,7 +40,10 @@ export default function CheckStep({ kind }: { kind: SpaceKind }) {
 
 function QualityCheck() {
   const layout = useTileFlowStore((s) => s.layout);
-  const room = useTileFlowStore((s) => s.room);
+  const baseRoom = useTileFlowStore((s) => s.room);
+  // 017 — the field round a border or rug: its cuts are judged against the border's edge.
+  const mix = useTileFlowStore((s) => (s.plan ? null : s.mix));
+  const room = useMemo(() => (mix && (mix.border || mix.inlay) ? { ...baseRoom, mix } : baseRoom), [baseRoom, mix]);
   const tile = useTileFlowStore((s) => s.tileConfig);
   const alignment = useTileFlowStore((s) => s.alignment);
   const system = useTileFlowStore((s) => s.system);

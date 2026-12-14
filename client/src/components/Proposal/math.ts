@@ -14,7 +14,8 @@
  * Pure and store-free: the panel, the preview, the client's page and the
  * installer's view of an acceptance all call the same functions.
  */
-import { tileFaceArea, type PatternType } from '@tileflow/geometry';
+import { type PatternType } from '@tileflow/geometry';
+import { ordersArea } from '../../utils/boxes';
 import type { AreaUnit, ExtraItem, OptionItem, OptionPrices, OptionSurface } from './types';
 
 export const MM2_PER: Record<AreaUnit, number> = { m2: 1_000_000, ft2: 92_903.04 };
@@ -115,8 +116,8 @@ export function tileLine(s: Pick<OptionSurface, 'id' | 'tile' | 'product' | 'ord
     return { key: `${s.id}:tile`, label, qty: s.boxes, unit: s.boxes === 1 ? 'box' : 'boxes', unitPrice: price.amount, amount: lineCents(s.boxes, price.amount) };
   }
   if (price.per === 'area') {
-    const face = tileFaceArea({ width: s.tile.width, height: s.tile.height, pattern: s.tile.pattern as PatternType });
-    const qty = areaQty(order * face, unit);
+    // 017 — a windmill or Versailles order is per size: each its own face.
+    const qty = areaQty(ordersArea({ ...s.tile, pattern: s.tile.pattern as PatternType }, s.orders), unit);
     return { key: `${s.id}:tile`, label, qty, unit: AREA_LABEL[unit], unitPrice: price.amount, amount: lineCents(qty, price.amount) };
   }
   return { key: `${s.id}:tile`, label, qty: order, unit: tiles(order), unitPrice: price.amount, amount: lineCents(order, price.amount) };

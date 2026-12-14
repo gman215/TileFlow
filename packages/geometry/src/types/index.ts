@@ -110,6 +110,10 @@ export interface Room {
    * (locked width/height). With a shape, the anchor lives on the shape.
    */
   anchor?: Extract<LayoutAnchor, { kind: 'point' }>;
+  /** 016 — this floor is a shower pan: its drain, slope and curb. Absent = a flat floor. */
+  shower?: ShowerFloor;
+  /** 017 — a border and/or rug: the field is laid round them (single room) */
+  mix?: RoomMix;
 }
 
 // ─── Tile Configuration ───────────────────────────────────────────────────────
@@ -125,7 +129,16 @@ export type PatternType =
   | 'basketweave'
   | 'checkerboard'
   /** Regular hexagons; `width` is the size across the flats */
-  | 'hexagon';
+  | 'hexagon'
+  // 017
+  /** Parallelograms in V columns; `width` × `height` = long edge × width, `angle` the cut */
+  | 'chevron'
+  /** Four rectangles round a square (pinwheel) */
+  | 'windmill'
+  /** The 4-size French pattern from one module (`width` = the small square) */
+  | 'versailles'
+  /** Rows of one plank with a seeded random stagger */
+  | 'random-plank';
 
 /** Colour index of a two-colour pattern (checkerboard): 0 = light, 1 = dark. */
 export type TileVariant = 0 | 1;
@@ -133,6 +146,16 @@ export type TileVariant = 0 | 1;
 /** A generated tile; `variant` only for two-colour patterns. */
 export interface TilePolygon extends Polygon {
   variant?: TileVariant;
+  /** 017 — which size or hand of a multi-part pattern (`patternParts`) */
+  part?: number;
+}
+
+/** 017 — one size or hand of a pattern that lays more than one (chevron, windmill, Versailles). */
+export interface TilePart {
+  name: string;
+  /** The piece's own size, mm */
+  width: number;
+  height: number;
 }
 
 /**
@@ -151,6 +174,10 @@ export interface TileConfig {
   /** Grout gap in mm */
   grout: number;
   pattern: PatternType;
+  /** 017 — chevron: the angle the ends are cut at, degrees (30–60; default 45) */
+  angle?: number;
+  /** 017 — random plank: the shuffle; the same seed lays the same floor (default 1) */
+  seed?: number;
 }
 
 /**
@@ -546,6 +573,8 @@ export interface PlacedTile {
   coverageRatio: number;
   /** Colour in a two-colour pattern (checkerboard); absent otherwise */
   variant?: TileVariant;
+  /** 017 — size or hand in a multi-part pattern; absent otherwise */
+  part?: number;
 }
 
 // ─── Layout Result ────────────────────────────────────────────────────────────
@@ -563,6 +592,59 @@ export interface LayoutResult {
   offsetY: number;
   /** Two-colour patterns: full and cut counts per colour, light then dark */
   variantCounts?: [{ full: number; cut: number }, { full: number; cut: number }];
+  /** 017 — multi-part patterns: full and cut counts per part (`patternParts`) */
+  partCounts?: { full: number; cut: number }[];
+  /** 017 — the border, rug and frame laid with the field (single room with a mix) */
+  regions?: RegionLayout[];
+  /** 017 — with regions: the whole floor's area (the field's `roomArea` excludes them) */
+  floorArea?: number;
+}
+
+// ─── Borders and rugs (017) ───────────────────────────────────────────────────
+
+/** A band of tile — a border, or a rug's frame. The tile's long side runs along the band. */
+export interface BandSpec {
+  /** The band tile's size, mm (either way round) */
+  width: number;
+  height: number;
+  /** Rows of it, 1–4 */
+  rows: number;
+  corners: 'mitre' | 'butt';
+}
+
+export interface BorderSpec extends BandSpec {
+  /** From the walls to the border's outer edge, mm (0 = against the wall) */
+  inset: number;
+}
+
+/** A rug (inlay): a rectangle with its own tile and pattern, optionally framed. Room coordinates. */
+export interface InlaySpec {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Its tile and pattern; the grout is the field's */
+  tile: Omit<TileConfig, 'grout'>;
+  alignment: 'center-tile' | 'center-grout';
+  frame?: BandSpec;
+}
+
+export interface RoomMix {
+  border?: BorderSpec;
+  inlay?: InlaySpec;
+}
+
+export type RegionId = 'border' | 'inlay' | 'frame';
+
+/** A part of the floor laid apart from the field, with its own product. Derived, never stored. */
+export interface RegionLayout {
+  id: RegionId;
+  tileConfig: TileConfig;
+  result: LayoutResult;
+  /** What the region covers (for drawing its edge), room coordinates */
+  outline: Polygon[];
+  /** Border/frame corners, for the default overage */
+  corners?: 'mitre' | 'butt';
 }
 
 // ─── Optimization ─────────────────────────────────────────────────────────────
@@ -745,3 +827,41 @@ export type WorkerResponse =
   | SetOutOptionsResponse
   | RunOptionsResponse
   | WorkerErrorResponse;
+
+// ─── Shower floors (016) ──────────────────────────────────────────────────────
+
+/**
+ * A shower drain, in room coordinates (mm, y down — the space of `Room.anchor`).
+ * Walls are edge indices of the room outline: `rectShape` for a rectangle
+ * (top 0, right 1, bottom 2, left 3), `shape.boundary` for a drawn one.
+ */
+export type ShowerDrain =
+  | {
+      kind: 'centre';
+      at: Vec2;
+      /** Grate side, mm (a square grate) */
+      size: number;
+      /** Grate set-out: free, a tile centred on it, or a joint crossing on it (011 point anchor) */
+      setOut?: 'free' | 'tile' | 'joint';
+    }
+  | {
+      kind: 'linear';
+      /** The wall the channel runs parallel to */
+      wall: number;
+      /** From that wall to the channel's centre line, mm */
+      offset: number;
+      /** Channel length, mm — centred along the wall */
+      length: number;
+      /** Channel (grate) width, mm */
+      width: number;
+    };
+
+export interface ShowerFloor {
+  drain: ShowerDrain;
+  /** Fall per unit run at the farthest wall: ¼ in/ft = 1/48 */
+  slope: number;
+  /** The curb: on which wall and how high above the finished floor next to it, mm. Null = curbless. */
+  curb: { wall: number; height: number } | null;
+  /** Perimeter rise above which the engine flags the bed as too thick, mm; absent = the default */
+  maxRise?: number;
+}

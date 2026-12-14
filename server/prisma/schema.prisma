@@ -41,6 +41,10 @@ model Project {
   /// terms. Null = none. What was shared lives in Proposal, immutable.
   proposal  Json?
   proposals Proposal[]
+
+  /// Border, rug and field pattern options (017): { angle?, seed?, border?, inlay? } for a single
+  /// room. Null = none (every project saved before 017).
+  mix Json?
 }
 
 model Room {
@@ -58,6 +62,8 @@ model Room {
   shape  Json?
   /// A point anchor on a plain rectangle (011). With a shape, the anchor is in the shape.
   anchor Json?
+  /// Shower floor (016): { drain, slope, curb, maxRise? } in room mm. Null = a flat floor.
+  shower Json?
 }
 
 model TileConfig {

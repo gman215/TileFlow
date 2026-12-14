@@ -51,7 +51,10 @@ export interface SetOutOptionsState {
 }
 
 export function useSetOutOptions(enabled: boolean): SetOutOptionsState {
-  const room = useTileFlowStore((s) => s.room);
+  const baseRoom = useTileFlowStore((s) => s.room);
+  // 017 — the field round a border or rug, as the main pipeline lays it.
+  const mix = useTileFlowStore((s) => (s.plan ? null : s.mix));
+  const room = useMemo(() => (mix && (mix.border || mix.inlay) ? { ...baseRoom, mix } : baseRoom), [baseRoom, mix]);
   const tile = useTileFlowStore((s) => s.tileConfig);
   const alignment = useTileFlowStore((s) => s.alignment);
   const config = useTileFlowStore((s) => s.optimizationConfig);

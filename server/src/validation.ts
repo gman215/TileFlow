@@ -12,7 +12,18 @@ export const PatternSchema = z.enum([
   'basketweave',
   'checkerboard',
   'hexagon',
+  // 017
+  'chevron',
+  'windmill',
+  'versailles',
+  'random-plank',
 ]);
+
+/** 017 — a chevron's angle and a random plank's shuffle, carried with the tile they lay. */
+const PatternOptions = {
+  angle: z.number().finite().min(20).max(70).optional(),
+  seed: z.number().int().min(0).max(1_000_000).optional(),
+};
 
 /** A drawn outline. Vertex counts are capped so a bad payload can't blow up. */
 const PointSchema = z.object({
@@ -44,6 +55,34 @@ export const RoomShapeSchema = z.object({
   anchor: AnchorSchema.optional(),
 });
 
+/** 016 — a shower floor: drain, slope (rise per run) and curb, mm. */
+export const ShowerSchema = z
+  .object({
+    drain: z.discriminatedUnion('kind', [
+      z
+        .object({
+          kind: z.literal('centre'),
+          at: PointSchema,
+          size: z.number().min(10).max(1000),
+          setOut: z.enum(['free', 'tile', 'joint']).optional(),
+        })
+        .strict(),
+      z
+        .object({
+          kind: z.literal('linear'),
+          wall: z.number().int().min(0).max(499),
+          offset: z.number().min(0).max(100000),
+          length: z.number().min(10).max(100000),
+          width: z.number().min(10).max(1000),
+        })
+        .strict(),
+    ]),
+    slope: z.number().min(0.125 / 12 - 1e-9).max(1 / 12 + 1e-9),
+    curb: z.object({ wall: z.number().int().min(0).max(499), height: z.number().min(0).max(1000) }).strict().nullable(),
+    maxRise: z.number().min(1).max(1000).optional(),
+  })
+  .strict();
+
 export const RoomSchema = z.object({
   width: z.number().positive().max(100000),
   height: z.number().positive().max(100000),
@@ -52,6 +91,8 @@ export const RoomSchema = z.object({
   shape: RoomShapeSchema.nullish(),
   /** A point anchor on a plain rectangle (011); null clears it */
   anchor: PointAnchorSchema.nullish(),
+  /** 016 — the floor is a shower pan; null clears it */
+  shower: ShowerSchema.nullish(),
 });
 
 export const TileConfigSchema = z.object({
@@ -73,7 +114,45 @@ const PlanTileSchema = z.object({
   height: z.number().positive().max(10000),
   grout: z.number().min(0).max(100),
   pattern: PatternSchema,
+  ...PatternOptions,
 });
+
+// ─── 017 · border and rug ─────────────────────────────────────────────────────
+
+const BandSchema = z.object({
+  width: z.number().positive().max(2000),
+  height: z.number().positive().max(2000),
+  rows: z.number().int().min(1).max(4),
+  corners: z.enum(['mitre', 'butt']),
+});
+
+/**
+ * A single room's border and rug, and its field tile's angle and shuffle (the
+ * TileConfig table has no columns for them). Null: none — every project saved
+ * before 017.
+ */
+export const MixSchema = z
+  .object({
+    ...PatternOptions,
+    border: BandSchema.extend({ inset: z.number().finite().min(0).max(100000) }).optional(),
+    inlay: z
+      .object({
+        x: z.number().finite().min(-100000).max(100000),
+        y: z.number().finite().min(-100000).max(100000),
+        width: z.number().positive().max(100000),
+        height: z.number().positive().max(100000),
+        tile: z.object({
+          width: z.number().positive().max(10000),
+          height: z.number().positive().max(10000),
+          pattern: PatternSchema,
+          ...PatternOptions,
+        }),
+        alignment: z.enum(['center-tile', 'center-grout']),
+        frame: BandSchema.optional(),
+      })
+      .optional(),
+  })
+  .strict();
 
 const AlignmentSchema = z.enum(['optimize', 'center-tile', 'center-grout']);
 const WeightsSchema = z.object({ alpha: z.number().min(0).max(1), beta: z.number().min(0).max(1) });
@@ -398,6 +477,8 @@ const ProjectFields = z.object({
   finishes: FinishesSchema.nullish(),
   /** 022 — the customer proposal's draft: options, prices, terms; null clears */
   proposal: ProposalDraftSchema.nullish(),
+  /** 017 — border, rug, chevron angle, plank shuffle (single room); null clears */
+  mix: MixSchema.nullish(),
 });
 
 export const CreateProjectSchema = ProjectFields.superRefine(checkWallRefs);

@@ -11,7 +11,7 @@ import type {
   LayoutResult,
 } from '@tileflow/geometry';
 import { toLayoutRoom, groupFrame, resolveRun } from '@tileflow/geometry';
-import { useTileFlowStore } from '../store/tileFlowStore';
+import { useTileFlowStore, layoutRoom } from '../store/tileFlowStore';
 import { settingsOf } from '../store/planHelpers';
 
 let requestCounter = 0;
@@ -346,7 +346,8 @@ export function useLayoutWorker() {
       (state) => ({
         viewEpoch: state.viewEpoch,
         inPlan: Boolean(state.plan),
-        room: state.room,
+        // 017 — with the border and rug attached (single room)
+        room: layoutRoom(state),
         tileConfig: state.tileConfig,
         optimizationConfig: state.optimizationConfig,
         alignment: state.alignment,
@@ -417,9 +418,10 @@ export function useLayoutWorker() {
 
   // Trigger initial computation
   useEffect(() => {
-    const { plan, room, tileConfig, optimizationConfig, alignment } = useTileFlowStore.getState();
+    const st = useTileFlowStore.getState();
+    const { plan, tileConfig, optimizationConfig, alignment } = st;
     if (plan) dispatchPlan();
-    else dispatch(room, tileConfig, optimizationConfig, alignment);
+    else dispatch(layoutRoom(st), tileConfig, optimizationConfig, alignment);
     dispatchRuns();
   }, [dispatch, dispatchPlan, dispatchRuns]);
 
