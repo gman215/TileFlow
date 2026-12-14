@@ -41,6 +41,10 @@ model Project {
   /// terms. Null = none. What was shared lives in Proposal, immutable.
   proposal  Json?
   proposals Proposal[]
+
+  /// Border, rug and field pattern options (017): { angle?, seed?, border?, inlay? } for a single
+  /// room. Null = none (every project saved before 017).
+  mix Json?
 }
 
 model Room {

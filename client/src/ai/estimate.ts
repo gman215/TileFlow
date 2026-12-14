@@ -157,7 +157,7 @@ const MAX_PER_M2: Partial<Record<EstimateCategory, number>> = { adhesive: 15, gr
  */
 const SLOW_PATTERN_LABOUR_PER_M2 = 5;
 // Patterns with more cutting and fitting per tile (013 adds basketweave and hexagon).
-const SLOW_PATTERNS = new Set(['herringbone', 'diagonal-45', 'basketweave', 'hexagon']);
+const SLOW_PATTERNS = new Set(['herringbone', 'diagonal-45', 'basketweave', 'hexagon', 'chevron', 'windmill', 'versailles']);
 const MIN_LABOUR_PER_M2 = 0.05;
 
 /**

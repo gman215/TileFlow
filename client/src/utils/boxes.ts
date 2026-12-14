@@ -7,13 +7,29 @@
  * size (AC-3.3). All arithmetic here; nothing comes from a model.
  */
 
-import { tileFaceArea, type PatternType } from '@tileflow/geometry';
+import { patternParts, tileFaceArea, type PatternType, type TileConfig } from '@tileflow/geometry';
 
 const MM2_PER_FT2 = 92_903.04;
 
 type Tile = { width: number; height: number; pattern?: PatternType };
 const face = (t: Tile) => (t.pattern ? tileFaceArea({ ...t, pattern: t.pattern }) : t.width * t.height);
 const MM2_PER_M2 = 1_000_000;
+
+/**
+ * 017 — the face of each entry of an order: a windmill or Versailles set's
+ * order is per size, so each size's own face; else the tile's, for each colour.
+ */
+export function orderFaces(t: Tile & { grout?: number }, entries: number): number[] {
+  const parts = t.pattern ? patternParts({ grout: 0, ...t, pattern: t.pattern } as TileConfig) : null;
+  if (parts && parts.length === entries && t.pattern !== 'chevron') return parts.map((p) => p.width * p.height);
+  return Array.from({ length: entries }, () => face(t));
+}
+
+/** 017 — the area an order covers, per size where it is several (mm²). */
+export function ordersArea(t: Tile & { grout?: number }, orders: number[]): number {
+  const f = orderFaces(t, orders.length);
+  return orders.reduce((a, n, i) => a + n * f[i], 0);
+}
 
 /**
  * "300x600": the two sides sorted, to 0.1 mm, so laying it on its side is the

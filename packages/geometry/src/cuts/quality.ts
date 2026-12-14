@@ -11,6 +11,7 @@ import { tileFaceArea } from '../types';
 import { cutPieces, type CutPiece } from './index';
 import { computeLayout, optimize } from '../optimization';
 import { computeAlignmentOffset } from '../patterns';
+import { mixGeometry, insetPolygon } from '../mix/geometry';
 
 /**
  * A cut narrower than this share of the tile side it was cut from is thin:
@@ -51,7 +52,14 @@ export interface LayoutQuality {
   centred: { x: boolean; y: boolean } | null;
 }
 
-function outline(room: Room): { boundary: Polygon; holes: Polygon[] } {
+function outline(room: Room, grout = 0): { boundary: Polygon; holes: Polygon[] } {
+  // 017 — a border against the walls: the field's edge is the border's inside joint.
+  const b = room.mix?.border;
+  if (b && b.inset <= grout) {
+    const mg = mixGeometry(room, grout);
+    const edge = mg?.border ? insetPolygon(mg.border.inner, grout) : null;
+    if (edge) return { boundary: edge, holes: room.shape?.holes ?? [] };
+  }
   if (room.shape) return { boundary: room.shape.boundary, holes: room.shape.holes };
   const { width: w, height: h } = room;
   return {
@@ -142,8 +150,9 @@ function axisAligned(poly: Polygon): boolean {
  */
 export function measureCut(piece: CutPiece, tile: TileConfig): { mm: number; thin: boolean } | null {
   if (piece.kind === 'shave') return null;
-  const fullW = tile.width;
-  const fullH = tile.pattern === 'hexagon' ? (2 * tile.width) / Math.sqrt(3) : tile.height;
+  // 017 — a multi-part piece carries its own tile's extents (Versailles sizes differ; a chevron is a parallelogram).
+  const fullW = piece.full?.width ?? tile.width;
+  const fullH = piece.full?.height ?? (tile.pattern === 'hexagon' ? (2 * tile.width) / Math.sqrt(3) : tile.height);
   const cuts: { mm: number; ratio: number }[] = [];
   if (piece.width < fullW - LEN_TOL) cuts.push({ mm: piece.width, ratio: piece.width / fullW });
   if (piece.height < fullH - LEN_TOL) cuts.push({ mm: piece.height, ratio: piece.height / fullH });
@@ -151,7 +160,7 @@ export function measureCut(piece: CutPiece, tile: TileConfig): { mm: number; thi
     // A tile notched round a cut-out on all sides keeps its full extents both
     // ways; what is left is a band round the hole. Its thickness is about the
     // widest circle that fits in it (012's label depth, twice over).
-    if (piece.area >= tileFaceArea(tile) * (1 - 0.005)) return null;
+    if (piece.area >= (piece.full ? fullW * fullH : tileFaceArea(tile)) * (1 - 0.005)) return null;
     const band = piece.labelSize * Math.SQRT2;
     cuts.push({ mm: band, ratio: band / Math.min(fullW, fullH) });
   }
@@ -161,7 +170,7 @@ export function measureCut(piece: CutPiece, tile: TileConfig): { mm: number; thi
 }
 
 export function layoutQuality(result: LayoutResult, tile: TileConfig, room: Room): LayoutQuality {
-  const shape = outline(room);
+  const shape = outline(room, tile.grout);
   const box = bbox(shape.boundary);
   let smallestCut: LayoutQuality['smallestCut'] = null;
   const thinSpots: { mm: number; at: CutSpot }[] = [];

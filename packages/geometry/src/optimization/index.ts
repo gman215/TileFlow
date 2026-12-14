@@ -22,9 +22,11 @@ import {
   PlacedTile,
   OptimizationWeights,
   tileFaceArea,
+  type TilePolygon,
 } from '../types';
 import { generateTiles, getPatternUnit, type PatternFrame } from '../patterns';
 import { patternFrameFor } from '../shape';
+import { patternParts } from '../patterns/p017';
 import { prepareClipShape, clipTileToShape, type ClipShape } from '../clipping';
 import { polygonArea } from '../utils/math';
 
@@ -49,7 +51,7 @@ export function computeLayout(
    */
   frame?: PatternFrame
 ): LayoutResult {
-  const clipShape = prepared ?? prepareClipShape(room);
+  const clipShape = prepared ?? prepareClipShape(room, tileConfig.grout);
 
   const tilePolygons = generateTiles({
     tileConfig,
@@ -60,6 +62,21 @@ export function computeLayout(
     frame: frame ?? patternFrameFor(room),
   });
 
+  return layoutFromTiles(tilePolygons, clipShape, tileConfig, weights, offsetX, offsetY);
+}
+
+/**
+ * Clip generated tiles to a prepared floor and count them — the second half of
+ * `computeLayout`, shared with 017's border and rug, which make their own tiles.
+ */
+export function layoutFromTiles(
+  tilePolygons: TilePolygon[],
+  clipShape: ClipShape,
+  tileConfig: TileConfig,
+  weights: OptimizationWeights,
+  offsetX: number,
+  offsetY: number
+): LayoutResult {
   const roomArea = clipShape.area;
   const tiles: PlacedTile[] = [];
   let fullTileCount = 0;
@@ -67,6 +84,11 @@ export function computeLayout(
   let totalTileArea = 0;
   let smallestCutPiece = Infinity;
   let variantCounts: LayoutResult['variantCounts'];
+  // 017 — per size or hand, and the laid tiles' own area where sizes differ.
+  const parts = patternParts(tileConfig);
+  let partCounts: LayoutResult['partCounts'] = parts ? parts.map(() => ({ full: 0, cut: 0 })) : undefined;
+  const mixedSizes = tileConfig.pattern === 'windmill' || tileConfig.pattern === 'versailles';
+  let laidArea = 0;
 
   for (let i = 0; i < tilePolygons.length; i++) {
     const original = tilePolygons[i];
@@ -101,6 +123,14 @@ export function computeLayout(
       if (isFull) c.full++;
       else c.cut++;
     }
+    if (original.part !== undefined) {
+      tile.part = original.part;
+      partCounts ??= [];
+      while (partCounts.length <= original.part) partCounts.push({ full: 0, cut: 0 });
+      if (isFull) partCounts[original.part].full++;
+      else partCounts[original.part].cut++;
+    }
+    laidArea += originalArea;
 
     tiles.push(tile);
 
@@ -125,7 +155,7 @@ export function computeLayout(
   const normalizedMinCut =
     cutTileCount === 0 ? 1 : tileArea > 0 ? smallestCutPiece / tileArea : 0;
   const wasteRatio = cutTileCount > 0
-    ? 1 - totalTileArea / ((fullTileCount + cutTileCount) * tileArea)
+    ? 1 - totalTileArea / (mixedSizes ? laidArea : (fullTileCount + cutTileCount) * tileArea)
     : 0;
 
   const score =
@@ -143,6 +173,7 @@ export function computeLayout(
     offsetX,
     offsetY,
     ...(variantCounts ? { variantCounts } : {}),
+    ...(partCounts ? { partCounts } : {}),
   };
 }
 
@@ -207,7 +238,7 @@ export function optimize(
   const locked = lockOffsetY !== undefined;
 
   // One pre-pass over the floor, reused by every candidate offset.
-  const prepared = prepareClipShape(room);
+  const prepared = prepareClipShape(room, tileConfig.grout);
 
   let bestScore = -Infinity;
   let bestLayout: LayoutResult | null = null;

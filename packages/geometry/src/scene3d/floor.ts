@@ -374,6 +374,8 @@ export function singleRoomScene(
         grout: opts.slope ? slopedSolid(opts.slope.planes, g, opts.slope.heightAt) : flatSolid([outline], g),
         outline,
       },
+      // 017 — the border, rug and frame, each its own product (the grout plane is the room's, above)
+      ...(layout.regions ?? []).map((r) => ({ key: `room:${r.id}`, tiles: floorTiles(r.result, { x: 0, y: 0 }, opts.mesh, opts.slope?.heightAt), grout: flatSolid([], g), outline })),
     ],
     shell: planShell(plan, wallHeight),
     subfloor: flatSolid([outline], 0),

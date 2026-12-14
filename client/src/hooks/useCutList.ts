@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { cutPieces, groupCuts, type CutGroup, type CutKind, type LayoutResult, type TileConfig } from '@tileflow/geometry';
+import { cutPieces, groupCuts, type CutGroup, type CutKind, type LayoutResult, type RegionId, type TileConfig } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { useShower } from './useShower';
 import { formatImperialInchesFraction, type MeasurementSystem } from '../utils/measurements';
@@ -47,6 +47,26 @@ export function buildCutList(layout: LayoutResult, tileConfig: TileConfig, syste
     precision: system === 'metric' ? '1 mm' : '1/16 in',
     labelOf,
   };
+}
+
+/** 017 AC-4.3 — a border's, rug's or frame's cut list: labels b1, r1, f1 so they never read as the field's A, B. */
+export interface RegionCutList extends CutList {
+  id: RegionId;
+  name: string;
+  tileConfig: TileConfig;
+}
+
+const REGION_PREFIX: Record<RegionId, string> = { border: 'b', inlay: 'r', frame: 'f' };
+const REGION_TITLE: Record<RegionId, string> = { border: 'Border', inlay: 'Rug', frame: 'Rug frame' };
+
+export function regionCutLists(layout: LayoutResult | null, system: MeasurementSystem): RegionCutList[] {
+  return (layout?.regions ?? []).map((r) => {
+    const list = buildCutList(r.result, r.tileConfig, system);
+    const groups = list.groups.map((g, i) => ({ ...g, label: `${REGION_PREFIX[r.id]}${i + 1}` }));
+    const labelOf = new Map<string, string>();
+    for (const g of groups) for (const p of g.pieces) labelOf.set(pieceKey(p.tileId, p.piece), g.label);
+    return { ...list, groups, labelOf, id: r.id, name: REGION_TITLE[r.id], tileConfig: r.tileConfig };
+  });
 }
 
 /** The layout on screen's cut list (in a floor plan, the active room's). One source for the drawer and the canvas. */

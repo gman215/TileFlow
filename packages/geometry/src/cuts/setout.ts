@@ -101,7 +101,7 @@ export function setOutLines(
   const placed = result.tiles.filter((t) => !t.isOutside && t.original.vertices.length >= 4);
   // Herringbone and hexagon have no straight joint to strike: the pattern is
   // set out from the point on its own axes.
-  if (tile.pattern === 'herringbone' || tile.pattern === 'hexagon' || placed.length === 0) {
+  if (tile.pattern === 'herringbone' || tile.pattern === 'hexagon' || tile.pattern === 'chevron' || placed.length === 0) {
     return {
       point,
       angle,

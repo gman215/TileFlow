@@ -20,7 +20,10 @@ import {
   polygonCentroid,
   shapeArea,
   rectShape,
+  signedArea,
+  pointInPolygon,
 } from '../utils/math';
+import { mixGeometry, fieldGeom, shapesOf } from '../mix/geometry';
 
 /**
  * polygon-clipping ships an ESM build whose only export is the default, while
@@ -174,6 +177,8 @@ export interface ClipShape {
     cells: number[][];
   };
   edgeBoxes: BBox[];
+  /** 017 — the region's outlines when it is more than one (the field round a border) */
+  parts?: RoomShape[];
 }
 
 /** Grid resolution — enough to keep buckets small without a huge allocation. */
@@ -207,19 +212,44 @@ export function ringToPolygon(ring: Ring): Polygon {
  * Pre-process a room for clipping. Rooms without a drawn shape are treated as
  * the rectangle they have always been.
  */
-export function prepareClipShape(room: Room): ClipShape {
-  const isRect = !room.shape;
+/** `grout` — the field's joint, kept clear round a border or rug (017). */
+export function prepareClipShape(room: Room, grout = 0): ClipShape {
+  const isRect = !room.shape && !room.mix;
   const shape = room.shape ?? rectShape(room.width, room.height);
 
   const bbox = boundingBoxOf([shape.boundary, ...shape.holes]);
-  const width = bbox.maxX - bbox.minX;
-  const height = bbox.maxY - bbox.minY;
+
+  // 017 — a border or rug: the field is the room less them. The box stays the
+  // room's, so the lattice, the frame and every search are unchanged.
+  if (room.mix) {
+    const mg = mixGeometry(room, grout);
+    if (mg) return prepareClipRegion(fieldGeom(room, mg), bbox, shape);
+  }
 
   // Boolean geometry: outer ring first, then one ring per cut-out.
   const geom: MultiPolygon = [
     [polygonToRing(shape.boundary), ...shape.holes.map(polygonToRing)],
   ];
+  return buildClip(shape, geom, [shape.boundary, ...shape.holes], bbox, shapeArea(shape), isRect);
+}
 
+/**
+ * 017 — clip to a region that may be several outlines (the field outside and
+ * inside a border; a border piece within a room). `box` is the generator's
+ * area; `shape` only names the room for callers that read it.
+ */
+export function prepareClipRegion(geom: MultiPolygon, box: BBox, shape?: RoomShape): ClipShape {
+  const parts = shapesOf(geom);
+  const rings = parts.flatMap((p) => [p.boundary, ...p.holes]);
+  const area = parts.reduce((a, p) => a + shapeArea(p), 0);
+  const cs = buildClip(shape ?? parts[0] ?? rectShape(0, 0), geom, rings, box, area, false);
+  cs.parts = parts;
+  return cs;
+}
+
+function buildClip(shape: RoomShape, geom: MultiPolygon, rings: Polygon[], bbox: BBox, area: number, isRect: boolean): ClipShape {
+  const width = bbox.maxX - bbox.minX;
+  const height = bbox.maxY - bbox.minY;
   // Index every wall and cut-out segment into a uniform grid.
   const edgeBoxes: BBox[] = [];
   const pushEdges = (poly: Polygon) => {
@@ -235,8 +265,7 @@ export function prepareClipShape(room: Room): ClipShape {
       });
     }
   };
-  pushEdges(shape.boundary);
-  for (const hole of shape.holes) pushEdges(hole);
+  for (const r of rings) pushEdges(r);
 
   const side = Math.max(
     1,
@@ -247,7 +276,6 @@ export function prepareClipShape(room: Room): ClipShape {
   const cellW = width > 0 ? width / cols : 1;
   const cellH = height > 0 ? height / rows : 1;
   const cells: number[][] = Array.from({ length: cols * rows }, () => []);
-
   const colOf = (x: number) =>
     Math.max(0, Math.min(cols - 1, Math.floor((x - bbox.minX) / cellW)));
   const rowOf = (y: number) =>
@@ -268,7 +296,7 @@ export function prepareClipShape(room: Room): ClipShape {
   return {
     shape,
     bbox,
-    area: shapeArea(shape),
+    area,
     isRect,
     width,
     height,
@@ -345,7 +373,8 @@ export function clipTileToShape(tile: Polygon, cs: ClipShape): ShapeClipResult {
   }
 
   if (!touchesAnyEdge(cs, tileBB)) {
-    const inside = pointInShape(polygonCentroid(tile), cs.shape);
+    const c = polygonCentroid(tile);
+    const inside = cs.parts ? cs.parts.some((p) => pointInShape(c, p)) : pointInShape(c, cs.shape);
     const area = inside ? polygonArea(tile) : 0;
     return inside
       ? {
@@ -359,7 +388,7 @@ export function clipTileToShape(tile: Polygon, cs: ClipShape): ShapeClipResult {
       : { pieces: [], clipped: EMPTY, area: 0, smallestPieceArea: 0, isOutside: true, isFull: false };
   }
 
-  const result = booleanIntersection([polygonToRing(tile)], cs.geom);
+  const result = (cs.parts && fastRegionClip(tile, cs)) || robustIntersection(tile, cs);
 
   const pieces: Polygon[] = [];
   let area = 0;
@@ -399,6 +428,154 @@ export function clipTileToShape(tile: Polygon, cs: ClipShape): ShapeClipResult {
     pieces.length === 1 && originalArea > 0 && area >= originalArea * (1 - 1e-9);
 
   return { pieces, clipped: largest, area, smallestPieceArea, isOutside: false, isFull };
+}
+
+/**
+ * 017 — a region's straddling tiles, without the boolean engine where it is
+ * safe: the tile is convex, so each outline can be clipped *to the tile* with
+ * Sutherland–Hodgman. Safe when no cut-out reaches the tile and each result is
+ * one simple polygon (a concave outline cut into two by the tile comes back
+ * bridged along the tile's edge — then null, and the boolean decides).
+ */
+function fastRegionClip(tile: Polygon, cs: ClipShape): MultiPolygon | null {
+  const v = tile.vertices;
+  if (v.length < 3 || !convex(v)) return null;
+  const win = signedArea(tile) > 0 ? tile : { vertices: [...v].reverse() };
+  const tb = boundingBox(tile);
+  const out: MultiPolygon = [];
+  for (const part of cs.parts!) {
+    if (!bboxOverlaps(tb, boundingBox(part.boundary))) continue;
+    // Drop repeated and collinear vertices (where the outline met the tile's edge).
+    let piece: Vec2[] = tidy(clipPolygon(part.boundary, win).vertices);
+    if (piece.length < 3 || polygonArea({ vertices: piece }) < 1e-9) continue;
+    if (!simple(piece)) return null;
+    // A hole (the inside edge of the field round a border) cuts the tile along
+    // one of its edges, or swallows it, or misses it; a hole corner in the tile
+    // goes to the boolean.
+    for (const h of part.holes) {
+      if (!bboxOverlaps(tb, boundingBox(h))) continue;
+      const hv = h.vertices;
+      const near: number[] = [];
+      for (let i = 0; i < hv.length; i++) {
+        const a = hv[i], b = hv[(i + 1) % hv.length];
+        const eb = { minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) };
+        if (bboxOverlaps(tb, eb) && segmentMeetsConvex(a, b, win.vertices)) near.push(i);
+      }
+      if (near.length === 0) {
+        if (pointInPolygon(polygonCentroid({ vertices: piece }), h)) piece = [];
+        continue;
+      }
+      if (near.length > 1) return null;
+      const a = hv[near[0]], b = hv[(near[0] + 1) % hv.length];
+      // Keep the side away from the hole's inside.
+      const ccw = signedArea(h) > 0;
+      piece = tidy(clipByEdge(piece, ccw ? b : a, ccw ? a : b));
+      if (piece.length < 3) break;
+      if (!simple(piece)) return null;
+    }
+    if (piece.length < 3 || polygonArea({ vertices: piece }) < 1e-9) continue;
+    out.push([polygonToRing({ vertices: piece })]);
+  }
+  return out;
+}
+
+/** Does segment a–b pass through the convex polygon's inside (not just along its edge)? */
+function segmentMeetsConvex(a: Vec2, b: Vec2, win: Vec2[]): boolean {
+  let t0 = 0, t1 = 1;
+  const d = { x: b.x - a.x, y: b.y - a.y };
+  for (let i = 0; i < win.length; i++) {
+    const p = win[i], q = win[(i + 1) % win.length];
+    // Inside: left of p→q (the window is counter-clockwise).
+    const nx = -(q.y - p.y), ny = q.x - p.x;
+    const num = nx * (a.x - p.x) + ny * (a.y - p.y);
+    const den = nx * d.x + ny * d.y;
+    if (Math.abs(den) < 1e-12) {
+      if (num <= 1e-9) return false;
+      continue;
+    }
+    const t = -num / den;
+    if (den > 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 >= t1 - 1e-12) return false;
+  }
+  return true;
+}
+
+function tidy(v: Vec2[]): Vec2[] {
+  let out = v.filter((p, i) => {
+    const q = v[(i + 1) % v.length];
+    return Math.abs(p.x - q.x) > 1e-9 || Math.abs(p.y - q.y) > 1e-9;
+  });
+  for (let pass = 0; pass < 2 && out.length > 3; pass++) {
+    out = out.filter((b, i) => {
+      const a = out[(i - 1 + out.length) % out.length];
+      const c = out[(i + 1) % out.length];
+      const z = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      const dotp = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
+      return Math.abs(z) > 1e-9 * Math.max(1, Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y)) || dotp < 0;
+    });
+  }
+  return out;
+}
+
+function convex(v: Vec2[]): boolean {
+  let sign = 0;
+  for (let i = 0; i < v.length; i++) {
+    const a = v[i], b = v[(i + 1) % v.length], c = v[(i + 2) % v.length];
+    const z = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(z) < 1e-12) continue;
+    if (sign === 0) sign = Math.sign(z);
+    else if (Math.sign(z) !== sign) return false;
+  }
+  return true;
+}
+
+/** No two non-neighbouring edges touch or cross (a bridged result touches itself). */
+function simple(v: Vec2[]): boolean {
+  const n = v.length;
+  const EPS = 1e-7;
+  const orient = (a: Vec2, b: Vec2, c: Vec2) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const onSeg = (a: Vec2, b: Vec2, p: Vec2) =>
+    Math.abs(orient(a, b, p)) <= EPS * Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)) &&
+    p.x >= Math.min(a.x, b.x) - EPS && p.x <= Math.max(a.x, b.x) + EPS && p.y >= Math.min(a.y, b.y) - EPS && p.y <= Math.max(a.y, b.y) + EPS;
+  // Repeated vertices are a bridge too.
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (Math.abs(v[i].x - v[j].x) < EPS && Math.abs(v[i].y - v[j].y) < EPS && j !== i + 1 && !(i === 0 && j === n - 1)) return false;
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const a = v[i], b = v[(i + 1) % n];
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue;
+      const c = v[j], d = v[(j + 1) % n];
+      const d1 = orient(c, d, a), d2 = orient(c, d, b), d3 = orient(a, b, c), d4 = orient(a, b, d);
+      if (((d1 > EPS && d2 < -EPS) || (d1 < -EPS && d2 > EPS)) && ((d3 > EPS && d4 < -EPS) || (d3 < -EPS && d4 > EPS))) return false;
+      if (onSeg(c, d, a) || onSeg(c, d, b) || onSeg(a, b, c) || onSeg(a, b, d)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * polygon-clipping can lose a segment in its sweep line when a tile's edge runs
+ * along a wall to within floating-point noise (017's field round a border has
+ * many such edges). Retry with the tile nudged by a micron — far below
+ * anything a saw cuts — before giving up on the boolean and judging the tile
+ * whole by its centre.
+ */
+function robustIntersection(tile: Polygon, cs: ClipShape): MultiPolygon {
+  for (const d of [0, 1e-4, -2.3e-4]) {
+    try {
+      const t = d === 0 ? tile : { vertices: tile.vertices.map((v) => ({ x: v.x + d, y: v.y + d * 0.7 })) };
+      return booleanIntersection([polygonToRing(t)], cs.geom);
+    } catch {
+      // try the next nudge
+    }
+  }
+  const c = polygonCentroid(tile);
+  const inside = cs.parts ? cs.parts.some((p) => pointInShape(c, p)) : pointInShape(c, cs.shape);
+  return inside ? [[polygonToRing(tile)]] : [];
 }
 
 /**

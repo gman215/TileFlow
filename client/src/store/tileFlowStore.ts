@@ -27,6 +27,7 @@ import type {
   RunLayout,
   RunChange,
   ShowerFloor,
+  RoomMix,
 } from '@tileflow/geometry';
 import {
   DEFAULT_OPTIMIZATION_CONFIG,
@@ -291,6 +292,11 @@ export interface TileFlowState {
   setPattern: (p: PatternType) => void;
   /** Lay tiles landscape (long side horizontal) or portrait (long side vertical) */
   setTileOrientation: (orientation: 'horizontal' | 'vertical') => void;
+  /** 017 — chevron angle, random plank seed */
+  setPatternOption: (patch: Pick<TileConfig, 'angle' | 'seed'>) => void;
+  /** 017 — the single room's border and rug (null: none). Ignored in a plan. */
+  mix: RoomMix | null;
+  setMix: (mix: RoomMix | null) => void;
 
   // Grid alignment within the room
   alignment: AlignmentMode;
@@ -536,6 +542,15 @@ const DEFAULT_TILE: TileConfig = {
 
 /** A project with no wall runs (a new example, an empty plan). */
 const NO_RUNS = { wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {} };
+
+/**
+ * 017 — the room as the layout sees it: with the border and rug attached on a
+ * single room (a plan's rooms have none). The worker, the set-out cards and the
+ * check all lay this, so they agree on the field.
+ */
+export function layoutRoom(s: { room: Room; mix: RoomMix | null; plan: Plan | null }): Room {
+  return !s.plan && s.mix && (s.mix.border || s.mix.inlay) ? { ...s.room, mix: s.mix } : s.room;
+}
 
 /** Undo depth for outline edits — plenty for a drawing session, cheap to keep. */
 const HISTORY_LIMIT = 50;
@@ -1193,8 +1208,8 @@ export const useTileFlowStore = create<TileFlowState>()(
     tileConfig: DEFAULT_TILE,
 
     setTileSizeMM: (wMM: number, hMM: number) => {
-      // A hexagon has one size, across the flats (013 AC-1.4).
-      if (targetTile().pattern === 'hexagon') hMM = wMM;
+      // A hexagon has one size, across the flats (013 AC-1.4); Versailles one module (017).
+      if (targetTile().pattern === 'hexagon' || targetTile().pattern === 'versailles') hMM = wMM;
       if (patchActive({ tileConfig: { width: wMM, height: hMM } })) return;
       set({
         tileConfig: { ...get().tileConfig, width: wMM, height: hMM },
@@ -1212,10 +1227,18 @@ export const useTileFlowStore = create<TileFlowState>()(
       // Choosing hexagon squares the size up: the size across the flats is
       // the tile's one dimension (013 AC-1.4).
       const { width } = targetTile();
-      const patch = p === 'hexagon' ? { pattern: p, height: width } : { pattern: p };
+      const patch = p === 'hexagon' || p === 'versailles' ? { pattern: p, height: width } : { pattern: p };
       if (patchActive({ tileConfig: patch })) return;
       set({ tileConfig: { ...get().tileConfig, ...patch } });
     },
+
+    setPatternOption: (patch) => {
+      if (patchActive({ tileConfig: patch })) return;
+      set({ tileConfig: { ...get().tileConfig, ...patch } });
+    },
+
+    mix: null,
+    setMix: (mix) => set({ mix: mix && (mix.border || mix.inlay) ? mix : null }),
 
     setTileOrientation: (orientation: 'horizontal' | 'vertical') => {
       const { width, height } = targetTile();
@@ -1490,6 +1513,7 @@ export const useTileFlowStore = create<TileFlowState>()(
         wallStyle: { assemblyId: s.system === 'metric' ? 'interior-89' : 'interior-2x4', locationLine: 'centerline' },
         viewEpoch: s.viewEpoch + 1,
         ...NO_RUNS,
+        mix: null,
       });
       useOrderStore.getState().newProject(); // 015 — its overages are its own
       useProposalStore.getState().reset(); // 022 — and its proposal
@@ -1505,7 +1529,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       });
       pushHistory(s.room);
       // A new example is a new project: its walls are its own (undo brings these back).
-      set({ ...NO_RUNS });
+      set({ ...NO_RUNS, mix: null });
       useOrderStore.getState().newProject(); // 015 — and its overages
       useProposalStore.getState().reset(); // 022 — and its proposal
       if (result.kind === 'plan') {

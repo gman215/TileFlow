@@ -15,6 +15,10 @@ export const PATTERN_NAMES: Record<string, string> = {
   basketweave: 'Basketweave',
   'diagonal-45': '45° diagonal',
   hexagon: 'Hexagon',
+  chevron: 'Chevron',
+  windmill: 'Windmill (pinwheel)',
+  versailles: 'Versailles (French pattern)',
+  'random-plank': 'Random plank',
 };
 
 export const patternName = (p: string) => PATTERN_NAMES[p] ?? p;
@@ -22,6 +26,7 @@ export const patternName = (p: string) => PATTERN_NAMES[p] ?? p;
 /** "30 × 60 cm", "12 × 24 in", "20 cm hexagon". */
 export function tileSize(t: ClientSurface['tile'], system: MeasurementSystem): string {
   const d = tileDisplay(system);
+  if (t.pattern === 'versailles') return `Versailles set from ${formatWithUnit(t.width, d)}`;
   return t.pattern === 'hexagon' ? `${formatWithUnit(t.width, d)} hexagon` : `${formatWithUnit(t.width, d)} × ${formatWithUnit(t.height, d)}`;
 }
 

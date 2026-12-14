@@ -18,6 +18,7 @@ import {
   layoutRun,
   evaluateSetOut,
   evaluateRunOption,
+  withMix,
 } from '@tileflow/geometry';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -30,12 +31,17 @@ ctx.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
   try {
     switch (request.type) {
       case 'compute-layout': {
-        const result = computeLayout(
+        // 017 — the border and rug ride along with the field.
+        const result = withMix(
+          computeLayout(
+            request.room,
+            request.tileConfig,
+            request.offset?.x ?? 0,
+            request.offset?.y ?? 0,
+            request.optimizationConfig.weights
+          ),
           request.room,
-          request.tileConfig,
-          request.offset?.x ?? 0,
-          request.offset?.y ?? 0,
-          request.optimizationConfig.weights
+          request.tileConfig
         );
         const elapsed = performance.now() - start;
 
@@ -79,6 +85,7 @@ ctx.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
           );
           candidatesEvaluated = 1;
         }
+        result = withMix(result, request.room, request.tileConfig);
 
         const elapsed = performance.now() - start;
 

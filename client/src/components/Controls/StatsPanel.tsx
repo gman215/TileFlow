@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { atticLine, colourOrders as colourOrdersOf, COLOUR_NAMES } from '../../utils/order';
+import { atticLine, colourOrders as colourOrdersOf, lineNames, productLines } from '../../utils/order';
 import { useOrderStore } from '../../store/orderStore';
 import BufferControl from './BufferControl';
 import { useScreenBuffer } from '../../hooks/useOrder';
@@ -15,6 +15,12 @@ import { boxesForOrders, productKey } from '../../utils/boxes';
 
 // Shared translucent-dark surface for canvas-floating chrome (the brief drawer
 // uses it too, so the two read as one family).
+/** "12×24", "30×60" — a product's size as the tile presets write it. */
+function tileSizeLabel(t: { width: number; height: number; pattern: string }, system: string): string {
+  const f = (mm: number) => (system === 'imperial' ? String(Math.round((mm / 25.4) * 10) / 10) : String(Math.round(mm / 10 * 10) / 10));
+  return t.pattern === 'hexagon' ? `${f(t.width)} hex` : `${f(Math.min(t.width, t.height))}×${f(Math.max(t.width, t.height))}`;
+}
+
 export const CARD_STYLE: React.CSSProperties = {
   background: 'var(--pill-bg, rgba(36,35,33,.86))',
   backdropFilter: 'blur(8px)',
@@ -49,6 +55,8 @@ export default function StatsPanel() {
   const isComputing = useTileFlowStore((s) => s.isComputing);
   const computeTimeMs = useTileFlowStore((s) => s.computeTimeMs);
   const perBox = useTileFlowStore((s) => s.boxSizes[productKey(s.tileConfig)]);
+  const tileConfig = useTileFlowStore((s) => s.tileConfig);
+  const boxSizes = useTileFlowStore((s) => s.boxSizes);
   // 015 — the room's buffer: its override, or its pattern's default.
   const buffer = useScreenBuffer();
   const setRoomBuffer = useOrderStore((s) => s.setRoomBuffer);
@@ -156,23 +164,36 @@ export default function StatsPanel() {
   // told are the same number.
   // A checkerboard's two colours are ordered separately, each with the buffer.
   const colourOrders = colourOrdersOf(layout, buffer.pct);
-  const buyCount = colourOrders.reduce((s, n) => s + n, 0);
-  // 012 AC-3.2 — the same order, in boxes, once the box size is known.
-  const box = boxesForOrders(colourOrders, perBox);
-  const atticRow = isPlan ? null : atticLine(attic, perBox, colourOrders.length);
+  // 017 — a border, rug or frame: products of their own, each at its own overage (AC-4.2).
+  const lines = !isPlan && layout.regions?.length ? productLines(layout, tileConfig, buffer.pct) : null;
+  const names = lineNames(tileConfig, layout);
+  const buyCount = lines ? lines.reduce((s, l) => s + l.order, 0) : colourOrders.reduce((s, n) => s + n, 0);
+  // Windmill and Versailles are several sizes: no one box size counts them (017).
+  const multiSize = (layout.partCounts?.length ?? 0) > 1 && tileConfig.pattern !== 'chevron';
+  // 012 AC-3.2 — the same order, in boxes, once the box size is known; with
+  // regions, every product's own box size (none known → no box figure).
+  const box = multiSize
+    ? null
+    : lines
+      ? (() => {
+          const each = lines.map((l) => boxesForOrders(l.orders, boxSizes[l.key]));
+          return each.some((b) => b === null) ? null : each.reduce<{ boxes: number; tiles: number; spare: number }>((a, b) => ({ boxes: a.boxes + b!.boxes, tiles: a.tiles + b!.tiles, spare: a.spare + b!.spare }), { boxes: 0, tiles: 0, spare: 0 });
+        })()
+      : boxesForOrders(colourOrders, perBox);
+  const atticRow = isPlan ? null : atticLine(attic, perBox, colourOrders.length, tileConfig.pattern);
   // To buy = order + attic stock, when both are countable (AC-2.2).
   const buyTiles = atticRow ? (atticRow.tiles === null ? null : buyCount + atticRow.tiles) : null;
   const buyBoxes = atticRow && box && atticRow.boxes !== null ? box.boxes + atticRow.boxes : null;
   // Shared with statsDto() for the same reason.
-  const roomAreaDisplay = formatArea(layout.roomArea, system);
+  const roomAreaDisplay = formatArea(layout.floorArea ?? layout.roomArea, system);
 
   const waste = layout.wastePercentage;
   const wasteColor = waste > 10 ? '#F87171' : '#4ADE80';
 
   const secondary: { label: string; value: string }[] = [
-    { label: 'Full', value: layout.fullTileCount.toString() },
-    { label: 'Cut', value: layout.cutTileCount.toString() },
-    { label: 'Total', value: totalTiles.toString() },
+    { label: lines ? 'Field full' : 'Full', value: layout.fullTileCount.toString() },
+    { label: lines ? 'Field cut' : 'Cut', value: layout.cutTileCount.toString() },
+    { label: lines ? 'Field total' : 'Total', value: totalTiles.toString() },
     { label: 'Area', value: roomAreaDisplay },
     { label: 'Compute', value: `${computeTimeMs.toFixed(1)} ms` },
   ];
@@ -233,13 +254,25 @@ export default function StatsPanel() {
               onChange={(pct) => setRoomBuffer(buffer.id, pct)}
             />
           </div>
-          {colourOrders.length > 1 && (
-            <div className="mt-0.5 text-[11px] text-white/80" title={`Each colour is ordered on its own, ${buffer.pct} % each`}>
+          {!lines && colourOrders.length > 1 && (
+            <div className="mt-0.5 text-[11px] text-white/80" title={`Each colour, hand or size is ordered on its own, ${buffer.pct} % each`}>
               {colourOrders.map((n, i) => (
                 <span key={i}>
                   {i > 0 && ' · '}
-                  {COLOUR_NAMES[i]} <span className="font-mono font-medium">{n}</span>
+                  {names[i] ?? `#${i + 1}`} <span className="font-mono font-medium">{n}</span>
                 </span>
+              ))}
+            </div>
+          )}
+          {lines && (
+            <div className="mt-0.5 space-y-0.5 text-[11px] text-white/80" data-testid="product-lines">
+              {lines.map((l) => (
+                <div key={l.id} title={`${l.name}: ${l.placed.reduce((a, n) => a + n, 0)} placed + ${l.pct} %`}>
+                  {l.name} <span className="text-white/50">{tileSizeLabel(l.tile, system)}</span>{' '}
+                  <span className="font-mono font-medium">{l.order}</span>
+                  {l.orders.length > 1 && <span className="text-white/50"> ({l.orders.map((n, i) => `${l.names[i] ?? i + 1} ${n}`).join(' · ')})</span>}
+                  <span className="text-white/40"> +{l.pct} %</span>
+                </div>
               ))}
             </div>
           )}

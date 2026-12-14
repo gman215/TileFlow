@@ -22,7 +22,7 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { useSheetRooms, type SheetRoom } from '../Print/SetOutSheet';
 import { buildRunCutList, panelNames } from '../Controls/RunStatsPanel';
-import { colourOrders as colourOrdersOf, layoutOrder } from '../../utils/order';
+import { colourOrders as colourOrdersOf, layoutOrder, lineNames, productLines } from '../../utils/order';
 import { useBufferOf } from '../../store/orderStore';
 import { boxesForOrders, productKey, type BoxOrder } from '../../utils/boxes';
 import type { MeasurementSystem } from '../../utils/measurements';
@@ -75,6 +75,10 @@ export interface JobOrder {
   /** 015 — the room's or run's overage, in whole percent */
   bufferPct: number;
   colourOrders: number[];
+  /** 017 — what each of colourOrders is (Light/Dark, Left/Right, sizes) */
+  names: string[];
+  /** 017 — the border, rug and frame: products of their own, in `order` too */
+  regions: { name: string; order: number; pct: number }[];
   box: BoxOrder | null;
   perBox: number | undefined;
 }
@@ -117,9 +121,19 @@ const rect = (x: number, y: number, w: number, h: number): Polygon => ({
 });
 
 // 015 — the same buffer the stats card and the sheet read for this room or run.
-function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number): JobOrder {
+function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number, tile: TileConfig): JobOrder {
   const colourOrders = colourOrdersOf(l, bufferPct);
-  return { order: layoutOrder(l, bufferPct), bufferPct, colourOrders, box: boxesForOrders(colourOrders, perBox), perBox };
+  const regions = productLines(l, tile, bufferPct).slice(1).map((p) => ({ name: p.name, order: p.order, pct: p.pct }));
+  const multiSize = colourOrders.length > 1 && tile.pattern !== 'checkerboard' && tile.pattern !== 'chevron';
+  return {
+    order: layoutOrder(l, bufferPct),
+    bufferPct,
+    colourOrders,
+    names: lineNames(tile, l),
+    regions,
+    box: multiSize || regions.length ? null : boxesForOrders(colourOrders, perBox),
+    perBox,
+  };
 }
 
 export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string, number>, bufferPct: number): JobData {
@@ -145,7 +159,7 @@ export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string,
     tileConfig: r.tileConfig,
     rows,
     drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: allPieces(r.cutLayout ?? r.layout) },
-    order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct),
+    order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct, r.tileConfig),
     precision: r.cuts.precision,
     floor: { room: r, isPlan, marks: jointMarks(r.setOut, r.layout, r.tileConfig) },
   };
@@ -203,7 +217,7 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
       holes: surfaces.panels.flatMap((p) => (p.room.shape?.holes ?? []).map((h) => shift(h, p.origin))),
       tiles: layout.panels.flatMap((p) => allPieces(p.result, at(p.panelId))),
     },
-    order: orderOf(layout.total, boxSizes[productKey(run.tileConfig)], bufferPct),
+    order: orderOf(layout.total, boxSizes[productKey(run.tileConfig)], bufferPct, run.tileConfig),
     precision: system === 'metric' ? '1 mm' : '1/16 in',
     run: { run, layout, setOut, surfaces, marks: runJointMarks(run, layout, setOut, surfaces) },
   };

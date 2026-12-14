@@ -27,6 +27,10 @@ export interface CutPiece {
   piece: number;
   /** Colour in a two-colour pattern — a light and a dark cut are different tiles */
   variant?: TileVariant;
+  /** 017 — size or hand in a multi-part pattern: a left chevron is not cut from a right */
+  part?: number;
+  /** 017 — the uncut tile's extents in the same frame as width/height, mm */
+  full?: { width: number; height: number };
   kind: CutKind;
   /** Extent along the tile's width side, mm (the product's width, however it is laid) */
   width: number;
@@ -50,6 +54,8 @@ export interface CutGroup {
   label: string;
   kind: CutKind;
   variant?: TileVariant;
+  /** 017 — size or hand in a multi-part pattern */
+  part?: number;
   /** Rounded to the grouping step, mm */
   width: number;
   height: number;
@@ -106,6 +112,26 @@ function tileAxes(original: Polygon, tile: TileConfig) {
     const origin = { x: across.x * dot(start, across) + along.x * dot(startAlong, along), y: across.y * dot(start, across) + along.y * dot(startAlong, along) };
     return { origin, w: across, h: along, fullW: tile.width, fullH: (2 * tile.width) / Math.sqrt(3), hex: true };
   }
+  if (original.vertices.length === 4) {
+    // A parallelogram (017 chevron): measured along its long edge and across it.
+    const a = sub(p1, p0);
+    const b = sub(p2, p1);
+    const la = Math.hypot(a.x, a.y);
+    const lb = Math.hypot(b.x, b.y);
+    if (la > 0 && lb > 0 && Math.abs(dot(a, b)) / (la * lb) > 1e-6) {
+      const e = la >= lb ? a : b;
+      const l = Math.max(la, lb);
+      const along = { x: e.x / l, y: e.y / l };
+      const across = { x: -along.y, y: along.x };
+      const vs = original.vertices;
+      const minA = Math.min(...vs.map((v) => dot(v, along)));
+      const maxA = Math.max(...vs.map((v) => dot(v, along)));
+      const minB = Math.min(...vs.map((v) => dot(v, across)));
+      const maxB = Math.max(...vs.map((v) => dot(v, across)));
+      const origin = { x: along.x * minA + across.x * minB, y: along.y * minA + across.y * minB };
+      return { origin, w: along, h: across, fullW: maxA - minA, fullH: maxB - minB, hex: false, face: polygonArea(original) };
+    }
+  }
   const e1 = sub(p1, p0);
   const e2 = sub(p2, p1);
   const l1 = Math.hypot(e1.x, e1.y);
@@ -119,7 +145,8 @@ function tileAxes(original: Polygon, tile: TileConfig) {
 }
 
 /** The uncut tile's face area in its own frame: a hexagon is ¾ of its box. */
-function tileArea(axes: { fullW: number; fullH: number; hex?: boolean }): number {
+function tileArea(axes: { fullW: number; fullH: number; hex?: boolean; face?: number }): number {
+  if (axes.face !== undefined) return axes.face;
   return axes.hex ? axes.fullW * axes.fullH * 0.75 : axes.fullW * axes.fullH;
 }
 
@@ -229,7 +256,13 @@ export function cutPieces(result: LayoutResult, tile: TileConfig): CutPiece[] {
     const polys = t.pieces?.length ? t.pieces : [t.clipped];
     polys.forEach((poly, piece) => {
       if (poly.vertices.length < 3 || polygonArea(poly) <= 0) return;
-      out.push({ tileId: t.id, piece, ...(t.variant !== undefined ? { variant: t.variant } : {}), ...measurePiece(poly, axes) });
+      out.push({
+        tileId: t.id,
+        piece,
+        ...(t.variant !== undefined ? { variant: t.variant } : {}),
+        ...(t.part !== undefined ? { part: t.part, full: { width: axes.fullW, height: axes.fullH } } : {}),
+        ...measurePiece(poly, axes),
+      });
     });
   }
   return out;
@@ -257,7 +290,7 @@ export function groupCuts(pieces: CutPiece[], stepMM: number): CutGroup[] {
   const byKey = new Map<string, CutPiece[]>();
   for (const p of pieces) {
     const n = p.notch ? `|${Math.round(p.notch.width / step)}|${Math.round(p.notch.height / step)}` : '';
-    const key = `${p.variant ?? ''}|${p.kind}|${Math.round(p.width / step)}|${Math.round(p.height / step)}${n}`;
+    const key = `${p.variant ?? ''}|${p.part ?? ''}|${p.kind}|${Math.round(p.width / step)}|${Math.round(p.height / step)}${n}`;
     const list = byKey.get(key);
     if (list) list.push(p);
     else byKey.set(key, [p]);
@@ -268,6 +301,7 @@ export function groupCuts(pieces: CutPiece[], stepMM: number): CutGroup[] {
       label: '',
       kind: first.kind,
       ...(first.variant !== undefined ? { variant: first.variant } : {}),
+      ...(first.part !== undefined ? { part: first.part } : {}),
       width: Math.round(first.width / step) * step,
       height: Math.round(first.height / step) * step,
       ...(first.notch

@@ -168,3 +168,19 @@ export { showerSlope, slopeOf, showerOutline, inwardNormal, type ShowerSlope, ty
 export { tileSuitability, foldStep, splitShowerLayout, type TileSuitability, type TileFit, type ShowerSplit } from './shower/envelope';
 export { movementJoints, type MovementJoints, type FieldJoint } from './shower/joints';
 export { slopedSolid } from './scene3d/floor';
+
+// 017 — chevron, windmill, Versailles, random plank
+export {
+  patternParts,
+  partsPerRepeat,
+  chevronGeometry,
+  plankStagger,
+  plankShifts,
+  versaillesPiece,
+  CHEVRON_ANGLES,
+  DEFAULT_CHEVRON_ANGLE,
+} from './patterns/p017';
+// 017 — borders and rugs
+export { layoutMix, withMix, layBand, bandTile, mergeResults, insetPolygon, bandPieces, bandWidth, mixGeometry, fieldGeom, type BandPiece, type MixShapes } from './mix';
+export { prepareClipRegion } from './clipping';
+export { layoutFromTiles } from './optimization';

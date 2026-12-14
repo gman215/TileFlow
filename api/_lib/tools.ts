@@ -33,6 +33,11 @@ const PATTERNS = [
   'basketweave',
   'checkerboard',
   'hexagon',
+  // 017
+  'chevron',
+  'windmill',
+  'versailles',
+  'random-plank',
 ] as const;
 const ALIGNMENTS = ['optimize', 'center-tile', 'center-grout'] as const;
 
@@ -94,7 +99,12 @@ export const TOOL_DECLARATIONS: readonly ToolDeclaration[] = [
       'offset-1/3 or offset-1/4: ANSI A108.02 recommends at most a 33% offset. basketweave lays ' +
       'square blocks of two (or three) tiles, alternate blocks turned — it needs a 2:1 or 3:1 tile. ' +
       'checkerboard is a grid in two colours of the same tile. hexagon lays hexagonal tiles; their ' +
-      'size is across the flats, so set width and height to that one size.',
+      'size is across the flats, so set width and height to that one size. chevron lays ' +
+      'parallelograms cut at an angle (45° unless the user picks 30 or 60 in the tile panel) meeting ' +
+      'in a V; the size is the long edge × the width. windmill (pinwheel) rings a square with four ' +
+      'rectangles — it needs a long tile, 1:2 or 1:3. versailles lays the four-size French pattern; ' +
+      'its size is the smallest square, so set width and height to that one size. random-plank is a ' +
+      'plank floor with row ends at random offsets of at least 6 in (152 mm).',
     parameters: {
       type: 'object',
       properties: { pattern: { type: 'string', enum: [...PATTERNS] } },

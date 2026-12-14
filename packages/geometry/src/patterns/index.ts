@@ -11,6 +11,7 @@
 
 import { Polygon, Room, TileConfig, AlignmentMode, Vec2, TilePolygon, TileVariant } from '../types';
 import { fullTilesFromEdgeAxis } from '../shape';
+import { generateChevron, generateWindmill, generateVersailles, generateRandomPlank, alignment017, unit017 } from './p017';
 import {
   rectToPolygon,
   rotatePolygon,
@@ -96,6 +97,7 @@ export function generateTiles(params: PatternGeneratorParams): TilePolygon[] {
     const moved: TilePolygon = rotatePolygon(translatePolygon(tile, origin.x - halfW, origin.y - halfH), origin, angle);
     // A two-colour pattern's colour rides through the move (013).
     if (tile.variant !== undefined) moved.variant = tile.variant;
+    if (tile.part !== undefined) moved.part = tile.part;
     return moved;
   });
 }
@@ -132,6 +134,19 @@ function generateForArea(params: PatternGeneratorParams): TilePolygon[] {
       break;
     case 'hexagon':
       tiles = generateHexagon(params);
+      break;
+    // 017
+    case 'chevron':
+      tiles = generateChevron(params);
+      break;
+    case 'windmill':
+      tiles = generateWindmill(params);
+      break;
+    case 'versailles':
+      tiles = generateVersailles(params);
+      break;
+    case 'random-plank':
+      tiles = generateRandomPlank(params);
       break;
     default:
       tiles = generateGrid(params);
@@ -494,6 +509,8 @@ export function computeAlignmentOffset(
   }
   // A hexagon's joint is the point where three tiles meet: d/√3 above the
   // lattice-origin tile's centre (013).
+  const special = alignment017(config, mode);
+  if (special) return special;
   if (config.pattern === 'hexagon' && mode === 'center-grout') {
     const d = config.width + config.grout;
     return { offsetX: -config.width / 2, offsetY: d / Math.sqrt(3) - config.height / 2 };
@@ -507,6 +524,8 @@ export function computeAlignmentOffset(
 export function getPatternUnit(config: TileConfig): { unitX: number; unitY: number } {
   const tw = config.width + config.grout;
   const th = config.height + config.grout;
+  const u017 = unit017(config);
+  if (u017) return u017;
 
   switch (config.pattern) {
     case 'grid':

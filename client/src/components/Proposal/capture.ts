@@ -11,7 +11,7 @@
 import { resolveRun, type DerivedFloors, type LayoutResult, type Plan, type RunLayout, type TileConfig, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
 import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
-import { colourOrders } from '../../utils/order';
+import { colourOrders, productLines } from '../../utils/order';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { finishKey, resolveFinish, type FinishState, type Surface } from '../../utils/finish';
 import { OPTION_LETTERS, type Business, type OptionSurface, type ProposalDraft, type ProposalSnapshot } from './types';
@@ -41,7 +41,9 @@ function surfaceOf(
   const orders = colourOrders(layout, pct);
   const product = productKey(tile);
   const perBox = s.boxSizes[product] ?? null;
-  const box = boxesForOrders(orders, perBox ?? undefined);
+  // Windmill and Versailles are several sizes: no one box size counts them (017).
+  const multiSize = orders.length > 1 && tile.pattern !== 'checkerboard' && tile.pattern !== 'chevron';
+  const box = multiSize ? null : boxesForOrders(orders, perBox ?? undefined);
   const f = resolveFinish(s.finishes, finishKey(tile, kind as Surface));
   return {
     id,
@@ -79,7 +81,18 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
       surfaces.push(surfaceOf(r.id, 'floor', r.name, tile, layout, bufferOf(order, 'room', r.id, tile.pattern), s));
     }
   } else if (s.layout) {
-    surfaces.push(surfaceOf(SINGLE_ROOM, 'floor', 'Floor', s.tileConfig, s.layout, bufferOf(order, 'room', SINGLE_ROOM, s.tileConfig.pattern), s));
+    // 017 AC-4.4 — one surface per product: the field, then the border, rug and frame,
+    // their areas adding up to the floor's (the field's is the floor less theirs).
+    const lines = productLines(s.layout, s.tileConfig, bufferOf(order, 'room', SINGLE_ROOM, s.tileConfig.pattern));
+    // Whole mm² that add up exactly, so a border does not change the floor's signature.
+    const floor = Math.round(s.layout.floorArea ?? s.layout.roomArea);
+    const regionAreas = lines.slice(1).map((l) => Math.round(l.areaMm2));
+    lines.forEach((l, i) => {
+      const id = l.id === 'field' ? SINGLE_ROOM : `${SINGLE_ROOM}:${l.id}`;
+      const name = l.id === 'field' ? (lines.length > 1 ? 'Floor — field' : 'Floor') : `Floor — ${l.name.toLowerCase()}`;
+      const area = i === 0 ? (lines.length > 1 ? Math.max(0, floor - regionAreas.reduce((a, n) => a + n, 0)) : Math.round(l.areaMm2)) : regionAreas[i - 1];
+      surfaces.push({ ...surfaceOf(id, 'floor', name, l.tile, l.layout, l.pct, s), areaMm2: area });
+    });
   } else {
     skipped++;
   }
@@ -121,11 +134,21 @@ export function runEdges(run: Pick<WallRun, 'panels'>): { trimMm: number; niches
  * (that is the next option, not a stale one) (AC-1.5).
  */
 export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaMm2'>[]): string {
-  return surfaces
-    .map((x) => `${x.kind[0]}:${x.id}:${Math.round(x.areaMm2)}`)
+  // 017 — a border or rug is a tile choice: its surfaces fold into their room,
+  // whose areas add up to the floor's, so adding one does not read as a moved wall.
+  const areas = new Map<string, number>();
+  for (const x of surfaces) {
+    const key = `${x.kind[0]}:${x.id.replace(REGION_SUFFIX, '')}`;
+    areas.set(key, (areas.get(key) ?? 0) + x.areaMm2);
+  }
+  return [...areas]
+    .map(([k, a]) => `${k}:${Math.round(a)}`)
     .sort()
     .join('|');
 }
+
+/** 017 — a region surface's id is its room's plus this. */
+export const REGION_SUFFIX = /:(border|inlay|frame)$/;
 
 /**
  * JSON with object keys sorted, so equal data is equal text. With `round`,
