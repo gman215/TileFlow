@@ -63,12 +63,20 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       linear and null; a pre-016 payload; refuses five bad showers. Client 181, server 67, both
       `tsc` clean. Prisma `Room.shower Json?` was added, so this **needs db:push**.*
 
-- [ ] **T5: Panel and step 1.** `ShowerFloorPanel` (drain, set-out, slope, curb, rise limit, figures,
+- [x] **T5: Panel and step 1.** `ShowerFloorPanel` (drain, set-out, slope, curb, rise limit, figures,
       flags, suitability, joints toggle). Words in `utils/shower.ts` (tested). Step 1 "Shower floor"
       choice. The panel in guided step 2 and All controls.
       *Verify:* client tests for the words. Browser at 1280 / 820 / 390: pick Shower floor → step 2
       shows the panel with ⅝ in rise; change slope / drain / curb; targets ≥ 48 px on touch.
       Screenshots. (AC-1.1–1.5, 5.2, 5.7)
+      *Verified 2026-12-13: all 4 tests in `shower-words.test.ts` pass (client 185). In the browser
+      (`t5.cjs`) at 1280, 820 and 390, the Shower floor choice opens step 2 with the shower panel under
+      the room size, reading "Rise at the walls 5/8 in". At 1280: slope ½ gives 1 1/4 in. A linear drain
+      on the left wall gives 2 1/2 in and the rise flag. Curbless gives the recess note, and Ctrl+Z
+      brings the curb back. The 12 × 12 tile reads "Too big to bend over the slope lines (3/16 in
+      proud)". On touch every control in the panel is ≥ 48 px: the shower's own size fields are 48 px
+      tall, and the existing RoomPanel fields, at 34 px, are unchanged. No console errors.
+      Screenshots are in `shots/t5-*`.*
 
 - [ ] **T6: Canvas.** `ShowerLayer`: drain (draggable, snaps), envelope lines, slope arrows, rises,
       curb. `MovementJointLayer`.
