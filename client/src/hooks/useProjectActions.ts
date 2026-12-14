@@ -7,6 +7,7 @@ import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from 
 import { finishesPayload, validFinishes } from '../utils/finish';
 import { parseDraft, proposalPayload, useProposalStore } from '../store/proposalStore';
 import { isNetworkFailure, markPending, markSynced } from '../offline/localProject';
+import { validShower } from '../utils/shower';
 
 /**
  * Save / load logic for the current project, shared by the header Save
@@ -112,6 +113,8 @@ export function projectPayload() {
       shape: room.shape ?? null,
       // A point anchor on a plain rectangle (011); null clears an old one.
       anchor: room.anchor ?? null,
+      // 016 — a shower floor; null clears one the project used to have.
+      shower: room.shower ?? null,
     },
     tileConfig: {
       width: tileConfig.width,
@@ -206,6 +209,10 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
           useTileFlowStore.setState({ room: { ...r, anchor: latest.room.anchor } });
         }
       }
+      // 016 — the shower is the saved one, or none (the setters above carry the old one over).
+      const shower = validShower(latest.room.shower);
+      const { shower: _old, ...flat } = useTileFlowStore.getState().room;
+      useTileFlowStore.setState({ room: shower ? { ...flat, shower } : flat });
       store.setSystem(project.system);
     }
     if (latest.tileConfig) {

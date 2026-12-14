@@ -44,6 +44,34 @@ export const RoomShapeSchema = z.object({
   anchor: AnchorSchema.optional(),
 });
 
+/** 016 — a shower floor: drain, slope (rise per run) and curb, mm. */
+export const ShowerSchema = z
+  .object({
+    drain: z.discriminatedUnion('kind', [
+      z
+        .object({
+          kind: z.literal('centre'),
+          at: PointSchema,
+          size: z.number().min(10).max(1000),
+          setOut: z.enum(['free', 'tile', 'joint']).optional(),
+        })
+        .strict(),
+      z
+        .object({
+          kind: z.literal('linear'),
+          wall: z.number().int().min(0).max(499),
+          offset: z.number().min(0).max(100000),
+          length: z.number().min(10).max(100000),
+          width: z.number().min(10).max(1000),
+        })
+        .strict(),
+    ]),
+    slope: z.number().min(0.125 / 12 - 1e-9).max(1 / 12 + 1e-9),
+    curb: z.object({ wall: z.number().int().min(0).max(499), height: z.number().min(0).max(1000) }).strict().nullable(),
+    maxRise: z.number().min(1).max(1000).optional(),
+  })
+  .strict();
+
 export const RoomSchema = z.object({
   width: z.number().positive().max(100000),
   height: z.number().positive().max(100000),
@@ -52,6 +80,8 @@ export const RoomSchema = z.object({
   shape: RoomShapeSchema.nullish(),
   /** A point anchor on a plain rectangle (011); null clears it */
   anchor: PointAnchorSchema.nullish(),
+  /** 016 — the floor is a shower pan; null clears it */
+  shower: ShowerSchema.nullish(),
 });
 
 export const TileConfigSchema = z.object({

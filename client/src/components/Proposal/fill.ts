@@ -89,7 +89,9 @@ export function fillOption(
   list: PriceList,
   unit: AreaUnit,
   /** How a tile size is named in a note — the panel passes the app's units */
-  sizeName: (s: OptionSurface) => string = (s) => `${s.product.replace('x', ' × ').replace(/^hex/, 'hexagon ')} mm`
+  sizeName: (s: OptionSurface) => string = (s) => `${s.product.replace('x', ' × ').replace(/^hex/, 'hexagon ')} mm`,
+  /** 016 — drains on the floor (a shower floor has one): a drain line is added when there is none */
+  drains = 0
 ): FillResult {
   const notes: string[] = [];
   let filled = 0;
@@ -174,6 +176,10 @@ export function fillOption(
     if (!(m.price > 0) || has(`material:${m.id}`, null)) continue;
     const it = materialItem(m, surfaces, list);
     if (it) fresh.push(it);
+  }
+  if (drains > 0 && !kept.some((k) => k.ref === 'drain')) {
+    const it = eachItem('drain', list);
+    if (it) fresh.push({ ...it, qty: drains });
   }
   filled += fresh.length;
   const items = [...kept, ...fresh].slice(0, MAX_ITEMS);

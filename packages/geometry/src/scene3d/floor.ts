@@ -67,13 +67,19 @@ export interface FloorTiles {
  * surface; room-local layout coordinates placed at `origin` (plan (x, y) is
  * world (x, ·, y)).
  */
-export function floorTiles(layout: LayoutResult, origin: Vec2, opts: FloorMeshOptions = DEFAULT_FLOOR_OPTIONS): FloorTiles {
+export function floorTiles(
+  layout: LayoutResult,
+  origin: Vec2,
+  opts: FloorMeshOptions = DEFAULT_FLOOR_OPTIONS,
+  /** 016 — a sloped floor: each vertex raised by the bed's height there (room-local), mm */
+  heightAt?: (p: Vec2) => number
+): FloorTiles {
   const T = opts.tileThickness;
   const g = T - opts.groutRecess;
   const faces = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
   const sides = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
   const tiles: FloorTiles['tiles'] = [];
-  const at = (x: number, y: number, h: number): Vec3 => ({ x: x + origin.x, y: h, z: y + origin.y });
+  const at = (x: number, y: number, h: number): Vec3 => ({ x: x + origin.x, y: h + (heightAt ? heightAt({ x, y }) : 0), z: y + origin.y });
   for (const t of layout.tiles) {
     if (t.isOutside) continue;
     const b = bucketOf(t.isFull, t.variant);
@@ -101,6 +107,13 @@ export function floorTiles(layout: LayoutResult, origin: Vec2, opts: FloorMeshOp
 export function flatSolid(polys: Polygon[], y: number): Solid {
   const b = new Builder();
   for (const p of polys) b.polygon(p, (x, z) => ({ x, y, z }), UP);
+  return b.solid();
+}
+
+/** 016 — planar pieces of a sloped surface, each vertex at `y` + its height. */
+export function slopedSolid(polys: Polygon[], y: number, heightAt: (p: Vec2) => number): Solid {
+  const b = new Builder();
+  for (const p of polys) b.polygon(p, (x, z) => ({ x, y: y + heightAt({ x, y: z }), z }), UP);
   return b.solid();
 }
 
@@ -341,7 +354,12 @@ export function singleRoomScene(
   layout: LayoutResult,
   tileConfig: TileConfig,
   settings: Omit<RoomTileSettings, 'tileConfig'>,
-  opts: { wallHeight?: number; mesh?: FloorMeshOptions } = {}
+  opts: {
+    wallHeight?: number;
+    mesh?: FloorMeshOptions;
+    /** 016 — a shower floor: the bed's height above the drain, and its planes (the grout follows them) */
+    slope?: { heightAt: (p: Vec2) => number; planes: Polygon[] };
+  } = {}
 ): FloorScene {
   const plan = planFromRoom(room, { ...settings, tileConfig });
   const outline = room.shape?.boundary ?? { vertices: [{ x: 0, y: 0 }, { x: room.width, y: 0 }, { x: room.width, y: room.height }, { x: 0, y: room.height }] };
@@ -349,7 +367,14 @@ export function singleRoomScene(
   const g = (opts.mesh ?? DEFAULT_FLOOR_OPTIONS).tileThickness - (opts.mesh ?? DEFAULT_FLOOR_OPTIONS).groutRecess;
   const wallHeight = opts.wallHeight ?? ghostWallHeight([outline]);
   return {
-    rooms: [{ key: 'room', tiles: floorTiles(layout, { x: 0, y: 0 }, opts.mesh), grout: flatSolid([outline], g), outline }],
+    rooms: [
+      {
+        key: 'room',
+        tiles: floorTiles(layout, { x: 0, y: 0 }, opts.mesh, opts.slope?.heightAt),
+        grout: opts.slope ? slopedSolid(opts.slope.planes, g, opts.slope.heightAt) : flatSolid([outline], g),
+        outline,
+      },
+    ],
     shell: planShell(plan, wallHeight),
     subfloor: flatSolid([outline], 0),
     blocks: cutoutBlocks(holes),

@@ -123,7 +123,8 @@ function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number)
 }
 
 export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string, number>, bufferPct: number): JobData {
-  const piece = pieceOf(r.layout);
+  // 016 — a shower floor's cuts are read from its split layout (slope lines, drain).
+  const piece = pieceOf(r.cutLayout ?? r.layout);
   const rows: JobRow[] = r.cuts.groups.map((g) => ({
     id: g.label,
     kind: g.kind,
@@ -143,7 +144,7 @@ export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string,
     title: isPlan ? r.name : 'Floor',
     tileConfig: r.tileConfig,
     rows,
-    drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: allPieces(r.layout) },
+    drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: allPieces(r.cutLayout ?? r.layout) },
     order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct),
     precision: r.cuts.precision,
     floor: { room: r, isPlan, marks: jointMarks(r.setOut, r.layout, r.tileConfig) },

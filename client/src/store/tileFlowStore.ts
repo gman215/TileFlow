@@ -26,6 +26,7 @@ import type {
   RunAnchor,
   RunLayout,
   RunChange,
+  ShowerFloor,
 } from '@tileflow/geometry';
 import {
   DEFAULT_OPTIMIZATION_CONFIG,
@@ -97,6 +98,7 @@ import {
   MAX_PANELS,
   type RunPresetId,
 } from './wallRuns';
+import { applyShower, defaultShower, effectiveSetOut, showerSize } from './shower';
 
 // ─── State Shape ──────────────────────────────────────────────────────────────
 
@@ -506,6 +508,14 @@ export interface TileFlowState {
   projectName: string;
   setProjectId: (id: string | null) => void;
   setProjectName: (name: string) => void;
+
+  // ── 016: shower floor ──
+  /** Set or remove (null) the floor's shower — one undo step; keeps the grate set-out's anchor in step */
+  setShower: (shower: ShowerFloor | null) => void;
+  /** Move a centre drain (a drag's end, "Centre the drain") — with its anchor, one undo step */
+  moveDrain: (at: Vec2) => void;
+  /** Step 1 "Shower floor": a 60 × 36 in floor (when it is a rectangle) with a centre drain — one undo step */
+  makeShowerFloor: () => void;
 }
 
 // ─── Default Values ───────────────────────────────────────────────────────────
@@ -534,9 +544,25 @@ const HISTORY_LIMIT = 50;
 const MIN_SHAPE_AREA_MM2 = 10_000; // 100 mm × 100 mm
 
 /** Build a Room from an outline, keeping width/height as its bounding box. */
-function roomFromShape(shape: RoomShape): Room {
+function roomFromShape(shape: RoomShape, prev?: Room): Room {
   const { shape: normalized, width, height } = normalizeShape(shape);
-  return { width, height, shape: normalized };
+  return keepShower({ width, height, shape: normalized }, prev, shape);
+}
+
+/**
+ * 016 — an outline edit keeps the shower. A centre drain is a point, so it
+ * moves with the outline when normalising shifts it (as a point anchor does).
+ */
+function keepShower(next: Room, prev?: Room, raw?: RoomShape): Room {
+  const shower = prev?.shower;
+  if (!shower) return next;
+  if (shower.drain.kind !== 'centre' || !raw) return { ...next, shower };
+  const xs = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.x));
+  const ys = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.y));
+  const dx = -Math.min(...xs);
+  const dy = -Math.min(...ys);
+  const at = { x: shower.drain.at.x + dx, y: shower.drain.at.y + dy };
+  return { ...next, shower: { ...shower, drain: { ...shower.drain, at } } };
 }
 
 /** The room's outline, falling back to the implicit rectangle. */
@@ -978,11 +1004,11 @@ export const useTileFlowStore = create<TileFlowState>()(
       pushHistory(room);
 
       if (draft.kind === 'boundary') {
-        set({ room: roomFromShape({ boundary: ring, holes: [] }), draft: null });
+        set({ room: roomFromShape({ boundary: ring, holes: [] }, room), draft: null });
       } else {
         const current = shapeOf(room);
         set({
-          room: roomFromShape({ ...current, holes: [...current.holes, ring] }),
+          room: roomFromShape({ ...current, holes: [...current.holes, ring] }, room),
           draft: null,
         });
       }
@@ -993,7 +1019,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       const { room } = get();
       pushHistory(room);
       set({
-        room: shape ? roomFromShape(shape) : { width: room.width, height: room.height },
+        room: shape ? roomFromShape(shape, room) : keepShower({ width: room.width, height: room.height }, room),
       });
     },
 
@@ -1037,7 +1063,7 @@ export const useTileFlowStore = create<TileFlowState>()(
               ),
             };
 
-      set({ room: roomFromShape(next) });
+      set({ room: roomFromShape(next, room) });
     },
 
     setShapeWallLength: (wallIndex, lengthMM) => {
@@ -1048,7 +1074,7 @@ export const useTileFlowStore = create<TileFlowState>()(
         room: roomFromShape({
           ...current,
           boundary: setWallLength(current.boundary, wallIndex, lengthMM),
-        }),
+        }, room),
       });
     },
 
@@ -1074,12 +1100,12 @@ export const useTileFlowStore = create<TileFlowState>()(
         );
         const { anchor: _a, ...rest } = next;
         set({
-          room: roomFromShape(anchor ? { ...rest, anchor } : rest),
+          room: roomFromShape(anchor ? { ...rest, anchor } : rest, room),
           anchorNotice: cleared ? 'Anchor removed — its edge changed.' : get().anchorNotice,
         });
         return;
       }
-      set({ room: roomFromShape(next) });
+      set({ room: roomFromShape(next, room) });
     },
 
     deleteHole: (holeIndex) => {
@@ -1105,7 +1131,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           ...rest,
           ...(anchor ? { anchor } : {}),
           holes: current.holes.filter((_, i) => i !== holeIndex),
-        }),
+        }, room),
         anchorNotice: cleared ? `Anchor removed with cut-out ${holeIndex + 1}.` : get().anchorNotice,
       });
     },
@@ -1130,7 +1156,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       if (!room.shape) return;
       pushHistory(room);
       set({
-        room: { width: room.width, height: room.height },
+        room: keepShower({ width: room.width, height: room.height }, room),
         draft: null,
         selectedWall: null,
       });
@@ -1956,6 +1982,27 @@ export const useTileFlowStore = create<TileFlowState>()(
     projectName: 'Untitled Project',
     setProjectId: (id) => set({ projectId: id }),
     setProjectName: (name) => set({ projectName: name }),
+
+    // ── 016: shower floor (single room) ──
+    setShower: (shower) => {
+      const s = get();
+      if (s.plan) return;
+      pushHistory(s.room);
+      set(applyShower(s.room, s.alignment, shower));
+    },
+    moveDrain: (at) => {
+      const { room, alignment } = get();
+      const sh = room.shower;
+      if (sh?.drain.kind !== 'centre') return;
+      get().setShower({ ...sh, drain: { ...sh.drain, at, setOut: effectiveSetOut(room, alignment) } });
+    },
+    makeShowerFloor: () => {
+      const s = get();
+      if (s.plan) return;
+      pushHistory(s.room);
+      const room = s.room.shape ? s.room : { ...s.room, ...showerSize(s.system) };
+      set({ ...applyShower(room, s.alignment, defaultShower(room, s.system)), viewEpoch: s.viewEpoch + 1 });
+    },
     };
   })
 );

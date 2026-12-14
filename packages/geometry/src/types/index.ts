@@ -110,6 +110,8 @@ export interface Room {
    * (locked width/height). With a shape, the anchor lives on the shape.
    */
   anchor?: Extract<LayoutAnchor, { kind: 'point' }>;
+  /** 016 — this floor is a shower pan: its drain, slope and curb. Absent = a flat floor. */
+  shower?: ShowerFloor;
 }
 
 // ─── Tile Configuration ───────────────────────────────────────────────────────
@@ -745,3 +747,41 @@ export type WorkerResponse =
   | SetOutOptionsResponse
   | RunOptionsResponse
   | WorkerErrorResponse;
+
+// ─── Shower floors (016) ──────────────────────────────────────────────────────
+
+/**
+ * A shower drain, in room coordinates (mm, y down — the space of `Room.anchor`).
+ * Walls are edge indices of the room outline: `rectShape` for a rectangle
+ * (top 0, right 1, bottom 2, left 3), `shape.boundary` for a drawn one.
+ */
+export type ShowerDrain =
+  | {
+      kind: 'centre';
+      at: Vec2;
+      /** Grate side, mm (a square grate) */
+      size: number;
+      /** Grate set-out: free, a tile centred on it, or a joint crossing on it (011 point anchor) */
+      setOut?: 'free' | 'tile' | 'joint';
+    }
+  | {
+      kind: 'linear';
+      /** The wall the channel runs parallel to */
+      wall: number;
+      /** From that wall to the channel's centre line, mm */
+      offset: number;
+      /** Channel length, mm — centred along the wall */
+      length: number;
+      /** Channel (grate) width, mm */
+      width: number;
+    };
+
+export interface ShowerFloor {
+  drain: ShowerDrain;
+  /** Fall per unit run at the farthest wall: ¼ in/ft = 1/48 */
+  slope: number;
+  /** The curb: on which wall and how high above the finished floor next to it, mm. Null = curbless. */
+  curb: { wall: number; height: number } | null;
+  /** Perimeter rise above which the engine flags the bed as too thick, mm; absent = the default */
+  maxRise?: number;
+}
