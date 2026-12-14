@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { movementJoints, showerSlope, tileSuitability, DEFAULT_SHOWER_SLOPE, type Room } from '@tileflow/geometry';
-import { flagText, jointsNote, lengthText, mortarText, riseText, showerCheckRows, showerOrderText, slopeText, suitabilityText, wallName } from '../src/utils/shower';
+import { followSize, flagText, jointsNote, lengthText, mortarText, riseText, showerCheckRows, showerOrderText, slopeText, suitabilityText, wallName } from '../src/utils/shower';
 
 // 016 — the shower's figures in words; every number from the engine.
 const IN = 25.4;
@@ -29,6 +29,13 @@ it('the tile: a mosaic follows, 12 × 24 is large format', () => {
   const big = suitabilityText(tileSuitability(slope, { width: 12 * IN, height: 24 * IN, pattern: 'grid' }), 'imperial');
   expect(big.tone).toBe('bad');
   expect(big.text).toMatch(/Large-format/);
+  expect(big.text).toMatch(/a 2 × 2 in mosaic \(or smaller\) follows this slope uncut/);
+  // At ½ in/ft a 2 × 2 is cut: the advice names the size that follows there, from the engine.
+  const steep = showerSlope({ ...room, shower: { ...room.shower!, slope: 0.5 / 12 } })!;
+  const at12 = tileSuitability(steep, { width: 12 * IN, height: 24 * IN, pattern: 'grid' });
+  expect(followSize(at12.maxFollowing, 'imperial')).toBe('1 × 1 in');
+  expect(tileSuitability(steep, { width: 1 * IN, height: 1 * IN, pattern: 'grid' }).fit).toBe('mosaic');
+  expect(tileSuitability(steep, { width: 1.5 * IN, height: 1.5 * IN, pattern: 'grid' }).fit).toBe('cut');
 });
 
 it('flags and check rows', () => {

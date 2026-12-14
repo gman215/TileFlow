@@ -45,7 +45,8 @@ export type ShowerFlag =
   | { kind: 'outside' }
   | { kind: 'not-star' }
   | { kind: 'holes'; count: number }
-  | { kind: 'bad-wall' };
+  /** A drain or curb names a wall the outline no longer has (an outline edit took it) */
+  | { kind: 'bad-wall'; what: 'drain' | 'curb' };
 
 export interface ShowerSlope {
   outline: Polygon;
@@ -218,7 +219,7 @@ export function slopeOf(outline: Polygon, shower: ShowerFloor, holes = 0): Showe
   } else {
     const w = drain.wall;
     if (!Number.isInteger(w) || w < 0 || w >= n) {
-      return fail({ kind: 'bad-wall' }, { line: [v[0], v[0]] }, { vertices: [] });
+      return fail({ kind: 'bad-wall', what: 'drain' }, { line: [v[0], v[0]] }, { vertices: [] });
     }
     const a = v[w];
     const b = v[(w + 1) % n];
@@ -267,6 +268,8 @@ export function slopeOf(outline: Polygon, shower: ShowerFloor, holes = 0): Showe
     if (curb.aboveDrain < CURB_ABOVE_DRAIN_MIN - 1e-6) flags.push({ kind: 'curb-low', aboveDrain: curb.aboveDrain, min: CURB_ABOVE_DRAIN_MIN });
   } else if (!shower.curb) {
     flags.push({ kind: 'curbless', recess: H });
+  } else {
+    flags.push({ kind: 'bad-wall', what: 'curb' });
   }
   if (H > limit + 1e-6) flags.push({ kind: 'rise', rise: H, limit });
 

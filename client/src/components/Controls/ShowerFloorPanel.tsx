@@ -12,7 +12,7 @@ import {
   type ShowerFloor,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { defaultShower } from '../../store/shower';
+import { defaultShower, effectiveSetOut } from '../../store/shower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { useMovementJoints, useShower } from '../../hooks/useShower';
 import { roomDisplay, tileDisplay } from '../../utils/measurements';
@@ -37,6 +37,7 @@ export default function ShowerFloorPanel() {
   const system = useTileFlowStore((s) => s.system);
   const setShower = useTileFlowStore((s) => s.setShower);
   const moveDrain = useTileFlowStore((s) => s.moveDrain);
+  const alignment = useTileFlowStore((s) => s.alignment);
   const view = useShower();
   const shower = room.shower;
   const rect = !room.shape;
@@ -100,7 +101,8 @@ export default function ShowerFloorPanel() {
 
             {shower.drain.kind === 'centre' ? (
               (() => {
-                const d = shower.drain;
+                // The set-out in force (a step-4 card may have moved the layout off the drain).
+                const d = { ...shower.drain, setOut: effectiveSetOut(room, alignment) };
                 return (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">

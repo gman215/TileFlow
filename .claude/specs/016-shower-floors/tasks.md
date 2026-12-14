@@ -39,6 +39,12 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       the full and cut counts are unchanged, and the cut list gains angled pieces. A 2 × 2 mosaic is
       only cut round the grate. A grate centred on a 12 × 12 tile cuts that tile in two, each half
       notched. Geometry suite and `tsc` are clean.*
+      *Follow-up 2026-12-13: the advice used to name a fixed 2 × 2 mosaic, but 2 × 2 is itself cut at
+      ½ in/ft. `maxFollowing` (4·limit ÷ (|Δg|·k), worst line and orientation) now gives the largest
+      tile that follows the slope, and the words name the largest common mosaic under it (3, 2, 1.5,
+      1 in; 75, 50, 25 mm), or only the linear drain when none fits. Tested at ¼, ⅜ and ½ in/ft and with
+      an off-centre drain: just under the size is a mosaic, 5 % over is cut. At ½ in/ft, 2 × 2 is cut
+      and the advice is 1 × 1. A curb on a wall the outline no longer has is flagged `bad-wall`.*
 
 - [x] **T3: Movement-joint engine.** `shower/joints.ts`: `EJ171`, `movementJoints`.
       *Verify:* tests. 30 × 12 ft interior 2 × 1 bays; wet 3; grid lines snap to grout; a ½ bond is
@@ -77,6 +83,11 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       proud)". On touch every control in the panel is ≥ 48 px: the shower's own size fields are 48 px
       tall, and the existing RoomPanel fields, at 34 px, are unchanged. No console errors.
       Screenshots are in `shots/t5-*`.*
+      *Follow-up 2026-12-13: the grate set-out could go stale after a step-4 card or a step-5 fix.
+      `effectiveSetOut(room, alignment)` now reads tile or joint only while the anchor is on the drain
+      with that alignment, and free otherwise. The panel highlights it, and `moveDrain` keeps it, so it
+      never forces the old card back. There is a store test for this. In the browser (`t10.cjs`),
+      Least waste makes the grate read Free.*
 
 - [x] **T6: Canvas.** `ShowerLayer`: drain (draggable, snaps), envelope lines, slope arrows, rises,
       curb. `MovementJointLayer`.
@@ -107,6 +118,8 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       (drain from two walls, slope, curb, mortar, also order, tile). Job mode lists the same letters.
       Client tests: fill adds one drain line (qty 1, $85) and not twice; the order text. Client 187,
       `tsc` clean. Screenshots are in `shots/t7-*`.*
+      *Follow-up 2026-12-13: the sheet's cut list now says it includes the slope-line and drain cuts
+      and that the order is unchanged (`t10.cjs`).*
 
 - [x] **T8: 3D.** `floorTiles(..., heightAt)`; Floor3D passes the shower's slope.
       *Verify:* engine test (the vertex heights equal `heightAt`; no height = unchanged). Browser
@@ -132,3 +145,6 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       The only console error is the 500 from `/api/ai/health`, since preview has no API.
       The drain handle is 48 px on a phone (`t9b.cjs`) and 51 px on a tablet. The ROADMAP row is
       updated. Screenshots: `shots/t9-*`.*
+      *Re-run after the follow-ups: 541 geometry, 188 client and 67 server tests. `typecheck:api`,
+      client and server `tsc` and the build are clean, and the key grep prints nothing. t5, t7 and t10
+      all pass.*

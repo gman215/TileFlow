@@ -96,6 +96,12 @@ trade rule of thumb ("mosaics up to 2–3 in take a four-way slope uncut") from 
 lookup. The engine uses the worst adjacent pair of facets. The extent is the tile's (rotated) box
 projected on the normal of that envelope line.
 
+**D3b — The size that follows.** The step is linear in the tile's size, so one unit square gives
+`maxFollowing = limit ÷ step(1)`, taken over the worst line and the 0° and 45° orientations. The
+advice names the largest common mosaic under it (3, 2, 1½, 1 in; 75, 50, 25 mm). Below 1 in it
+names only the linear drain. No fixed "use 2 × 2" rule: a 2 × 2 follows ¼ in/ft on 60 × 36 but not
+½ in/ft.
+
 **D4 — Split, do not re-lay (AC-3.2).** `computeLayout` stays untouched. Splitting inside the
 layout would make the tiny triangles by the drain the optimiser's "smallest cut", turn 023's thin-cut
 headline red, and break 012's "cut list tiles = stats Cut" invariant. Instead
@@ -141,6 +147,16 @@ device copy goes through the same payload.
 heightAt(x, y), and side walls follow. The client passes the split layout, so each envelope piece
 is planar on its facet (exact). Unsplit mosaic tiles get per-vertex heights (an approximation within
 the 1/32 in limit by D3). Absent, the floor is flat exactly as before.
+
+**D5b — The grate set-out in force.** The stored `setOut` is what the user picked. The one in force,
+`effectiveSetOut`, is tile or joint only while the anchor is on the drain with that alignment. A
+step-4 card or step-5 fix that moves the layout off the drain makes it free without touching the
+shared setters.
+
+**Known limitations.** Walls are edge indices: inserting or deleting an outline corner can move a
+linear drain or curb to another wall. A missing wall is flagged; a renumbered one is not.
+`convertToPlan` drops the shower (plan rooms are out of scope). The rise limit (1½ in) is a product
+default, not a code value.
 
 ## Rules and sources (`shower/rules.ts`)
 

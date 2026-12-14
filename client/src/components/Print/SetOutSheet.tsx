@@ -142,7 +142,9 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
             layout: s.layout,
             setOut: setOutLines(room, s.tileConfig, s.layout),
             walls: room.shape?.boundary ?? rectPoly(room.width, room.height),
-            cuts: buildCutList(sv?.split?.layout ?? s.layout, s.tileConfig, sys),
+            cuts: sv?.split
+              ? { ...buildCutList(sv.split.layout, s.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
+              : buildCutList(s.layout, s.tileConfig, sys),
             ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
             joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, !!room.shower)) : null,
             anchorText: describeAnchor(room, sys, 0),
@@ -610,6 +612,11 @@ function RoomPage({
             <div style={h3}>
               Cut list <span style={{ fontWeight: 400, color: '#78716c' }}>· {r.cuts.pieces} pieces from {r.cuts.tiles} tiles, to {r.cuts.precision}</span>
             </div>
+            {r.cuts.shower && (r.cuts.shower.fold > 0 || r.cuts.shower.drain > 0) && (
+              <p style={{ fontSize: '6.8pt', color: '#0369a1', margin: '0 0 1mm' }}>
+                Includes {[r.cuts.shower.fold > 0 ? `${r.cuts.shower.fold} tiles cut along the slope lines` : '', r.cuts.shower.drain > 0 ? `${r.cuts.shower.drain} round the drain` : ''].filter(Boolean).join(' and ')} — a tile cut in two is still one tile to buy, so the order above is unchanged.
+              </p>
+            )}
             {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : <CutTable groups={first} system={system} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
           </div>

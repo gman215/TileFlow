@@ -152,8 +152,9 @@ describe('showerSlope — linear drain', () => {
     expect(r.flags.some((f) => f.kind === 'curb-low')).toBe(false);
   });
 
-  it('a wall index that is not in the outline is a bad wall', () => {
-    expect(showerSlope(rect(60, 36, linear(7, 0)))!.flags.map((f) => f.kind)).toContain('bad-wall');
+  it('a wall index that is not in the outline is a bad wall — for the drain and for the curb', () => {
+    expect(showerSlope(rect(60, 36, linear(7, 0)))!.flags).toContainEqual({ kind: 'bad-wall', what: 'drain' });
+    expect(showerSlope(rect(60, 36, { ...linear(3, 0), curb: { wall: 9, height: 100 } }))!.flags).toContainEqual({ kind: 'bad-wall', what: 'curb' });
   });
 });
 

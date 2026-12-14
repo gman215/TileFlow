@@ -111,3 +111,24 @@ describe('splitShowerLayout', () => {
     expect(cuts.map((c) => c.kind)).toEqual(['notched', 'notched']);
   });
 });
+
+describe('the largest tile that follows the slope', () => {
+  const at = (slope: number, x = 30) => showerSlope({ ...shower, shower: { ...shower.shower!, slope, drain: { kind: 'centre', at: { x: x * IN, y: 18 * IN }, size: 4 * IN } } })!;
+  for (const [what, sl] of [
+    ['¼ in/ft', at(0.25 / 12)],
+    ['⅜ in/ft', at(0.375 / 12)],
+    ['½ in/ft', at(0.5 / 12)],
+    ['¼ in/ft, drain off centre', at(0.25 / 12, 20)],
+  ] as const) {
+    it(`${what}: a square tile of that size follows, a little bigger is cut`, () => {
+      const max = tileSuitability(sl, tile(12)).maxFollowing;
+      expect(Number.isFinite(max)).toBe(true);
+      expect(tileSuitability(sl, { ...tile(1), width: max * 0.999, height: max * 0.999 }).fit).toBe('mosaic');
+      expect(tileSuitability(sl, { ...tile(1), width: max * 1.05, height: max * 1.05 }).fit).toBe('cut');
+    });
+  }
+  it('2 × 2 follows at ¼ in/ft but not at ½ in/ft — the advice must come from the engine, not a fixed size', () => {
+    expect(tileSuitability(at(0.25 / 12), tile(2)).fit).toBe('mosaic');
+    expect(tileSuitability(at(0.5 / 12), tile(2)).fit).toBe('cut');
+  });
+});

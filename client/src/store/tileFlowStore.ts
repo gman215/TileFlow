@@ -98,7 +98,7 @@ import {
   MAX_PANELS,
   type RunPresetId,
 } from './wallRuns';
-import { applyShower, defaultShower, showerSize } from './shower';
+import { applyShower, defaultShower, effectiveSetOut, showerSize } from './shower';
 
 // ─── State Shape ──────────────────────────────────────────────────────────────
 
@@ -1991,9 +1991,10 @@ export const useTileFlowStore = create<TileFlowState>()(
       set(applyShower(s.room, s.alignment, shower));
     },
     moveDrain: (at) => {
-      const sh = get().room.shower;
+      const { room, alignment } = get();
+      const sh = room.shower;
       if (sh?.drain.kind !== 'centre') return;
-      get().setShower({ ...sh, drain: { ...sh.drain, at } });
+      get().setShower({ ...sh, drain: { ...sh.drain, at, setOut: effectiveSetOut(room, alignment) } });
     },
     makeShowerFloor: () => {
       const s = get();

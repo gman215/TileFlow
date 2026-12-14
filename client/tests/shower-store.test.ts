@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { applyProject, projectPayload } from '../src/hooks/useProjectActions';
 import { validShower } from '../src/utils/shower';
+import { effectiveSetOut } from '../src/store/shower';
 
 // 016 T4 — the shower on the room: one undo step per edit, kept through outline edits, saved and loaded.
 const IN = 25.4;
@@ -72,4 +73,20 @@ it('validShower keeps well-formed showers only', () => {
   expect(validShower({ ...good, drain: { kind: 'round' } })).toBeNull();
   expect(validShower('x')).toBeNull();
   expect(validShower({ drain: { kind: 'centre', at: { x: 1, y: 2 }, size: 100 }, slope: 1 / 48, curb: { wall: 2, height: 100 } })?.drain).toMatchObject({ setOut: 'free' });
+});
+
+it('a step-4 card that moves the layout off the drain makes the grate free; moving the drain then keeps the card', () => {
+  store.getState().makeShowerFloor();
+  expect(effectiveSetOut(store.getState().room, store.getState().alignment)).toBe('joint');
+  // "Least waste" (step 4) — the anchor stays, the alignment changes.
+  store.getState().setAlignment('optimize');
+  expect(effectiveSetOut(store.getState().room, store.getState().alignment)).toBe('free');
+  store.getState().moveDrain({ x: 20 * IN, y: 18 * IN });
+  expect(store.getState().alignment).toBe('optimize');
+  expect(store.getState().room.shower!.drain).toMatchObject({ setOut: 'free' });
+  // A card anchored elsewhere: free too.
+  store.getState().setShower({ ...store.getState().room.shower!, drain: { ...store.getState().room.shower!.drain, setOut: 'tile' } as never });
+  expect(effectiveSetOut(store.getState().room, store.getState().alignment)).toBe('tile');
+  store.getState().setLayoutAnchor({ kind: 'point', at: { x: 5 * IN, y: 5 * IN } });
+  expect(effectiveSetOut(store.getState().room, store.getState().alignment)).toBe('free');
 });

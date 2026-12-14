@@ -24,10 +24,25 @@ function withAnchor(room: Room, at: Vec2 | null): Room {
   return { ...room, shape: at ? { ...shape, anchor: { kind: 'point', at } } : shape };
 }
 
+/**
+ * The grate set-out in force: tile or joint only while the layout really is set
+ * out from the drain (the anchor on it, Centre a tile / a joint). A step-4 card
+ * or a step-5 fix can move the anchor or change the alignment; then it is free,
+ * whatever was stored — so the panel never shows a stale choice and moving the
+ * drain never quietly forces the old one back.
+ */
+export function effectiveSetOut(room: Room, alignment: AlignmentMode): 'free' | 'tile' | 'joint' {
+  const d = room.shower?.drain;
+  if (d?.kind !== 'centre') return 'free';
+  const anchor = pointAnchor(room);
+  if (!anchor || !near(anchor, d.at)) return 'free';
+  return alignment === 'center-tile' ? 'tile' : alignment === 'center-grout' ? 'joint' : 'free';
+}
+
 /** The room and alignment after setting `next` as its shower (null removes it). */
 export function applyShower(room: Room, alignment: AlignmentMode, next: ShowerFloor | null): { room: Room; alignment: AlignmentMode } {
   const prev = room.shower;
-  const prevAt = prev?.drain.kind === 'centre' && prev.drain.setOut && prev.drain.setOut !== 'free' ? prev.drain.at : null;
+  const prevAt = prev?.drain.kind === 'centre' && effectiveSetOut(room, alignment) !== 'free' ? prev.drain.at : null;
   const { shower: _s, ...bare } = room;
   let out: Room = next ? { ...bare, shower: next } : bare;
   // An anchor this shower put on the old drain goes; an anchor the user set elsewhere stays.

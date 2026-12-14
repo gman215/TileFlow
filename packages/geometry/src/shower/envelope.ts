@@ -33,6 +33,12 @@ export interface TileSuitability {
   largeFormat: boolean;
   /** Cut the tiles on the envelope lines */
   cutOnLines: boolean;
+  /**
+   * The largest square tile (side, mm) that still follows this slope uncut:
+   * 4 · limit ÷ (|Δg| · k) on the worst line, k the tile's extent across it per
+   * unit side. Infinity with no envelope lines.
+   */
+  maxFollowing: number;
 }
 
 /** The directions a pattern lays the tile's width side in, relative to the frame. */
@@ -58,6 +64,10 @@ export function foldStep(slope: ShowerSlope, tile: Pick<TileConfig, 'width' | 'h
   if (slope.lines.length === 0) return 0;
   const w = tile.width;
   const h = tile.pattern === 'hexagon' ? (2 * tile.width) / Math.sqrt(3) : tile.height;
+  return foldStepOf(slope, w, h, orientations(tile.pattern), frameAngle);
+}
+
+function foldStepOf(slope: ShowerSlope, w: number, h: number, turns: number[], frameAngle: number): number {
   let worst = 0;
   for (const line of slope.lines) {
     const [fa, fb] = line.facets.map((i) => slope.facets[i]);
@@ -65,7 +75,7 @@ export function foldStep(slope: ShowerSlope, tile: Pick<TileConfig, 'width' | 'h
     const dg = Math.hypot(fa.grad.x - fb.grad.x, fa.grad.y - fb.grad.y);
     const len = Math.hypot(line.to.x - line.from.x, line.to.y - line.from.y) || 1;
     const m = { x: -(line.to.y - line.from.y) / len, y: (line.to.x - line.from.x) / len };
-    for (const o of orientations(tile.pattern)) {
+    for (const o of turns) {
       const a = frameAngle + o;
       const uw = { x: Math.cos(a), y: Math.sin(a) };
       const uh = { x: -Math.sin(a), y: Math.cos(a) };
@@ -79,15 +89,18 @@ export function foldStep(slope: ShowerSlope, tile: Pick<TileConfig, 'width' | 'h
 /** Whether this tile suits this slope (AC-3.1). */
 export function tileSuitability(slope: ShowerSlope, tile: Pick<TileConfig, 'width' | 'height' | 'pattern'>, frameAngle = 0): TileSuitability {
   const largeFormat = Math.max(tile.width, tile.height) >= LARGE_FORMAT_SIDE - 1e-6;
-  if (slope.lines.length === 0) return { fit: 'planar', step: 0, limit: LIPPAGE_LIMIT, largeFormat, cutOnLines: false };
+  if (slope.lines.length === 0) return { fit: 'planar', step: 0, limit: LIPPAGE_LIMIT, largeFormat, cutOnLines: false, maxFollowing: Infinity };
   const step = foldStep(slope, tile, frameAngle);
   const follows = step <= LIPPAGE_LIMIT + 1e-9;
+  // The step is linear in the tile's size: a unit square's step gives the largest that follows.
+  const unit = foldStepOf(slope, 1, 1, [0, Math.PI / 4], frameAngle);
   return {
     fit: largeFormat ? 'large' : follows ? 'mosaic' : 'cut',
     step,
     limit: LIPPAGE_LIMIT,
     largeFormat,
     cutOnLines: !follows,
+    maxFollowing: unit > 0 ? LIPPAGE_LIMIT / unit : Infinity,
   };
 }
 

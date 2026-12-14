@@ -81,20 +81,36 @@ export function flagText(f: ShowerFlag, system: MeasurementSystem, rect: boolean
     case 'holes':
       return { tone: 'warn', text: `The slope ignores ${f.count === 1 ? 'the cut-out' : `${f.count} cut-outs`} on this floor (a bench or seat is not sloped here).` };
     case 'bad-wall':
-      return { tone: 'bad', text: 'The linear drain names a wall this floor no longer has. Pick its wall again.' };
+      return { tone: 'bad', text: `The ${f.what === 'curb' ? 'curb' : 'linear drain'} names a wall this floor no longer has. Pick its wall again.` };
   }
 }
 
+/** Common mosaic sizes, largest first: what the advice names (it must follow the slope per the engine). */
+const MOSAICS_IN = [3, 2, 1.5, 1];
+const MOSAICS_MM = [75, 50, 25];
+
+/** The largest common mosaic that follows this slope uncut, or null when none does (then: a linear drain). */
+export function followSize(maxFollowing: number, system: MeasurementSystem): string | null {
+  if (system === 'metric') {
+    const mm = MOSAICS_MM.find((m) => m <= maxFollowing + 1e-6);
+    return mm ? `${mm} × ${mm} mm` : null;
+  }
+  const inch = MOSAICS_IN.find((i) => i * 25.4 <= maxFollowing + 1e-6);
+  return inch ? `${inch} × ${inch} in` : null;
+}
+
 export function suitabilityText(s: TileSuitability, system: MeasurementSystem): { tone: ShowerTone; text: string } {
+  const size = followSize(s.maxFollowing, system);
+  const instead = size ? `a ${size} mosaic (or smaller) follows this slope uncut, or use a linear drain so the floor is one plane` : 'at this slope even a 1 in mosaic would lip — use a linear drain so the floor is one plane';
   switch (s.fit) {
     case 'planar':
       return { tone: 'good', text: s.largeFormat ? 'Linear drain: the floor is one flat plane, so large tiles lie flat — no cuts on slope lines.' : 'Linear drain: the floor is flat planes — no cuts on slope lines.' };
     case 'mosaic':
       return { tone: 'good', text: `Small enough to follow the four-way slope (it rocks ${riseText(s.step, system)} at most, within the ${system === 'imperial' ? '1/32 in' : '0.8 mm'} lippage allowance) — no cuts on the slope lines.` };
     case 'cut':
-      return { tone: 'warn', text: `Too big to bend over the slope lines (it would stand ${riseText(s.step, system)} proud). Cut each tile on the lines from the drain to the corners.` };
+      return { tone: 'warn', text: `Too big to bend over the slope lines (it would stand ${riseText(s.step, system)} proud). Cut each tile on the lines from the drain to the corners — or: ${instead}.` };
     case 'large':
-      return { tone: 'bad', text: `Large-format tile on a four-way slope: it would stand ${riseText(s.step, system)} proud and lip at the slope lines. Use a 2 × 2 in mosaic here, or a linear drain so the floor is one plane.` };
+      return { tone: 'bad', text: `Large-format tile on a four-way slope: it would stand ${riseText(s.step, system)} proud and lip at the slope lines. Instead, ${instead}.` };
   }
 }
 
