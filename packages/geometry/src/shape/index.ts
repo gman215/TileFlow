@@ -366,6 +366,10 @@ export function fullTilesFromEdgeAxis(
   if (pattern === 'hexagon') {
     return { along: null, reason: 'Hexagons have no straight joint to start full tiles from.' };
   }
+  // 017 — chevron has no straight joint; windmill and Versailles none that runs through.
+  if (pattern === 'chevron' || pattern === 'windmill' || pattern === 'versailles') {
+    return { along: null, reason: 'This pattern has no joint that runs along an edge. Use Grid or an offset.' };
+  }
   const raw = Math.atan2(edge[1].y - edge[0].y, edge[1].x - edge[0].x);
   const quarters = Math.round((raw - foldQuarter(raw)) / (Math.PI / 2));
   const along = Math.abs(quarters) % 2 === 1 ? 'y' : 'x';

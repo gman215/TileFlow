@@ -162,3 +162,15 @@ export {
   type FloorMeshOptions,
   type Doorway,
 } from './scene3d/floor';
+
+// 017 — chevron, windmill, Versailles, random plank
+export {
+  patternParts,
+  partsPerRepeat,
+  chevronGeometry,
+  plankStagger,
+  plankShifts,
+  versaillesPiece,
+  CHEVRON_ANGLES,
+  DEFAULT_CHEVRON_ANGLE,
+} from './patterns/p017';

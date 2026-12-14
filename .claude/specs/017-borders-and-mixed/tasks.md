@@ -6,10 +6,19 @@ Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390
 - [x] **T0 — Branch and spec.** `feat/017-borders-and-mixed` from `603570a`.
       *Verify:* `git branch --show-current`; baseline `npm test`.
       *Verified 2026-12-13: branch at 603570a; baseline geometry 508 + client 176.*
-- [ ] **T1 — Four patterns in the engine.** Generators, parts, alignment, periods, waste.
+- [x] **T1 — Four patterns in the engine.** Generators, parts, alignment, periods, waste.
       *Verify:* unit tests — grout 0 exact cover (Σ clipped = room area) and no overlaps; with
       grout no overlaps; Centre a tile / joint; part counts add up; random plank repeatable by seed,
       stagger rule held on every row pair; the nine old patterns hash as before. (AC-1.1–1.5, 6.2)
+      *Verified 2026-12-13: 49 tests in `patterns017.test.ts` — eight configs (chevron 30/45/60°
+      incl. portrait, windmill both ways, Versailles 8 in, random plank both ways) cover an
+      8 × 10 ft room exactly with grout 0 and never overlap (also framed at 0.4 rad with grout);
+      Centre a tile lands a tile's box centre on the anchor, Centre a joint is on no tile; part
+      counts sum to placed; optimizer runs; chevron edge/angle/area; windmill square = L − S − g;
+      Versailles sizes k(m + g) − g, ratio 2:1:2:1; random plank same seed → same floor, shifts
+      independent of the area, every row pair within the 6 in / ⅓ band (48, 24, 12 in planks); the
+      nine older patterns hash identically to 603570a (computed in a 603570a worktree). Geometry
+      suite 557/557.*
 - [ ] **T2 — Cuts for the new patterns.** Parallelogram axes, parts in the cut key, full extents,
       set-out, reuse refusal, full-tiles rule.
       *Verify:* unit tests — chevron pieces within their tile; Left/Right are different groups;
