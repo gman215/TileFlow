@@ -167,3 +167,4 @@ export * from './shower/rules';
 export { showerSlope, slopeOf, showerOutline, inwardNormal, type ShowerSlope, type ShowerFacet, type EnvelopeLine, type ShowerFlag } from './shower/slope';
 export { tileSuitability, foldStep, splitShowerLayout, type TileSuitability, type TileFit, type ShowerSplit } from './shower/envelope';
 export { movementJoints, type MovementJoints, type FieldJoint } from './shower/joints';
+export { slopedSolid } from './scene3d/floor';

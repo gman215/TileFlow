@@ -108,9 +108,16 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       Client tests: fill adds one drain line (qty 1, $85) and not twice; the order text. Client 187,
       `tsc` clean. Screenshots are in `shots/t7-*`.*
 
-- [ ] **T8: 3D.** `floorTiles(..., heightAt)`; Floor3D passes the shower's slope.
+- [x] **T8: 3D.** `floorTiles(..., heightAt)`; Floor3D passes the shower's slope.
       *Verify:* engine test (the vertex heights equal `heightAt`; no height = unchanged). Browser
       WebGL screenshot of the sloped floor. (AC-5.6)
+      *Verified 2026-12-13: all 3 tests in `shower-3d.test.ts` pass. Every face vertex sits at the
+      thickness plus `heightAt` (float32), the top is at the thickness plus ⅝ in, and the split pieces
+      are planar. Without a slope the floor is flat as before, and the grout follows the planes. In
+      the browser (`t8.cjs`, SwiftShader WebGL) 60 × 36 in with 4 × 4 tiles shows the tiles cut along
+      the diagonals, the drain opening and the walls. The ⅝ in rise over 30 in is true to scale, so it
+      is barely visible, and it is not exaggerated. No console errors. Screenshot:
+      `shots/t8-3d.png`.*
 
 - [ ] **T9: Gate.** `npm test`, `typecheck:api`, `build:client`, client and server `tsc`, no-key
       run, slow-3G on a production build, key grep; ROADMAP row.
