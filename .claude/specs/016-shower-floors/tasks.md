@@ -1,0 +1,62 @@
+# 016 — Shower Floors & Movement Joints · Tasks
+
+The engine first, with tests, then the store and save, the panel and step 1, the canvas, the
+outputs, the joints overlay, 3D and the gate. Browser checks run in headless Chromium against
+`vite --port 5361`: 1280 × 800 with a mouse, 820 × 1180 and 390 × 844 by touch.
+Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
+
+- [x] **T0: Branch, baseline, spec.** `feat/016-shower-floors` from `603570a`.
+      *Verify:* `git branch --show-current`; `npm test` baseline; requirements, design, tasks written.
+      *Verified 2026-12-13: branch `feat/016-shower-floors` at 603570a. `npm test` gives 508 geometry,
+      176 client and 60 server tests, all passing. EJ171 spacing and the IRC slope range were confirmed
+      against the secondary sources linked in design.md.*
+
+- [ ] **T1: Slope engine.** Types (`ShowerFloor`, `Room.shower?`), `shower/rules.ts`,
+      `shower/slope.ts` (`showerSlope`: facets, `heightAt`, rises, volume, flags), exported.
+      *Verify:* tests. 60 × 36 centre: H ⅝ in, facet slopes ¼ and 5/12 in/ft, the diagonal agrees,
+      volume = A·2H/3 + bed. Off-centre: the farthest wall is at s. Linear against a wall: one plane,
+      H = s·60 in. Linear across: two planes. Flags: steep, rise, curb-low, curbless, outside,
+      not-star (an L with the drain in the leg), holes. `npm test`. (AC-2.1–2.5)
+
+- [ ] **T2: Envelope suitability and split.** `shower/envelope.ts`: `foldStep`, `tileSuitability`,
+      `splitShowerLayout`.
+      *Verify:* tests. 2 × 2 mosaic, 4 × 4 cut, 12 × 24 large format on 60 × 36. The split pieces sum
+      to the tile minus the drain, no piece crosses a line, mosaics only lose the grate, the counts
+      are unchanged, and the cut list on the split layout has angled pieces. (AC-3.1, 3.2, 3.4)
+
+- [ ] **T3: Movement-joint engine.** `shower/joints.ts`: `EJ171`, `movementJoints`.
+      *Verify:* tests. 30 × 12 ft interior 2 × 1 bays; wet 3; grid lines snap to grout; a ½ bond is
+      through tiles across its stagger; an L outline clips the lines; perimeter length. (AC-4.1–4.4)
+
+- [ ] **T4: Store, save, server.** `setShower`, `moveDrain`, `makeShowerFloor` (one undo step each).
+      The room setters keep `shower`. Payload `room.shower`, `applyProject` restores it. Zod
+      `RoomSchema.shower`, Prisma `Room.shower Json?` (**needs db:push**), route null → DbNull.
+      *Verify:* client tests (store: undo, keep on resize; payload round trip; old project loads);
+      server tests (accepts / refuses / pre-016 payload). Client and server `tsc`. (AC-1.1, 1.3, 1.6)
+
+- [ ] **T5: Panel and step 1.** `ShowerFloorPanel` (drain, set-out, slope, curb, rise limit, figures,
+      flags, suitability, joints toggle). Words in `utils/shower.ts` (tested). Step 1 "Shower floor"
+      choice. The panel in guided step 2 and All controls.
+      *Verify:* client tests for the words. Browser at 1280 / 820 / 390: pick Shower floor → step 2
+      shows the panel with ⅝ in rise; change slope / drain / curb; targets ≥ 48 px on touch.
+      Screenshots. (AC-1.1–1.5, 5.2, 5.7)
+
+- [ ] **T6: Canvas.** `ShowerLayer`: drain (draggable, snaps), envelope lines, slope arrows, rises,
+      curb. `MovementJointLayer`.
+      *Verify:* browser screenshots of a centre and a linear drain, and joints on a 30 × 12 ft floor;
+      dragging the drain moves it and undo puts it back. (AC-1.2, 5.1)
+
+- [ ] **T7: Cut list, sheet, Job mode, order, check, proposal.** `useCutList` on the split layout
+      with the fold and drain counts. A shower block on the set-out sheet. Shower check rows in step 5.
+      An order "Shower" line. Fill sets the drain to 1.
+      *Verify:* browser: 60 × 36 with a 4 × 4 tile lists angled cuts along the lines; 2 × 2 does not.
+      The sheet shows the block and the lines. Step 5 rows. The proposal fill has drain 1. Client
+      tests. (AC-3.3, 5.3–5.5)
+
+- [ ] **T8: 3D.** `floorTiles(..., heightAt)`; Floor3D passes the shower's slope.
+      *Verify:* engine test (the vertex heights equal `heightAt`; no height = unchanged). Browser
+      WebGL screenshot of the sloped floor. (AC-5.6)
+
+- [ ] **T9: Gate.** `npm test`, `typecheck:api`, `build:client`, client and server `tsc`, no-key
+      run, slow-3G on a production build, key grep; ROADMAP row.
+      *Verify:* every command clean; screenshots in `shots/`.
