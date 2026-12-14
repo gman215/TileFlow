@@ -27,11 +27,18 @@ Scripts are in `/tmp/claude-1000/s/232625352317/scratchpad/agent016/`.
       wall is one plane with H = 60/48 in and volume A·H/2 + bed. Across the floor it is two planes.
       A curb along the slope takes its lowest point. A bad wall index is flagged. `tsc` is clean.*
 
-- [ ] **T2: Envelope suitability and split.** `shower/envelope.ts`: `foldStep`, `tileSuitability`,
+- [x] **T2: Envelope suitability and split.** `shower/envelope.ts`: `foldStep`, `tileSuitability`,
       `splitShowerLayout`.
       *Verify:* tests. 2 × 2 mosaic, 4 × 4 cut, 12 × 24 large format on 60 × 36. The split pieces sum
       to the tile minus the drain, no piece crosses a line, mosaics only lose the grate, the counts
       are unchanged, and the cut list on the split layout has angled pieces. (AC-3.1, 3.2, 3.4)
+      *Verified 2026-12-13: all 6 tests in `shower-envelope.test.ts` pass. On 60 × 36, 2 × 2 is a mosaic,
+      4 × 4 is cut (step > 1/32 in) and 12 × 24 is large format. A square shower gives a step of exactly
+      s·a/2, and a linear drain is planar. With 4 × 4 tiles the split pieces add up to the layout less
+      the grate, less the grout under it (the grate sits on a joint crossing). No piece crosses a line,
+      the full and cut counts are unchanged, and the cut list gains angled pieces. A 2 × 2 mosaic is
+      only cut round the grate. A grate centred on a 12 × 12 tile cuts that tile in two, each half
+      notched. Geometry suite and `tsc` are clean.*
 
 - [ ] **T3: Movement-joint engine.** `shower/joints.ts`: `EJ171`, `movementJoints`.
       *Verify:* tests. 30 × 12 ft interior 2 × 1 bays; wet 3; grid lines snap to grout; a ½ bond is

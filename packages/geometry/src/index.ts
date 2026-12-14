@@ -165,3 +165,4 @@ export {
 // 016 — shower floors: slope, envelope cuts, movement joints
 export * from './shower/rules';
 export { showerSlope, slopeOf, showerOutline, inwardNormal, type ShowerSlope, type ShowerFacet, type EnvelopeLine, type ShowerFlag } from './shower/slope';
+export { tileSuitability, foldStep, splitShowerLayout, type TileSuitability, type TileFit, type ShowerSplit } from './shower/envelope';
