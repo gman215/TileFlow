@@ -13,6 +13,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
+import type { MixPayload } from '../utils/mix';
 import type { Plan, RoomShape, WallRun } from '@tileflow/geometry';
 import type { OrderSettings } from '../store/orderStore';
 import type { FinishState } from '../utils/finish';
@@ -54,6 +55,8 @@ export interface ProjectDTO {
   finishes?: unknown;
   /** 022 — the customer proposal draft; absent on older projects (checked with `parseDraft` on load) */
   proposal?: unknown;
+  /** 017 — border, rug, angle, shuffle; absent on older projects (checked with `parseMix` on load) */
+  mix?: unknown;
 }
 
 /**
@@ -104,6 +107,7 @@ export const api = {
     ordering?: OrderSettings;
     finishes?: FinishState | null;
     proposal?: ProposalDraft | null;
+    mix?: MixPayload | null;
   }) =>
     request<ProjectDTO>('/projects', {
       method: 'POST',
@@ -138,6 +142,7 @@ export const api = {
       ordering: OrderSettings;
       finishes: FinishState | null;
       proposal: ProposalDraft | null;
+      mix: MixPayload | null;
     }>
   ) =>
     request<ProjectDTO>(`/projects/${id}`, {

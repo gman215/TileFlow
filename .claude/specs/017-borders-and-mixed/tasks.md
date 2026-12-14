@@ -69,7 +69,13 @@ Browser checks: Playwright, ports 5371–5379, 1280 desktop, 820 × 1180 and 390
       3 × 6 mitred border shows the card lines "Field 12×24 52 +15 %" and "Border 3×6 88 +15 %",
       140 to buy; the cut list has Field (A–I) and Border (b1–b3) sections. Versailles shows four
       size lines. No console errors.*
-- [ ] **T7 — Saved.** Payload, server schemas, Prisma column, AI enums.
+- [x] **T7 — Saved.** Payload, server schemas, Prisma column, AI enums.
       *Verify:* server schema tests; device save → reload keeps it; old payload loads. (AC-6.1)
+      *Verified 2026-12-13: `server/test/mix.test.ts` (10 tests; the server suite passes 70/70);
+      `client/tests/products017.test.ts` adds mix payload round-trip and old-payload tests.
+      Browser (`t7.cjs`): a 6 × 24 chevron at 30° with a 2-row butt 3 × 6 border and a 4 × 4
+      checkerboard rug comes back the same after a reload (restored from this device); an
+      applied payload without `mix` opens with no border, no rug and no angle. `Project.mix Json?`
+      is added — **needs db:push**. `npm run typecheck:api` is clean.*
 - [ ] **T8 — Close-out.** Review gate: tests, typechecks, build, no-key, slow 3G, key grep;
       ROADMAP.

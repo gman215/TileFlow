@@ -126,3 +126,37 @@ describe('proposal capture (AC-4.4)', () => {
     expect(b).toBe(a);
   });
 });
+
+// 017 AC-6.1 — saved with the project; an old project opens unchanged.
+import { mixPayload, parseMix } from '../src/utils/mix';
+
+describe('mix payload', () => {
+  const border = { width: 152.4, height: 76.2, rows: 1, corners: 'mitre' as const, inset: 0 };
+  const inlay = {
+    x: 600,
+    y: 900,
+    width: 1200,
+    height: 1200,
+    tile: { width: 100, height: 100, pattern: 'hexagon' as const },
+    alignment: 'center-tile' as const,
+    frame: { width: 150, height: 50, rows: 2, corners: 'butt' as const },
+  };
+
+  it('round-trips the border, rug, angle and shuffle', () => {
+    const p = mixPayload({ angle: 30, seed: 7 }, { border, inlay });
+    expect(parseMix(JSON.parse(JSON.stringify(p)))).toEqual({ angle: 30, seed: 7, border, inlay });
+  });
+
+  it('is null for a room with none of them, and an old project has none', () => {
+    expect(mixPayload({}, null)).toBeNull();
+    expect(parseMix(undefined)).toBeNull();
+    expect(parseMix(null)).toBeNull();
+  });
+
+  it('drops what does not check out', () => {
+    expect(parseMix({ border: { ...border, rows: 9 } })).toBeNull();
+    expect(parseMix({ inlay: { ...inlay, tile: { width: 100, height: 100, pattern: 'zigzag' } } })).toBeNull();
+    expect(parseMix({ angle: 5, border })).toEqual({ border });
+    expect(parseMix({ inlay: { ...inlay, frame: { width: -1 } } })?.inlay?.frame).toBeUndefined();
+  });
+});
