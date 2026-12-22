@@ -1,3 +1,4 @@
+import { DEFAULT_ROOM, DEFAULT_TILE } from './defaults';
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import type {
@@ -525,20 +526,6 @@ export interface TileFlowState {
 }
 
 // ─── Default Values ───────────────────────────────────────────────────────────
-
-// Defaults are round imperial numbers so the app opens on clean fields
-// (10 ft × 8 ft, 12" tile, 1/8" grout) rather than converted metric values.
-const DEFAULT_ROOM: Room = {
-  width: toMM(10, 'feet'),
-  height: toMM(8, 'feet'),
-};
-
-const DEFAULT_TILE: TileConfig = {
-  width: toMM(12, 'inches'),
-  height: toMM(12, 'inches'),
-  grout: toMM(1 / 8, 'inches'),
-  pattern: 'grid',
-};
 
 /** A project with no wall runs (a new example, an empty plan). */
 const NO_RUNS = { wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {} };

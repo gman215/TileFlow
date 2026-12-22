@@ -15,6 +15,11 @@ const ordering = {
   attic: { '300x600': { count: 1, unit: 'boxes' }, '300x300|1': { count: 6, unit: 'tiles' }, hex200: { count: 2, unit: 'tiles' } },
 };
 
+test('keeps whether the floor is counted (029)', () => {
+  assert.equal(UpdateProjectSchema.parse({ ordering: { ...ordering, floor: false } }).ordering!.floor, false);
+  assert.equal(UpdateProjectSchema.safeParse({ ordering: { floor: 'no' } }).success, false);
+});
+
 test('keeps tile thickness and notch (029)', () => {
   const materials = { '300x600': { thickness: 9.5, notch: 'sq1-2' }, hex200: { notch: 'v3-16' } };
   assert.deepEqual(UpdateProjectSchema.parse({ ordering: { ...ordering, materials } }).ordering, { ...ordering, materials });

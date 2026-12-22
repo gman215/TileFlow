@@ -40,3 +40,13 @@ area, tile size, joint width and pattern.
 
 The AI estimate's own lines; mortar beds and sealant (016 has them for showers); membrane, backer
 board, primer, spacers, levelling clips; back-buttering; epoxy grout; prices.
+
+## R4 — A walls-only job does not buy a floor
+
+*Added 2026-12-22, after the build: a single-room project always has a floor, and it was counted.*
+
+- **AC-4.1** WHEN a job has wall runs and its floor is still the one the app opened with THE SYSTEM SHALL
+  leave the floor out of the materials, the supplier order, captured options and the set-out sheet.
+- **AC-4.2** Changing the floor, or choosing "Tile one room", counts it. "Count the floor too" decides
+  either way, is shown wherever the floor would be counted, and is saved with the project.
+- **AC-4.3** A project whose proposal already has the floor in an option keeps counting it.

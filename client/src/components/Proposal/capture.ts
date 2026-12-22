@@ -27,6 +27,8 @@ export interface CaptureState {
   runLayouts: Record<string, RunLayout>;
   boxSizes: Record<string, number>;
   finishes: FinishState;
+  /** 029 R4 — a walls-only job: its single floor is not captured, nor called skipped */
+  floorOff?: boolean;
 }
 
 function surfaceOf(
@@ -80,6 +82,8 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
       const tile = settingsOf(s.plan, r).tileConfig;
       surfaces.push(surfaceOf(r.id, 'floor', r.name, tile, layout, bufferOf(order, 'room', r.id, tile.pattern), s));
     }
+  } else if (s.floorOff) {
+    // Nothing: the job's surfaces are its walls.
   } else if (s.layout) {
     // 017 AC-4.4 — one surface per product: the field, then the border, rug and frame,
     // their areas adding up to the floor's (the field's is the floor less theirs).

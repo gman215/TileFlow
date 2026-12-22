@@ -32,6 +32,8 @@ export interface PictureState {
   activeRoomId?: string | null;
   alignment?: AlignmentMode;
   weights?: OptimizationWeights;
+  /** 029 R4 — a walls-only job has no floor picture */
+  floorOff?: boolean;
 }
 
 interface Floor {
@@ -47,7 +49,7 @@ const rect = (w: number, h: number): Polygon => ({ vertices: [{ x: 0, y: 0 }, { 
 function floorsOf(s: PictureState): Floor[] {
   const look = (t: TileConfig) => resolveFinish(s.finishes, finishKey(t, 'floor'));
   if (!s.plan) {
-    if (!s.layout) return [];
+    if (!s.layout || s.floorOff) return [];
     return [{ outline: s.room.shape?.boundary ?? rect(s.room.width, s.room.height), holes: s.room.shape?.holes ?? [], layout: s.layout, origin: { x: 0, y: 0 }, look: look(s.tileConfig) }];
   }
   const out: Floor[] = [];

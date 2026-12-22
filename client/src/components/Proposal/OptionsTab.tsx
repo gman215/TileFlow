@@ -4,6 +4,7 @@ import { useOrderStore } from '../../store/orderStore';
 import { useProposalStore } from '../../store/proposalStore';
 import type { MeasurementSystem } from '../../utils/measurements';
 import { formatWaste } from '../../utils/measurements';
+import CountFloor from '../Controls/CountFloor';
 import { captureSurfaces, geometrySig, isStale, newId } from './capture';
 import { planPicture, wallPictures } from './picture';
 import { captureStateNow, useCurrentCapture } from './useCapture';
@@ -84,7 +85,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
       const floors = surfaces.filter((s) => s.kind === 'floor').length;
       const runs = surfaces.length - floors;
       setNote(
-        `Captured ${floors} ${floors === 1 ? 'floor' : 'floors'}${runs ? ` and ${runs} wall ${runs === 1 ? 'run' : 'runs'}` : ''}` +
+        `Captured ${[floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : '', runs ? `${runs} wall ${runs === 1 ? 'run' : 'runs'}` : ''].filter(Boolean).join(' and ')}` +
           (skipped ? ` — ${skipped} without a finished layout ${skipped === 1 ? 'was' : 'were'} left out.` : '.') +
           (state.wallRuns.length > 0 && pictures.walls.length === 0 ? ' No 3D picture: this browser has no WebGL.' : '') +
           (list ? ` Priced from My prices.${fillNotes.length ? ' ' + fillNotes.join(' ') : ''}` : '')
@@ -114,6 +115,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
           {blocked && <span className="text-[11px] text-ink-muted">{blocked}</span>}
           {full && !blocked && <span className="text-[11px] text-ink-muted">Three options captured — recapture or delete one to change it.</span>}
         </div>
+        <CountFloor className="mt-2 text-[12px] text-ink-secondary" />
         {note && <p className="mt-2 text-[11px] text-ink-secondary" data-testid="capture-note">{note}</p>}
       </div>
 

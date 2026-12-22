@@ -435,6 +435,8 @@ export const OrderingSchema = z
       )
       .refine(most(50), 'At most 50 tile material settings')
       .optional(),
+    /** 029 — count the floor of a job with wall runs */
+    floor: z.boolean().optional(),
     /** A project first saved before 015, pinned at its old buffer */
     fallback: Pct.optional(),
   })

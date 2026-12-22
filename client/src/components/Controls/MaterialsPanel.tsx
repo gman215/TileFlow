@@ -1,6 +1,7 @@
 import React from 'react';
 import { defaultNotch, defaultThickness, NOTCHES, type NotchId, type PatternType } from '@tileflow/geometry';
 import { useMaterialLines } from '../../hooks/useMaterials';
+import CountFloor from './CountFloor';
 import { useOrderStore } from '../../store/orderStore';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileSize } from '../Proposal/format';
@@ -46,7 +47,7 @@ function Lines({ lines, testId }: { lines: MaterialLine[]; testId: string }) {
  */
 export default function MaterialsPanel() {
   const { lines, surfaces, skipped, several } = useMaterialLines();
-  // An open wall run shows its own first: the job also has the floor, tiled or not.
+  // An open wall run shows its own first, then the job's.
   const walls = useTileFlowStore(selectWallsView);
   const runId = useTileFlowStore((s) => s.activeRunId);
   const own = useMaterialLines(runId ?? '');
@@ -74,6 +75,7 @@ export default function MaterialsPanel() {
         {skipped > 0 && ` ${skipped} not laid out yet, so not counted.`}
       </p>
       <Lines lines={lines} testId="material-line" />
+      <CountFloor />
       <details className="text-[12px]">
         <summary className="cursor-pointer text-[11px] font-medium text-ink-secondary hover:text-ink coarse:min-h-12 coarse:py-3">Tile thickness and trowel</summary>
         <div className="mt-2 space-y-3">

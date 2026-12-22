@@ -28,6 +28,8 @@ import { buildCutList, cutLength, cutKindText, pieceKey, regionCutLists, type Cu
 import { showerView, type ShowerView } from '../../hooks/useShower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
+import CountFloor from '../Controls/CountFloor';
+import { useFloorLeftOut } from '../../store/floorCount';
 import { useMaterialLines } from '../../hooks/useMaterials';
 import { materialNeed } from '../../utils/materials';
 import { boxesForOrders, productBoxes, productKey } from '../../utils/boxes';
@@ -806,7 +808,10 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
 export default function SetOutSheet({ onClose }: { onClose: () => void }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
-  const { rooms, projectName, isPlan } = useSheetRooms();
+  const { rooms: allRooms, projectName, isPlan } = useSheetRooms();
+  // 029 R4 — a walls-only job prints no page for the floor nobody is tiling.
+  const floorOff = useFloorLeftOut();
+  const rooms = floorOff ? [] : allRooms;
   // 014 AC-6.3 — a page per wall run, after the floor's pages.
   const runs = useSheetRuns();
   const paper = PAPER[system];
@@ -837,7 +842,9 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
           {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
           {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
         </span>
-        <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-[12px] text-white/80" title="Tiles in their colour and the grout colour between them; cut letters and start lines stay on">
+        <span className="ml-auto" />
+        <CountFloor className="text-[12px] text-white/80" />
+        <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-white/80" title="Tiles in their colour and the grout colour between them; cut letters and start lines stay on">
           <input type="checkbox" checked={finishLook} onChange={(e) => setFinishLook(e.target.checked)} data-testid="sheet-finish-look" />
           Finish look
         </label>

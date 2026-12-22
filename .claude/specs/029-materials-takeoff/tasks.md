@@ -14,9 +14,13 @@
       leak grep empty. Headless Chromium without a key: single room, border, two rooms (127.5 ft² ÷ 55 =
       2.3 → 3 bags, one order for both), shower with a floor; no page overflows on the sheet; changing
       thickness and notch did not re-lay and survived a reload from the device copy; production build on
-      slow 3G ready in 11 s. App chunk +6.9 KB gzip. Not run: the Postgres round trip — the local database
-      has no `Project.mix` / `Room.shower` (016 / 017 need `db:push`); the server schema is unit-tested.*
+      slow 3G ready in 11 s. App chunk +6.9 KB gzip. The Postgres round trip ran later, in T7.*
       *Review follow-up: each sheet page rounded its own bags up, so a shower job printed 1 + 3 where 3 are
       bought. Pages of a job with several rooms or runs now print the unrounded need, and the last page the
       job's bags (floor-and-walls jobs too). Checked on shower, backsplash, two rooms and one room: page
       totals match the panel, no overflow. A captured option keeps its own materials when the design changes.*
+- [x] **T7 — A walls-only job does not buy a floor** (R4). `store/floorCount.ts`, `CountFloor`, `Project.ordering.floor`.
+      *Verified 2026-12-22: 214 client and 82 server tests, builds clean. Browser: Tile walls on a fresh app and
+      the backsplash example count and print only the walls; "Count the floor too" brings the floor and its page
+      back; a captured option and its supplier order have no floor; the shower example still has both. Postgres
+      (after `db:push` on the local database): ordering, border and shower come back the same and reopen.*

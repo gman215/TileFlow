@@ -25,6 +25,8 @@ export interface OrderSettings {
   attic: Record<string, AtticStock>;
   /** 029 — tile thickness and trowel notch by product key; absent is the default for its size */
   materials?: Record<string, MaterialSetting>;
+  /** 029 — count the floor of a job with wall runs; absent: only once it is changed (`floorLeftOut`) */
+  floor?: boolean;
   /** A pre-015 project: rooms and runs without an override use this, not the pattern's default */
   fallback?: number;
 }
@@ -39,6 +41,7 @@ interface OrderState extends OrderSettings {
   setAttic: (key: string, stock: AtticStock | null) => void;
   /** 029 — an undefined field goes back to the default */
   setMaterial: (key: string, patch: MaterialSetting) => void;
+  setFloor: (count: boolean) => void;
   load: (s: OrderSettings) => void;
   /**
    * A new project (an example, an empty plan): overrides and an old project's
@@ -73,8 +76,9 @@ export const useOrderStore = create<OrderState>()((set) => ({
   setRunBuffer: (id, pct) => set((s) => ({ runs: put(s.runs, id, pct !== null && validBuffer(pct) ? pct : null) })),
   setAttic: (key, stock) => set((s) => ({ attic: put(s.attic, key, stock && validAttic(stock) ? stock : null) })),
   setMaterial: (key, patch) => set((s) => ({ materials: put(s.materials ?? {}, key, validMaterial({ ...s.materials?.[key], ...patch })) })),
-  load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, materials: { ...o.materials }, fallback: o.fallback }),
-  newProject: () => set({ rooms: {}, runs: {}, fallback: undefined }),
+  setFloor: (floor) => set({ floor }),
+  load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, materials: { ...o.materials }, floor: o.floor, fallback: o.fallback }),
+  newProject: () => set({ rooms: {}, runs: {}, floor: undefined, fallback: undefined }),
 }));
 
 export type BufferOf = (kind: 'room' | 'run', id: string, pattern: PatternType) => number;
@@ -87,7 +91,7 @@ export function bufferOf(s: OrderSettings, kind: 'room' | 'run', id: string, pat
 /** Only the settings — what is saved. */
 export function orderSettingsOf(s: OrderSettings): OrderSettings {
   const materials = s.materials && Object.keys(s.materials).length ? { materials: s.materials } : {};
-  return { rooms: s.rooms, runs: s.runs, attic: s.attic, ...materials, ...(s.fallback !== undefined ? { fallback: s.fallback } : {}) };
+  return { rooms: s.rooms, runs: s.runs, attic: s.attic, ...materials, ...(s.floor !== undefined ? { floor: s.floor } : {}), ...(s.fallback !== undefined ? { fallback: s.fallback } : {}) };
 }
 
 /** `bufferOf` bound to the current settings; changes identity when they do, so memos recompute. */
@@ -126,5 +130,5 @@ export function parseOrderSettings(raw: unknown): OrderSettings {
       if (/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/.test(k) && v) materials[k] = v;
     }
   }
-  return { rooms: pcts(o.rooms), runs: pcts(o.runs), attic, ...(Object.keys(materials).length ? { materials } : {}), ...(validBuffer(o.fallback) ? { fallback: o.fallback } : {}) };
+  return { rooms: pcts(o.rooms), runs: pcts(o.runs), attic, ...(Object.keys(materials).length ? { materials } : {}), ...(typeof o.floor === 'boolean' ? { floor: o.floor } : {}), ...(validBuffer(o.fallback) ? { fallback: o.fallback } : {}) };
 }

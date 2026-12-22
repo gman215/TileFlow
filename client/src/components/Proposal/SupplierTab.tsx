@@ -9,6 +9,7 @@ import { AREA_LABEL, formatQty } from './math';
 import { tileSize } from './format';
 import { EMAIL, mailtoHref, orderCsv, orderText, supplierOrder } from './supplier';
 import { OPTION_LETTERS } from './types';
+import CountFloor from '../Controls/CountFloor';
 import { materialLines } from '../../utils/materials';
 
 /**
@@ -97,6 +98,7 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
             <span className="text-[11px] text-ink-muted">{email && !EMAIL.test(email) ? 'The supplier email in My prices does not look right.' : 'Add your supplier’s email in My prices.'}</span>
           </span>
         )}
+        {!opt && <CountFloor />}
         {said && <span className="text-[11px] text-ink-secondary" role="status">{said}</span>}
       </div>
 
