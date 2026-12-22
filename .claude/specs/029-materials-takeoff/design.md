@@ -24,6 +24,9 @@ kept on an option; 45° is used, a difference under 1 % of the grout.
 
 Grout bag: the smallest usual bag that holds it all (10 / 25 lb; 5 / 20 kg), else as many of the largest.
 
+Small tile goes in the large-tile bags when what is left in them does it: the Mapei chart ticks its
+large-tile mortar for mosaic, and nobody buys 50 lb for a 15 ft² shower floor.
+
 ## Client
 
 - `orderStore.materials`: by `productKey`, `{ thickness?, notch? }`. A fact about the product, like
@@ -31,5 +34,7 @@ Grout bag: the smallest usual bag that holds it all (10 / 25 lb; 5 / 20 kg), els
 - `utils/materials.ts` — `materialLines(surfaces, settings, list, system)`: My prices first by kind and
   `on`, computed for the rest. Input is 022's captured surfaces, so options and the live design match.
 - `MaterialsPanel` (step 5, All controls); `supplierOrder({ materials })`; rows on `RoomPage`,
-  `WallRunPage` and `ProjectOrderPage`. A page's rows are that page's need; the project page adds the
-  job up and rounds once.
+  `WallRunPage` and `ProjectOrderPage`. With several rooms or runs a page's rows are that page's
+  unrounded need, and the last page adds the job up and rounds once.
+- An open wall run shows its own bags first, then the job's: a project always has a floor (as 027's
+  supplier order), which a walls-only job may not be tiling.

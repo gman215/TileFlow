@@ -111,7 +111,7 @@ export default function WallRunPage({
   const f = (mm: number) => formatWithUnit(mm, wd);
   const tile = tileDisplay(system);
   const total = layout.total;
-  const { lines: materials } = useMaterialLines(run.id);
+  const { lines: materials, several } = useMaterialLines(run.id);
   const buffer = useRunBuffer(run.id, run.tileConfig.pattern);
   const colourOrders = colourOrdersOf(total, buffer.pct);
   const order = colourOrders.reduce((s, n) => s + n, 0);
@@ -224,7 +224,7 @@ export default function WallRunPage({
                 {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')} />}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
                 {materials.map((m, i) => (
-                  <Row key={`m${i}`} k={m.short} v={materialNeed(m)} />
+                  <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
                 ))}
                 {total.cutTileCount > 0 && (
                   <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), total.fullTileCount + total.cutTileCount).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />

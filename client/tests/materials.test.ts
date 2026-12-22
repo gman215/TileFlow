@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { materialLines } from '../src/utils/materials';
+import { materialLines, materialNeed } from '../src/utils/materials';
 import { orderCsv, orderText, supplierOrder } from '../src/components/Proposal/supplier';
 import { orderSettingsOf, parseOrderSettings, useOrderStore } from '../src/store/orderStore';
 import type { ListMaterial, PriceList } from '../src/components/Proposal/priceList';
@@ -30,8 +30,8 @@ describe('materialLines', () => {
       ['Thinset — large and heavy tile mortar', 3, 'bags (50 lb)'],
       ['Grout', 1, 'bag (25 lb)'],
     ]);
-    expect(l[1].basis).toBe('2.6 bags needed, 1/2 × 1/2 in square notch');
-    expect(l[2].basis).toMatch(/^1[56]\.\d lb needed, incl\. 10 % waste$/);
+    expect([l[1].need, l[1].how]).toEqual(['2.6 bags of 50 lb', '1/2 × 1/2 in square notch']);
+    expect(l[2].need).toMatch(/^1[56]\.\d lb$/);
   });
   it('two grout colours are two products, named by where they go', () => {
     const l = materialLines([floor, { ...wall, look: { ...wall.look, grout: '#ffffff' } }], {}, null, 'metric');
@@ -49,6 +49,17 @@ describe('materialLines', () => {
     expect(l.map((x) => x.source)).toEqual(['list', 'list', 'list']);
     expect(l.map((x) => x.short)).toEqual(['Thinset', 'Grout bags', 'Membrane']);
   });
+});
+
+it('a page of several says its need, never whole bags that add up to more than the job buys', () => {
+  const half = { ...floor, areaMm2: 47.5 * FT2 }; // 1.25 bags
+  const page = materialLines([half], {}, null, 'imperial')[0];
+  const job = materialLines([half, { ...half, id: 'r2', name: 'Hall' }], {}, null, 'imperial')[0];
+  expect([page.qty * 2, job.qty]).toEqual([4, 3]);
+  expect(materialNeed(page, true)).toBe('1.3 bags of 50 lb, 1/2 × 1/2 in square notch');
+  expect(materialNeed(page, false)).toMatch(/^2 bags \(50 lb\) · /);
+  // The installer's own coverage too: 47.5 ÷ 50.
+  expect(materialNeed(materialLines([half], {}, list({}), 'imperial')[0], true)).toMatch(/^0\.9 bag, |^1\.0 bag, /);
 });
 
 it('the supplier order’s text and CSV carry them', () => {

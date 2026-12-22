@@ -495,8 +495,8 @@ function RoomPage({
   const box = multiSize || regionLines.length ? null : boxesForOrders(colourOrders, perBox);
   const sizeOf = (t: TileConfig) => (t.pattern === 'hexagon' ? `${formatWithUnit(t.width, tile)} hex` : `${formatWithUnit(Math.min(t.width, t.height), tile)} × ${formatWithUnit(Math.max(t.width, t.height), tile)}`);
   // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
-  // 029 — this room's thinset and grout; the job's bags are on the project page.
-  const { lines: materials } = useMaterialLines(r.id);
+  // 029 — this room's thinset and grout; with other rooms or runs, the bags are on the last page.
+  const { lines: materials, several } = useMaterialLines(r.id);
   const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length, r.tileConfig.pattern);
   const atticRow = isPlan ? null : attic;
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
@@ -615,7 +615,7 @@ function RoomPage({
                   <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />
                 )}
                 {materials.map((m, i) => (
-                  <Row key={`m${i}`} k={m.short} v={materialNeed(m)} />
+                  <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
                 ))}
                 {reuse && (
                   <Row k="Offcuts" v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
@@ -679,6 +679,37 @@ function RoomPage({
   );
 }
 
+/** 029 — the bags to buy, added up over every room and run and rounded once. */
+function JobMaterials() {
+  const { lines, surfaces } = useMaterialLines();
+  if (lines.length === 0) return null;
+  return (
+    <>
+      <div style={h3}>Thinset, grout and materials — for the whole job</div>
+      <table style={{ width: '80%', borderCollapse: 'collapse' }} data-testid="sheet-job-materials">
+        <tbody>
+          {lines.map((m, i) => (
+            <Row key={i} k={m.name} v={<><b>{`${m.qty} ${m.unit}`}</b>{` · needs ${m.need}, ${m.how}`}</>} />
+          ))}
+        </tbody>
+      </table>
+      <p style={{ fontSize: '7pt', color: '#78716c' }}>For {[...new Set(surfaces.map((s) => s.name))].join(', ')}.</p>
+    </>
+  );
+}
+
+/** A floor with wall runs has no project page: its bags are added up here. */
+function JobMaterialsPage({ paper, projectName }: { paper: { w: number; h: number }; projectName: string }) {
+  const { several } = useMaterialLines();
+  if (!several) return null;
+  return (
+    <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
+      <Header title="Job materials" projectName={projectName} page="Floor and walls" />
+      <JobMaterials />
+    </section>
+  );
+}
+
 function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; h: number }; projectName: string; system: MeasurementSystem }) {
   const plan = useTileFlowStore((s) => s.plan);
   const derived = useTileFlowStore((s) => s.derived);
@@ -688,7 +719,6 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
   const bufferOf = useBufferOf();
   const atticStock = useOrderStore((s) => s.attic);
-  const { lines: materials } = useMaterialLines();
   if (!plan) return null;
   const tile = tileDisplay(system);
   // 014 AC-6.4 — wall runs are rows of their own, boxed apart from the floor.
@@ -762,18 +792,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
           </table>
         </>
       )}
-      {materials.length > 0 && (
-        <>
-          <div style={h3}>Thinset, grout and materials</div>
-          <table style={{ width: '80%', borderCollapse: 'collapse' }}>
-            <tbody>
-              {materials.map((m, i) => (
-                <Row key={i} k={m.name} v={<><b>{`${m.qty} ${m.unit}`}</b>{` · ${m.basis}`}</>} />
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
+      <JobMaterials />
       <p style={{ fontSize: '7pt', color: '#78716c', marginTop: '4mm' }}>
         {boxes.length > 0
           ? 'Boxes are counted on the combined order of every room using that tile.'
@@ -845,7 +864,7 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
             {runs.map(({ run, layout }) => (
               <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />
             ))}
-            {isPlan && <ProjectOrderPage paper={paper} projectName={projectName} system={system} />}
+            {isPlan ? <ProjectOrderPage paper={paper} projectName={projectName} system={system} /> : <JobMaterialsPage paper={paper} projectName={projectName} />}
           </>
         )}
       </div>

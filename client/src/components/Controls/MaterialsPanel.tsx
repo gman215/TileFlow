@@ -4,7 +4,8 @@ import { useMaterialLines } from '../../hooks/useMaterials';
 import { useOrderStore } from '../../store/orderStore';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileSize } from '../Proposal/format';
-import { notchName } from '../../utils/materials';
+import { notchName, type MaterialLine } from '../../utils/materials';
+import { selectWallsView } from '../../store/tileTarget';
 
 /** Usual tile thicknesses, mm, with the inch size they are sold as. */
 const THICKNESS: [number, string][] = [
@@ -18,13 +19,37 @@ const THICKNESS: [number, string][] = [
 
 const SELECT = 'mt-0.5 w-full rounded border border-hairline bg-[#F7F6F3] px-2 py-1 text-[12px] text-ink coarse:min-h-12';
 
+function Lines({ lines, testId }: { lines: MaterialLine[]; testId: string }) {
+  return (
+    <ul className="space-y-1.5">
+      {lines.map((l, i) => (
+        <li key={i} className="text-[12px] leading-snug" data-testid={testId}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-ink">{l.name}</span>
+            <span className="shrink-0 font-semibold text-ink">
+              {l.qty} {l.unit}
+            </span>
+          </div>
+          <div className="text-[11px] text-ink-muted">
+            Needs {l.need}, {l.how}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * 029 — thinset and grout for the whole job, worked out from the layout, with
  * the two things it has to assume (thickness, notch) open to change. Neither
  * re-lays the tiles.
  */
 export default function MaterialsPanel() {
-  const { lines, surfaces, skipped } = useMaterialLines();
+  const { lines, surfaces, skipped, several } = useMaterialLines();
+  // An open wall run shows its own first: the job also has the floor, tiled or not.
+  const walls = useTileFlowStore(selectWallsView);
+  const runId = useTileFlowStore((s) => s.activeRunId);
+  const own = useMaterialLines(runId ?? '');
   const system = useTileFlowStore((s) => s.system);
   const settings = useOrderStore((s) => s.materials);
   const setMaterial = useOrderStore((s) => s.setMaterial);
@@ -38,23 +63,17 @@ export default function MaterialsPanel() {
   return (
     <section className="space-y-2 px-4 py-4" aria-label="Materials" data-testid="materials-panel">
       <h3 className="section-header">Materials</h3>
+      {walls && several && own.lines.length > 0 && (
+        <>
+          <p className="text-[11px] text-ink-muted">For {[...new Set(own.surfaces.map((s) => s.name))].join(', ')} alone.</p>
+          <Lines lines={own.lines} testId="material-own" />
+        </>
+      )}
       <p className="text-[11px] text-ink-muted">
         For the whole job: {[...new Set(surfaces.map((s) => s.name))].join(', ')}.
         {skipped > 0 && ` ${skipped} not laid out yet, so not counted.`}
       </p>
-      <ul className="space-y-1.5">
-        {lines.map((l, i) => (
-          <li key={i} className="text-[12px] leading-snug" data-testid="material-line">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-ink">{l.name}</span>
-              <span className="shrink-0 font-semibold text-ink">
-                {l.qty} {l.unit}
-              </span>
-            </div>
-            <div className="text-[11px] text-ink-muted">{l.basis}</div>
-          </li>
-        ))}
-      </ul>
+      <Lines lines={lines} testId="material-line" />
       <details className="text-[12px]">
         <summary className="cursor-pointer text-[11px] font-medium text-ink-secondary hover:text-ink coarse:min-h-12 coarse:py-3">Tile thickness and trowel</summary>
         <div className="mt-2 space-y-3">

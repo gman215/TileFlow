@@ -15,6 +15,7 @@ import {
   type PatternType,
 } from '@tileflow/geometry';
 import { materialItem } from '../components/Proposal/fill';
+import { areaQty } from '../components/Proposal/math';
 import type { PriceList } from '../components/Proposal/priceList';
 import type { OptionSurface } from '../components/Proposal/types';
 import type { MeasurementSystem } from './measurements';
@@ -25,8 +26,10 @@ export interface MaterialLine {
   name: string;
   qty: number;
   unit: string;
+  /** Unrounded: "2.4 bags of 50 lb", "6.1 lb" */
+  need: string;
   /** What the figure rests on, in plain words */
-  basis: string;
+  how: string;
   /** From the layout, or from the installer's own coverage in My prices */
   source: 'computed' | 'list';
 }
@@ -50,12 +53,14 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
 
   const thinset = thinsetNeeds(left('thinset'), settings).map((n): MaterialLine => {
     const qty = wholeBags(n.bags);
+    const size = system === 'imperial' ? 50 : 20;
     return {
       short: 'Thinset',
       name: n.large ? 'Thinset — large and heavy tile mortar' : 'Thinset',
       qty,
-      unit: bags(qty, system === 'imperial' ? 50 : 20, system),
-      basis: `${about(n.bags)} bags needed, ${n.notches.map((x) => notchName(x, system)).join(' and ')}`,
+      unit: bags(qty, size, system),
+      need: `${about(n.bags)} bags of ${size} ${system === 'imperial' ? 'lb' : 'kg'}`,
+      how: n.notches.map((x) => notchName(x, system)).join(' and '),
       source: 'computed',
     };
   });
@@ -67,7 +72,8 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       name: colours.length > 1 ? `Grout — ${where(n.surfaces)}` : 'Grout',
       qty: b.bags,
       unit: bags(b.bags, b.size, system),
-      basis: `${about(b.need)} ${system === 'imperial' ? 'lb' : 'kg'} needed, incl. 10 % waste`,
+      need: `${about(b.need)} ${system === 'imperial' ? 'lb' : 'kg'}`,
+      how: 'incl. 10 % waste',
       source: 'computed',
     };
   });
@@ -79,11 +85,15 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       name: it.label,
       qty: it.qty,
       unit: it.unit,
-      basis: `your coverage in My prices, ${m.coverage} ${list!.unit === 'm2' ? 'm²' : 'ft²'} each`,
+      need: `${about(surfaces.filter((s) => m.on === 'all' || s.kind === m.on).reduce((a, s) => a + areaQty(s.areaMm2, list!.unit), 0) / m.coverage)} ${m.unit.trim() || 'unit'}`,
+      how: `your coverage in My prices, ${m.coverage} ${list!.unit === 'm2' ? 'm²' : 'ft²'} each`,
       source: 'list',
     }));
   return [...own, ...thinset, ...grout];
 }
 
-/** A sheet page's row: what that page needs, and how it was worked out. */
-export const materialNeed = (m: MaterialLine) => `${m.qty} ${m.unit} · ${m.basis}`;
+/**
+ * A sheet page's row. With other rooms or runs in the job it is that page's
+ * need, unrounded: whole bags per page would add up to more than the job buys.
+ */
+export const materialNeed = (m: MaterialLine, oneOfSeveral: boolean) => (oneOfSeveral ? `${m.need}, ${m.how}` : `${m.qty} ${m.unit} · needs ${m.need}, ${m.how}`);
