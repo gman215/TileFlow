@@ -16,7 +16,8 @@ area, tile size, joint width and pattern.
 - **AC-1.3** The notch follows the tile's longest side; the thickness has a stated default. Both can be
   changed per tile product.
 - **AC-1.4** Needs are added up over the job first and rounded up once per product bought: grout per
-  colour; thinset per mortar type (standard, or large-and-heavy for any side over 15 in).
+  colour; thinset per mortar type (standard, or large-and-heavy for any side over 15 in). Small tile goes in the large-tile bags when
+  what is left in them does it.
 
 ## R2 — One answer everywhere
 

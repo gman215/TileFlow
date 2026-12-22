@@ -265,6 +265,9 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   materials (thinset, grout, membrane) by coverage. Every captured option is priced from it with the
   engine's quantities — boxes, tiled areas, each wall run's trim length and niche count — and every
   line can still be changed (a changed line survives *Fill from my prices*)
+- **Thinset and grout from the layout** (029) — bags for the whole job, worked out by the engine from
+  area, tile size, joint width and pattern with the makers' coverage charts; change the tile thickness
+  or trowel, or use your own coverages from My prices. No AI key needed
 - **Order from supplier** (027) — per option, or for the design on screen (also from Job mode): product,
   size, pieces incl. overage, boxes, area, attic stock and materials; *Copy*, *Download CSV*, or an
   email draft to your supplier (`mailto:` — nothing is sent by the server)

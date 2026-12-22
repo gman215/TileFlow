@@ -98,6 +98,12 @@ describe('needs over a job', () => {
       [true, expect.closeTo(2, 6)],
     ]);
   });
+  it('small tile uses what is left in the large-tile bags, when it fits', () => {
+    const at = (ft2: number) => thinsetNeeds([s('Pan', ft2, small, 'b'), s('Walls', 50, big, 'a')], {}).map((x) => [x.large, wholeBags(x.bags)]);
+    // 50 ÷ 38 = 1.32 of 2 bags: 0.68 left, 51 ft² at 75.
+    expect(at(50)).toEqual([[true, 2]]);
+    expect(at(52)).toEqual([[false, 1], [true, 2]]);
+  });
   it('grout per colour, thickness per product', () => {
     const at = (settings: Record<string, { thickness: number }>) => groutNeeds([s('Floor', 50, big, 'a', '#aaaaaa'), s('Wall', 50, small, 'b', '#ffffff'), s('Hall', 50, big, 'a', '#AAAAAA')], settings);
     expect(at({}).map((g) => g.surfaces)).toEqual([['Floor', 'Hall'], ['Wall']]);

@@ -65,8 +65,8 @@ export default function MaterialsPanel() {
             return (
               <div key={key} data-testid={`material-${key}`}>
                 <div className="text-[11px] font-medium text-ink">{size}</div>
-                <div className="mt-1 grid grid-cols-2 gap-2">
-                  <label className="min-w-0 text-[11px] text-ink-muted">
+                <div className="mt-1 space-y-1.5">
+                  <label className="block text-[11px] text-ink-muted">
                     Thickness
                     <select aria-label={`Thickness of ${size}`} className={SELECT} value={set?.thickness ?? ''} onChange={(e) => setMaterial(key, { thickness: e.target.value ? Number(e.target.value) : undefined })}>
                       <option value="">Usual, {thick(defaultThickness(tile))}</option>
@@ -78,7 +78,7 @@ export default function MaterialsPanel() {
                       ))}
                     </select>
                   </label>
-                  <label className="min-w-0 text-[11px] text-ink-muted">
+                  <label className="block text-[11px] text-ink-muted">
                     Trowel
                     <select aria-label={`Trowel for ${size}`} className={SELECT} value={set?.notch ?? ''} onChange={(e) => setMaterial(key, { notch: (e.target.value || undefined) as NotchId | undefined })}>
                       <option value="">Usual, {notchName(defaultNotch(tile), system)}</option>

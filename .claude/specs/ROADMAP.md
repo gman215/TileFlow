@@ -66,6 +66,7 @@ other and can be built in any order; the order below is by demo impact.
 | 026 | [fast-measure](026-fast-measure/) | `feat/026-fast-measure` | **8/9** — photo of a hand sketch → walls as written (`ROOM_FROM_SKETCH_V1`), parsed and closed by the engine (`roomFromRuns`), confirmed field by field next to the photo; no key → type the sizes; Walk the walls (length + ↰/↱, Close it); keypad flows; step 2 surfaces it. T8 (a live model read) needs the key | `/api/ai/room-from-sketch` | — |
 | 027 | [proposal-pricing](027-proposal-pricing/) | `feat/027-proposal-pricing` | **Complete (9/9)** — My prices (tile products, floor / wall / trim / each labour, materials by coverage, supplier) in the browser and in `Project.proposal.priceList`; options filled from it with the engine's quantities (015 boxes, areas, run trim length and niches), every line overridable; supplier order (copy, CSV, `mailto:`) from the proposal or Job mode; before photo beside the option's picture on the client page and PDF; no new column (**no `db:push`**) | — | — |
 | 028 | [polish](028-polish/) | `feat/028-polish` | **Complete** — install tip and restored notice clear of the phone sheet and tablet drawer; refit after a typed size (never fights a drag, pan or zoom); 3D tile click on any step (card + "Show Wall n in the panel"); `GET /api/projects?view=summary` (179 KB → 0.9 KB for 4 projects), Load fetches by id; one live region | `/api/projects?view=summary` | — |
+| 029 | [materials-takeoff](029-materials-takeoff/) | `feat/029-materials-takeoff` | **Complete (7/7)** — thinset and grout from the layout, no AI: the pattern's joint fraction × thickness × 1.6 kg/L, thinset by notch from the makers' charts, added up over the job and rounded once per product; thickness and notch per tile, saved in `Project.ordering` (**no `db:push`**); one resolver for the Materials panel (step 5), supplier order and set-out sheet, where My prices' own coverages win; verified in the browser at 360 / 820 / 1280, without a key and on slow 3G. Postgres round trip not run: the local database is behind 016 / 017 | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
 them.
@@ -131,7 +132,8 @@ for 90 seconds.
       `gemini-3.5-flash-lite` (`1bd4995`), the `docs/DEMO.md` walkthrough **passed end to end on
       the live site**: plan photo → 15.70 m² outline → assistant (60 × 30 cm, ½ offset) → brief →
       estimate, no page errors. One defect surfaced: once, the assistant reset the drawn outline
-      to a rectangle without being asked (0 of 15 reproductions since) — guard pending.
+      to a rectangle without being asked (0 of 15 reproductions since) — since guarded: a reset
+      now needs the user's click (`client/src/ai/tools.ts`, `reset_to_rectangle`).
       Still open: the cap trip on the deployment itself (verified in dev with
       `AI_DAILY_CALL_BUDGET=0`; tripping it live means spending the day's budget).*
 - [ ] Confirm the deployed demo still works with the key *removed* — the planner must be fully

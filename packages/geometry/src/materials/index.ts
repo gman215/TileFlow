@@ -140,7 +140,22 @@ export const thinsetNeeds = (surfaces: MaterialSurface[], settings: Record<strin
     n.surfaces.push(s.name);
     by.set(large, n);
   }
-  return [...by.values()].sort((a, b) => Number(a.large) - Number(b.large));
+  const std = by.get(false);
+  const big = by.get(true);
+  // Large-tile mortar sets small tile too (the chart ticks it for mosaic): when what is
+  // left in its bags does the small tile, a second product is not bought for it.
+  if (std && big && wholeBags(big.bags + std.bags) === wholeBags(big.bags)) {
+    return [
+      {
+        large: true,
+        bags: big.bags + std.bags,
+        areaMm2: big.areaMm2 + std.areaMm2,
+        notches: [...new Set([...big.notches, ...std.notches])],
+        surfaces: [...big.surfaces, ...std.surfaces],
+      },
+    ];
+  }
+  return [std, big].filter((n): n is ThinsetNeed => n !== undefined);
 };
 
 export const groutNeeds = (surfaces: MaterialSurface[], settings: Record<string, MaterialSetting>): GroutNeed[] => {

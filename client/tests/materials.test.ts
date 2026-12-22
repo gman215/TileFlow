@@ -30,12 +30,12 @@ describe('materialLines', () => {
       ['Thinset — large and heavy tile mortar', 3, 'bags (50 lb)'],
       ['Grout', 1, 'bag (25 lb)'],
     ]);
-    expect(l[1].basis).toBe('2.6 needed, 1/2 × 1/2 in square notch');
+    expect(l[1].basis).toBe('2.6 bags needed, 1/2 × 1/2 in square notch');
     expect(l[2].basis).toMatch(/^1[56]\.\d lb needed, incl\. 10 % waste$/);
   });
   it('two grout colours are two products, named by where they go', () => {
     const l = materialLines([floor, { ...wall, look: { ...wall.look, grout: '#ffffff' } }], {}, null, 'metric');
-    expect(l.filter((x) => x.short === 'Grout').map((x) => x.name)).toEqual(['Grout — Floor', 'Grout — Shower']);
+    expect(l.filter((x) => x.short === 'Grout bags').map((x) => x.name)).toEqual(['Grout — Floor', 'Grout — Shower']);
   });
   it('My prices wins only where it is used: a floor thinset leaves the wall’s', () => {
     expect(brief(materialLines([floor, wall], {}, list({ on: 'floor' }), 'imperial'))).toEqual([
@@ -47,7 +47,7 @@ describe('materialLines', () => {
   it('never counts one kind twice, and keeps other materials', () => {
     const l = materialLines([floor, wall], {}, list({}, { kind: 'grout', coverage: 80 }, { kind: 'membrane', unit: 'roll', on: 'wall' }), 'imperial');
     expect(l.map((x) => x.source)).toEqual(['list', 'list', 'list']);
-    expect(l.map((x) => x.short)).toEqual(['Thinset', 'Grout', 'Membrane']);
+    expect(l.map((x) => x.short)).toEqual(['Thinset', 'Grout bags', 'Membrane']);
   });
 });
 

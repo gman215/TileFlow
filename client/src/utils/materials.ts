@@ -20,7 +20,7 @@ import type { OptionSurface } from '../components/Proposal/types';
 import type { MeasurementSystem } from './measurements';
 
 export interface MaterialLine {
-  /** 'Thinset', 'Grout', or the product's name — for a narrow column */
+  /** 'Thinset', 'Grout bags' (a sheet has a 'Grout' row for the joint), or the product's name — for a narrow column */
   short: string;
   name: string;
   qty: number;
@@ -55,7 +55,7 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       name: n.large ? 'Thinset — large and heavy tile mortar' : 'Thinset',
       qty,
       unit: bags(qty, system === 'imperial' ? 50 : 20, system),
-      basis: `${about(n.bags)} needed, ${n.notches.map((x) => notchName(x, system)).join(' and ')}`,
+      basis: `${about(n.bags)} bags needed, ${n.notches.map((x) => notchName(x, system)).join(' and ')}`,
       source: 'computed',
     };
   });
@@ -63,7 +63,7 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
   const grout = colours.map((n): MaterialLine => {
     const b = groutBags(n.kg, system);
     return {
-      short: 'Grout',
+      short: 'Grout bags',
       name: colours.length > 1 ? `Grout — ${where(n.surfaces)}` : 'Grout',
       qty: b.bags,
       unit: bags(b.bags, b.size, system),
@@ -75,7 +75,7 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
     .map((m) => ({ m, it: materialItem(m, surfaces, list!) }))
     .filter((x): x is { m: (typeof typed)[number]; it: NonNullable<ReturnType<typeof materialItem>> } => x.it !== null)
     .map(({ m, it }): MaterialLine => ({
-      short: { thinset: 'Thinset', grout: 'Grout', membrane: 'Membrane', other: m.name.trim() || 'Material' }[m.kind],
+      short: { thinset: 'Thinset', grout: 'Grout bags', membrane: 'Membrane', other: m.name.trim() || 'Material' }[m.kind],
       name: it.label,
       qty: it.qty,
       unit: it.unit,
