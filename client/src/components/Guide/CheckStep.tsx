@@ -12,6 +12,7 @@ import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
 import { openProposal } from '../Proposal/ProposalButton';
 import EstimatePanel from '../AI/EstimatePanel';
+import MaterialsPanel from '../Controls/MaterialsPanel';
 import TakeoffPanel from '../Controls/TakeoffPanel';
 import AssistantPanel from '../AI/AssistantPanel';
 import ProjectPanel from '../Controls/ProjectPanel';
@@ -30,6 +31,7 @@ export default function CheckStep({ kind }: { kind: SpaceKind }) {
       {kind !== 'walls' ? <QualityCheck /> : <RunCheck />}
       {kind === 'room' && <ShowerCheck />}
       <JobActions walls={kind === 'walls'} />
+      <MaterialsPanel />
       <EstimatePanel />
       {kind === 'plan' && <TakeoffPanel />}
       <AssistantPanel />

@@ -28,6 +28,8 @@ import { buildCutList, cutLength, cutKindText, pieceKey, regionCutLists, type Cu
 import { showerView, type ShowerView } from '../../hooks/useShower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
+import { useMaterialLines } from '../../hooks/useMaterials';
+import { materialNeed } from '../../utils/materials';
 import { boxesForOrders, productBoxes, productKey } from '../../utils/boxes';
 import {
   formatArea,
@@ -493,6 +495,8 @@ function RoomPage({
   const box = multiSize || regionLines.length ? null : boxesForOrders(colourOrders, perBox);
   const sizeOf = (t: TileConfig) => (t.pattern === 'hexagon' ? `${formatWithUnit(t.width, tile)} hex` : `${formatWithUnit(Math.min(t.width, t.height), tile)} × ${formatWithUnit(Math.max(t.width, t.height), tile)}`);
   // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
+  // 029 — this room's thinset and grout; the job's bags are on the project page.
+  const { lines: materials } = useMaterialLines(r.id);
   const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length, r.tileConfig.pattern);
   const atticRow = isPlan ? null : attic;
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
@@ -610,6 +614,9 @@ function RoomPage({
                 {atticRow && atticRow.tiles !== null && (
                   <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />
                 )}
+                {materials.map((m, i) => (
+                  <Row key={`m${i}`} k={m.short} v={materialNeed(m)} />
+                ))}
                 {reuse && (
                   <Row k="Offcuts" v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
                 )}
@@ -681,6 +688,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
   const bufferOf = useBufferOf();
   const atticStock = useOrderStore((s) => s.attic);
+  const { lines: materials } = useMaterialLines();
   if (!plan) return null;
   const tile = tileDisplay(system);
   // 014 AC-6.4 — wall runs are rows of their own, boxed apart from the floor.
@@ -749,6 +757,18 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
             <tbody>
               {attic.map((a) => (
                 <Row key={a.key} k={size(a.tile)} v={<b>{`+${a.text}`}</b>} />
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {materials.length > 0 && (
+        <>
+          <div style={h3}>Thinset, grout and materials</div>
+          <table style={{ width: '80%', borderCollapse: 'collapse' }}>
+            <tbody>
+              {materials.map((m, i) => (
+                <Row key={i} k={m.name} v={<><b>{`${m.qty} ${m.unit}`}</b>{` · ${m.basis}`}</>} />
               ))}
             </tbody>
           </table>

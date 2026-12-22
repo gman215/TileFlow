@@ -1,0 +1,89 @@
+/**
+ * 029 — what a job needs besides tile: one list for the Materials panel, the
+ * supplier order and the set-out sheet. A thinset or grout in My prices (027)
+ * wins for the surfaces it is used on; the engine works out the rest. Pure.
+ */
+import {
+  groutBags,
+  groutNeeds,
+  NOTCHES,
+  thinsetNeeds,
+  wholeBags,
+  type MaterialSetting,
+  type MaterialSurface,
+  type NotchId,
+  type PatternType,
+} from '@tileflow/geometry';
+import { materialItem } from '../components/Proposal/fill';
+import type { PriceList } from '../components/Proposal/priceList';
+import type { OptionSurface } from '../components/Proposal/types';
+import type { MeasurementSystem } from './measurements';
+
+export interface MaterialLine {
+  /** 'Thinset', 'Grout', or the product's name — for a narrow column */
+  short: string;
+  name: string;
+  qty: number;
+  unit: string;
+  /** What the figure rests on, in plain words */
+  basis: string;
+  /** From the layout, or from the installer's own coverage in My prices */
+  source: 'computed' | 'list';
+}
+
+type Surface = Pick<OptionSurface, 'kind' | 'name' | 'areaMm2' | 'tile' | 'product' | 'look'>;
+
+export const notchName = (id: NotchId, system: MeasurementSystem) => NOTCHES.find((n) => n.id === id)![system];
+
+const bags = (n: number, size: number, system: MeasurementSystem) => `${n === 1 ? 'bag' : 'bags'} (${size} ${system === 'imperial' ? 'lb' : 'kg'})`;
+/** To a decimal, but never "0.0" of something that is needed. */
+const about = (n: number) => (n < 0.1 ? 'under 0.1' : n.toFixed(1));
+const where = (names: string[]) => [...new Set(names)].join(', ');
+
+export function materialLines(surfaces: Surface[], settings: Record<string, MaterialSetting>, list: PriceList | null, system: MeasurementSystem): MaterialLine[] {
+  const typed = list?.materials ?? [];
+  // Counted once: where My prices has one, that is the one bought.
+  const left = (kind: 'thinset' | 'grout'): MaterialSurface[] =>
+    surfaces
+      .filter((s) => !typed.some((m) => m.kind === kind && (m.on === 'all' || m.on === s.kind)))
+      .map((s) => ({ name: s.name, areaMm2: s.areaMm2, product: s.product, groutColour: s.look.grout, tile: { ...s.tile, pattern: s.tile.pattern as PatternType } }));
+
+  const thinset = thinsetNeeds(left('thinset'), settings).map((n): MaterialLine => {
+    const qty = wholeBags(n.bags);
+    return {
+      short: 'Thinset',
+      name: n.large ? 'Thinset — large and heavy tile mortar' : 'Thinset',
+      qty,
+      unit: bags(qty, system === 'imperial' ? 50 : 20, system),
+      basis: `${about(n.bags)} needed, ${n.notches.map((x) => notchName(x, system)).join(' and ')}`,
+      source: 'computed',
+    };
+  });
+  const colours = groutNeeds(left('grout'), settings);
+  const grout = colours.map((n): MaterialLine => {
+    const b = groutBags(n.kg, system);
+    return {
+      short: 'Grout',
+      name: colours.length > 1 ? `Grout — ${where(n.surfaces)}` : 'Grout',
+      qty: b.bags,
+      unit: bags(b.bags, b.size, system),
+      basis: `${about(b.need)} ${system === 'imperial' ? 'lb' : 'kg'} needed, incl. 10 % waste`,
+      source: 'computed',
+    };
+  });
+  const own = typed
+    .map((m) => ({ m, it: materialItem(m, surfaces, list!) }))
+    .filter((x): x is { m: (typeof typed)[number]; it: NonNullable<ReturnType<typeof materialItem>> } => x.it !== null)
+    .map(({ m, it }): MaterialLine => ({
+      short: { thinset: 'Thinset', grout: 'Grout', membrane: 'Membrane', other: m.name.trim() || 'Material' }[m.kind],
+      name: it.label,
+      qty: it.qty,
+      unit: it.unit,
+      basis: `your coverage in My prices, ${m.coverage} ${list!.unit === 'm2' ? 'm²' : 'ft²'} each`,
+      source: 'list',
+    }));
+  return [...own, ...thinset, ...grout];
+}
+
+/** A sheet page's row: what that page needs, and how it was worked out. */
+export const materialNeed = (m: MaterialLine) => `${m.qty} ${m.unit} · ${m.basis}`;

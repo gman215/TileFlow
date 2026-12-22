@@ -4,6 +4,8 @@ import type { Polygon, RunLayout, WallRun } from '@tileflow/geometry';
 import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { colourOrders as colourOrdersOf, lineName } from '../../utils/order';
+import { useMaterialLines } from '../../hooks/useMaterials';
+import { materialNeed } from '../../utils/materials';
 import { useRunBuffer } from '../../hooks/useOrder';
 import { runReuse, reuseHeadline } from '../../utils/reuse';
 import { boxesForOrders, productKey } from '../../utils/boxes';
@@ -109,6 +111,7 @@ export default function WallRunPage({
   const f = (mm: number) => formatWithUnit(mm, wd);
   const tile = tileDisplay(system);
   const total = layout.total;
+  const { lines: materials } = useMaterialLines(run.id);
   const buffer = useRunBuffer(run.id, run.tileConfig.pattern);
   const colourOrders = colourOrdersOf(total, buffer.pct);
   const order = colourOrders.reduce((s, n) => s + n, 0);
@@ -220,6 +223,9 @@ export default function WallRunPage({
                 <Row k="Order" v={<b>{order} tiles incl. {buffer.pct} %</b>} />
                 {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')} />}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
+                {materials.map((m, i) => (
+                  <Row key={`m${i}`} k={m.short} v={materialNeed(m)} />
+                ))}
                 {total.cutTileCount > 0 && (
                   <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), total.fullTileCount + total.cutTileCount).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
                 )}

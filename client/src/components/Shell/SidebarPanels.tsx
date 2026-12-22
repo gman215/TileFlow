@@ -5,6 +5,7 @@ import { ShowerSlot } from '../Controls/ShowerFloorPanel';
 import PlanPanel from '../Controls/PlanPanel';
 import WallPanel from '../Controls/WallPanel';
 import { NodePanel } from '../Controls/WallFraming';
+import MaterialsPanel from '../Controls/MaterialsPanel';
 import TakeoffPanel from '../Controls/TakeoffPanel';
 import TilePanel from '../Controls/TilePanel';
 import OptimizationPanel from '../Controls/OptimizationPanel';
@@ -59,6 +60,7 @@ function AllPanels() {
       <OptimizationPanel />
       {!walls && <WallRunPanel />}
       <AssistantPanel />
+      <MaterialsPanel />
       <EstimatePanel />
       {inPlan && <TakeoffPanel />}
       <ProjectPanel />

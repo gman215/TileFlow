@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { create } from 'zustand';
-import type { PatternType } from '@tileflow/geometry';
+import { isNotch, type MaterialSetting, type PatternType } from '@tileflow/geometry';
 import { bufferFor, validAttic, validBuffer, LEGACY_BUFFER, type AtticStock } from '../utils/order';
 
 /**
@@ -23,6 +23,8 @@ export interface OrderSettings {
   runs: Record<string, number>;
   /** By product key ("300x600"), plus "|0"/"|1" for a checkerboard colour */
   attic: Record<string, AtticStock>;
+  /** 029 — tile thickness and trowel notch by product key; absent is the default for its size */
+  materials?: Record<string, MaterialSetting>;
   /** A pre-015 project: rooms and runs without an override use this, not the pattern's default */
   fallback?: number;
 }
@@ -35,14 +37,28 @@ interface OrderState extends OrderSettings {
   setRoomBuffer: (id: string, pct: number | null) => void;
   setRunBuffer: (id: string, pct: number | null) => void;
   setAttic: (key: string, stock: AtticStock | null) => void;
+  /** 029 — an undefined field goes back to the default */
+  setMaterial: (key: string, patch: MaterialSetting) => void;
   load: (s: OrderSettings) => void;
   /**
    * A new project (an example, an empty plan): overrides and an old project's
-   * 10 % pin are that project's and go. Attic stock stays, like box sizes, as
+   * 10 % pin are that project's and go. Attic stock and materials stay, like box sizes, as
    * a fact about the product.
    */
   newProject: () => void;
 }
+
+/** Thinnest and thickest tile the Materials panel takes, mm. */
+export const THICKNESS_MM = { min: 2, max: 50 };
+const validMaterial = (raw: unknown): MaterialSetting | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const { thickness: t, notch } = raw as Record<string, unknown>;
+  const out: MaterialSetting = {
+    ...(typeof t === 'number' && t >= THICKNESS_MM.min && t <= THICKNESS_MM.max ? { thickness: t } : {}),
+    ...(isNotch(notch) ? { notch } : {}),
+  };
+  return Object.keys(out).length ? out : null;
+};
 
 const put = <T,>(rec: Record<string, T>, key: string, v: T | null): Record<string, T> => {
   const next = { ...rec };
@@ -56,7 +72,8 @@ export const useOrderStore = create<OrderState>()((set) => ({
   setRoomBuffer: (id, pct) => set((s) => ({ rooms: put(s.rooms, id, pct !== null && validBuffer(pct) ? pct : null) })),
   setRunBuffer: (id, pct) => set((s) => ({ runs: put(s.runs, id, pct !== null && validBuffer(pct) ? pct : null) })),
   setAttic: (key, stock) => set((s) => ({ attic: put(s.attic, key, stock && validAttic(stock) ? stock : null) })),
-  load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, fallback: o.fallback }),
+  setMaterial: (key, patch) => set((s) => ({ materials: put(s.materials ?? {}, key, validMaterial({ ...s.materials?.[key], ...patch })) })),
+  load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, materials: { ...o.materials }, fallback: o.fallback }),
   newProject: () => set({ rooms: {}, runs: {}, fallback: undefined }),
 }));
 
@@ -69,7 +86,8 @@ export function bufferOf(s: OrderSettings, kind: 'room' | 'run', id: string, pat
 
 /** Only the settings — what is saved. */
 export function orderSettingsOf(s: OrderSettings): OrderSettings {
-  return { rooms: s.rooms, runs: s.runs, attic: s.attic, ...(s.fallback !== undefined ? { fallback: s.fallback } : {}) };
+  const materials = s.materials && Object.keys(s.materials).length ? { materials: s.materials } : {};
+  return { rooms: s.rooms, runs: s.runs, attic: s.attic, ...materials, ...(s.fallback !== undefined ? { fallback: s.fallback } : {}) };
 }
 
 /** `bufferOf` bound to the current settings; changes identity when they do, so memos recompute. */
@@ -101,5 +119,12 @@ export function parseOrderSettings(raw: unknown): OrderSettings {
       if (/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)(\|[01])?$/.test(k) && validAttic(a)) attic[k] = { count: a.count, unit: a.unit };
     }
   }
-  return { rooms: pcts(o.rooms), runs: pcts(o.runs), attic, ...(validBuffer(o.fallback) ? { fallback: o.fallback } : {}) };
+  const materials: Record<string, MaterialSetting> = {};
+  if (o.materials && typeof o.materials === 'object') {
+    for (const [k, m] of Object.entries(o.materials)) {
+      const v = validMaterial(m);
+      if (/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/.test(k) && v) materials[k] = v;
+    }
+  }
+  return { rooms: pcts(o.rooms), runs: pcts(o.runs), attic, ...(Object.keys(materials).length ? { materials } : {}), ...(validBuffer(o.fallback) ? { fallback: o.fallback } : {}) };
 }
