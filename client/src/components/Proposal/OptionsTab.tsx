@@ -5,7 +5,7 @@ import { useProposalStore } from '../../store/proposalStore';
 import type { MeasurementSystem } from '../../utils/measurements';
 import { formatWaste } from '../../utils/measurements';
 import CountFloor from '../Controls/CountFloor';
-import { captureSurfaces, geometrySig, isStale, newId } from './capture';
+import { captureSurfaces, geometrySig, isStale, newId, REGION_SUFFIX } from './capture';
 import { planPicture, wallPictures } from './picture';
 import { captureStateNow, useCurrentCapture } from './useCapture';
 import { effectiveList } from '../../store/priceListStore';
@@ -83,7 +83,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
         if (list) fillNotes = fillFromList(option, list, useProposalStore.getState().areaUnit, system);
       }
       const floors = surfaces.filter((s) => s.kind === 'floor').length;
-      const runs = surfaces.length - floors;
+      const runs = surfaces.filter((s) => s.kind === 'wall' && !REGION_SUFFIX.test(s.id)).length;
       setNote(
         `Captured ${[floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : '', runs ? `${runs} wall ${runs === 1 ? 'run' : 'runs'}` : ''].filter(Boolean).join(' and ')}` +
           (skipped ? ` — ${skipped} without a finished layout ${skipped === 1 ? 'was' : 'were'} left out.` : '.') +
