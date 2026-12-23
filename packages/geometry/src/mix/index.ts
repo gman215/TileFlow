@@ -139,6 +139,15 @@ export function layoutMix(room: Room, field: TileConfig): { regions: RegionLayou
   return { regions, floorArea, issues: mg.issues };
 }
 
+/** 031 — what of the room's border and rug does not fit, in plain words, without laying a tile. */
+export function mixIssues(room: Room, grout: number): string[] {
+  const mg = mixGeometry(room, grout);
+  if (!mg) return [];
+  const issues = [...mg.issues];
+  if (mg.inlay && polygonClipping.intersection([[ring(mg.inlay.rect)]], roomGeom(room)).length === 0) issues.push('The rug is outside the floor.');
+  return issues;
+}
+
 const movePoly = (p: Polygon, dx: number, dy: number): Polygon => ({ vertices: p.vertices.map((v) => ({ x: v.x + dx, y: v.y + dy })) });
 
 function moveResult(l: LayoutResult, dx: number, dy: number): LayoutResult {

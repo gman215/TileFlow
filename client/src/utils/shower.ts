@@ -1,4 +1,4 @@
-import type { ShowerFloor } from '@tileflow/geometry';
+import type { PlanShower, ShowerDrain, ShowerFloor, WallRef } from '@tileflow/geometry';
 import { SLOPE_RANGE } from '@tileflow/geometry';
 import type { MovementJoints, ShowerFlag, ShowerSlope, TileSuitability } from '@tileflow/geometry';
 import { BAG_WEIGHT_LB, BAG_YIELD_MM3, EJ171 } from '@tileflow/geometry';
@@ -13,23 +13,45 @@ const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'n
 const pt = (v: unknown): v is { x: number; y: number } =>
   !!v && typeof v === 'object' && num((v as { x: unknown }).x, -1e6, 1e6) && num((v as { y: unknown }).y, -1e6, 1e6);
 
+/** A shower whose walls are `W`: an edge index, or a plan's wall reference. */
+interface StoredShower<W> {
+  drain: Extract<ShowerDrain, { kind: 'centre' }> | (Omit<Extract<ShowerDrain, { kind: 'linear' }>, 'wall'> & { wall: W });
+  slope: number;
+  curb: { wall: W; height: number } | null;
+  maxRise?: number;
+}
+
 /** A stored shower is outside input: keep it only when well formed (else the floor is flat). */
 export function validShower(raw: unknown): ShowerFloor | null {
+  return shape(raw, (w) => (Number.isInteger(w) && num(w, 0, 499) ? (w as number) : undefined));
+}
+
+/** 031 — the same for a plan room's, whose walls are references. A lost wall (null) stays lost: it is not a curbless pan. */
+export function validPlanShower(raw: unknown): PlanShower | null {
+  return shape(raw, (w): WallRef | null | undefined => {
+    if (w === null) return null;
+    const r = w as { id?: unknown; near?: unknown } | undefined;
+    return r && typeof r === 'object' && typeof r.id === 'string' && r.id.length > 0 && r.id.length <= 40 && pt(r.near) ? { id: r.id, near: { x: r.near.x, y: r.near.y } } : undefined;
+  });
+}
+
+/** `wallOf` reads a wall; undefined for one that is malformed. */
+function shape<W>(raw: unknown, wallOf: (w: unknown) => W | undefined): StoredShower<W> | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const d = r.drain as Record<string, unknown> | undefined;
   if (!d || typeof d !== 'object') return null;
   if (!num(r.slope, SLOPE_RANGE.min - 1e-9, SLOPE_RANGE.max + 1e-9)) return null;
-  let drain: ShowerFloor['drain'];
+  let drain: StoredShower<W>['drain'];
   if (d.kind === 'centre' && pt(d.at) && num(d.size, 10, 1000)) {
     const setOut = d.setOut === 'tile' || d.setOut === 'joint' ? d.setOut : 'free';
     drain = { kind: 'centre', at: { x: d.at.x, y: d.at.y }, size: d.size, setOut };
-  } else if (d.kind === 'linear' && Number.isInteger(d.wall) && num(d.wall, 0, 499) && num(d.offset, 0, 1e5) && num(d.length, 10, 1e5) && num(d.width, 10, 1000)) {
-    drain = { kind: 'linear', wall: d.wall as number, offset: d.offset as number, length: d.length as number, width: d.width as number };
+  } else if (d.kind === 'linear' && wallOf(d.wall) !== undefined && num(d.offset, 0, 1e5) && num(d.length, 10, 1e5) && num(d.width, 10, 1000)) {
+    drain = { kind: 'linear', wall: wallOf(d.wall) as W, offset: d.offset, length: d.length, width: d.width };
   } else return null;
   const c = r.curb as Record<string, unknown> | null | undefined;
-  const curb = c && typeof c === 'object' && Number.isInteger(c.wall) && num(c.wall, 0, 499) && num(c.height, 0, 1000) ? { wall: c.wall as number, height: c.height as number } : null;
-  const out: ShowerFloor = { drain, slope: r.slope as number, curb };
+  const curb = c && typeof c === 'object' && wallOf(c.wall) !== undefined && num(c.height, 0, 1000) ? { wall: wallOf(c.wall) as W, height: c.height } : null;
+  const out: StoredShower<W> = { drain, slope: r.slope as number, curb };
   if (num(r.maxRise, 1, 1000)) out.maxRise = r.maxRise;
   return out;
 }
@@ -59,12 +81,16 @@ export function slopeText(slope: number, system: MeasurementSystem): string {
   return `${formatImperialInchesFraction(slope * 12)} per ft`;
 }
 
+/** How walls are named: true for a rectangle's sides, false for W1… by edge, or a plan's own names (031). */
+export type WallNames = boolean | ((edge: number) => string);
+
 /** A wall by name: the four sides of a rectangle, W1… for a drawn outline (the canvas labels). */
-export function wallName(i: number, rect: boolean): string {
+export function wallName(i: number, rect: WallNames): string {
+  if (typeof rect === 'function') return rect(i);
   return rect ? `the ${['top', 'right', 'bottom', 'left'][i] ?? `W${i + 1}`} wall` : `wall W${i + 1}`;
 }
 
-export function flagText(f: ShowerFlag, system: MeasurementSystem, rect: boolean): { tone: ShowerTone; text: string } {
+export function flagText(f: ShowerFlag, system: MeasurementSystem, rect: WallNames): { tone: ShowerTone; text: string } {
   switch (f.kind) {
     case 'steep':
       return { tone: 'warn', text: `Steep toward ${wallName(f.wall, rect)}: ${slopeText(f.slope, system)}, over the ${slopeText(f.max, system)} codes allow. Move the drain away from that wall.` };
@@ -147,7 +173,7 @@ export function showerCheckRows(
   suit: TileSuitability | null,
   split: { foldTiles: number; drainTiles: number } | null,
   system: MeasurementSystem,
-  rect: boolean
+  rect: WallNames
 ): ShowerRow[] {
   const rows: ShowerRow[] = [];
   if (slope.ok) {

@@ -32,7 +32,7 @@ import ToolIcon from './ToolIcon';
 import WallLengthEditor from './WallLengthEditor';
 import AnchorLayer from './AnchorLayer';
 import CutLabels from './CutLabels';
-import ShowerLayer, { MovementJointLayer } from './ShowerLayer';
+import ShowerLayer, { MovementJointLayer, OtherShowers } from './ShowerLayer';
 import { anchorAtClick } from './anchorPick';
 import { sameTarget, type RectEdge, type WallPreview, type WallTarget } from './wallEdit';
 import { regionAt } from '@tileflow/geometry';
@@ -1035,9 +1035,11 @@ export default function TileCanvas() {
     }
     // 017 — each border / rug / frame product has its own look.
     const regions = new Map<string, ReturnType<typeof resolveFinish>>();
-    for (const r of plan ? [] : layout?.regions ?? []) regions.set(r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor')));
+    if (plan) {
+      for (const r of plan.rooms) for (const x of roomLayouts[r.id]?.regions ?? []) regions.set(`${r.id}:${x.id}`, resolveFinish(finishes, finishKey(x.tileConfig, 'floor')));
+    } else for (const r of layout?.regions ?? []) regions.set(r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor')));
     return { single: resolveFinish(finishes, finishKey(tileConfig, 'floor')), byRoom, regions };
-  }, [look, finishes, plan, tileConfig, layout]);
+  }, [look, finishes, plan, tileConfig, layout, roomLayouts]);
   const textureUrls = useMemo(() => {
     if (!looks) return [];
     const all = [looks.single, ...[...looks.byRoom.values()].map((v) => v.finish), ...looks.regions.values()];
@@ -1127,10 +1129,17 @@ export default function TileCanvas() {
               finish={roomPaints.get(r.id)}
             />
           ))}
+          {(layout.regions ?? []).map((x) => (
+            <Group key={x.id} listening={false} name={`region-${x.id}`}>
+              {x.result.tiles.map((tile) => (
+                <TileShape key={tile.id} tile={tile} scale={scale} editMode={false} finish={regionPaints.get(`${r.id}:${x.id}`)} tone={REGION_TONES[x.id]} />
+              ))}
+            </Group>
+          ))}
         </Group>
       );
     });
-  }, [plan, derived, roomLayouts, roomOrigins, activeRoomId, scale, editMode, manualOffsets, handleTileDragEnd, roomPaints]);
+  }, [plan, derived, roomLayouts, roomOrigins, activeRoomId, scale, editMode, manualOffsets, handleTileDragEnd, roomPaints, regionPaints]);
 
   const gripLength = Math.min(60 / scale, room.height / 3);
 
@@ -1461,7 +1470,7 @@ export default function TileCanvas() {
       {plan && planNotice && (
         <button
           onClick={clearPlanNotice}
-          className="absolute bottom-3 right-3 z-10 rounded-full px-3 py-1.5 text-[12px] text-red-300 shadow-lg"
+          className="absolute bottom-3 right-3 z-20 max-w-[calc(100%-24px)] rounded-full px-3 py-1.5 text-left text-[12px] text-red-300 shadow-lg"
           style={PILL_STYLE}
           title="Dismiss"
         >
@@ -1723,9 +1732,18 @@ export default function TileCanvas() {
             );
           })()}
 
-          {/* 016 — movement joints and the shower floor (single floor only), above the anchor so the drain takes the drag */}
-          {!plan && <MovementJointLayer scale={scale} />}
-          {!plan && <ShowerLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking} />}
+          {/* 016 — movement joints and the shower floor, above the anchor so the drain takes the drag; in a plan, the active room's (031) */}
+          {plan && <OtherShowers scale={scale} />}
+          {(() => {
+            const o = plan && activeRoomId ? roomOrigins[activeRoomId] : null;
+            if (plan && !o) return null;
+            return (
+              <Group x={o?.x ?? 0} y={o?.y ?? 0}>
+                <MovementJointLayer scale={scale} />
+                <ShowerLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking && !(plan && planTool === 'room')} />
+              </Group>
+            );
+          })()}
 
           {/* A wall length being typed: the result as a dashed ghost, the walls that move in bold */}
           {wallPreview && (

@@ -42,15 +42,18 @@ interface Floor {
   layout: LayoutResult;
   origin: Vec2;
   look: ResolvedFinish;
+  /** The border, rug and frame, each in its own tile's look */
+  regions: { layout: LayoutResult; look: ResolvedFinish }[];
 }
 
 const rect = (w: number, h: number): Polygon => ({ vertices: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }] });
 
 function floorsOf(s: PictureState): Floor[] {
   const look = (t: TileConfig) => resolveFinish(s.finishes, finishKey(t, 'floor'));
+  const regions = (l: LayoutResult) => (l.regions ?? []).map((r) => ({ layout: r.result, look: look(r.tileConfig) }));
   if (!s.plan) {
     if (!s.layout || s.floorOff) return [];
-    return [{ outline: s.room.shape?.boundary ?? rect(s.room.width, s.room.height), holes: s.room.shape?.holes ?? [], layout: s.layout, origin: { x: 0, y: 0 }, look: look(s.tileConfig) }];
+    return [{ outline: s.room.shape?.boundary ?? rect(s.room.width, s.room.height), holes: s.room.shape?.holes ?? [], layout: s.layout, origin: { x: 0, y: 0 }, look: look(s.tileConfig), regions: regions(s.layout) }];
   }
   const out: Floor[] = [];
   for (const r of s.plan.rooms) {
@@ -64,6 +67,7 @@ function floorsOf(s: PictureState): Floor[] {
       layout,
       origin: s.roomOrigins[r.id] ?? lr.origin,
       look: look(settingsOf(s.plan, r).tileConfig),
+      regions: regions(layout),
     });
   }
   return out;
@@ -117,15 +121,17 @@ export function planPicture(s: PictureState, maxPx = 900): string | null {
     g.fillStyle = f.look.grout;
     g.fill();
     const joint = Math.max(0.5, Math.min(2, k * 3));
-    for (const t of f.layout.tiles) {
-      if (t.isOutside) continue;
-      for (const piece of t.pieces?.length ? t.pieces : [t.clipped]) {
-        path(piece, f.origin);
-        g.fillStyle = t.variant === 1 ? f.look.dark.color : f.look.light.color;
-        g.fill();
-        g.lineWidth = joint;
-        g.strokeStyle = f.look.grout;
-        g.stroke();
+    for (const { layout, look } of [{ layout: f.layout, look: f.look }, ...f.regions]) {
+      for (const t of layout.tiles) {
+        if (t.isOutside) continue;
+        for (const piece of t.pieces?.length ? t.pieces : [t.clipped]) {
+          path(piece, f.origin);
+          g.fillStyle = t.variant === 1 ? look.dark.color : look.light.color;
+          g.fill();
+          g.lineWidth = joint;
+          g.strokeStyle = look.grout;
+          g.stroke();
+        }
       }
     }
     for (const hole of f.holes) {
@@ -208,8 +214,11 @@ export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name
   }
   if (floor && out.length < maxRuns) {
     try {
-      const pal = { ...(await palette(resolveFinish(s.finishes, finishKey(floor.tileConfig, 'floor')))), sheen: sheenOf(finishKey(floor.tileConfig, 'floor'), 'floor') };
-      const png = m.renderFloorThumbnail(floor.input, pal, { width: 900, height: 600 });
+      const palOf = async (t: TileConfig) => ({ ...(await palette(resolveFinish(s.finishes, finishKey(t, 'floor')))), sheen: sheenOf(finishKey(t, 'floor'), 'floor') });
+      const laid = floor.input.kind === 'plan' ? floor.input.roomLayouts[floor.input.roomId] : floor.input.layout;
+      const regions: Record<string, Awaited<ReturnType<typeof palOf>>> = {};
+      for (const r of laid.regions ?? []) regions[r.id] = await palOf(r.tileConfig);
+      const png = m.renderFloorThumbnail(floor.input, await palOf(floor.tileConfig), { width: 900, height: 600 }, regions);
       const url = png ? await toJpeg(png, 900) : null;
       if (url) out.push({ name: floor.name, url });
     } catch {

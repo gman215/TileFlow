@@ -55,7 +55,7 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
         {alignment && <Item k="Alignment">{ALIGNMENTS.find((a) => a.value === alignment)?.label ?? alignment}</Item>}
         {room && (
           <>
-            <Item k="Floor area">{formatArea(room.layout.roomArea, system)}</Item>
+            <Item k="Floor area">{formatArea(room.layout.floorArea ?? room.layout.roomArea, system)}</Item>
             {room.anchorText && <Item k="Set out from">{room.anchorText}</Item>}
             {room.grouped && <Item k="Set out from">the pattern group — grout lines run on through the linked rooms</Item>}
           </>

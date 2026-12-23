@@ -35,14 +35,14 @@ function options(v: Record<string, unknown>): { angle?: number; seed?: number } 
   };
 }
 
-/** A saved mix, checked; null for none or nothing usable. */
-export function parseMix(raw: unknown): MixPayload | null {
+/** A saved mix, checked; null for none or nothing usable. `reach`: how far from 0,0 a rug may be (a plan is larger than a room). */
+export function parseMix(raw: unknown, reach = 100000): MixPayload | null {
   if (!obj(raw)) return null;
   const out: MixPayload = { ...options(raw) };
   const b = band(raw.border);
   if (b && obj(raw.border) && num(raw.border.inset, 0, 100000)) out.border = { ...b, inset: raw.border.inset } as BorderSpec;
   const i = raw.inlay;
-  if (obj(i) && obj(i.tile) && num(i.x, -100000, 100000) && num(i.y, -100000, 100000) && pos(i.width, 100000) && pos(i.height, 100000)) {
+  if (obj(i) && obj(i.tile) && num(i.x, -reach, reach) && num(i.y, -reach, reach) && pos(i.width, 100000) && pos(i.height, 100000)) {
     const t = i.tile;
     if (pos(t.width, 10000) && pos(t.height, 10000) && PATTERNS.includes(t.pattern as PatternType) && (i.alignment === 'center-tile' || i.alignment === 'center-grout')) {
       const frame = i.frame === undefined ? null : band(i.frame);

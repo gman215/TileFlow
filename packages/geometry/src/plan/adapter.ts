@@ -15,13 +15,15 @@ import {
   PlanRoom,
   Polygon,
   Room,
+  RoomMix,
   RoomShape,
   TileConfig,
   Vec2,
 } from '../types';
 import { boundingBoxOf, normalizeShape, pointInPolygon, rectShape } from '../utils/math';
 import { presetAssembly, ASSEMBLY_PRESETS, cloneAssembly } from './assemblies';
-import { interiorPoint } from './derive';
+import { interiorPoint, isShowerRoom } from './derive';
+import { edgeMiddle, planShower, showerFor } from './shower';
 import { newId } from './edit';
 import { DEFAULT_HEADER_RULES, IMPERIAL_FRAMING, METRIC_FRAMING } from '../framing/defaults';
 
@@ -56,7 +58,21 @@ export function toLayoutRoom(derived: DerivedRoom, room: PlanRoom): LayoutRoom |
 
   const bb = boundingBoxOf([shape.boundary, ...shape.holes]);
   const { shape: normalized, width, height } = normalizeShape(shape);
-  return { room: { width, height, shape: normalized }, origin: { x: bb.minX, y: bb.minY } };
+  const origin = { x: bb.minX, y: bb.minY };
+  const out: Room = { width, height, shape: normalized };
+  if (room.mix && (room.mix.border || room.mix.inlay)) {
+    out.mix = moveMix(room.mix, -origin.x, -origin.y);
+    if (derived.wallLine) {
+      out.wallLine = { vertices: derived.wallLine.vertices.map((v) => ({ x: v.x - origin.x, y: v.y - origin.y })) };
+    }
+  }
+  if (room.shower && isShowerRoom(room)) out.shower = showerFor(derived, room.shower, origin);
+  return { room: out, origin };
+}
+
+/** A mix with its rug moved: plan space ↔ the layout room's own (031). */
+export function moveMix(mix: RoomMix, dx: number, dy: number): RoomMix {
+  return mix.inlay ? { ...mix, inlay: { ...mix.inlay, x: mix.inlay.x + dx, y: mix.inlay.y + dy } } : mix;
 }
 
 export interface RoomTileSettings {
@@ -106,6 +122,7 @@ export function planFromRoom(
   });
 
   const holes: Polygon[] = shape.holes.map((h) => ({ vertices: h.vertices.map((p) => ({ ...p })) }));
+  const anchor = shape.anchor ?? room.anchor;
   const planRoom: PlanRoom = {
     id: newId('r'),
     name: 'Room 1',
@@ -116,6 +133,12 @@ export function planFromRoom(
     tileConfig: { ...settings.tileConfig },
     alignment: settings.alignment,
     weights: { ...settings.weights },
+    // The new plan's space is the room's own, so these carry over as they are (031).
+    ...(anchor ? { anchor } : {}),
+    ...(room.mix ? { mix: room.mix } : {}),
+    ...(room.shower
+      ? { shower: planShower(room.shower, { x: 0, y: 0 }, (i) => (walls[i] ? { id: walls[i].id, near: edgeMiddle(boundary, i) } : null)) }
+      : {}),
   };
 
   return {

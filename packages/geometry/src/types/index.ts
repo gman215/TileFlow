@@ -112,8 +112,14 @@ export interface Room {
   anchor?: Extract<LayoutAnchor, { kind: 'point' }>;
   /** 016 — this floor is a shower pan: its drain, slope and curb. Absent = a flat floor. */
   shower?: ShowerFloor;
-  /** 017 — a border and/or rug: the field is laid round them (single room) */
+  /** 017 — a border and/or rug: the field is laid round them */
   mix?: RoomMix;
+  /**
+   * 031 — the outline along the wall faces, without the doorway strips `shape`
+   * includes. A border follows this, straight across a doorway. Set only for a
+   * plan room with a mix and a tiled doorway; absent = the outline itself.
+   */
+  wallLine?: Polygon;
 }
 
 // ─── Tile Configuration ───────────────────────────────────────────────────────
@@ -269,6 +275,30 @@ export interface PlanRoom {
   weights: OptimizationWeights;
   /** When set, the group's tile settings apply instead of the room's own */
   groupId?: string;
+  /** 031 — a border and/or rug; the rug's x/y are in plan space */
+  mix?: RoomMix;
+  /** 031 — this room is a shower pan. Ignored while the room is in a pattern group. */
+  shower?: PlanShower;
+}
+
+/**
+ * 031 — a wall of a room, kept so it survives edits: edge indices change when
+ * walls are re-derived, and a split wall gives one half a new id. `near` is the
+ * middle of the room edge it was last seen on, plan space.
+ */
+export interface WallRef {
+  id: string;
+  near: Vec2;
+}
+
+/** A shower floor in a plan: `ShowerFloor` with plan-space points and wall references. A null wall is one that was lost. */
+export interface PlanShower {
+  drain:
+    | Extract<ShowerDrain, { kind: 'centre' }>
+    | (Omit<Extract<ShowerDrain, { kind: 'linear' }>, 'wall'> & { wall: WallRef | null });
+  slope: number;
+  curb: { wall: WallRef | null; height: number } | null;
+  maxRise?: number;
 }
 
 /**
@@ -422,6 +452,10 @@ export interface DerivedRoom {
   edgeWalls: (string | null)[];
   /** A comfortable point inside the floor, for the room's label */
   labelPoint?: Vec2;
+  /** 031 — `tileBoundary` before its doorway strips were added; absent when it has none */
+  wallLine?: Polygon;
+  /** 031 — for a shower room: every wall whose face each tile-boundary edge runs along */
+  edgeWallIds?: string[][];
 }
 
 // ─── Wall tiling (014) ────────────────────────────────────────────────────────

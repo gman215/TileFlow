@@ -83,6 +83,17 @@ export const ShowerSchema = z
   })
   .strict();
 
+/**
+ * 031 — a plan room's shower: walls by id with the spot they were last at. The
+ * id is not checked against the plan: a deleted wall is flagged in the app, and
+ * must not make the project unsavable.
+ */
+const WallRefSchema = z.object({ id: z.string().min(1).max(40), near: PointSchema }).strict().nullable();
+export const PlanShowerSchema = ShowerSchema.extend({
+  drain: z.discriminatedUnion('kind', [ShowerSchema.shape.drain.options[0], ShowerSchema.shape.drain.options[1].extend({ wall: WallRefSchema })]),
+  curb: z.object({ wall: WallRefSchema, height: z.number().min(0).max(1000) }).strict().nullable(),
+});
+
 export const RoomSchema = z.object({
   width: z.number().positive().max(100000),
   height: z.number().positive().max(100000),
@@ -152,6 +163,11 @@ export const MixSchema = z
       })
       .optional(),
   })
+  .strict();
+
+/** 031 — a plan room's border and rug (its tile's angle and shuffle are in its tileConfig); the rug's x/y are plan space. */
+const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true })
+  .extend({ inlay: MixSchema.shape.inlay.unwrap().extend(PointSchema.shape).optional() })
   .strict();
 
 const AlignmentSchema = z.enum(['optimize', 'center-tile', 'center-grout']);
@@ -260,6 +276,8 @@ export const PlanSchema = z
           alignment: AlignmentSchema,
           weights: WeightsSchema,
           groupId: Id.optional(),
+          mix: PlanMixSchema.optional(),
+          shower: PlanShowerSchema.optional(),
         })
       )
       .max(100),

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Arrow, Circle, Group, Line, Rect, Text } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { polygonCentroid, type Vec2 } from '@tileflow/geometry';
+import { isShowerRoom, polygonCentroid, showerSlope, toLayoutRoom, type Vec2 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useMovementJoints, useShower } from '../../hooks/useShower';
 import { riseText } from '../../utils/shower';
@@ -36,7 +36,7 @@ export default function ShowerLayer({ scale, interactive }: { scale: number; int
   const bad = !slope.ok;
 
   const snap = (p: Vec2): Vec2 => {
-    const centre = room.shape ? polygonCentroid(room.shape.boundary) : { x: room.width / 2, y: room.height / 2 };
+    const centre = polygonCentroid(slope.outline);
     const tol = px(14);
     if (Math.hypot(p.x - centre.x, p.y - centre.y) <= tol) return centre;
     const d = room.shower!.drain;
@@ -63,8 +63,9 @@ export default function ShowerLayer({ scale, interactive }: { scale: number; int
   const onDragEnd = (e: KonvaEventObject<DragEvent>) => {
     const p = snap({ x: e.target.x(), y: e.target.y() });
     moveDrain(p);
-    const d = room.shower!.drain;
-    if (d.kind === 'centre') e.target.position(d.at); // the store re-renders it where it landed
+    // Where the store put it, read after the move: this render's drain is the old one.
+    const d = useTileFlowStore.getState().room.shower?.drain;
+    if (d?.kind === 'centre') e.target.position(d.at);
   };
 
   // A label inside each wall, at its middle: how high the floor is there.
@@ -178,6 +179,34 @@ function signed(v: Vec2[]): number {
     s += a.x * b.y - b.x * a.y;
   }
   return s;
+}
+
+/** 031 — a plan's other shower rooms: fold lines, curb and drain, faint and not listening, so they read as showers. */
+export function OtherShowers({ scale }: { scale: number }) {
+  const plan = useTileFlowStore((s) => s.plan);
+  const derived = useTileFlowStore((s) => s.derived);
+  const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
+  const px = (k: number) => k / scale;
+  return (
+    <Group listening={false} opacity={0.6}>
+      {plan?.rooms.map((r) => {
+        const d = derived?.rooms.get(r.id);
+        const lr = r.id !== activeRoomId && isShowerRoom(r) && d ? toLayoutRoom(d, r) : null;
+        const s = lr && showerSlope(lr.room);
+        if (!lr || !s) return null;
+        const v = s.outline.vertices;
+        return (
+          <Group key={r.id} x={lr.origin.x} y={lr.origin.y}>
+            {s.lines.map((l) => (
+              <Line key={l.corner} points={flat([l.from, l.to])} stroke={LINE} strokeWidth={px(2)} dash={[px(8), px(5)]} perfectDrawEnabled={false} />
+            ))}
+            {s.curb && <Line points={flat([v[s.curb.wall], v[(s.curb.wall + 1) % v.length]])} stroke={CURB} strokeWidth={px(7)} lineCap="round" />}
+            {s.footprint.vertices.length >= 3 && <Line points={flat(s.footprint.vertices)} closed fill={s.ok ? DRAIN : BAD} stroke="#E5E7EB" strokeWidth={px(1.5)} />}
+          </Group>
+        );
+      })}
+    </Group>
+  );
 }
 
 /** 016 R4 — movement joints on the plan: the perimeter, and field joints (dashed where they cross tiles). */

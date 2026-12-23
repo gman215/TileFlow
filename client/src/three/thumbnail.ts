@@ -103,7 +103,7 @@ export type FloorPictureInput =
  * (the whole floor standing in its walls), on white, off-screen. The same
  * scene the floor view builds; null when it cannot be drawn.
  */
-export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3D, size = { width: 900, height: 600 }): string | null {
+export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3D, size = { width: 900, height: 600 }, /** 017 — the border's, rug's and frame's own looks, by region */ regions: Record<string, Palette3D> = {}): string | null {
   const canvas = document.createElement('canvas');
   let renderer: THREE.WebGLRenderer | null = null;
   try {
@@ -125,12 +125,16 @@ export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3
     stage.setLook('finish');
     renderer.setClearColor(0xffffff);
     const fl = buildFloorObject(r0.tiles, null, 'finish', palette, { sheen: palette.sheen ?? 'matte', quality: 'nice' }, r0.grout);
+    const bands = fs.rooms.slice(1).map((r) => {
+      const p = regions[r.key.split(':').pop() ?? ''] ?? palette;
+      return buildFloorObject(r.tiles, null, 'finish', p, { sheen: p.sheen ?? 'matte', quality: 'nice' }, r.grout);
+    });
     const solids = [
       buildSolidObject(fs.shell, WALL_PAINT, WALL_PAINT, 'floor-walls'),
       buildSolidObject(fs.blocks, 0xdcd7ce, 0xdcd7ce, 'cutout-blocks', 0.6),
     ];
     solids.forEach((x) => (x.setLook('finish'), scene.add(x.mesh)));
-    scene.add(fl.group);
+    scene.add(fl.group, ...bands.map((x) => x.group));
     const view = fs.presets.find((p) => p.id === 'corner') ?? fs.presets[0];
     const box = new THREE.Box3().setFromObject(fl.group).expandByObject(solids[0].mesh);
     const radius = box.getSize(new THREE.Vector3()).length() / 2;
@@ -141,6 +145,7 @@ export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3
     renderer.render(scene, camera);
     const url = canvas.toDataURL('image/png');
     fl.dispose();
+    bands.forEach((x) => x.dispose());
     solids.forEach((x) => x.dispose());
     stage.dispose();
     return url;

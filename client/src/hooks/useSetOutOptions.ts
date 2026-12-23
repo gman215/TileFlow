@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SetOutOption, SetOutOptionsRequest, WorkerResponse } from '@tileflow/geometry';
-import { useTileFlowStore } from '../store/tileFlowStore';
+import { activeMix, useTileFlowStore } from '../store/tileFlowStore';
 import { allVariants, turnedTile, variantRoom, type SetOutVariant } from '../components/Guide/setout';
 
 /**
@@ -53,7 +53,7 @@ export interface SetOutOptionsState {
 export function useSetOutOptions(enabled: boolean): SetOutOptionsState {
   const baseRoom = useTileFlowStore((s) => s.room);
   // 017 — the field round a border or rug, as the main pipeline lays it.
-  const mix = useTileFlowStore((s) => (s.plan ? null : s.mix));
+  const mix = useTileFlowStore(activeMix);
   const room = useMemo(() => (mix && (mix.border || mix.inlay) ? { ...baseRoom, mix } : baseRoom), [baseRoom, mix]);
   const tile = useTileFlowStore((s) => s.tileConfig);
   const alignment = useTileFlowStore((s) => s.alignment);

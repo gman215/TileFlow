@@ -110,10 +110,10 @@ export function flatSolid(polys: Polygon[], y: number): Solid {
   return b.solid();
 }
 
-/** 016 — planar pieces of a sloped surface, each vertex at `y` + its height. */
-export function slopedSolid(polys: Polygon[], y: number, heightAt: (p: Vec2) => number): Solid {
+/** 016 — planar pieces of a sloped surface, each vertex at `y` + its height; room-local, placed at `origin`. */
+export function slopedSolid(polys: Polygon[], y: number, heightAt: (p: Vec2) => number, origin: Vec2 = { x: 0, y: 0 }): Solid {
   const b = new Builder();
-  for (const p of polys) b.polygon(p, (x, z) => ({ x, y: y + heightAt({ x, y: z }), z }), UP);
+  for (const p of polys) b.polygon(p, (x, z) => ({ x: x + origin.x, y: y + heightAt({ x, y: z }), z: z + origin.y }), UP);
   return b.solid();
 }
 
@@ -328,13 +328,19 @@ presets.push({ id: 'doorway', label: 'Front', position: v3(p.x, EYE_HEIGHT, p.y)
 // ─── Scenes ───────────────────────────────────────────────────────────────────
 
 export interface FloorRoomScene {
-  /** The room's id in a plan, or 'room' for a single room — keys its cut list */
+  /** The room's id in a plan, or 'room' for a single room — keys its cut list. A border, rug or frame adds `:border` etc. */
   key: string;
   tiles: FloorTiles;
   /** The grout's surface: the tiled outline, at the grout level */
   grout: Solid;
   /** Outline the camera presets fit, plan space */
   outline: Polygon;
+}
+
+/** 016 — a shower floor in 3D: the bed's height above the drain and its planes, room-local. */
+export interface FloorSlope {
+  heightAt: (p: Vec2) => number;
+  planes: Polygon[];
 }
 
 export interface FloorScene {
@@ -358,7 +364,7 @@ export function singleRoomScene(
     wallHeight?: number;
     mesh?: FloorMeshOptions;
     /** 016 — a shower floor: the bed's height above the drain, and its planes (the grout follows them) */
-    slope?: { heightAt: (p: Vec2) => number; planes: Polygon[] };
+    slope?: FloorSlope;
   } = {}
 ): FloorScene {
   const plan = planFromRoom(room, { ...settings, tileConfig });
@@ -395,7 +401,7 @@ export function planFloorScene(
   layouts: Record<string, LayoutResult>,
   origins: Record<string, Vec2>,
   roomIds: string[],
-  opts: { wallHeight?: number; mesh?: FloorMeshOptions } = {}
+  opts: { wallHeight?: number; mesh?: FloorMeshOptions; /** 031 — per room id */ slopes?: Record<string, FloorSlope> } = {}
 ): FloorScene {
   const m = opts.mesh ?? DEFAULT_FLOOR_OPTIONS;
   const g = m.tileThickness - m.groutRecess;
@@ -408,17 +414,29 @@ export function planFloorScene(
     const layout = layouts[id];
     const origin = origins[id];
     if (!d || !r || d.status !== 'ok' || !d.tileBoundary || !layout || !origin) continue;
-    rooms.push({ key: id, tiles: floorTiles(layout, origin, m), grout: flatSolid([d.tileBoundary], g), outline: d.finishBoundary ?? d.tileBoundary });
+    const slope = opts.slopes?.[id];
+    const outline = d.finishBoundary ?? d.tileBoundary;
+    rooms.push({
+      key: id,
+      tiles: floorTiles(layout, origin, m, slope?.heightAt),
+      grout: slope ? slopedSolid(slope.planes, g, slope.heightAt, origin) : flatSolid([d.tileBoundary], g),
+      outline,
+    });
+    // 017 — the border, rug and frame, each its own product
+    for (const x of layout.regions ?? []) {
+      rooms.push({ key: `${id}:${x.id}`, tiles: floorTiles(x.result, origin, m, slope?.heightAt), grout: flatSolid([], g), outline });
+    }
     clear.push(d.finishBoundary ?? d.tileBoundary);
     holes.push(...r.holes);
   }
-  const doors = rooms.flatMap((r) => doorwaysInto(plan, r.outline));
-  const wallHeight = opts.wallHeight ?? ghostWallHeight(rooms.map((r) => r.outline));
+  // `clear` is one outline per room; `rooms` repeats it for each region.
+  const doors = clear.flatMap((o) => doorwaysInto(plan, o));
+  const wallHeight = opts.wallHeight ?? ghostWallHeight(clear);
   return {
     rooms,
     shell: planShell(plan, wallHeight),
     subfloor: flatSolid(clear, 0),
     blocks: cutoutBlocks(holes),
-    presets: floorPresets(rooms.map((r) => r.outline), doors, wallHeight),
+    presets: floorPresets(clear, doors, wallHeight),
   };
 }

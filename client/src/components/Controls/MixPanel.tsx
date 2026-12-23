@@ -1,6 +1,7 @@
 import React from 'react';
 import { bandTile, type BandSpec, type BorderSpec, type InlaySpec, type PatternType, type RoomMix } from '@tileflow/geometry';
-import { useTileFlowStore } from '../../store/tileFlowStore';
+import { activeMix, useTileFlowStore } from '../../store/tileFlowStore';
+import { useFinishBox } from '../../hooks/useFinishBox';
 import DimensionField from './DimensionField';
 import { roomDisplay, tileDisplay } from '../../utils/measurements';
 import { TILE_PALETTE, finishKey, resolveFinish } from '../../utils/finish';
@@ -8,8 +9,8 @@ import { parseBoxSize, productKey } from '../../utils/boxes';
 
 /**
  * 017 R2, R3 — a border round the room and a rug in it, each its own tile
- * product (size, colour, box). Single room on the floor only; a plan's rooms
- * and wall runs have none. Every figure comes from the engine (`layoutMix`).
+ * product (size, colour, box). The single room's, or the active room's in a
+ * plan (031); wall runs have none. Every figure comes from the engine (`layoutMix`).
  */
 
 const IN = 25.4;
@@ -42,9 +43,9 @@ const RUG_PATTERNS: { value: PatternType; label: string }[] = [
 const btn = (on: boolean) => `seg px-2 py-1.5 text-[11px] coarse:min-h-12 coarse:min-w-12 coarse:px-3 ${on ? 'seg-active' : 'seg-idle'}`;
 
 export default function MixPanel() {
-  const mix = useTileFlowStore((s) => s.mix);
+  const mix = useTileFlowStore(activeMix);
+  const box = useFinishBox();
   const setMix = useTileFlowStore((s) => s.setMix);
-  const room = useTileFlowStore((s) => s.room);
   const system = useTileFlowStore((s) => s.system);
   const grout = useTileFlowStore((s) => s.tileConfig.grout);
   const issues = useTileFlowStore((s) => s.layout?.regions);
@@ -64,10 +65,10 @@ export default function MixPanel() {
     const p = imperial ? BORDER_PRESETS.imperial[0] : BORDER_PRESETS.metric[0];
     return { width: p.w, height: p.h, rows: 1, corners: 'mitre' };
   };
-  const centredRug = (w: number, h: number) => ({ x: Math.max(0, (room.width - w) / 2), y: Math.max(0, (room.height - h) / 2) });
+  const centredRug = (w: number, h: number) => ({ x: box.x + Math.max(0, (box.width - w) / 2), y: box.y + Math.max(0, (box.height - h) / 2) });
   const defaultRug = (): InlaySpec => {
-    const side = imperial ? Math.min(4 * 12 * IN, Math.floor(room.width / 2 / (12 * IN)) * 12 * IN || room.width / 2) : Math.min(1200, Math.round(room.width / 2 / 100) * 100 || room.width / 2);
-    const len = imperial ? Math.min(6 * 12 * IN, Math.floor(room.height / 2 / (12 * IN)) * 12 * IN || room.height / 2) : Math.min(1800, Math.round(room.height / 2 / 100) * 100 || room.height / 2);
+    const side = imperial ? Math.min(4 * 12 * IN, Math.floor(box.width / 2 / (12 * IN)) * 12 * IN || box.width / 2) : Math.min(1200, Math.round(box.width / 2 / 100) * 100 || box.width / 2);
+    const len = imperial ? Math.min(6 * 12 * IN, Math.floor(box.height / 2 / (12 * IN)) * 12 * IN || box.height / 2) : Math.min(1800, Math.round(box.height / 2 / 100) * 100 || box.height / 2);
     const tile = imperial ? 4 * IN : 100;
     return { ...centredRug(side, len), width: side, height: len, tile: { width: tile, height: tile, pattern: 'checkerboard' }, alignment: 'center-grout' };
   };
@@ -121,8 +122,8 @@ export default function MixPanel() {
             <DimensionField label="L" mm={inlay.height} {...roomDisplay(system)} onChangeMM={(h) => patch({ inlay: { ...inlay, height: Math.max(50, h) } })} minMM={50} className="flex-1" title="Rug length" />
           </div>
           <div className="flex items-center gap-1.5">
-            <DimensionField label="Left" mm={inlay.x} {...roomDisplay(system)} onChangeMM={(x) => patch({ inlay: { ...inlay, x: Math.max(0, x) } })} minMM={0} className="flex-1" title="From the left wall to the rug" />
-            <DimensionField label="Top" mm={inlay.y} {...roomDisplay(system)} onChangeMM={(y) => patch({ inlay: { ...inlay, y: Math.max(0, y) } })} minMM={0} className="flex-1" title="From the top wall to the rug" />
+            <DimensionField label="Left" mm={inlay.x - box.x} {...roomDisplay(system)} onChangeMM={(x) => patch({ inlay: { ...inlay, x: box.x + Math.max(0, x) } })} minMM={0} className="flex-1" title="From the left wall to the rug" />
+            <DimensionField label="Top" mm={inlay.y - box.y} {...roomDisplay(system)} onChangeMM={(y) => patch({ inlay: { ...inlay, y: box.y + Math.max(0, y) } })} minMM={0} className="flex-1" title="From the top wall to the rug" />
           </div>
           <button className={`w-full ${btn(false)}`} data-testid="mix-rug-centre" onClick={() => patch({ inlay: { ...inlay, ...centredRug(inlay.width, inlay.height) } })}>
             Centre the rug in the room

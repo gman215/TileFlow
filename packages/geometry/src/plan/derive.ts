@@ -193,6 +193,36 @@ export function edgeWallsFor(ring: Polygon, geometry: WallGeometry): (string | n
 }
 
 /**
+ * Every wall whose face lies along each edge of a ring, not only the one at the
+ * edge's middle (031): a wall split by a partition on its far side is two walls
+ * on one straight edge.
+ */
+function edgeWallIdsFor(ring: Polygon, geometry: WallGeometry): string[][] {
+  const v = ring.vertices;
+  return v.map((p, i) => {
+    const q = v[(i + 1) % v.length];
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    if (len < 1e-9) return [];
+    const u = { x: (q.x - p.x) / len, y: (q.y - p.y) / len };
+    const along = (c: Vec2) => (c.x - p.x) * u.x + (c.y - p.y) * u.y;
+    const off = (c: Vec2) => Math.abs((c.x - p.x) * u.y - (c.y - p.y) * u.x);
+    const ids = geometry.solids
+      .filter((s) =>
+        [s.leftFace, s.rightFace].some(([a, b]) => {
+          if (off(a) > 1e-2 || off(b) > 1e-2) return false;
+          const [lo, hi] = [along(a), along(b)].sort((m, n) => m - n);
+          return Math.min(hi, len) - Math.max(lo, 0) > 1;
+        })
+      )
+      .map((s) => s.wallId);
+    return [...new Set(ids)];
+  });
+}
+
+/** 031 — is this room laid as a shower? (Not in a group: its grate needs its own set-out.) */
+export const isShowerRoom = (room: PlanRoom): boolean => Boolean(room.shower) && !room.groupId;
+
+/**
  * Doorways: the strips of floor a door adds to a room (009 R5). The tile runs
  * from the room's own face into the opening — to the wall's centre by
  * default, where a threshold sits, or right through, or not at all — so a
@@ -322,7 +352,9 @@ export function deriveFloors(plan: Plan): DerivedFloors {
       ];
 
       const bounding = tileRegion ? edgeWallsFor(tileRegion.ring, tile.geometry) : [];
-      const strips = tileRegion
+      // A shower pan stops at the wall face, where its curb stands (031).
+      const shower = isShowerRoom(room);
+      const strips = tileRegion && !shower
         ? doorwayStrips(plan, probe, new Set(bounding.filter((id): id is string => id !== null)), Math.max(0, room.expansionGap))
         : [];
       const tileRing = tileRegion ? withDoorways(tileRegion.ring, strips, probe) : undefined;
@@ -336,6 +368,8 @@ export function deriveFloors(plan: Plan): DerivedFloors {
         holes,
         edgeWalls: tileRing ? (strips.length > 0 ? edgeWallsFor(tileRing, tile.geometry) : bounding) : [],
         labelPoint: probe,
+        ...(tileRegion && strips.length > 0 ? { wallLine: tileRegion.ring } : {}),
+        ...(shower && tileRing ? { edgeWallIds: edgeWallIdsFor(tileRing, tile.geometry) } : {}),
       });
       // The placement point stays where the user put it, as in Revit. It
       // only moves when a wall has reached it — buried, or so close to a face

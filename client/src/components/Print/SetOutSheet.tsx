@@ -27,6 +27,8 @@ import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { buildCutList, cutLength, cutKindText, pieceKey, regionCutLists, type CutList } from '../../hooks/useCutList';
 import { showerView, type ShowerView } from '../../hooks/useShower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
+import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
+import type { WallNames } from '../../utils/shower';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
 import CountFloor from '../Controls/CountFloor';
 import { useFloorLeftOut } from '../../store/floorCount';
@@ -83,6 +85,9 @@ export interface SheetRoom {
   cutLayout?: LayoutResult;
   /** 016 — movement joints, when the overlay is on */
   joints?: MovementJoints | null;
+  /** 031 — what its walls are called, and what of its border, rug or shower the reader must know */
+  wallNames?: WallNames;
+  notes?: string[];
 }
 
 /** Set-out distances: whole mm, or feet and inches to 1/16. */
@@ -106,6 +111,101 @@ const rectPoly = (w: number, h: number): Polygon => ({
 });
 const pts = (p: Polygon) => p.vertices.map((v) => `${v.x},${v.y}`).join(' ');
 
+/** What the sheet reads of the store. */
+export type SheetState = Pick<
+  ReturnType<typeof useTileFlowStore.getState>,
+  'system' | 'manualOffsets' | 'lastBrief' | 'plan' | 'derived' | 'layout' | 'room' | 'tileConfig' | 'alignment' | 'projectName' | 'roomLayouts' | 'activeRoomId'
+>;
+
+/** Every floor the sheet and Job mode show, with its cuts, start lines and shower. Pure. */
+export function sheetRooms(
+  s: SheetState,
+  jointsOn: boolean,
+  exposure: ReturnType<typeof useJointPrefs.getState>['exposure']
+): { rooms: SheetRoom[]; projectName: string; isPlan: boolean } {
+  const sys = s.system as MeasurementSystem;
+  const handMoved = Object.keys(s.manualOffsets).length > 0;
+  const briefFor = (layout: LayoutResult) => (s.lastBrief && s.lastBrief.layout === layout ? s.lastBrief.text : null);
+
+  if (!s.plan || !s.derived) {
+    if (!s.layout) return { rooms: [], projectName: s.projectName, isPlan: false };
+    const room = s.room;
+    const sv = room.shower ? showerView(room, s.tileConfig, s.layout) : null;
+    return {
+      projectName: s.projectName,
+      isPlan: false,
+      rooms: [
+        {
+          id: 'room',
+          name: 'Floor',
+          room,
+          tileConfig: s.tileConfig,
+          alignment: s.alignment,
+          layout: s.layout,
+          setOut: setOutLines(room, s.tileConfig, s.layout),
+          walls: room.shape?.boundary ?? rectPoly(room.width, room.height),
+          cuts: sv?.split
+            ? { ...buildCutList(sv.split.layout, s.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
+            : buildCutList(s.layout, s.tileConfig, sys),
+          ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
+          joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, !!room.shower)) : null,
+          anchorText: describeAnchor(room, sys, 0),
+          referenceWall: room.shape?.referenceWall != null,
+          grouped: false,
+          brief: briefFor(s.layout),
+          handMoved,
+        },
+      ],
+    };
+  }
+
+  const plan = s.plan;
+  const derived = s.derived;
+  const rooms: SheetRoom[] = [];
+  for (const r of plan.rooms) {
+    const d = derived.rooms.get(r.id);
+    const layout = s.roomLayouts[r.id];
+    const lr = d ? toLayoutRoom(d, r) : null;
+    if (!d || !lr || !layout || d.status !== 'ok') continue;
+    const settings = settingsOf(plan, r);
+    const group = r.groupId ? plan.groups.find((g) => g.id === r.groupId) : undefined;
+    let frame: PatternFrame | undefined;
+    if (group) {
+      const f = groupFrame(plan, group, derived.rooms);
+      if (f) frame = { origin: { x: f.origin.x - lr.origin.x, y: f.origin.y - lr.origin.y }, angle: f.angle };
+    }
+    // Distances are taken to the finish faces: the tiled edge sits an
+    // expansion gap inside them, under the baseboard.
+    const walls = d.finishBoundary ? shift(d.finishBoundary, lr.origin) : lr.room.shape?.boundary ?? rectPoly(lr.room.width, lr.room.height);
+    const islands = d.holes.length - r.holes.length;
+    const sv = lr.room.shower ? showerView(lr.room, settings.tileConfig, layout) : null;
+    const door = showerDoorNote(plan, r, d);
+    rooms.push({
+      id: r.id,
+      name: r.name,
+      room: lr.room,
+      tileConfig: settings.tileConfig,
+      alignment: settings.alignment,
+      layout,
+      setOut: setOutLines(lr.room, settings.tileConfig, layout, frame, walls),
+      walls,
+      cuts: sv?.split
+        ? { ...buildCutList(sv.split.layout, settings.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
+        : buildCutList(layout, settings.tileConfig, sys),
+      ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
+      joints: jointsOn && !group ? movementJoints(lr.room, layout, settings.tileConfig, exposureFor(exposure, !!lr.room.shower)) : null,
+      wallNames: planWallNames(plan, d),
+      notes: [...mixNotes(plan, d, r), ...(door ? [door] : [])],
+      anchorText: group ? null : describeAnchor(lr.room, sys, islands),
+      referenceWall: group ? Boolean(group.referenceWallId) : lr.room.shape?.referenceWall != null,
+      grouped: Boolean(group),
+      brief: r.id === s.activeRoomId ? briefFor(layout) : null,
+      handMoved: handMoved && r.id === s.activeRoomId,
+    });
+  }
+  return { rooms, projectName: s.projectName, isPlan: true };
+}
+
 export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPlan: boolean } {
   // Only what the sheet reads, so an unrelated store change (a hover, a
   // notice) does not re-measure every room.
@@ -123,82 +223,7 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
   const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
   const jointsOn = useJointPrefs((s) => s.joints);
   const exposure = useJointPrefs((s) => s.exposure);
-  return useMemo(() => {
-    const s = { system, manualOffsets, lastBrief, plan: planSel, derived: derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId };
-    const sys = s.system as MeasurementSystem;
-    const handMoved = Object.keys(s.manualOffsets).length > 0;
-    const briefFor = (layout: LayoutResult) => (s.lastBrief && s.lastBrief.layout === layout ? s.lastBrief.text : null);
-
-    if (!s.plan || !s.derived) {
-      if (!s.layout) return { rooms: [], projectName: s.projectName, isPlan: false };
-      const room = s.room;
-      const sv = room.shower ? showerView(room, s.tileConfig, s.layout) : null;
-      return {
-        projectName: s.projectName,
-        isPlan: false,
-        rooms: [
-          {
-            id: 'room',
-            name: 'Floor',
-            room,
-            tileConfig: s.tileConfig,
-            alignment: s.alignment,
-            layout: s.layout,
-            setOut: setOutLines(room, s.tileConfig, s.layout),
-            walls: room.shape?.boundary ?? rectPoly(room.width, room.height),
-            cuts: sv?.split
-              ? { ...buildCutList(sv.split.layout, s.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
-              : buildCutList(s.layout, s.tileConfig, sys),
-            ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
-            joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, !!room.shower)) : null,
-            anchorText: describeAnchor(room, sys, 0),
-            referenceWall: room.shape?.referenceWall != null,
-            grouped: false,
-            brief: briefFor(s.layout),
-            handMoved,
-          },
-        ],
-      };
-    }
-
-    const plan = s.plan;
-    const derived = s.derived;
-    const rooms: SheetRoom[] = [];
-    for (const r of plan.rooms) {
-      const d = derived.rooms.get(r.id);
-      const layout = s.roomLayouts[r.id];
-      const lr = d ? toLayoutRoom(d, r) : null;
-      if (!d || !lr || !layout || d.status !== 'ok') continue;
-      const settings = settingsOf(plan, r);
-      const group = r.groupId ? plan.groups.find((g) => g.id === r.groupId) : undefined;
-      let frame: PatternFrame | undefined;
-      if (group) {
-        const f = groupFrame(plan, group, derived.rooms);
-        if (f) frame = { origin: { x: f.origin.x - lr.origin.x, y: f.origin.y - lr.origin.y }, angle: f.angle };
-      }
-      // Distances are taken to the finish faces: the tiled edge sits an
-      // expansion gap inside them, under the baseboard.
-      const walls = d.finishBoundary ? shift(d.finishBoundary, lr.origin) : lr.room.shape?.boundary ?? rectPoly(lr.room.width, lr.room.height);
-      const islands = d.holes.length - r.holes.length;
-      rooms.push({
-        id: r.id,
-        name: r.name,
-        room: lr.room,
-        tileConfig: settings.tileConfig,
-        alignment: settings.alignment,
-        layout,
-        setOut: setOutLines(lr.room, settings.tileConfig, layout, frame, walls),
-        walls,
-        cuts: buildCutList(layout, settings.tileConfig, sys),
-        anchorText: group ? null : describeAnchor(lr.room, sys, islands),
-        referenceWall: group ? Boolean(group.referenceWallId) : lr.room.shape?.referenceWall != null,
-        grouped: Boolean(group),
-        brief: r.id === s.activeRoomId ? briefFor(layout) : null,
-        handMoved: handMoved && r.id === s.activeRoomId,
-      });
-    }
-    return { rooms, projectName: s.projectName, isPlan: true };
-  }, [system, manualOffsets, lastBrief, planSel, derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId, jointsOn, exposure]);
+  return useMemo(() => sheetRooms({ system, manualOffsets, lastBrief, plan: planSel, derived: derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId }, jointsOn, exposure), [system, manualOffsets, lastBrief, planSel, derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId, jointsOn, exposure]);
 }
 
 // ─── Drawing ──────────────────────────────────────────────────────────────────
@@ -354,6 +379,14 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
           />
         ));
       })}
+      {/* 017 — the border, rug and frame where they lie; their cuts are in their own tables */}
+      {(r.layout.regions ?? []).flatMap((x) =>
+        x.result.tiles.flatMap((t) =>
+          (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
+            <polygon key={`${x.id}:${t.id}:${j}`} points={pts(poly)} fill={t.variant === 1 ? '#c7c2ba' : t.isFull ? '#e7e5e4' : '#f6dfc0'} stroke="#a8a29e" strokeWidth={hair * 2} />
+          ))
+        )
+      )}
       {r.room.shape?.holes.map((hole, i) => (
         <polygon key={`h${i}`} points={pts(hole)} fill={`url(#hatch-${r.id})`} stroke="#57534e" strokeWidth={hair * 4} />
       ))}
@@ -468,6 +501,32 @@ export function Header({ title, projectName, page }: { title: string; projectNam
   );
 }
 
+type RegionCutsOf = ReturnType<typeof regionCutLists>[number];
+
+function RegionCuts({ x, groups, system }: { x: RegionCutsOf; groups: CutList['groups']; system: MeasurementSystem }) {
+  return (
+    <>
+      <div style={h3}>
+        {x.name} cuts <span style={{ fontWeight: 400, color: '#78716c' }}>· {x.pieces} pieces from {x.tiles} tiles</span>
+      </div>
+      {x.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts.</p> : <CutTable groups={groups} system={system} />}
+    </>
+  );
+}
+
+/** Region cut tables in columns, two to a page, each short enough for the page. */
+function regionPages(lists: RegionCutsOf[]) {
+  const rows = MORE_ROWS - 2; // its heading
+  const columns = lists.flatMap((x) => {
+    const out: { x: RegionCutsOf; groups: CutList['groups'] }[] = [];
+    for (let i = 0; i === 0 || i < x.groups.length; i += rows) out.push({ x, groups: x.groups.slice(i, i + rows) });
+    return out;
+  });
+  const pages: (typeof columns[number] | null)[][] = [];
+  for (let i = 0; i < columns.length; i += 2) pages.push([columns[i], columns[i + 1] ?? null]);
+  return pages;
+}
+
 function RoomPage({
   r,
   system,
@@ -511,10 +570,24 @@ function RoomPage({
   const sideRef = useRef<HTMLDivElement>(null);
   const [firstRows, setFirstRows] = useState(FIRST_PAGE_ROWS);
   // A new layout starts from the full budget again.
-  useLayoutEffect(() => setFirstRows(FIRST_PAGE_ROWS), [r.layout]);
+  const regionCuts = useMemo(() => regionCutLists(r.layout, system), [r.layout, system]);
+  // 031 — what does not fit goes to a page of its own, never cut off: 1, the border's and
+  // rug's cuts; 2, the shower's figures and the movement joints too.
+  const [moved, setMoved] = useState<0 | 1 | 2>(0);
+  const regionsBeside = moved === 0;
+  useLayoutEffect(() => {
+    setFirstRows(FIRST_PAGE_ROWS);
+    setMoved(0);
+  }, [r.layout]);
   useLayoutEffect(() => {
     const el = sideRef.current;
-    if (el && firstRows > 0 && el.scrollHeight > el.clientHeight + 1) setFirstRows((n) => n - 1);
+    if (!el || el.scrollHeight <= el.clientHeight + 1) return;
+    if (moved === 0 && regionCuts.length > 0) setMoved(1);
+    else if (firstRows > 0) setFirstRows((n) => n - 1);
+    else if (moved < 2 && (r.shower || r.joints)) {
+      setMoved(2);
+      setFirstRows(FIRST_PAGE_ROWS);
+    }
   });
   const first = r.cuts.groups.slice(0, firstRows);
   const rest = r.cuts.groups.slice(firstRows);
@@ -535,6 +608,9 @@ function RoomPage({
           : 'the room centre');
   const herring = r.setOut.lines.every((l) => !l.onJoint);
   const title = isPlan ? `Set-out sheet — ${r.name}` : 'Set-out sheet';
+  const showerRows = (
+    <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
+  );
   const pageStyle: React.CSSProperties = { width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' };
   const bodyH = paper.h - 2 * PAD - 12 - 7;
   const drawW = paper.w - 2 * PAD - SIDE - 5;
@@ -551,7 +627,7 @@ function RoomPage({
             <div style={{ ...h3, marginTop: 0 }}>Layout</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
-                <Row k="Floor area" v={formatArea(r.layout.roomArea, system)} />
+                <Row k="Floor area" v={formatArea(r.layout.floorArea ?? r.layout.roomArea, system)} />
                 <Row
                   k="Tile"
                   v={
@@ -565,6 +641,7 @@ function RoomPage({
                 <Row k="Pattern" v={pattern} />
                 <Row k="Alignment" v={alignment} />
                 <Row k="Set out from" v={from} />
+                {r.notes?.map((t) => <Row key={t} k="Note" v={<b style={{ color: '#b45309' }}>{t}</b>} />)}
                 {longTile && (
                   <Row
                     k="Warning"
@@ -625,7 +702,7 @@ function RoomPage({
               </tbody>
             </table>
 
-            <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={!r.room.shape} Row={Row} h3={h3} />
+            {moved < 2 && showerRows}
 
             <div style={h3}>
               Cut list <span style={{ fontWeight: 400, color: '#78716c' }}>· {r.cuts.pieces} pieces from {r.cuts.tiles} tiles, to {r.cuts.precision}</span>
@@ -635,17 +712,12 @@ function RoomPage({
                 Includes {[r.cuts.shower.fold > 0 ? `${r.cuts.shower.fold} tiles cut along the slope lines` : '', r.cuts.shower.drain > 0 ? `${r.cuts.shower.drain} round the drain` : ''].filter(Boolean).join(' and ')} — a tile cut in two is still one tile to buy, so the order above is unchanged.
               </p>
             )}
-            {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : <CutTable groups={first} system={system} />}
+            {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
             {/* 017 AC-4.3 — the border's, rug's and frame's cuts, labelled b1, r1, f1 */}
-            {regionCutLists(r.layout, system).map((x) => (
-              <React.Fragment key={x.id}>
-                <div style={h3}>
-                  {x.name} cuts <span style={{ fontWeight: 400, color: '#78716c' }}>· {x.pieces} pieces from {x.tiles} tiles</span>
-                </div>
-                {x.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts.</p> : <CutTable groups={x.groups} system={system} />}
-              </React.Fragment>
-            ))}
+            {regionsBeside
+              ? regionCuts.map((x) => <RegionCuts key={x.id} x={x} groups={x.groups} system={system} />)
+              : regionCuts.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>{regionCuts.map((x) => x.name).join(', ')} cuts: on their own page.</p>}
           </div>
         </div>
         <div style={{ fontSize: '6.8pt', color: '#78716c', marginTop: '2mm', display: 'flex', justifyContent: 'space-between' }}>
@@ -656,6 +728,13 @@ function RoomPage({
           <span>Sizes along the tile’s width × height. Each cut uses a whole tile.</span>
         </div>
       </section>
+
+      {moved === 2 && (
+        <section className="sheet-page" style={pageStyle}>
+          <Header title={`${title} — ${r.shower ? 'shower floor' : 'movement joints'}`} projectName={projectName} page={r.name} />
+          <div style={{ width: '60%' }}>{showerRows}</div>
+        </section>
+      )}
 
       {more.map((chunk, i) => (
         <section key={i} className="sheet-page" style={pageStyle}>
@@ -668,6 +747,18 @@ function RoomPage({
           </div>
         </section>
       ))}
+
+      {!regionsBeside &&
+        regionPages(regionCuts).map((columns, i) => (
+          <section key={`rc${i}`} className="sheet-page" style={pageStyle}>
+            <Header title={`${title} — border and rug cuts`} projectName={projectName} page={r.name} />
+            <div style={{ display: 'flex', gap: '8mm' }}>
+              {columns.map((c, j) => (
+                <div key={j} style={{ flex: 1 }}>{c && <RegionCuts x={c.x} groups={c.groups} system={system} />}</div>
+              ))}
+            </div>
+          </section>
+        ))}
 
       {r.brief && (
         <section className="sheet-page sheet-flow" style={{ ...pageStyle, minHeight: `${paper.h}mm` }}>
@@ -753,6 +844,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
               <td style={td}>{PATTERNS.find((p) => p.value === t.tileConfig.pattern)?.label ?? t.tileConfig.pattern}</td>
               <td style={td}>
                 {t.rooms.join(', ')}
+                {t.region && ` — ${t.region.toLowerCase()}`}
                 {t.walls && ' (walls)'}
               </td>
               <td style={{ ...td, textAlign: 'right' }}>{formatArea(t.area, system)}</td>
