@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { cutPieces, groupCuts, type CutGroup, type CutKind, type LayoutResult, type RegionId, type TileConfig } from '@tileflow/geometry';
+import { cutPieces, groupCuts, type CutGroup, type CutKind, type LayoutResult, type RegionId, type RegionLayout, type TileConfig } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { useShower } from './useShower';
+import { COLOUR_NAMES, lineNames, REGION_NAMES } from '../utils/order';
 import { formatImperialInchesFraction, type MeasurementSystem } from '../utils/measurements';
 
 /** The precision an installer marks a tile to (AC-1.3). */
@@ -49,7 +50,7 @@ export function buildCutList(layout: LayoutResult, tileConfig: TileConfig, syste
   };
 }
 
-/** 017 AC-4.3 — a border's, rug's or frame's cut list: labels b1, r1, f1 so they never read as the field's A, B. */
+/** 017 AC-4.3 — a border's, rug's or frame's cut list: labels b1, r1, f1, which no field letter (A … Z, AA …) can be read as (034). */
 export interface RegionCutList extends CutList {
   id: RegionId;
   name: string;
@@ -57,16 +58,22 @@ export interface RegionCutList extends CutList {
 }
 
 const REGION_PREFIX: Record<RegionId, string> = { border: 'b', inlay: 'r', frame: 'f' };
-const REGION_TITLE: Record<RegionId, string> = { border: 'Border', inlay: 'Rug', frame: 'Rug frame' };
 
-export function regionCutLists(layout: LayoutResult | null, system: MeasurementSystem): RegionCutList[] {
-  return (layout?.regions ?? []).map((r) => {
-    const list = buildCutList(r.result, r.tileConfig, system);
-    const groups = list.groups.map((g, i) => ({ ...g, label: `${REGION_PREFIX[r.id]}${i + 1}` }));
-    const labelOf = new Map<string, string>();
-    for (const g of groups) for (const p of g.pieces) labelOf.set(pieceKey(p.tileId, p.piece), g.label);
-    return { ...list, groups, labelOf, id: r.id, name: REGION_TITLE[r.id], tileConfig: r.tileConfig };
-  });
+/** 034 — the one source of these letters: the drawer, CSV, plan, sheet, Job mode and 3D all read it. */
+export function regionCutList(r: Pick<RegionLayout, 'id' | 'result' | 'tileConfig'>, system: MeasurementSystem): RegionCutList {
+  const list = buildCutList(r.result, r.tileConfig, system);
+  const groups = list.groups.map((g, i) => ({ ...g, label: `${REGION_PREFIX[r.id]}${i + 1}` }));
+  const labelOf = new Map<string, string>();
+  for (const g of groups) for (const p of g.pieces) labelOf.set(pieceKey(p.tileId, p.piece), g.label);
+  return { ...list, groups, labelOf, id: r.id, name: REGION_NAMES[r.id], tileConfig: r.tileConfig };
+}
+
+export const regionCutLists = (layout: LayoutResult | null, system: MeasurementSystem): RegionCutList[] => (layout?.regions ?? []).map((r) => regionCutList(r, system));
+
+/** Which tile a cut is from, where a product has several: "Left", "16 × 24", "Dark"; else empty. */
+export function cutTileName(g: Pick<CutGroup, 'variant' | 'part'>, tile: TileConfig): string {
+  const names = g.part !== undefined ? lineNames(tile) : [];
+  return names.length > 1 ? names[g.part!] ?? '' : g.variant !== undefined ? COLOUR_NAMES[g.variant] : '';
 }
 
 /** The layout on screen's cut list (in a floor plan, the active room's). One source for the drawer and the canvas. */

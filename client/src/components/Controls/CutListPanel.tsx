@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { useCutList, cutLength, cutKindText, regionCutLists, CUT_KIND_LABEL, type CutList } from '../../hooks/useCutList';
-import type { CutGroup, TileConfig } from '@tileflow/geometry';
+import { useCutList, cutLength, cutKindText, cutTileName, regionCutLists, CUT_KIND_LABEL, type CutList } from '../../hooks/useCutList';
 import { roomReuse, reuseHeadline, reuseRule } from '../../utils/reuse';
-import { COLOUR_NAMES, lineNames } from '../../utils/order';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
 
@@ -33,9 +31,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
     ...(list ? [{ id: 'field', name: regions.length ? 'Field' : '', list, tile: tileConfig }] : []),
     ...regions.map((r) => ({ id: r.id, name: r.name, list: r as CutList, tile: r.tileConfig })),
   ];
-  const coloured = sections.some((x) => x.list.groups.some((g) => g.variant !== undefined || (g.part !== undefined && lineNames(x.tile).length > 1)));
-  const kindOf = (g: CutGroup, t: TileConfig) =>
-    g.part !== undefined && lineNames(t).length > 1 ? lineNames(t)[g.part] ?? '' : g.variant !== undefined ? COLOUR_NAMES[g.variant] : '';
+  const coloured = sections.some((x) => x.list.groups.some((g) => cutTileName(g, x.tile) !== ''));
   const anyCuts = sections.some((x) => x.list.groups.length > 0);
 
   function csv(): string | null {
@@ -49,7 +45,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
       for (const g of x.list.groups) {
         const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
         const cells: (string | number)[] = [g.label, cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles];
-        if (coloured) cells.splice(1, 0, kindOf(g, x.tile));
+        if (coloured) cells.splice(1, 0, cutTileName(g, x.tile));
         if (withProduct) cells.unshift(x.name);
         rows.push(cells.map(q).join(','));
       }
@@ -144,7 +140,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
                     {x.list.groups.map((g) => (
                       <tr key={g.label} className="border-t border-white/5">
                         <td className="px-2 py-1 font-mono font-semibold text-amber-300">{g.label}</td>
-                        {coloured && <td className="px-2 py-1 text-white/70">{kindOf(g, x.tile)}</td>}
+                        {coloured && <td className="px-2 py-1 text-white/70">{cutTileName(g, x.tile)}</td>}
                         <td className="whitespace-nowrap px-2 py-1 font-mono text-white/90">
                           {cutLength(g.width, system)} × {cutLength(g.height, system)}
                         </td>

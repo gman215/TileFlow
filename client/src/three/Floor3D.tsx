@@ -12,13 +12,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { CameraPreset, FloorScene, FloorSlope, LayoutResult, TileConfig } from '@tileflow/geometry';
+import type { CameraPreset, FloorScene, FloorSlope, LayoutResult, RegionId, TileConfig } from '@tileflow/geometry';
 import { isShowerRoom, planFloorScene, singleRoomScene, toLayoutRoom, CAMERA_FOV } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { settingsOf } from '../store/planHelpers';
 import { finishKey, resolveFinish, type FinishState, type ResolvedFinish } from '../utils/finish';
 import { useTextureImages } from '../hooks/useTextureImages';
-import { buildCutList, cutKindText, cutLength, pieceKey, type CutList } from '../hooks/useCutList';
+import { buildCutList, regionCutList, cutKindText, cutLength, pieceKey, type CutList } from '../hooks/useCutList';
 import { showerView, useShower, type ShowerView } from '../hooks/useShower';
 import { REGION_NAMES } from '../utils/order';
 import { REGION_SUFFIX } from '../components/Proposal/capture';
@@ -52,6 +52,8 @@ interface RoomPart {
   tileConfig: TileConfig;
   look: ResolvedFinish;
   finishKey: string;
+  /** 034 — a border, rug or frame: its cuts have letters of their own */
+  region?: RegionId;
 }
 
 const BLOCK_CUTS = 0x55524c;
@@ -67,7 +69,7 @@ function regionParts(key: string, prefix: string, layout: LayoutResult, finishes
   return (layout.regions ?? []).map((r) => {
     const rk = finishKey(r.tileConfig, 'floor');
     const name = REGION_NAMES[r.id];
-    return { key: `${key}:${r.id}`, name: prefix + (prefix ? name.toLowerCase() : name), layout: r.result, tileConfig: r.tileConfig, look: resolveFinish(finishes, rk), finishKey: rk };
+    return { key: `${key}:${r.id}`, name: prefix + (prefix ? name.toLowerCase() : name), layout: r.result, tileConfig: r.tileConfig, look: resolveFinish(finishes, rk), finishKey: rk, region: r.id };
   });
 }
 
@@ -174,7 +176,7 @@ export default function Floor3D() {
   // The cut list per floor: the letters the tip and highlight use (AC-4.4).
   const cutLists = useMemo(() => {
     const m = new Map<string, CutList>();
-    for (const p of parts) m.set(p.key, buildCutList(p.layout, p.tileConfig, system));
+    for (const p of parts) m.set(p.key, p.region ? regionCutList({ id: p.region, result: p.layout, tileConfig: p.tileConfig }, system) : buildCutList(p.layout, p.tileConfig, system));
     return m;
   }, [parts, system]);
 
