@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadSavedProposal, proposalPayload, readDraft, savedProposal, useProposalStore, draftOf } from '../src/store/proposalStore';
 import { parseBusiness } from '../src/components/Proposal/business';
+import { EMPTY_PRICE_LIST } from '../src/components/Proposal/priceList';
 import { EMPTY_DRAFT, type ProposalOption } from '../src/components/Proposal/types';
 
 // 022 — the draft saved with the project, and the business details (AC-2.4, AC-3.1).
@@ -61,6 +62,28 @@ describe('the store', () => {
     useProposalStore.getState().patch({ taxPct: 5 });
     expect(proposalPayload(useProposalStore.getState())).toEqual({ ...EMPTY_DRAFT, taxPct: 5 });
     expect(Object.keys(draftOf(useProposalStore.getState()))).not.toContain('estimateLines');
+  });
+});
+
+describe('what the fields allow, this version can read back (036)', () => {
+  const back = () => readDraft(JSON.parse(JSON.stringify(savedProposal())));
+  beforeEach(() => useProposalStore.getState().reset());
+  it('a cleared name, a huge quantity, a price list row out of range', () => {
+    const s = useProposalStore.getState();
+    s.addOption(option('oa'));
+    s.addItem('oa', { id: 'i1', surfaceId: null, label: 'Skip', qty: 5_000_000, unit: 'each', unitPrice: 1, source: 'manual' });
+    s.addExtra({ id: 'e1', name: '', qtyMode: 'fixed', qty: 5_000_000, unit: 'job', unitPrice: 0, kind: 'included' });
+    const ok = { id: 'p1', name: 'Tile', width: 300, height: 600, hex: false, price: 5, per: 'box' as const, perBox: 8, coverage: null };
+    s.patch({ priceList: { ...EMPTY_PRICE_LIST, products: [ok, { ...ok, id: 'p2', perBox: 50_000 }] } });
+    const { draft, unread } = back();
+    expect(unread).toBeNull();
+    expect(draft.extras[0]).toMatchObject({ name: ' ', qty: 1_000_000 });
+    expect(draft.options[0].prices.items![0].qty).toBe(1_000_000);
+    expect(draft.priceList!.products).toEqual([ok]);
+    // Saving what was read back changes nothing: a synced project stays synced.
+    const once = JSON.stringify(savedProposal());
+    s.load(draft);
+    expect(JSON.stringify(savedProposal())).toBe(once);
   });
 });
 

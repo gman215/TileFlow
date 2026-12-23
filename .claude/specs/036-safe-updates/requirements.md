@@ -47,6 +47,7 @@ Google Fonts stylesheet, the app's stylesheet, the main script, the app chunk.
 - **AC-5.2** The proposal panel says so in place of an empty proposal, with Reload; nothing can be typed or shared there.
 - **AC-5.3** The user can start a new proposal in its place, after being asked.
 - **AC-5.4** It never follows into another project.
+- **AC-5.5** What the fields of the proposal accept, this version can read back.
 
 ## Out of scope
 

@@ -39,3 +39,6 @@ Blur (fields commit on blur), `startProjects()`, then 030's `mayLeave()`. In a b
 
 `unread` holds the raw value; `savedProposal()` returns it untouched while it is set, else the draft. `load` and `reset` always set it. It is
 sent to the server as it is: a server that cannot read it refuses, and the user is told, which is better than a quiet null.
+
+`draftOf()` puts right what the fields accept and the schema refuses (a cleared extra's name, a quantity over the cap, a price list row out of range).
+Any of these made the whole proposal unreadable to the version that wrote it.

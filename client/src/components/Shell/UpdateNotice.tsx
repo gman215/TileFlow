@@ -29,7 +29,7 @@ export default function UpdateNotice() {
   const note = workerFailed
     ? { text: 'Part of the layout could not be loaded.', close: () => useUpdates.setState({ workerFailed: false }) }
     : unread !== null && unread !== seen
-      ? { text: 'This project’s proposal needs a newer version of TileFlow. It is kept as it is.', close: () => setSeen(unread) }
+      ? { text: 'This project’s proposal cannot be read by this version of TileFlow. It is kept as it is.', close: () => setSeen(unread) }
       : ready !== null && ready !== dismissed && !drawing
         ? { text: 'New version ready', close: () => useUpdates.setState({ dismissed: ready }) }
         : null;
@@ -40,15 +40,16 @@ export default function UpdateNotice() {
   }, [text]);
   if (!note || !text || spot.wait) return null;
   return (
-    // Clear of the stats card: over it on a phone or tablet, in the free corner beside it on a desktop. It may stay up for hours.
+    // Clear of the stats card: above it on a phone or tablet, in the free corner beside it on a desktop. It may stay up for hours,
+    // so there it goes under the cut list and the brief when they open.
     <div
       role="note"
       data-testid="update-notice"
       style={spot.style}
-      className={`absolute bottom-[212px] left-1/2 ${spot.lifted ? 'z-[46]' : 'z-30'} flex w-max max-w-[min(420px,calc(100%-24px))] -translate-x-1/2 sm:bottom-44 lg:bottom-3 lg:left-auto lg:right-3 lg:max-w-[300px] lg:translate-x-0 items-center gap-1 rounded-2xl bg-white py-1 pl-4 pr-1 text-[13px] font-medium text-ink shadow-xl`}
+      className={`absolute bottom-[212px] left-1/2 ${spot.lifted ? 'z-[46]' : 'z-30'} flex w-max max-w-[min(420px,calc(100%-24px))] -translate-x-1/2 sm:bottom-44 lg:bottom-3 lg:left-auto lg:z-10 lg:right-3 lg:max-w-[300px] lg:translate-x-0 items-center gap-1 rounded-2xl bg-white py-1 pl-4 pr-1 text-[13px] font-medium text-ink shadow-xl`}
     >
       <span className="min-w-0">{text}</span>
-      <button onClick={() => void reloadSafely()} disabled={busy} title="Your work is kept. Undo starts afresh." className="h-8 shrink-0 rounded-lg px-3 font-semibold underline hover:bg-[#F0EFEB] disabled:opacity-50 coarse:h-12">
+      <button onClick={() => void reloadSafely()} disabled={busy} title="The project is kept. Undo, the assistant’s chat and tiles nudged by hand start afresh." className="h-8 shrink-0 rounded-lg px-3 font-semibold underline hover:bg-[#F0EFEB] disabled:opacity-50 coarse:h-12">
         Reload
       </button>
       <button onClick={note.close} aria-label="Dismiss" className="h-8 w-8 shrink-0 rounded-full text-[16px] text-ink-muted hover:bg-[#F0EFEB] coarse:h-12 coarse:w-12">

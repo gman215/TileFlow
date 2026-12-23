@@ -14,6 +14,7 @@ import { fingerprint } from './capture';
 import { draftOf, useProposalStore } from '../../store/proposalStore';
 import { readBusiness } from './business';
 import type { Business } from './types';
+import { exportProject } from '../../offline/projectFile';
 import { reloadSafely } from '../Shell/PartBoundary';
 
 export type Tab = 'options' | 'mine' | 'prices' | 'terms' | 'business' | 'preview' | 'shared' | 'supplier';
@@ -106,11 +107,14 @@ function Unread() {
     <section className="mx-auto max-w-lg rounded-xl border border-hairline bg-white p-5" data-testid="proposal-unread">
       <h2 className="text-[16px] font-semibold">This proposal cannot be shown here</h2>
       <p className="mt-2 text-[14px] text-ink-secondary">
-        It was most likely made with a newer version of TileFlow than this one. It is kept as it is with the project, and saving the project does not change it. Reload to get the latest version.
+        It was most likely made with a newer version of TileFlow. It is kept as it is with the project, and saving the project does not change it. Reload to get the latest version. If it still cannot be shown then, save the project to a file before you start a new proposal.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button onClick={() => void reloadSafely()} className={`btn-primary ${button}`}>
           Reload
+        </button>
+        <button onClick={() => void exportProject(null)} className={`btn-secondary ${button}`}>
+          Save to a file
         </button>
         {!asked && (
           <button onClick={() => setAsked(true)} className={`btn-secondary ${button}`}>

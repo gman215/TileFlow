@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { parsePriceList } from '../components/Proposal/priceList';
 import { DraftSchema, EMPTY_DRAFT, MAX_EXTRAS, MAX_ITEMS, MAX_OPTIONS, type ExtraItem, type OptionItem, type ProposalDraft, type ProposalOption, type TilePrice } from '../components/Proposal/types';
 
 /**
@@ -123,6 +124,16 @@ export const useProposalStore = create<ProposalState>()((set) => ({
   setEstimateLines: (estimateLines) => set({ estimateLines }),
 }));
 
+/** The schemas' cap on a quantity. */
+const MAX_QTY = 1_000_000;
+
+/**
+ * 036 — what the fields let through and the schemas do not: a blank extra (its name just
+ * cleared), a quantity past the cap. Saved as typed, they made the whole proposal unreadable.
+ */
+const savable = <T extends { name?: string; qty: number }>(rows: T[]): T[] =>
+  rows.some((r) => r.name === '' || r.qty > MAX_QTY) ? rows.map((r) => ({ ...r, ...(r.name === '' ? { name: ' ' } : {}), qty: Math.min(r.qty, MAX_QTY) })) : rows;
+
 /** Only the draft — what is saved and fingerprinted. */
 export function draftOf(s: ProposalDraft): ProposalDraft {
   return {
@@ -130,9 +141,9 @@ export function draftOf(s: ProposalDraft): ProposalDraft {
     currency: s.currency,
     areaUnit: s.areaUnit,
     client: s.client,
-    options: s.options,
+    options: s.options.map((o) => (o.prices.items ? { ...o, prices: { ...o.prices, items: savable(o.prices.items) } } : o)),
     recommended: s.recommended,
-    extras: s.extras,
+    extras: savable(s.extras),
     taxPct: s.taxPct,
     depositPct: s.depositPct,
     included: s.included,
@@ -142,7 +153,8 @@ export function draftOf(s: ProposalDraft): ProposalDraft {
     validUntil: s.validUntil,
     notes: s.notes,
     // 027 — absent unless set, so a 022 draft saves and fingerprints as it did
-    ...(s.priceList ? { priceList: s.priceList } : {}),
+    // 036: only its well-formed lines, as this browser keeps it
+    ...(s.priceList ? { priceList: parsePriceList(s.priceList) } : {}),
     ...(s.before ? { before: s.before } : {}),
   };
 }
