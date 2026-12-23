@@ -161,6 +161,21 @@ describe('the list on this device', () => {
     expect(s().projectName).toBe('Jones kitchen');
   });
 
+  it('keeps an example that was only named, across a visit too', async () => {
+    await made('A', 3000);
+    await startNew('Bathroom', () => s().loadTemplate('bathroom'));
+    s().setProjectName('Miller');
+    await keep();
+    await reload();
+    await openProject({ localId: byName('A').id });
+    expect(names()).toEqual(['A', 'Miller']);
+    await startNew('Bathroom', () => s().loadTemplate('bathroom'));
+    s().setProjectName('Garcia');
+    await startNew('Two rooms', () => s().loadTemplate('two-rooms'));
+    expect(s().projectName).toBe('Two rooms');
+    expect(names()).toEqual(['A', 'Garcia', 'Miller']);
+  });
+
   it('copies, renames and deletes', async () => {
     await made('A', 3000);
     await saveCopy();
@@ -365,6 +380,23 @@ describe('a server project and its copy here', () => {
     await openProject({ localId: byName('A (this device)').id });
     expect(s().room.width).toBe(3600);
     expect(s().projectId).toBeNull();
+  });
+
+  it('opens it in a later visit as the same project, not as another tab’s', async () => {
+    const { db } = backend();
+    await made('A', 3000);
+    await saveProject();
+    await newProject();
+    await reload();
+    await openProject({ localId: byName('A').id, projectId: 'srv1' });
+    await keep();
+    expect(s().projectId).toBe('srv1');
+    expect(list()).toMatchObject([{ name: 'A', projectId: 'srv1', status: 'synced' }]);
+    s().setRoomWidthMM(3300);
+    await saveProject();
+    expect(db.size).toBe(1);
+    expect(db.get('srv1').room.width).toBe(3300);
+    expect(list()).toHaveLength(1);
   });
 
   it('opens the copy here when the server cannot be reached, but shows a server fault', async () => {

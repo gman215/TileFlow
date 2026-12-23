@@ -58,5 +58,11 @@ export async function importFile(file: File): Promise<boolean> {
 export async function exportProject(localId: string | null): Promise<void> {
   const payload = await payloadFor(localId);
   if (!payload) reportError('This project could not be read from this device.');
-  else downloadFile(toFile(payload), 'application/json', `${fileSlug(payload.name, 'project')}.tileflow.json`);
+  else {
+    const text = toFile(payload);
+    downloadFile(text, 'application/json', `${fileSlug(payload.name, 'project')}.tileflow.json`);
+    // Better known now than on the other device.
+    const r = await parseFile(text).catch(() => null);
+    if (r && !r.ok) reportError(`The file was saved, but TileFlow would not open it again. ${r.message}`);
+  }
 }

@@ -161,7 +161,7 @@ async function writeOpen(captured: LocalRecord, at: number): Promise<boolean> {
     const open = at === epoch && session !== null;
     const rec = open ? session! : captured;
     if (!rec.localId) {
-      if (open) await storage().write([[RECORD_KEY, { ...rec, untouched: true }]]);
+      if (open) await storage().write([[RECORD_KEY, { ...rec, untouched: true, given: fresh?.name ?? null }]]);
     } else if (!(await put({ ...rec, localId: rec.localId }, open))) {
       // Another tab changed this project: this tab's version becomes its own (AC-3.6).
       const name = freeName(rec.payload.name);
@@ -274,12 +274,12 @@ function noteOpen(): Promise<boolean> {
 }
 
 /** Put something nobody has worked on yet on screen: the starting room, an example. */
-function becomeFresh(): void {
+function becomeFresh(given?: string | null): void {
   epoch++;
   last = null;
   const payload = projectPayload();
   session = { ...newRecord(payload, Date.now()), untouched: true };
-  fresh = { content: contentKey(payload), name: payload.name };
+  fresh = { content: contentKey(payload), name: given ?? payload.name };
   useLocalStore.setState({ localId: null, status: 'local' });
 }
 
@@ -351,7 +351,7 @@ async function start(): Promise<void> {
     return;
   }
   if (rec.localId) revs.set(rec.localId, known ? entry.rev : null);
-  if (stored.untouched) becomeFresh();
+  if (stored.untouched) becomeFresh(stored.given);
   else become(rec);
   if (!stored.localId && session?.localId && !session.projectId) moveTicks(`unsaved:${session.payload.name}`, tickId(session));
   useLocalStore.setState({ restored: true });
@@ -455,7 +455,9 @@ export async function sendWaiting(): Promise<void> {
 
 /** Whether the open project is safe to leave; asks when it is not (AC-3.1). */
 async function mayLeave(): Promise<boolean> {
-  if ((await keep()) || fresh || statusOf(session) === 'synced') return true;
+  // A project only named is the user's too. (`startNew` takes a name typed over the starting room along instead.)
+  const named = fresh !== null && useTileFlowStore.getState().projectName !== fresh.name;
+  if ((await keep(named)) || fresh || statusOf(session) === 'synced') return true;
   const goOn = await new Promise<boolean>((resolve) => useProjects.setState({ leaving: resolve }));
   useProjects.setState({ leaving: null });
   return goOn;
@@ -519,10 +521,13 @@ async function openFromServer(projectId: string): Promise<boolean> {
     say('error', r.message);
     return false;
   }
+  // Read now, not as listed: another tab may have saved it since.
+  await refreshList();
   const here = useProjects.getState().devices.find((d) => d.projectId === projectId);
   // Changes the server does not have stay, as a project of their own (AC-2.5).
   const apart = here && here.status !== 'synced' ? here : null;
   const localId = here && !apart ? here.id : newId('local');
+  if (here && !apart) revs.set(here.id, here.rev);
   const payload = projectPayload();
   become({ ...newRecord(payload, Date.parse(p.updatedAt) || Date.now()), localId, projectId, syncedKey: payloadKey(payload) });
   if (apart) {
@@ -561,11 +566,12 @@ export function openProject(row: { localId?: string; projectId?: string; serverV
  */
 export function startNew(name: string, action: () => void): Promise<boolean> {
   return switching(async () => {
-    if (!(await mayLeave())) return false;
-    void keep();
-    // A name typed before choosing how to start is for what is being started.
+    // A name typed over the starting room, before choosing how to start, is for what is being started.
     const typed = useTileFlowStore.getState().projectName;
-    const title = fresh && typed.trim() && typed !== fresh.name ? typed : freeName(name);
+    const carried = fresh?.name === DEFAULT_NAME && typed.trim() !== '' && typed !== DEFAULT_NAME ? typed : null;
+    if (!carried && !(await mayLeave())) return false;
+    void keep();
+    const title = carried ?? freeName(name);
     action();
     useTileFlowStore.setState({ projectId: null, projectName: title, lastBrief: null });
     useProposalStore.getState().setEstimateLines(null);

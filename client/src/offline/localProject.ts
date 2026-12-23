@@ -25,6 +25,8 @@ export interface LocalRecord {
   rev: string | null;
   /** 030 — the starting room or an example, as it came: kept for next time, not listed. */
   untouched: boolean;
+  /** 030 — the name an untouched project came with: another one is the user's. */
+  given: string | null;
 }
 
 /** One line of the list; the project itself (with its photos) is read only when opened. */
@@ -96,6 +98,7 @@ export function parseRecord(raw: unknown): LocalRecord | null {
     localId: text(r.localId),
     rev: text(r.rev),
     untouched: r.untouched === true,
+    given: text(r.given),
   };
 }
 
@@ -114,7 +117,7 @@ export function metaOf(rec: LocalRecord & { localId: string }): ProjectMeta {
 
 /** A project nobody has kept or sent anywhere yet. */
 export function newRecord(payload: ProjectPayload, now: number): LocalRecord {
-  return { v: 1, payload, projectId: null, savedAt: now, syncedKey: null, pending: false, localId: null, rev: null, untouched: false };
+  return { v: 1, payload, projectId: null, savedAt: now, syncedKey: null, pending: false, localId: null, rev: null, untouched: false, given: null };
 }
 
 /** The server has this payload now. What is on screen may have moved on: only the bookkeeping changes. */

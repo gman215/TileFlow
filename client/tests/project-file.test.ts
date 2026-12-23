@@ -4,6 +4,8 @@ import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { useOrderStore, EMPTY_ORDER } from '../src/store/orderStore';
 import { TEMPLATES } from '../src/store/templates';
 import { RUN_PRESETS } from '../src/store/wallRuns';
+import { useProposalStore } from '../src/store/proposalStore';
+import { EMPTY_FINISHES, setFinishIn } from '../src/utils/finish';
 import { memoryKV, payloadKey, setStorage } from '../src/offline/localProject';
 import { forgetPage, keep, startNew, startProjects, useProjects } from '../src/offline/projects';
 import { importFile, MAX_FILE_BYTES, parseFile, toFile } from '../src/offline/projectFile';
@@ -45,6 +47,26 @@ for (const system of ['imperial', 'metric'] as const) {
     }
   });
 }
+
+it('brings a proposal and a tile photo back exactly', async () => {
+  const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  s().loadTemplate('bathroom');
+  store.setState({ finishes: setFinishIn(EMPTY_FINISHES, '300x600', { color: '#2E3C5A', grout: '#ECEAE5', texture: photo }), boxSizes: { '300x600': 8 } });
+  const p = useProposalStore.getState();
+  p.patch({ client: { ...p.client, name: 'A. Client' }, taxPct: 8.25, notes: 'Notes', included: ['Tile'], depositPct: 30 });
+  p.addOption({
+    id: 'o1', name: 'Oak', note: '', capturedAt: '2026-12-12T10:00:00.000Z', geometrySig: 'f:room:6000000',
+    surfaces: [{ id: 'room', kind: 'floor', name: 'Floor', areaMm2: 6_000_000, tile: { width: 300, height: 600, grout: 3, pattern: 'grid' }, product: '300x600', look: { color: '#F2EFE9', grout: '#8E8C88' }, placed: 42, orders: [47], bufferPct: 10, perBox: null, boxes: null, wastePct: 7 }],
+    pictures: { plan: photo, walls: [] }, prices: { tile: { '300x600': { amount: 4, per: 'tile' } }, labour: 35 },
+  });
+  p.addExtra({ id: 'e1', name: 'Heated floor', qtyMode: 'fixed', qty: 1, unit: 'job', unitPrice: 400, kind: 'optional-on' });
+  const payload = JSON.parse(JSON.stringify(projectPayload()));
+  p.reset();
+  const r = await parseFile(toFile(payload));
+  expect(r.ok ? '' : r.message).toBe('');
+  expect(r.ok && r.payload).toEqual(payload);
+  expect(payload.proposal.options).toHaveLength(1);
+});
 
 it('imports as a new project beside the open one', async () => {
   await startNew('Kitchen', () => s().loadTemplate('l-kitchen'));

@@ -43,6 +43,8 @@ export function useLocalAutosave(): void {
       if (!alive) return;
       ready = true;
       schedule();
+      // A Save made offline last time.
+      void sendWaiting();
     });
 
     // The proposal is part of the project too: prices typed and nothing else were not kept (030).
