@@ -379,6 +379,19 @@ describe('undo shows what it did (AC-1.4)', () => {
   });
 });
 
+it('while drawing, undo takes back the last corner, not an earlier step', () => {
+  s().setGroutMM(5);
+  s().startDraw('boundary');
+  s().addDraftPoint({ x: 0, y: 0 });
+  s().addDraftPoint({ x: 100, y: 0 });
+  s().undoShape();
+  expect(s().draft!.points).toHaveLength(1);
+  s().undoShape();
+  expect(s().tileConfig.grout).toBe(5);
+  s().undoShape();
+  expect(s().tileConfig.grout).not.toBe(5);
+});
+
 it('the Wall tool stays ready after undo', () => {
   plan();
   s().setPlanTool('wall');

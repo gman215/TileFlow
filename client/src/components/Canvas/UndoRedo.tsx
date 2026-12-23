@@ -46,7 +46,10 @@ export default function UndoRedo() {
 function noTextUndo(el: HTMLElement): boolean {
   if (el.tagName === 'SELECT') return true;
   if (el.tagName !== 'INPUT') return false;
-  return ['checkbox', 'radio', 'color', 'range'].includes((el as HTMLInputElement).type) || (el.hasAttribute('data-length-field') && !el.hasAttribute('data-typed'));
+  const input = el as HTMLInputElement;
+  if (['checkbox', 'radio', 'color', 'range'].includes(input.type)) return true;
+  // The length box has the focus all the while a wall is drawn (008).
+  return (el.hasAttribute('data-draw-length') && input.value === '') || (el.hasAttribute('data-length-field') && !el.hasAttribute('data-typed'));
 }
 
 /** Ctrl/⌘+Z, Ctrl/⌘+Shift+Z and Ctrl/⌘+Y, whichever view is on the stage. */
@@ -57,8 +60,9 @@ export function useUndoKeys(): void {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'z' && key !== 'y')) return;
       const el = e.target as HTMLElement | null;
       if (el && (['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) || el.isContentEditable) && !noTextUndo(el)) return;
-      // Job mode, the sheet, the proposal and dialogs cover the design: nothing changes unseen.
-      if (document.querySelector('[aria-modal="true"], .print-root, dialog[open]')) return;
+      // Job mode, the sheet, the proposal and dialogs cover the design: nothing changes
+      // unseen. (The Start card covers only the stage; the panels beside it work.)
+      if (document.querySelector('.fixed[aria-modal="true"], .print-root, dialog[open]')) return;
       e.preventDefault();
       const s = useTileFlowStore.getState();
       if (key === 'y' || e.shiftKey) s.redoShape();

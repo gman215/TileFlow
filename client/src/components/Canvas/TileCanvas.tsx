@@ -1429,6 +1429,7 @@ export default function TileCanvas() {
               Length
               <input
                 ref={lengthInputRef}
+                data-draw-length=""
                 value={lengthText}
                 onChange={(e) => setLengthText(e.target.value)}
                 placeholder={roomUnit.unit === 'feet' ? '12 ft 6 in' : '4.2'}

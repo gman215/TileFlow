@@ -1184,6 +1184,8 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     undoShape: () => {
       const s = get();
+      // While drawing, the last thing done is the last corner placed.
+      if (s.draft && s.draft.points.length > 0) return s.removeLastDraftPoint();
       // Mid-drag the design is between two steps: wait for the drag to end.
       if (s.shapePast.length === 0 || s.interacting) return;
       const entry = s.shapePast[s.shapePast.length - 1];
