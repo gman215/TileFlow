@@ -6,6 +6,7 @@ import { TEMPLATES } from '../src/store/templates';
 import { RUN_PRESETS } from '../src/store/wallRuns';
 import { useProposalStore } from '../src/store/proposalStore';
 import { EMPTY_FINISHES, setFinishIn } from '../src/utils/finish';
+import { defaultPlanShower } from '../src/store/planFeatures';
 import { memoryKV, payloadKey, setStorage } from '../src/offline/localProject';
 import { forgetPage, keep, startNew, startProjects, useProjects } from '../src/offline/projects';
 import { importFile, MAX_FILE_BYTES, parseFile, toFile } from '../src/offline/projectFile';
@@ -66,6 +67,50 @@ it('brings a proposal and a tile photo back exactly', async () => {
   expect(r.ok ? '' : r.message).toBe('');
   expect(r.ok && r.payload).toEqual(payload);
   expect(payload.proposal.options).toHaveLength(1);
+});
+
+/** Wave 6: a plan room with a border and rug (031), another a shower, and a niche in its own tile with a shelf (032). */
+function waveSix() {
+  s().loadTemplate('two-rooms');
+  s().leavePatternGroup(s().plan!.rooms[1].id);
+  s().setActiveRoom(s().plan!.rooms[0].id);
+  s().setMix({ border: { width: 152.4, height: 76.2, rows: 1, corners: 'mitre', inset: 0 }, inlay: { x: 500, y: 700, width: 900, height: 1200, tile: { width: 100, height: 100, pattern: 'checkerboard' }, alignment: 'center-grout' } } as never);
+  const room = s().plan!.rooms[1];
+  s().setActiveRoom(room.id);
+  s().setShower(defaultPlanShower(s().plan!, s().derived!.rooms.get(room.id)!, s().room, s().roomOrigins[room.id], 'imperial'));
+  s().addRun('shower');
+  const run = s().wallRuns[0];
+  const niche = s().addFeature(run.id, run.panels[1].id, 'niche')!;
+  s().updateFeature(run.id, niche, { interior: { tiled: true, depth: 90, shelves: [250], tile: { width: 50, height: 50, grout: 2, pattern: 'grid' } } });
+  return JSON.parse(JSON.stringify(projectPayload()));
+}
+
+it('brings plan-room borders and showers, and a tiled niche, back exactly', async () => {
+  const payload = waveSix();
+  expect(payload.plan.rooms[0].mix.inlay).toBeTruthy();
+  expect(payload.plan.rooms[1].shower).toBeTruthy();
+  expect(JSON.stringify(payload.walls)).toContain('"shelves":[250]');
+  expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+  expect(await importFile(file(toFile(payload)))).toBe(true);
+  const back = JSON.parse(JSON.stringify(projectPayload()));
+  expect(back.plan).toEqual(payload.plan);
+  expect(back.walls).toEqual(payload.walls);
+});
+
+it('counts the tiles of plan-room rugs, borders and niches towards the limit', async () => {
+  const good = waveSix();
+  const tiny = (f: (p: any) => void) => {
+    const p = structuredClone(good);
+    f(p);
+    return parseFile(toFile(p));
+  };
+  const why = { ok: false, message: expect.stringMatching(/too many tiles/) };
+  expect(await tiny((p) => Object.assign(p.plan.rooms[0].mix.inlay.tile, { width: 2, height: 2 }))).toEqual(why);
+  // A rug that is allowed on its own, then the border that takes the file over.
+  const rug = (p: any) => Object.assign(p.plan.rooms[0].mix.inlay.tile, { width: 4, height: 4 });
+  expect((await tiny(rug)).ok).toBe(true);
+  expect(await tiny((p) => (rug(p), Object.assign(p.plan.rooms[0].mix.border, { width: 1, height: 5, rows: 4 })))).toEqual(why);
+  expect(await tiny((p) => Object.assign(p.walls[0].panels[1].features.find((f: any) => f.interior).interior.tile, { width: 1, height: 1 }))).toEqual(why);
 });
 
 it('imports as a new project beside the open one', async () => {

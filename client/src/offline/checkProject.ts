@@ -1,4 +1,4 @@
-import { deriveFloors, toLayoutRoom } from '@tileflow/geometry';
+import { deriveFloors, toLayoutRoom, type RoomMix } from '@tileflow/geometry';
 import { settingsOf } from '../store/planHelpers';
 import type { ProjectPayload } from '../hooks/useProjectActions';
 // The server's own rules, not a copy: a copy would silently strip the next field
@@ -29,6 +29,12 @@ function problem(p: ProjectPayload): string | null {
     total += mm2 / (t.width * t.height);
   };
 
+  const countMix = (w: number, h: number, mix: Pick<RoomMix, 'border' | 'inlay'> | null | undefined) => {
+    if (mix?.inlay) count(mix.inlay.width * mix.inlay.height, mix.inlay.tile);
+    // A band round the edge, near enough: an L's outline is its box's.
+    if (mix?.border) count(2 * (w + h) * mix.border.rows * mix.border.height, mix.border);
+  };
+
   const shape = p.room.shape;
   const corners = shape?.boundary.vertices.length ?? 4;
   const inRoom = (wall: number | undefined) => wall === undefined || wall < corners;
@@ -40,13 +46,9 @@ function problem(p: ProjectPayload): string | null {
 
   const plan = p.plan;
   const { w, h } = shape ? extent(shape.boundary.vertices) : { w: p.room.width, h: p.room.height };
-  const inlay = p.mix?.inlay;
-  const border = p.mix?.border;
   if (!plan) {
     count(w * h, p.tileConfig);
-    if (inlay) count(inlay.width * inlay.height, inlay.tile);
-    // A band round the edge, near enough: an L's outline is its box's.
-    if (border) count(2 * (w + h) * border.rows * border.height, border);
+    countMix(w, h, p.mix);
   }
   let found: string | null = null;
   if (plan) {
@@ -65,7 +67,9 @@ function problem(p: ProjectPayload): string | null {
       for (const r of plan.rooms) {
         const d = floors.rooms.get(r.id);
         const laid = d && toLayoutRoom(d, r);
-        if (laid) count(laid.room.width * laid.room.height, settingsOf(plan, r).tileConfig);
+        if (!laid) continue;
+        count(laid.room.width * laid.room.height, settingsOf(plan, r).tileConfig);
+        countMix(laid.room.width, laid.room.height, r.mix); // 031
       }
     }
   }
@@ -74,6 +78,11 @@ function problem(p: ProjectPayload): string | null {
   for (const r of runs) {
     found ??= unique('walls', r.panels.map((x) => x.id)) ?? unique('wall features', r.panels.flatMap((x) => x.features.map((f) => f.id)));
     count(r.panels.reduce((sum, x) => sum + x.width * x.height, 0), r.tileConfig);
+    // 032 — a niche's back and returns, and both faces of each shelf.
+    for (const f of r.panels.flatMap((x) => x.features)) {
+      const n = f.interior;
+      if (n?.tiled) count(f.width * f.height + 2 * (f.width + f.height) * n.depth + 2 * (n.shelves?.length ?? 0) * f.width * n.depth, n.tile ?? r.tileConfig);
+    }
   }
   return found ?? (total > MAX_TILES ? 'it has too many tiles to lay out' : null);
 }
