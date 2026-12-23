@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import { Stage, Layer, Rect, Line, Text, Group, Circle } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { Polygon, WallFeature } from '@tileflow/geometry';
-import { runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import { bandOpenings, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { formatWithUnit } from '../../utils/measurements';
@@ -238,6 +238,9 @@ export default function WallRunView() {
                     })}
                     {!own && <Line points={[x, y + b.top * scale, x + s.width * scale, y + b.top * scale]} stroke={BAND} strokeWidth={1.5} />}
                     {!own && <Line points={[x, y + b.bottom * scale, x + s.width * scale, y + b.bottom * scale]} stroke={BAND} strokeWidth={1.5} />}
+                    {bandOpenings(s, b).map((r, i) => (
+                      <Rect key={`o${i}`} x={x + r.x * scale} y={y + r.y * scale - 1} width={r.width * scale} height={r.height * scale + 2} fill={paint ? paint.grout : PANEL_FILL} />
+                    ))}
                   </Group>
                 );
               })}

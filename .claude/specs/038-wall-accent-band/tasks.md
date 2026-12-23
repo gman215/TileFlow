@@ -7,8 +7,9 @@
 - [x] **T2 — Saved.** Server schema, `checkProject`, store edits, undo. *Verify:* round trip; what the live version does. (It opens such a file and drops the band without a word.)
 - [x] **T3 — One resolver.** Card, takeoff, capture, supplier, materials, sheets, prices agree. *Verify:* one test over all;
       the proposal schemas from before 038 accept it.
-- [x] **T4 — Cut list, CSV, Job mode, sheet.** Seen at 1280, 820, 360: b1… ticks, marks, phone sheet; no page clipped. An order
-      too long for the side column goes to the next page with the band's cuts.
-- [x] **T5 — Controls and flat view.** Undo, redo, line up, reload; band controls 48 px on touch; no sideways overflow.
+- [x] **T4 — Cut list, CSV, Job mode, sheet.** Seen at 1280, 820, 360: b1… ticks, marks, phone sheet; no page of a banded
+      run clipped; openings stay clear of the band. An order too long for the side column goes to the next page with the band's cuts.
+- [x] **T5 — Controls and flat view.** Undo, redo, line up, reload; the band's fields and buttons 48 px on touch (not the
+      shared info tip, about 14 px); no sideways overflow.
 - [x] **T6 — 3D and pictures.** Cuts and Finish, the sheet's picture and a captured proposal option.
-- [x] **T7 — Gate.** 770 geometry, 471 client, 113 server; api types, client tsc, three builds; leak grep empty.
+- [x] **T7 — Gate.** 771 geometry, 471 client, 113 server; api types, client tsc, three builds; leak grep empty.

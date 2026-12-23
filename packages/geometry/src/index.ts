@@ -107,7 +107,7 @@ export {
 } from './walls/surface';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 // Accent bands (038)
-export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandStart, levelCourses } from './walls/band';
+export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandStart, levelCourses } from './walls/band';
 // Niche interiors (032)
 export {
   layoutNiche,

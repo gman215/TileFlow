@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bandHeight,
   bandHeights,
+  bandOpenings,
   bandStart,
   DEFAULT_OPTIMIZATION_CONFIG as C,
   evaluateRunOption,
@@ -314,5 +315,18 @@ describe('what reads the layout', () => {
       return a;
     };
     expect(area(m.backing) + m.niches.slice(0, 3).reduce((a, n) => a + area(n.backing), 0)).toBeCloseTo(3300 * 2400 - 300 * 300, -2);
+  });
+});
+
+describe('what a drawing keeps clear of the band', () => {
+  it('is the part of a window or niche at its height: not one above it, nor a round valve', () => {
+    const r = run('metric', { band: { on: true, bottom: 1000, rows: 1, tile: listello('metric') } }, [[
+      feat('w', 'window', 100, 900, 200, 600),
+      feat('high', 'niche', 400, 1500, 200, 300),
+      feat('v', 'valve', 700, 990, 100, 100, { round: true }),
+    ]]);
+    const s = runSurfaces(r).panels[0];
+    const b = layoutRun(r, C).band!.panels[0];
+    expect(bandOpenings(s, b)).toEqual([{ x: 100, y: b.top, width: 200, height: b.bottom - b.top }]);
   });
 });

@@ -144,6 +144,15 @@ export function bandStart(run: WallRun, layout: RunLayout | undefined, band: Pic
   return [...list].sort((a, b) => against(a) - against(b) || Math.abs(a - want) - Math.abs(b - want))[0];
 }
 
+/** Where square openings (windows, niches) cross a band on its wall: a drawing keeps these clear. Panel-local, as `b` is. */
+export function bandOpenings(s: Pick<PanelSurface, 'features' | 'drilled'>, b: { top: number; bottom: number }): { x: number; y: number; width: number; height: number }[] {
+  return s.features
+    .filter((f) => f.polygon.vertices.length === 4 && !s.drilled.includes(f.id))
+    .map((f) => boundingBox(f.polygon))
+    .filter((r) => r.minY < b.bottom && r.maxY > b.top)
+    .map((r) => ({ x: r.minX, y: Math.max(r.minY, b.top), width: r.maxX - r.minX, height: Math.min(r.maxY, b.bottom) - Math.max(r.minY, b.top) }));
+}
+
 /** Which part of a banded panel something is wholly in, or null when it runs across an edge. */
 export function partAt(b: { top: number; bottom: number }, gap: number, poly: Polygon, clear = 0): 'above' | 'below' | 'band' | null {
   const { minY, maxY } = boundingBox(poly);

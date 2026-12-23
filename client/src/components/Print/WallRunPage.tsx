@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hasWebGL } from '../../utils/webgl';
 import type { BandLayout, NicheLayout, Polygon, RunLayout, WallRun } from '@tileflow/geometry';
-import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import { bandOpenings, resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { lineName } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
@@ -133,7 +133,7 @@ export default function WallRunPage({
   const [firstRows, setFirstRows] = useState(FIRST_PAGE_ROWS);
   // 038 — the band's cuts stand under the walls' where there is room, else on a page of their own.
   const [bandBeside, setBandBeside] = useState(true);
-  // …and where the column is still too long with no cuts left in it, so does the order.
+  // …and where a banded run's column is still too long with no cuts left in it, so does the order.
   const [orderOver, setOrderOver] = useState(false);
   useLayoutEffect(() => {
     setFirstRows(FIRST_PAGE_ROWS);
@@ -145,7 +145,7 @@ export default function WallRunPage({
     if (!el || el.scrollHeight <= el.clientHeight + 1) return;
     if (cuts.band.length && bandBeside) setBandBeside(false);
     else if (firstRows > (cuts.holes.length ? -1 : 0)) setFirstRows((n) => n - 1);
-    else if (!orderOver) {
+    else if (layout.band && !orderOver) {
       // It leaves room for the cuts again.
       setOrderOver(true);
       setFirstRows(FIRST_PAGE_ROWS);
@@ -435,18 +435,19 @@ function bandLettersOf(layout: RunLayout, cuts: ReturnType<typeof buildRunCutLis
   return { ...all, letters: all.letters.filter((l) => l.key.startsWith('band:')) };
 }
 
-/** 038 — the band on the walls, in its own colour, with its cuts' letters. */
-function BandFront({ b, look: runLook, origin, letters, holes, hair }: { b: BandLayout; look: ResolvedFinish | null; origin: Map<string, { x: number; y: number }>; letters: ReturnType<typeof sheetLetters>['letters']; holes: Set<number>; hair: number }) {
+/** 038 — the band on the walls, in its own colour; an opening it meets stays clear. */
+function BandFront({ b, look: runLook, surfaces, holes, hair }: { b: BandLayout; look: ResolvedFinish | null; surfaces: ReturnType<typeof runSurfaces>; holes: Set<number>; hair: number }) {
   const own = useSheetFinish(b.tileConfig, 'wall');
   const look = runLook && own;
   return (
     <g data-testid="sheet-band-front">
       {b.panels.map((p) => {
-        const o = origin.get(p.panelId)!;
-        const w = Math.max(...p.result.tiles.flatMap((t) => t.clipped.vertices.map((v) => v.x)), 0);
+        const s = surfaces.panels.find((q) => q.panelId === p.panelId)!;
+        const o = s.origin;
         return (
           <g key={p.panelId}>
-            {look && <rect x={o.x} y={o.y + p.top} width={w} height={p.bottom - p.top} fill={look.grout} />}
+            {look && <rect x={o.x} y={o.y + p.top} width={s.width} height={p.bottom - p.top} fill={look.grout} />}
+            {look && bandOpenings(s, p).map((r, i) => <rect key={`o${i}`} x={o.x + r.x} y={o.y + r.y} width={r.width} height={r.height} fill={runLook!.grout} />)}
             {p.result.tiles.flatMap((t) =>
               (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
                 <polygon
@@ -461,14 +462,6 @@ function BandFront({ b, look: runLook, origin, letters, holes, hair }: { b: Band
           </g>
         );
       })}
-      {letters.map((l) => (
-        <g key={l.key}>
-          {l.from && <line x1={l.from.x} y1={l.from.y} x2={l.at.x} y2={l.at.y} stroke="#7c2d12" strokeWidth={hair * 1.5} />}
-          <text x={l.at.x} y={l.at.y} fontSize={l.size} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill="#7c2d12" stroke="#fff" strokeWidth={look || l.from ? l.size * 0.25 : 0} paintOrder="stroke">
-            {l.label}
-          </text>
-        </g>
-      ))}
     </g>
   );
 }
@@ -534,8 +527,8 @@ function Elevation({
           ))
         );
       })}
+      {band && <BandFront b={band} look={look} surfaces={surfaces} holes={new Set(layout.holes.filter((h) => h.band).map((h) => h.tileId))} hair={hair} />}
       {layout.interiors?.map((n) => <NicheFront key={n.featureId} n={n} at={origin.get(n.panelId)!} look={look} hair={hair} />)}
-      {band && <BandFront b={band} look={look} origin={origin} letters={bandLetters} holes={new Set(layout.holes.filter((h) => h.band).map((h) => h.tileId))} hair={hair} />}
       {/* Features: hatched where there is no tile; drilled ones outlined only */}
       {surfaces.panels.flatMap((p) =>
         p.features.map((fe) => (
@@ -579,6 +572,14 @@ function Elevation({
           </text>
         );
       })}
+      {bandLetters.map((l) => (
+        <g key={l.key}>
+          {l.from && <line x1={l.from.x} y1={l.from.y} x2={l.at.x} y2={l.at.y} stroke="#7c2d12" strokeWidth={hair * 1.5} />}
+          <text x={l.at.x} y={l.at.y} fontSize={l.size} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill="#7c2d12" stroke="#fff" strokeWidth={look || l.from ? l.size * 0.25 : 0} paintOrder="stroke">
+            {l.label}
+          </text>
+        </g>
+      ))}
       {/* 038 — the band's bottom edge, at the right: the ledger's height is at the left */}
       {band && (
         <g>
