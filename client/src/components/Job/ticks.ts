@@ -63,6 +63,25 @@ function storage(): Storage | null {
   }
 }
 
+/**
+ * 030 — a project that gains an id (kept, then saved on the server) takes its
+ * ticks along, and a deleted one leaves none behind.
+ */
+export function moveTicks(from: string, to: string | null, store: Storage | null = storage()): void {
+  if (from === to) return;
+  try {
+    const prefix = `tileflow.job.v1.${encodeURIComponent(from)}.`;
+    const keys = Array.from({ length: store?.length ?? 0 }, (_, i) => store!.key(i)).filter((k): k is string => k?.startsWith(prefix) ?? false);
+    for (const k of keys) {
+      if (to !== null) store!.setItem(`tileflow.job.v1.${encodeURIComponent(to)}.${k.slice(prefix.length)}`, store!.getItem(k)!);
+      store!.removeItem(k);
+    }
+  } catch {
+    /* preference only */
+  }
+}
+export const removeTicks = (id: string, store: Storage | null = storage()) => moveTicks(id, null, store);
+
 /** Stored ticks, or null when there are none or storage is unavailable or garbled. */
 export function readTicks(key: string, store: Storage | null = storage()): TickState | null {
   try {

@@ -9,6 +9,7 @@ import type { MeasurementSystem } from '../../utils/measurements';
 import { costOption, formatMoney } from './math';
 import { dateTimeText } from './format';
 import { SnapshotSchema, type ProposalSnapshot } from './types';
+import { useProjects } from '../../offline/projects';
 import { isNetworkFailure } from '../../offline/localProject';
 
 const linkOf = (token: string) => `${window.location.origin}/p/${token}`;
@@ -48,10 +49,11 @@ function CopyLink({ token }: { token: string }) {
  */
 export function ShareButton({ ready, waiting, geometry, onShared }: { ready: boolean; waiting?: boolean; geometry: string | null; onShared: () => void }) {
   const projectId = useTileFlowStore((s) => s.projectId);
+  const noServer = useProjects((s) => s.server === 'none');
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState<{ token: string; version: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const blocked = waiting ? 'Wait for the layout to finish computing' : !ready ? 'Capture an option first' : !projectId ? 'Save the project first (Create in the top bar)' : null;
+  const blocked = waiting ? 'Wait for the layout to finish computing' : !ready ? 'Capture an option first' : !projectId ? (noServer ? 'A link for your client needs a server, and this site has none. Print the proposal or save it as a PDF instead' : 'Save the project first (Save in the top bar)') : null;
   const share = async () => {
     if (!projectId || geometry === null) return;
     setBusy(true);

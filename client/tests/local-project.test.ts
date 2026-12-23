@@ -3,26 +3,20 @@ import { applyProject, projectPayload } from '../src/hooks/useProjectActions';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { useOrderStore, EMPTY_ORDER } from '../src/store/orderStore';
 import {
-  markPending,
-  markSynced,
+  asPending,
+  asSynced,
   memoryKV,
+  newRecord,
   parseRecord,
   payloadKey,
-  readRecord,
-  setStorage,
+  RECORD_KEY,
   shouldSync,
   statusOf,
-  withPayload,
-  writeRecord,
-  type LocalRecord,
 } from '../src/offline/localProject';
 
 const initialState = store.getState();
 
-beforeEach(() => {
-  store.setState(initialState, true);
-  setStorage(memoryKV());
-});
+beforeEach(() => store.setState(initialState, true));
 afterEach(() => {
   store.setState(initialState, true);
   useOrderStore.getState().load(EMPTY_ORDER);
@@ -69,44 +63,36 @@ it('ignores a stored record that is not one', () => {
   expect(parseRecord({ v: 1, payload: { name: 'x', room: { width: 'w' } }, projectId: null, savedAt: 1 })).toBeNull();
   expect(parseRecord({ v: 1, payload: { name: 'x', room: null }, projectId: 7, savedAt: 1 })).toBeNull();
   const ok = parseRecord({ v: 1, payload: { name: 'x', room: null }, projectId: 'p', savedAt: 1, pending: 'yes' });
-  expect(ok).toMatchObject({ projectId: 'p', syncedKey: null, pending: false });
+  expect(ok).toMatchObject({ projectId: 'p', syncedKey: null, pending: false, localId: null, untouched: false });
 });
 
 it('says local, synced or waiting — and only sends updates of existing projects', () => {
   const payload = projectPayload();
-  const local: LocalRecord = withPayload(null, payload, null, 1);
+  const local = newRecord(payload, 1);
   expect(statusOf(null)).toBe('none');
   expect(statusOf(local)).toBe('local');
-  const synced = { ...withPayload(null, payload, 'p', 1), syncedKey: payloadKey(payload) };
+  const synced = asSynced(local, 'p', payloadKey(payload));
   expect(statusOf(synced)).toBe('synced');
   // An edit after a sync is only on this device until it is saved.
-  const edited = withPayload(synced, { ...payload, name: 'Renamed' }, 'p', 2);
+  const edited = { ...synced, payload: { ...payload, name: 'Renamed' } };
   expect(statusOf(edited)).toBe('local');
-  const waiting = { ...edited, pending: true };
+  const waiting = asPending(edited);
   expect(statusOf(waiting)).toBe('pending');
   expect(shouldSync(waiting, true)).toBe(true);
   expect(shouldSync(waiting, false)).toBe(false);
-  // Never created on the server: never sent by itself (Create is the user's).
+  expect(asSynced(waiting, 'p', payloadKey(waiting.payload))).toMatchObject({ pending: false });
+  // Never created on the server: never sent by itself.
   expect(shouldSync({ ...local, pending: true }, true)).toBe(false);
-  // Another project's bookkeeping does not carry over.
-  expect(withPayload(waiting, payload, 'q', 3)).toMatchObject({ syncedKey: null, pending: false });
+  expect(asPending(local).pending).toBe(false);
 });
 
-it('marks a Save made offline as waiting, and a Save that reached the server as synced', async () => {
-  const payload = projectPayload();
-  await markPending(payload, 'p');
-  expect(statusOf(await readRecord())).toBe('pending');
-  await markSynced(payload, 'p');
-  const rec = await readRecord();
-  expect(statusOf(rec)).toBe('synced');
-  expect(rec!.pending).toBe(false);
-  await markPending(payload, null);
-  expect(statusOf(await readRecord())).toBe('local');
-});
-
-it('round-trips through the storage adapter as plain data', async () => {
+it('round-trips through the storage adapter as plain data; a refused write changes nothing', async () => {
   store.getState().loadTemplate('l-kitchen');
-  const rec = withPayload(null, projectPayload(), null, 5);
-  await writeRecord(rec);
-  expect(await readRecord()).toEqual(rec);
+  const rec = newRecord(projectPayload(), 5);
+  const kv = memoryKV();
+  expect(await kv.write([[RECORD_KEY, rec]])).toBe(true);
+  expect(parseRecord(await kv.get(RECORD_KEY))).toEqual(rec);
+  expect(await kv.write([['a', 1]], [RECORD_KEY], { key: RECORD_KEY, ok: () => false })).toBe(false);
+  expect(await kv.get('a')).toBeUndefined();
+  expect(parseRecord(await kv.get(RECORD_KEY))).toEqual(rec);
 });

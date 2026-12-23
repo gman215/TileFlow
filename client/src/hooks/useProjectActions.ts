@@ -1,102 +1,17 @@
-import { useState } from 'react';
 import type { Unit } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { mixPayload, parseMix } from '../utils/mix';
-import { api, type ProjectDTO } from '../api/client';
+import type { ProjectDTO } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
 import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
 import { finishesPayload, validFinishes } from '../utils/finish';
 import { parseDraft, proposalPayload, useProposalStore } from '../store/proposalStore';
-import { isNetworkFailure, markPending, markSynced } from '../offline/localProject';
 import { validShower } from '../utils/shower';
 
-/**
- * Save / load logic for the current project, shared by the header Save
- * button and the sidebar ProjectPanel. Purely a presentation-layer helper —
- * it reads/writes the existing store and API client only.
- */
-export function useProjectActions() {
-  const projectId = useTileFlowStore((s) => s.projectId);
-  const projectName = useTileFlowStore((s) => s.projectName);
-  const setProjectId = useTileFlowStore((s) => s.setProjectId);
-  const setProjectName = useTileFlowStore((s) => s.setProjectName);
-
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const handleSave = async () => {
-    setSaving(true);
-    setMessage('');
-    const data = projectPayload();
-    try {
-      // 018 R5 — no network: keep it on this device, and say what happens next.
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('offline');
-      if (projectId) {
-        await api.updateProject(projectId, data);
-        await markSynced(data, projectId);
-        setMessage('Saved!');
-      } else {
-        const project = await api.createProject(data);
-        setProjectId(project.id);
-        await markSynced(data, project.id);
-        setMessage('Created!');
-      }
-    } catch (err: any) {
-      if (isNetworkFailure(err)) {
-        await markPending(data, projectId);
-        // An update is sent when the network is back; a new project is only
-        // ever created on the server by pressing Create (AC-5.6).
-        setMessage(projectId ? 'Offline — saved on this device; it syncs when you are back online.' : 'Offline — saved on this device. Press Create when you are back online.');
-      } else {
-        setMessage(`Error: ${err.message}`);
-      }
-    } finally {
-      setSaving(false);
-      setTimeout(() => setMessage(''), 3000);
-    }
-  };
-
-  const handleLoad = async () => {
-    try {
-      // 028 R4 — the light list, then the one project in full.
-      const projects = await api.listProjectSummaries();
-      if (projects.length === 0) {
-        setMessage('No saved projects');
-        setTimeout(() => setMessage(''), 3000);
-        return;
-      }
-      // Load most recent project
-      const latest = await api.getProject(projects[0].id);
-      const outcome = applyProject(latest);
-      if (!outcome.ok) {
-        setMessage(outcome.message);
-        setTimeout(() => setMessage(''), 3000);
-        return;
-      }
-      await markSynced(projectPayload(), latest.id);
-      setMessage(`Loaded: ${latest.name}`);
-      setTimeout(() => setMessage(''), 3000);
-    } catch (err: any) {
-      setMessage(`Error: ${err.message}`);
-      setTimeout(() => setMessage(''), 3000);
-    }
-  };
-
-  return {
-    projectId,
-    projectName,
-    setProjectName,
-    saving,
-    message,
-    handleSave,
-    handleLoad,
-  };
-}
-
 // ─── 018 D12 — one payload, one loader ───────────────────────────────────────
-// Save and Load go through these, and so does the copy kept on this device
-// (offline/localProject.ts): a project restored from IndexedDB is opened by
-// exactly the code that opens one from the server.
+// Save and Load go through these, and so do the copies kept on this device
+// and an imported file: every project is opened by exactly the same code. The
+// Save, open and list actions themselves are in offline/projects.ts (030).
 
 /** The open project, as it is saved — to the server or to this device. */
 export function projectPayload() {
