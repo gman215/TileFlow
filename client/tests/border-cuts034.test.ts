@@ -192,4 +192,21 @@ describe('letters on the sheet’s drawing (R2)', () => {
     expect(left).toContain('Rug');
     expect(letters.filter((l) => /^[A-Z]/.test(l.label))).toHaveLength(r.cuts.pieces);
   });
+
+  it('no letter it moves or adds covers a field letter', () => {
+    for (const [, make] of scenes) {
+      const r = make();
+      for (const min of [30, 45, 60]) {
+        const { letters } = sheetLetters(r.cuts.groups, lists(r), r.layout.regions, min, min * 1.9);
+        const wide = (l: { size: number; label: string }) => l.size * 0.65 * l.label.length;
+        const field = letters.filter((l) => /^[A-Z]/.test(l.label));
+        for (const l of letters.filter((x) => x.from)) {
+          expect(field.filter((f) => Math.abs(f.at.x - l.at.x) < (wide(f) + wide(l)) / 2 && Math.abs(f.at.y - l.at.y) < (f.size + l.size) * 0.45).map((f) => f.label)).toEqual([]);
+        }
+        // The frame's and border's letters are all somewhere.
+        if (min === 30) for (const x of lists(r)) if (x.id !== 'inlay') for (const g of x.groups) expect(letters.some((l) => l.label === g.label)).toBe(true);
+      }
+      store.setState(initial, true);
+    }
+  });
 });

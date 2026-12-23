@@ -27,8 +27,9 @@ No engine change: 017's `RegionLayout.result` is a `LayoutResult`, so `cutPieces
     right tile. This is text only: it is not in the signature, so no ticks are lost.
 11. **The sheet's letters** (`Print/cutLetters.ts`) follow the field's rule, 1.5 mm at least, with two additions the
     pictures asked for. A mitred corner leaves two slivers against the wall, whose letters fell on the wall line and
-    each other, so a band's letter that does not fit stands off the band on a leader. In a mosaic rug, letters that
-    would cover another are left out, each letter being placed once first, and the drawing says so. The field's
+    each other, so a band's letter that does not fit stands off the band on a leader, where
+    no field letter is. In a mosaic rug, letters that
+    would cover another are left out, each letter being placed once first, and the foot of the page says so. The field's
     letters are drawn as before.
 12. **What does not fit the side column** moves out in 031's order, then the order table to a page of its own:
     a border, rug, frame and materials alone overfilled the column, which hid its last lines. Continued tables

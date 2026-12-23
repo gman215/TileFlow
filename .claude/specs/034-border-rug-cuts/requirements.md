@@ -17,7 +17,7 @@ field cut. The sheet's "Tiles placed 64" beside "Order 277 tiles" compares the f
 ## R2 — On the drawings
 
 - **AC-2.1** The sheet's drawing letters these pieces by the field's rule: sized to the piece, never under
-  1.5 mm printed; where they would still overlap, some are left out and the drawing says so. The plan on screen does too, with "Show the letters on the plan".
+  1.5 mm printed; where they would still overlap, some are left out and the page says so. The plan on screen does too, with "Show the letters on the plan".
 - **AC-2.2** A chevron's hand or a set's size is named beside its letter, field included.
 - **AC-2.3** No page is clipped or overflows, the side column included.
 

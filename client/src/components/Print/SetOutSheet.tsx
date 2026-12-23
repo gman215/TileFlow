@@ -24,7 +24,7 @@ import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import { roomReuse, reuseHeadline } from '../../utils/reuse';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
-import { buildCutList, cutLength, cutKindText, cutTileName, regionCutLists, type CutList, type RegionCutList } from '../../hooks/useCutList';
+import { buildCutList, cutLength, cutKindText, cutTileName, regionCutLists, type CutList } from '../../hooks/useCutList';
 import { showerView, type ShowerView } from '../../hooks/useShower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
@@ -44,7 +44,7 @@ import {
   type MeasurementSystem,
 } from '../../utils/measurements';
 import { Markdown } from '../AI/markdown';
-import { sheetLetters } from './cutLetters';
+import { sheetLetters, type SheetLetter } from './cutLetters';
 import WallRunPage, { useSheetRuns } from './WallRunPage';
 import { FinishRows, SheetFinishContext, sheetTileFill, useSheetFinish } from './sheetLook';
 
@@ -229,9 +229,10 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
 
 // ─── Drawing ──────────────────────────────────────────────────────────────────
 
-function Drawing({ r, regionCuts, system, boxW, boxH }: { r: SheetRoom; regionCuts: RegionCutList[]; system: MeasurementSystem; boxW: number; boxH: number }) {
-  const xs = r.walls.vertices.map((v) => v.x);
-  const ys = r.walls.vertices.map((v) => v.y);
+/** The drawing's box in layout mm, and `k`, the printed mm of one of them; `fs` is its text size. */
+function drawingScale(walls: Polygon, boxW: number, boxH: number) {
+  const xs = walls.vertices.map((v) => v.x);
+  const ys = walls.vertices.map((v) => v.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const w = maxX - minX, h = maxY - minY;
   const m = Math.max(w, h) * 0.1;
@@ -239,9 +240,12 @@ function Drawing({ r, regionCuts, system, boxW, boxH }: { r: SheetRoom; regionCu
   // Printed mm per layout mm — text is sized for the paper, not the room.
   const k = Math.min(boxW / vbW, boxH / vbH);
   const fs = 2.6 / k;
-  const minLabel = 1.5 / k;
+  return { minX, maxX, minY, maxY, w, h, m, vbW, vbH, k, fs };
+}
+
+function Drawing({ r, letters, system, boxW, boxH }: { r: SheetRoom; letters: SheetLetter[]; system: MeasurementSystem; boxW: number; boxH: number }) {
+  const { minX, maxX, minY, maxY, w, h, m, vbW, vbH, k, fs } = drawingScale(r.walls, boxW, boxH);
   const hair = 0.15 / k;
-  const { letters, left } = useMemo(() => sheetLetters(r.cuts.groups, regionCuts, r.layout.regions, minLabel, fs * 1.1), [r, regionCuts, minLabel, fs]);
   // 019 R4 — the finish look: tiles in their colour, grout between; labels haloed.
   const look = useSheetFinish(r.tileConfig, 'floor');
 
@@ -432,11 +436,6 @@ function Drawing({ r, regionCuts, system, boxW, boxH }: { r: SheetRoom; regionCu
         <text x={bx + bar + fs * 0.6} y={by} fontSize={fs * 0.85} dominantBaseline="middle" fill="#44403c">
           {barLabel}
         </text>
-        {left.length > 0 && (
-          <text x={maxX} y={by} fontSize={fs * 0.8} textAnchor="end" dominantBaseline="middle" fill="#44403c">
-            {left.join(' and ')}: letters that would overlap are left out. Job mode shows every piece.
-          </text>
-        )}
       </g>
     </svg>
   );
@@ -684,6 +683,10 @@ function RoomPage({
   const pageStyle: React.CSSProperties = { width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' };
   const bodyH = paper.h - 2 * PAD - 12 - 7;
   const drawW = paper.w - 2 * PAD - SIDE - 5;
+  const { letters, left } = useMemo(() => {
+    const { k, fs } = drawingScale(r.walls, drawW, bodyH);
+    return sheetLetters(r.cuts.groups, regionCuts, r.layout.regions, 1.5 / k, fs * 1.1);
+  }, [r, regionCuts, drawW, bodyH]);
 
   return (
     <>
@@ -691,7 +694,7 @@ function RoomPage({
         <Header title={title} projectName={projectName} page={r.name} />
         <div style={{ display: 'flex', gap: '5mm', height: `${bodyH}mm` }}>
           <div style={{ width: `${drawW}mm`, display: 'flex', alignItems: 'center' }}>
-            <Drawing r={r} regionCuts={regionCuts} system={system} boxW={drawW} boxH={bodyH} />
+            <Drawing r={r} letters={letters} system={system} boxW={drawW} boxH={bodyH} />
           </div>
           <div ref={sideRef} data-testid="sheet-side" style={{ width: `${SIDE}mm`, fontSize: '8pt', height: `${bodyH}mm`, overflow: 'hidden' }}>
             <div style={{ ...h3, marginTop: 0 }}>Layout</div>
@@ -770,6 +773,7 @@ function RoomPage({
         <div style={{ fontSize: '6.8pt', color: '#78716c', marginTop: '2mm', display: 'flex', justifyContent: 'space-between' }}>
           <span>
             Every figure is from the layout engine. Check dimensions on site before cutting.
+            {left.length > 0 && ` ${left.join(' and ')}: letters that would overlap are left out; Job mode shows every piece.`}
             {r.handMoved && <b style={{ color: '#b91c1c' }}> Tiles moved by hand on screen are not shown — this is the computed layout.</b>}
           </span>
           <span>Sizes along the tile’s width × height. Each cut uses a whole tile.</span>
