@@ -1,0 +1,197 @@
+{
+ "shower": {
+  "surfaces": [
+   {
+    "id": "room",
+    "kind": "floor",
+    "name": "Floor",
+    "areaMm2": 1393546,
+    "tile": {
+     "width": 50.8,
+     "height": 50.8,
+     "grout": 3.175,
+     "pattern": "grid"
+    },
+    "product": "50.8x50.8",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 540,
+    "orders": [
+     594
+    ],
+    "bufferPct": 10,
+    "perBox": 100,
+    "boxes": 6,
+    "wastePct": 11.6
+   },
+   {
+    "id": "run1",
+    "kind": "wall",
+    "name": "Shower",
+    "areaMm2": 8338047,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 83,
+    "orders": [
+     92
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 44.6,
+    "trimMm": 3353,
+    "niches": 1,
+    "nicheMm2": 348386
+   }
+  ],
+  "sig": "f:room:1393546|w:run1:8338047",
+  "text": "Order\n\n- 50.8x50.8 tile · 594 pcs · 6 boxes of 100 · 16.5 ft²\n- 304.8x609.6 tile (walls) · 92 pcs · 184 ft²\n- Spare for repairs — 50.8x50.8: 40 pcs · 1 box\n\nTile quantities include spare for cuts and breakage.",
+  "csv": "Item,Size,Colour,Pieces,Boxes,Per box,Area (ft²),Quantity,Unit\r\n50.8x50.8 tile,50.8x50.8,,594,6,100,16.5,594,pcs\r\n304.8x609.6 tile (walls),304.8x609.6,,92,,,184,92,pcs\r\nSpare for repairs — 50.8x50.8,,,40,1,,,40,pcs\r\n",
+  "total": 295240,
+  "lines": [
+   {
+    "key": "room:tile",
+    "label": "Tiles",
+    "qty": 594,
+    "unit": "tiles",
+    "unitPrice": 0.55,
+    "amount": 32670
+   },
+   {
+    "key": "run1:tile",
+    "label": "Tiles",
+    "qty": 184,
+    "unit": "ft²",
+    "unitPrice": 6.25,
+    "amount": 115000
+   }
+  ],
+  "fingerprint": "a98f59588a38f301"
+ },
+ "niche": {
+  "surfaces": [
+   {
+    "id": "room",
+    "kind": "floor",
+    "name": "Floor",
+    "areaMm2": 1393546,
+    "tile": {
+     "width": 50.8,
+     "height": 50.8,
+     "grout": 3.175,
+     "pattern": "grid"
+    },
+    "product": "50.8x50.8",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 540,
+    "orders": [
+     594
+    ],
+    "bufferPct": 10,
+    "perBox": 100,
+    "boxes": 6,
+    "wastePct": 11.6
+   },
+   {
+    "id": "run1",
+    "kind": "wall",
+    "name": "Shower",
+    "areaMm2": 7989661,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 77,
+    "orders": [
+     85
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 44.6,
+    "trimMm": 3353,
+    "niches": 1
+   },
+   {
+    "id": "run1:niche",
+    "kind": "wall",
+    "name": "Shower — niche",
+    "areaMm2": 348386,
+    "tile": {
+     "width": 50.8,
+     "height": 50.8,
+     "grout": 3.175,
+     "pattern": "grid"
+    },
+    "product": "50.8x50.8",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 144,
+    "orders": [
+     159
+    ],
+    "bufferPct": 10,
+    "perBox": 100,
+    "boxes": 2,
+    "wastePct": 15.5,
+    "trimMm": 0,
+    "niches": 0,
+    "nicheMm2": 348386
+   }
+  ],
+  "sig": "f:room:1393546|w:run1:8338047",
+  "text": "Order\n\n- 50.8x50.8 tile · 594 pcs · 6 boxes of 100 · 16.5 ft²\n- 304.8x609.6 tile (walls) · 85 pcs · 170 ft²\n- 50.8x50.8 tile (walls) · 159 pcs · 2 boxes of 100 · 4.42 ft²\n- Spare for repairs — 50.8x50.8: 40 pcs · 1 box\n\nTile quantities include spare for cuts and breakage.",
+  "csv": "Item,Size,Colour,Pieces,Boxes,Per box,Area (ft²),Quantity,Unit\r\n50.8x50.8 tile,50.8x50.8,,594,6,100,16.5,594,pcs\r\n304.8x609.6 tile (walls),304.8x609.6,,85,,,170,85,pcs\r\n50.8x50.8 tile (walls),50.8x50.8,,159,2,100,4.42,159,pcs\r\nSpare for repairs — 50.8x50.8,,,40,1,,,40,pcs\r\n",
+  "total": 295234,
+  "lines": [
+   {
+    "key": "room:tile",
+    "label": "Tiles",
+    "qty": 594,
+    "unit": "tiles",
+    "unitPrice": 0.55,
+    "amount": 32670
+   },
+   {
+    "key": "run1:tile",
+    "label": "Tiles",
+    "qty": 170,
+    "unit": "ft²",
+    "unitPrice": 6.25,
+    "amount": 106250
+   },
+   {
+    "key": "run1:niche:tile",
+    "label": "Tiles",
+    "qty": 159,
+    "unit": "tiles",
+    "unitPrice": 0.55,
+    "amount": 8745
+   }
+  ],
+  "fingerprint": "a9eb2750c5837423"
+ }
+}

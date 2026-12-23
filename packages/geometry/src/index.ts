@@ -204,3 +204,4 @@ export { layoutFromTiles } from './optimization';
 
 // 029 — thinset and grout
 export * from './materials';
+export * from './sheets';
