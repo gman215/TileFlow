@@ -1,8 +1,7 @@
-import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, type ProjectDTO } from '../src/api/client';
-import { useProjectActions } from '../src/hooks/useProjectActions';
+import { memoryKV, setStorage } from '../src/offline/localProject';
+import { forgetPage, openProject, saveProject, startNew, startProjects } from '../src/offline/projects';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { useOrderStore, bufferOf, EMPTY_ORDER, SINGLE_ROOM } from '../src/store/orderStore';
 import { EMPTY_FINISHES, setFinishIn } from '../src/utils/finish';
@@ -12,7 +11,7 @@ const looks = setFinishIn(EMPTY_FINISHES, '300x300', { color: '#2E3C5A', grout: 
 
 const initialState = store.getState();
 
-/** 028 R4 — Load lists the light summaries, then fetches the newest by id. */
+/** 028 R4 — the light summaries, then the one opened by id. */
 function serve(projects: ProjectDTO[]) {
   const list = vi.spyOn(api, 'listProjectSummaries').mockResolvedValue(
     projects.map(({ id, name, createdAt, updatedAt, room, tileConfig }) => ({ id, name, createdAt, updatedAt, room, tileConfig }))
@@ -21,19 +20,18 @@ function serve(projects: ProjectDTO[]) {
   return { list, get };
 }
 
+/** Open the first project of the list, as its Open button does (030). */
 async function clickLoad() {
-  let actions!: ReturnType<typeof useProjectActions>;
-  function Controls() {
-    actions = useProjectActions();
-    return null;
-  }
-  renderToString(createElement(Controls));
-  await actions.handleLoad();
+  const [first] = await api.listProjectSummaries();
+  await openProject({ projectId: first.id });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   store.setState(initialState, true);
+  forgetPage();
+  setStorage(memoryKV());
+  await startProjects();
   store.getState().convertToPlan();
   store.getState().addRun('shower');
   store.setState({ projectId: 'current', projectName: 'Kitchen', boxSizes: { '100x100': 4 }, finishes: setFinishIn(EMPTY_FINISHES, 'w:100x100', { color: '#B5603E' }) });
@@ -156,13 +154,7 @@ it('saves the order settings, pruned to rooms and runs that exist', async () => 
   store.setState(initialState, true);
   useOrderStore.getState().load({ rooms: { [SINGLE_ROOM]: 12, gone: 30 }, runs: { gone: 5 }, attic: { '300x600': { count: 2, unit: 'tiles' } } });
   const create = vi.spyOn(api, 'createProject').mockResolvedValue({ id: 'saved' } as never);
-  let actions!: ReturnType<typeof useProjectActions>;
-  function Controls() {
-    actions = useProjectActions();
-    return null;
-  }
-  renderToString(createElement(Controls));
-  await actions.handleSave();
+  await saveProject();
   expect(create.mock.calls[0][0].ordering).toEqual({ rooms: { [SINGLE_ROOM]: 12 }, runs: {}, attic: { '300x600': { count: 2, unit: 'tiles' } } });
 });
 
@@ -175,21 +167,14 @@ it('drops a legacy pin and overrides on a new example, keeps attic stock, and sa
   await clickLoad();
   useOrderStore.getState().setRoomBuffer(SINGLE_ROOM, 25);
   useOrderStore.getState().setAttic('300x600', { count: 1, unit: 'boxes' });
-  store.getState().loadTemplate('bathroom');
+  await startNew('Bathroom', () => store.getState().loadTemplate('bathroom'));
   store.getState().setPattern('herringbone');
   const o = useOrderStore.getState();
   expect(o.fallback).toBeUndefined();
   expect(bufferOf(o, 'room', SINGLE_ROOM, 'herringbone')).toBe(15);
   expect(o.attic).toEqual({ '300x600': { count: 1, unit: 'boxes' } });
   const create = vi.spyOn(api, 'createProject').mockResolvedValue({ id: 'saved' } as never);
-  store.setState({ projectId: null });
-  let actions!: ReturnType<typeof useProjectActions>;
-  function Controls() {
-    actions = useProjectActions();
-    return null;
-  }
-  renderToString(createElement(Controls));
-  await actions.handleSave();
+  await saveProject();
   expect(create.mock.calls[0][0].ordering).not.toHaveProperty('fallback');
   // An empty plan is a new project too.
   useOrderStore.getState().load({ rooms: { x: 5 }, runs: {}, attic: {}, fallback: 10 });
@@ -197,7 +182,7 @@ it('drops a legacy pin and overrides on a new example, keeps attic stock, and sa
   expect(useOrderStore.getState()).toMatchObject({ rooms: {}, fallback: undefined });
 });
 
-it('lists the light summaries and opens the newest by id, never the full list (028 AC-4.3)', async () => {
+it('lists the light summaries and opens one by id, never the full list (028 AC-4.3)', async () => {
   const full = vi.spyOn(api, 'listProjects');
   const { list, get } = serve([
     { id: 'newest', name: 'Newest', createdAt: '', updatedAt: '', room: { width: 3000, height: 2000, unit: 'm' }, tileConfig: null },

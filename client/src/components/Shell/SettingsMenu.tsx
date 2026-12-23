@@ -3,6 +3,7 @@ import { useSiteStore } from '../../store/siteStore';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import type { MeterUnit } from '../../utils/measurements';
 import { UnitToggle } from './TopBar';
+import { openProjects } from '../Projects/ProjectsHost';
 import { openProposal } from '../Proposal/ProposalButton';
 
 const METERS: { value: MeterUnit; label: string }[] = [
@@ -83,6 +84,19 @@ export default function SettingsMenu({ phone = false, desktop = false }: { phone
                 Help and examples
               </button>
             </>
+          )}
+          {!desktop && (
+            // 030 — the bar has room for Save only.
+            <button
+              onClick={() => {
+                setOpen(false);
+                openProjects();
+              }}
+              className="min-h-12 w-full rounded-lg border border-hairline text-[15px] font-medium hover:bg-[#F0EFEB]"
+              data-testid="menu-projects"
+            >
+              Your projects
+            </button>
           )}
           {!desktop && (
             // 022 — the proposal, where the bar has no room for its button (a phone; a tablet under 768 px).
