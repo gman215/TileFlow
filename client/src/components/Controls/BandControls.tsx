@@ -44,6 +44,7 @@ export default function BandControls({ run, layout, display }: { run: WallRun; l
             imperialFormat={display.imperialFormat}
             onChangeMM={(mm) => setBand(run.id, { bottom: mm })}
             title="Height of the band’s bottom edge, from the floor, tub deck or counter"
+            className="coarse:[&_input]:min-h-12"
           />
           {laid?.lineUp !== undefined && (
             <div className={note} data-testid="band-line-up">

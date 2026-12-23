@@ -198,7 +198,6 @@ export function bandLayer(b: PlannedBand, run: WallRun, weights: OptimizationWei
     if (Math.abs(b.tile.width + g - tile.width - tile.grout) < 0.01) return s.offset.x + (g - tile.grout) / 2;
     if (s.fromEdge) return g / 2;
     const mode = (m: 'center-tile' | 'center-grout') => computeAlignmentOffset({ width: 0, height: 0 }, b.tile, m).offsetX;
-    if (run.alignment !== 'optimize') return mode(run.alignment);
     const [onTile, onJoint] = (['center-tile', 'center-grout'] as const).map((m) => {
       const t = addUp(s.panels.filter((p) => b.on.has(p.panelId)).map((p) => strips(p, s.frame, mode(m))), b.tile);
       return { x: mode(m), cut: t.cutTileCount ? t.smallestCutPiece : Infinity, tiles: t.fullTileCount + t.cutTileCount };

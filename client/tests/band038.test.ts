@@ -132,7 +132,12 @@ describe('the band in every list', () => {
   });
 
   it('a hole drilled in a band tile is a hole in the band wherever holes are listed', () => {
-    const run = onPanel(banded(preset('shower', 'metric'), 'metric'), 0, (p) => ({ ...p, features: [{ id: 'v', kind: 'valve', x: 430, y: 1222, width: 30, height: 30, round: true }] }));
+    const plain = banded(preset('shower', 'metric'), 'metric');
+    // The middle of a whole band tile on wall 1: a hole across a joint is not a drilled one.
+    const whole = layoutRun(plain, C).band!.panels[0].result.tiles.find((t) => t.isFull)!;
+    const xs = whole.clipped.vertices.map((v) => v.x);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2 - 15;
+    const run = onPanel(plain, 0, (p) => ({ ...p, features: [{ id: 'v', kind: 'valve', x, y: 1222, width: 30, height: 30, round: true }] }));
     const layout = layoutRun(run, C);
     expect(layout.holes.map((h) => h.band)).toEqual([true]);
     const hole = runJob(run, layout, 'metric', {}, 10).rows.find((r) => r.kind === 'hole')!;
@@ -146,6 +151,15 @@ describe('the store', () => {
   const initial = store.getState();
   beforeEach(() => store.setState(initial, true));
   const run = () => store.getState().wallRuns[0];
+
+  it('a new band on a new shower leaves no sliver in the corners', () => {
+    store.getState().addRun('shower');
+    store.getState().setRunLayout(run().id, layoutRun(run(), C));
+    store.getState().setBand(run().id, { on: true });
+    expect(run().alignment).not.toBe('optimize');
+    // An area: no piece of the 3 in band under 1 in wide.
+    expect(layoutRun(run(), C).band!.total.smallestCutPiece).toBeGreaterThan(IN * 3 * IN);
+  });
 
   it.each(['shower', 'tub', 'backsplash', 'single'] as const)('a new band on a %s: one row on a joint, its own colour, one undo step', (id) => {
     store.getState().addRun(id);

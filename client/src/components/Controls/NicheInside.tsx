@@ -139,9 +139,9 @@ export function OwnTile({ what, patterns, tile, runTile, onChange }: { what: 'ni
   return (
     <div className="space-y-1" data-testid={`${what}-tile`}>
       <div className="grid grid-cols-2 gap-1">
-        <DimensionField label={one ? 'Flats' : 'W'} mm={tile.width} unit={d.unit} imperialFormat={d.imperialFormat} minMM={10} onChangeMM={(mm) => onChange({ ...tile, width: mm, ...(one ? { height: mm } : {}) })} title={one ? 'Across the flats' : 'Tile width'} />
-        {!one && <DimensionField label="H" mm={tile.height} unit={d.unit} imperialFormat={d.imperialFormat} minMM={10} onChangeMM={(mm) => onChange({ ...tile, height: mm })} title="Tile height" />}
-        <DimensionField label="Joint" mm={tile.grout} unit={g.unit} imperialFormat={g.imperialFormat} onChangeMM={(mm) => onChange({ ...tile, grout: clamp(mm, 0, 100) })} title="Grout joint; a mosaic’s is fixed by its sheet" />
+        <DimensionField label={one ? 'Flats' : 'W'} mm={tile.width} unit={d.unit} imperialFormat={d.imperialFormat} minMM={10} onChangeMM={(mm) => onChange({ ...tile, width: mm, ...(one ? { height: mm } : {}) })} className="coarse:[&_input]:min-h-12" title={one ? 'Across the flats' : 'Tile width'} />
+        {!one && <DimensionField label="H" mm={tile.height} unit={d.unit} imperialFormat={d.imperialFormat} minMM={10} onChangeMM={(mm) => onChange({ ...tile, height: mm })} className="coarse:[&_input]:min-h-12" title="Tile height" />}
+        <DimensionField label="Joint" mm={tile.grout} unit={g.unit} imperialFormat={g.imperialFormat} onChangeMM={(mm) => onChange({ ...tile, grout: clamp(mm, 0, 100) })} className="coarse:[&_input]:min-h-12" title="Grout joint; a mosaic’s is fixed by its sheet" />
         <select
           aria-label={what === 'niche' ? 'Pattern inside the niche' : 'Pattern of the band'}
           className="input-field w-full py-0.5 text-[11px] coarse:min-h-12"

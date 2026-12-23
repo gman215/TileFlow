@@ -13,9 +13,10 @@ No sources were looked up: the trade choices below are ours, for the owner to ch
 3. **Lined up** is a course's bottom edge, 014's ledger rule: the course under it is then full, and so is its joint.
    Only heights with a whole course below them are offered (a cut bottom row right under the band is not).
 4. **The joint beside the band is the field's**, on both sides, whatever the band's own is. It counts as field area, as 017's does.
-5. **Along the wall** the band is set out from the field's own centre line, in the field's way (a tile, or a joint, on it);
-   with least waste, whichever of the two leaves the wider end cuts. A band tile as long as the field's takes the field's
-   joints. It restarts where the field restarts.
+5. **Along the wall** the band is set out from the field's own centre line, with a tile or a joint on it, whichever leaves
+   the wider cuts, as a niche's own tile is (032). In the field's own way it left ⅛ in slivers in the corners of the
+   shower preset. A band tile as long as the field's takes the field's joints; "full tiles from this edge" holds for the
+   band too. It restarts where the field restarts.
 6. **Never cut along its length.** A wall lower than the band's top has none: a half wall ends below it. Said so.
 7. **At a niche the band stops.** The niche is cut and its inside laid as before; in the run's tile its back follows the
    courses above or below the band, whichever its middle is on. In place of a number that could be wrong, a note.

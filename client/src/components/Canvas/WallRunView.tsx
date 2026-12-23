@@ -286,7 +286,7 @@ export default function WallRunView() {
 
               {/* 038 — how high the band's bottom edge is, in the right margin */}
               {layout?.band && (
-                <Text x={X(W) + 6} y={Y(H - layout.band.bottom) - font} width={PAD - 8} text={`band ↑ ${fmt(layout.band.bottom)}`} fontSize={font - 1} fill={BAND} listening={false} />
+                <Text x={X(W) + 6} y={Y(H - layout.band.bottom) - font} width={PAD - 8} text={`band\n↑ ${fmt(layout.band.bottom)}`} fontSize={font - 1} fill={BAND} listening={false} />
               )}
 
               {/* Ledger */}
