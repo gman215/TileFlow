@@ -6,8 +6,9 @@
  * niche count. The arithmetic here is whole units (⌈area ÷ coverage⌉) and a
  * rate converted once to the cent; every amount is then `math.ts`'s. Pure.
  */
-import { type PatternType } from '@tileflow/geometry';
+import { MAX_SHEETS_PER_BOX, type PatternType } from '@tileflow/geometry';
 import { boxesForOrders, orderFaces, productKey } from '../../utils/boxes';
+import { withSheetBoxes } from '../../utils/sheets';
 import { areaQty, toCents, lenQty, LENGTH_UNIT, MM2_PER, MM_PER } from './math';
 import { LABOUR, MATERIAL_KINDS, type LabourKey, type ListMaterial, type ListProduct, type PriceList } from './priceList';
 import { MAX_ITEMS, type AreaUnit, type OptionItem, type OptionSurface, type ProposalOption, type TilePrice } from './types';
@@ -103,7 +104,7 @@ export function fillOption(
   const tile: Record<string, TilePrice> = { ...option.prices.tile };
   const missing = new Map<string, string>();
   const boxNotes = new Set<string>();
-  const surfaces = option.surfaces.map((s) => {
+  let surfaces = option.surfaces.map((s) => {
     const p = byKey.get(s.product);
     if (!p) {
       missing.set(s.product, sizeName(s));
@@ -116,6 +117,7 @@ export function fillOption(
       if (p.perBox !== null && p.perBox !== s.perBox) boxNotes.add(`${p.name || s.product}: the project's box size (${s.perBox}) is used, not your list's (${p.perBox}).`);
       return s;
     }
+    if (s.sheets) return s;
     if (p.perBox !== null) {
       const b = boxesForOrders(s.orders, p.perBox);
       return { ...s, perBox: p.perBox, boxes: b ? b.boxes : null };
@@ -123,6 +125,14 @@ export function fillOption(
     if (p.coverage !== null) return { ...s, boxes: boxesByCoverage(s, p.coverage, list.unit) };
     return s;
   });
+  // 035 — a box of sheets, from the list's pieces or area: the whole sheets it holds, counted over the option.
+  for (const s of option.surfaces) {
+    const p = byKey.get(s.product);
+    if (!s.sheets || s.perBox !== null || !p) continue;
+    // 1 % slack: a box's area is printed rounded.
+    const n = p.perBox !== null ? Math.floor(p.perBox / s.sheets.pieces) : p.coverage !== null ? Math.floor(((p.coverage * MM2_PER[list.unit]) / s.sheets.areaMm2) * 1.01) : 0;
+    if (n >= 1 && n <= MAX_SHEETS_PER_BOX) surfaces = withSheetBoxes(surfaces, s.product, n);
+  }
   filled += new Set(surfaces.filter((s) => byKey.has(s.product)).map((s) => s.product)).size;
   if (missing.size) notes.push(`Not in your prices: ${[...missing.values()].join(', ')} — price ${missing.size === 1 ? 'it' : 'them'} by hand or add ${missing.size === 1 ? 'it' : 'them'} to My prices.`);
   notes.push(...boxNotes);

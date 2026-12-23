@@ -6,6 +6,8 @@ import DimensionField from './DimensionField';
 import { roomDisplay, tileDisplay } from '../../utils/measurements';
 import { TILE_PALETTE, finishKey, resolveFinish } from '../../utils/finish';
 import { parseBoxSize, productKey } from '../../utils/boxes';
+import { useOrderStore } from '../../store/orderStore';
+import SheetField from './SheetField';
 
 /**
  * 017 R2, R3 — a border round the room and a rug in it, each its own tile
@@ -235,6 +237,7 @@ function ProductRow({ tile, label }: { tile: { width: number; height: number; gr
   const look = useTileFlowStore((s) => s.look);
   const pkey = productKey(tile);
   const perBox = useTileFlowStore((s) => s.boxSizes[pkey]);
+  const onSheets = useOrderStore((s) => !!s.sheets?.[pkey]);
   const setBoxSize = useTileFlowStore((s) => s.setBoxSize);
   const fieldKey = useTileFlowStore((s) => productKey(s.tileConfig));
   const key = finishKey(tile, 'floor');
@@ -270,7 +273,8 @@ function ProductRow({ tile, label }: { tile: { width: number; height: number; gr
         })}
       </div>
       {pkey === fieldKey && <p className="text-[10px] text-ink-muted">Same size as the field tile — it shares the field's colour and box size.</p>}
-      <div className="flex items-center rounded-lg border border-hairline bg-[#F7F6F3]">
+      <SheetField tile={tile} label={label} />
+      {!onSheets && <div className="flex items-center rounded-lg border border-hairline bg-[#F7F6F3]">
         <span className="pl-2.5 pr-1.5 text-[10px] font-semibold text-ink-muted">Per box</span>
         <input
           type="text"
@@ -283,7 +287,7 @@ function ProductRow({ tile, label }: { tile: { width: number; height: number; gr
           className="w-full min-w-0 bg-transparent py-1.5 font-mono text-sm text-ink outline-none coarse:min-h-12 placeholder:font-sans placeholder:text-[11px]"
         />
         <span className="pr-2.5 text-[10px] text-ink-muted">pcs</span>
-      </div>
+      </div>}
     </div>
   );
 }

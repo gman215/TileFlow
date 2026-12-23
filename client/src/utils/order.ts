@@ -207,9 +207,15 @@ export const validAttic = (a: unknown): a is AtticStock =>
  * What the Attic stock field accepts (AC-2.1): `10`, `10 tiles`, `1 box`,
  * `2 boxes`. Null for empty (clears it); 'invalid' for anything else.
  */
-export function parseAttic(text: string): AtticStock | null | 'invalid' {
+export function parseAttic(text: string, sheetPieces?: number): AtticStock | null | 'invalid' {
   const s = text.trim().toLowerCase();
   if (s === '') return null;
+  // 035 — sheets are kept as their tiles, so the saved format is 015's.
+  const sheets = sheetPieces ? s.match(/^(\d+)\s*sheets?$/) : null;
+  if (sheets) {
+    const count = parseInt(sheets[1], 10) * sheetPieces!;
+    return count >= 1 && count <= 10000 ? { count, unit: 'tiles' } : 'invalid';
+  }
   const m = s.match(/^(\d+)\s*(tiles?|pcs?|pieces?|box(?:es)?|bx)?$/);
   if (!m) return 'invalid';
   const count = parseInt(m[1], 10);
@@ -234,9 +240,15 @@ export function atticBoxes(a: AtticStock, perBox?: number): number | null {
 }
 
 /** "1 box (8 tiles)", "10 tiles (2 boxes)", "1 box — set Per box to count tiles" (AC-2.2, 2.4). */
-export function atticText(a: AtticStock, perBox?: number): string {
+export function atticText(a: AtticStock, perBox?: number, sheetPieces?: number): string {
   const tiles = atticTiles(a, perBox);
   const boxes = atticBoxes(a, perBox);
+  if (sheetPieces) {
+    const box = boxes === null ? '' : `${boxes} ${boxes === 1 ? 'box' : 'boxes'}`;
+    if (tiles === null) return `${box} — set Sheets per box to count sheets`;
+    const n = Math.ceil(tiles / sheetPieces);
+    return `${n} ${n === 1 ? 'sheet' : 'sheets'} (${tiles} ${tiles === 1 ? 'tile' : 'tiles'}${box && `, ${box}`})`;
+  }
   const b = (n: number) => `${n} ${n === 1 ? 'box' : 'boxes'}`;
   const t = (n: number) => `${n} ${n === 1 ? 'tile' : 'tiles'}`;
   if (a.unit === 'boxes') return tiles === null ? `${b(a.count)} — set Per box to count tiles` : `${b(a.count)} (${t(tiles)})`;
@@ -244,8 +256,9 @@ export function atticText(a: AtticStock, perBox?: number): string {
 }
 
 /** The field's text for a stored value. */
-export function atticInput(a: AtticStock | undefined): string {
+export function atticInput(a: AtticStock | undefined, sheetPieces?: number): string {
   if (!a) return '';
+  if (sheetPieces && a.unit === 'tiles' && a.count % sheetPieces === 0) return `${a.count / sheetPieces} ${a.count === sheetPieces ? 'sheet' : 'sheets'}`;
   return a.unit === 'boxes' ? `${a.count} ${a.count === 1 ? 'box' : 'boxes'}` : String(a.count);
 }
 
@@ -257,12 +270,14 @@ export interface AtticLine {
   tiles: number | null;
   /** Attic boxes in all, or null when in tiles without a box size */
   boxes: number | null;
+  /** 035 — whole sheets in all, for a product on sheets; null otherwise, or without a tile count */
+  sheets: number | null;
   /** "1 box (8 tiles)", "… each colour" */
   text: string;
 }
 
 /** The attic line for one product (AC-2.2): a checkerboard keeps it of each colour. */
-export function atticLine(stock: AtticStock | undefined, perBox: number | undefined, colours = 1, pattern?: PatternType): AtticLine | null {
+export function atticLine(stock: AtticStock | undefined, perBox: number | undefined, colours = 1, pattern?: PatternType, sheetPieces?: number): AtticLine | null {
   if (!stock) return null;
   const t = atticTiles(stock, perBox);
   const b = atticBoxes(stock, perBox);
@@ -271,8 +286,9 @@ export function atticLine(stock: AtticStock | undefined, perBox: number | undefi
     colours,
     tiles: t === null ? null : t * colours,
     boxes: b === null ? null : b * colours,
+    sheets: t === null || !sheetPieces ? null : Math.ceil(t / sheetPieces) * colours,
     // 017 — a chevron's are hands, a windmill's or Versailles' sizes
-    text: atticText(stock, perBox) + (colours > 1 ? ` of each ${pattern === 'chevron' ? 'hand' : pattern === 'windmill' || pattern === 'versailles' ? 'size' : 'colour'}` : ''),
+    text: atticText(stock, perBox, sheetPieces) + (colours > 1 ? ` of each ${pattern === 'chevron' ? 'hand' : pattern === 'windmill' || pattern === 'versailles' ? 'size' : 'colour'}` : ''),
   };
 }
 
@@ -289,7 +305,8 @@ export interface ProductAttic extends AtticLine {
 export function projectAttic(
   rows: { tileConfig: { width: number; height: number; pattern: PatternType } }[],
   boxSizes: Record<string, number>,
-  attic: Record<string, AtticStock>
+  attic: Record<string, AtticStock>,
+  sheets: Record<string, { pieces: number }> = {}
 ): ProductAttic[] {
   const seen = new Map<string, { tile: ProductAttic['tile']; colours: number }>();
   for (const r of rows) {
@@ -300,7 +317,7 @@ export function projectAttic(
   }
   const out: ProductAttic[] = [];
   for (const [key, { tile, colours }] of seen) {
-    const line = atticLine(attic[key], boxSizes[key], colours);
+    const line = atticLine(attic[key], boxSizes[key], colours, undefined, sheets[key]?.pieces);
     if (line) out.push({ ...line, key, tile });
   }
   return out;

@@ -25,8 +25,10 @@ import { buildRunCutList, nicheFaces, nicheTitle, panelNames } from '../Controls
 import { colourOrders as colourOrdersOf, layoutOrder, lineNames, productLines } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
 import { useBufferOf } from '../../store/orderStore';
+import { useSheets } from '../../hooks/useSheets';
+import { sheetRows } from '../../utils/sheets';
 import { boxesForOrders, productKey, type BoxOrder } from '../../utils/boxes';
-import type { MeasurementSystem } from '../../utils/measurements';
+import { formatWithUnit, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 
 /**
  * 021 — one shape for the job view, whatever is being tiled: the floor on
@@ -82,6 +84,8 @@ export interface JobOrder {
   regions: { name: string; order: number; pct: number }[];
   box: BoxOrder | null;
   perBox: number | undefined;
+  /** 035 — products on sheets, in the job's whole sheets */
+  sheets?: ReturnType<typeof sheetRows>;
 }
 
 export interface JobData {
@@ -262,16 +266,22 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
 /** The job for a scope, or null while there is no layout. */
 export function useJobData(scope: JobScope): JobData | null {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
   const { rooms, isPlan } = useSheetRooms();
   const resolved = useResolvedActiveRun();
   const run = resolved?.run;
   const runLayout = useTileFlowStore((s) => (run ? s.runLayouts[run.id] : undefined));
   const bufferOf = useBufferOf();
-  return useMemo(() => {
+  const sheets = useSheets(scope === 'run' ? run?.id ?? '' : isPlan ? activeRoomId ?? '' : rooms[0]?.id);
+  const job = useMemo(() => {
+    const boxSizes = sheets.boxes.order;
     if (scope === 'run') return run && runLayout ? runJob(run, runLayout, system, boxSizes, bufferOf('run', run.id, run.tileConfig.pattern)) : null;
     const r = isPlan ? rooms.find((x) => x.id === activeRoomId) : rooms[0];
     return r ? floorJob(r, isPlan, boxSizes, bufferOf('room', r.id, r.tileConfig.pattern)) : null;
-  }, [scope, run, runLayout, system, boxSizes, rooms, isPlan, activeRoomId, bufferOf]);
+  }, [scope, run, runLayout, system, sheets, rooms, isPlan, activeRoomId, bufferOf]);
+  return useMemo(() => {
+    if (!job || !sheets.lines.length) return job;
+    const name = (tile: { width: number; height: number }) => (sheets.lines.length > 1 || !sheets.all ? `Sheets, ${formatWithUnit(tile.width, tileDisplay(system))} × ${formatWithUnit(tile.height, tileDisplay(system))}` : '');
+    return { ...job, order: { ...job.order, sheets: sheetRows(sheets.lines, (l) => name(l.tile)) } };
+  }, [job, sheets, system]);
 }

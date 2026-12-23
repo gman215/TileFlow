@@ -46,7 +46,7 @@ const SurfaceSchema = z
     placed: count,
     orders: z.array(count).min(1).max(4),
     bufferPct: z.number().int().min(0).max(50).optional(),
-    perBox: z.number().int().min(1).max(10_000).nullable(),
+    perBox: z.number().int().min(1).max(10_000_000).nullable(),
     boxes: count.nullable(),
     wastePct: z.number().finite().min(0).max(100),
     // 027 — a wall run's trim length (mm) and niche count; absent before 027
@@ -54,6 +54,17 @@ const SurfaceSchema = z
     niches: z.number().int().min(0).max(100).optional(),
     // 032 — the part of the area inside niches
     nicheMm2: z.number().finite().min(0).max(1e12).optional(),
+    // 035 — sold on sheets: what was counted when captured; absent when sold by the piece
+    sheets: z
+      .object({
+        pieces: z.number().int().min(1).max(10_000),
+        areaMm2: z.number().positive().max(1e8),
+        perBox: z.number().int().min(1).max(1_000).nullable(),
+        needs: z.array(z.number().finite().min(0).max(1e7)).min(1).max(4),
+        counts: z.array(count).min(1).max(4),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -89,7 +100,7 @@ export const PriceListSchema = z
             height: z.number().positive().max(10_000),
             hex: z.boolean(),
             price: money.nullable(),
-            per: z.enum(['box', 'area', 'tile']),
+            per: z.enum(['box', 'area', 'tile', 'sheet']),
             perBox: z.number().int().min(1).max(10_000).nullable(),
             coverage: z.number().positive().max(10_000).nullable(),
           })
@@ -122,7 +133,7 @@ const BeforeSchema = z.object({ photo: picture, after: z.enum(['plan', '3d']) })
 const PricesSchema = z
   .object({
     tile: z
-      .record(product, z.object({ amount: money, per: z.enum(['tile', 'area', 'box']) }).strict())
+      .record(product, z.object({ amount: money, per: z.enum(['tile', 'area', 'box', 'sheet']) }).strict())
       .refine((r) => Object.keys(r).length <= 60, 'At most 60 tile prices'),
     labour: money.nullable(),
     labourWall: money.nullable().optional(),

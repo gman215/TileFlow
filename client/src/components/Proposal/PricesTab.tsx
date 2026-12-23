@@ -199,7 +199,8 @@ function OptionPrices({ o, letter, system }: { o: ProposalOption; letter: string
                 >
                   <option value="area">per {unit}</option>
                   <option value="tile">per tile</option>
-                  <option value="box" disabled={s.perBox === null}>per box{s.perBox === null ? ' (set Per box)' : ` of ${s.perBox}`}</option>
+                  <option value="sheet" disabled={!s.sheets}>per sheet{s.sheets ? ` of ${s.sheets.pieces}` : ' (not on sheets)'}</option>
+                  <option value="box" disabled={s.perBox === null}>per box{s.perBox === null ? (s.sheets ? ' (set sheets/box)' : ' (set Per box)') : s.sheets ? ` of ${s.sheets.perBox} sheets` : ` of ${s.perBox}`}</option>
                 </select>
               </div>
             </div>

@@ -467,6 +467,22 @@ export const OrderingSchema = z
       )
       .refine(most(50), 'At most 50 tile material settings')
       .optional(),
+    /** 035 — products sold on sheets: pieces on one, its size (mm), and sheets in a box */
+    sheets: z
+      .record(
+        z.string().regex(/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/),
+        z
+          .object({
+            pieces: z.number().int().min(1).max(10_000),
+            width: z.number().min(50).max(2_000).optional(),
+            height: z.number().min(50).max(2_000).optional(),
+            perBox: z.number().int().min(1).max(1_000).optional(),
+          })
+          .strict()
+          .refine((s) => (s.width === undefined) === (s.height === undefined), 'A sheet size needs both sides')
+      )
+      .refine(most(50), 'At most 50 products on sheets')
+      .optional(),
     /** 029 — count the floor of a job with wall runs */
     floor: z.boolean().optional(),
     /** A project first saved before 015, pinned at its old buffer */

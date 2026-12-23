@@ -91,8 +91,9 @@ export default function MyPricesTab({ system }: { system: MeasurementSystem }) {
             height: Math.min(s.tile.width, s.tile.height),
             hex: s.tile.pattern === 'hexagon',
             price: null,
-            per: 'box',
-            perBox: s.perBox,
+            per: s.sheets ? 'sheet' : 'box',
+            // 035 — pieces in a box of sheets can pass the list's limit.
+            perBox: s.perBox !== null && s.perBox <= 10_000 ? s.perBox : null,
             coverage: null,
           })
         ),
@@ -166,6 +167,7 @@ export default function MyPricesTab({ system }: { system: MeasurementSystem }) {
                 <option value="box">per box</option>
                 <option value="area">per {area}</option>
                 <option value="tile">per tile</option>
+                <option value="sheet">per sheet</option>
               </select>
               <NumInput value={p.perBox} onChange={(v) => patchProduct(p.id, { perBox: v === null ? null : Math.max(1, Math.round(v)) })} label="Pieces per box" integer step="1" className="w-16" />
               <span className="text-ink-muted">pcs/box</span>

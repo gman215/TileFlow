@@ -6,6 +6,8 @@ import { formatDisplayFromMM, roomDisplay, tileDisplay } from '../../utils/measu
 import { bufferLabel, lineName, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import { productBoxes } from '../../utils/boxes';
+import { useSheets } from '../../hooks/useSheets';
+import { needText, sheetsText } from '../../utils/sheets';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 
 const SHEETS_IMPERIAL = [
@@ -34,7 +36,6 @@ export default function TakeoffPanel() {
   const system = useTileFlowStore((s) => s.system);
   const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
   const roomLayouts = useTileFlowStore((s) => s.roomLayouts);
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
 
   const metric = system === 'metric';
   const sheetChoices = metric ? SHEETS_METRIC : SHEETS_IMPERIAL;
@@ -87,6 +88,9 @@ export default function TakeoffPanel() {
     [plan, derived, roomLayouts, scope, activeRoomId, wallRuns, runLayouts, bufferOf]
   );
 
+  // 035 — the job's whole sheets; for one room only what it uses, which is not a purchase.
+  const sheets = useSheets(scope === 'room' ? activeRoomId ?? '' : undefined);
+  const boxSizes = sheets.boxes.order;
   // 012 AC-3.3 — boxes per product, on the combined order of its rows.
   const boxesOf = (walls: boolean) =>
     productBoxes(
@@ -96,7 +100,7 @@ export default function TakeoffPanel() {
   const boxes = [...boxesOf(false), ...boxesOf(true)];
   // 015 AC-2.3 — attic stock is the project's: with the whole plan only.
   const atticStock = useOrderStore((s) => s.attic);
-  const attic = scope === 'plan' ? projectAttic(tiles, boxSizes, atticStock) : [];
+  const attic = scope === 'plan' ? projectAttic(tiles, sheets.boxes.attic, atticStock, sheets.settings) : [];
   const sizeLabel = (t: { width: number; height: number }) =>
     `${formatDisplayFromMM(t.width, tileDims.unit, tileDims.imperialFormat)} × ${formatDisplayFromMM(t.height, tileDims.unit, tileDims.imperialFormat)} tile`;
 
@@ -124,12 +128,21 @@ export default function TakeoffPanel() {
       if (orders.length > 1) orders.forEach((o, i) => lines.push(['Tile', `${tileLabel(t)} — ${lineName(t.tileConfig, i).toLowerCase()}`, area(t.area), o, unit].map(q).join(',')));
       else lines.push(['Tile', tileLabel(t), area(t.area), orders[0], unit].map(q).join(','));
     }
+    for (const l of sheets.lines) {
+      const name = sizeLabel(l.tile) + (l.on === 'floor' ? '' : l.on === 'wall' ? ' (walls)' : ' (floor and walls)') + (l.colour && ` — ${l.colour.toLowerCase()}`);
+      if (scope === 'room') lines.push(['Tile', name, `${l.pieces} per sheet`, needText(l.ownNeed), `sheets needed (${l.ownOrder} tiles)`].map(q).join(','));
+      else {
+        lines.push(['Tile', name, `${l.pieces} per sheet`, l.sheets, `sheets (${l.order} tiles)`].map(q).join(','));
+        if (l.boxes !== null) lines.push(['Tile', name, `${l.perBox} sheets per box`, l.boxes, 'boxes'].map(q).join(','));
+      }
+    }
     for (const b of boxes) {
       const name = sizeLabel(b.tile) + (b.walls ? ' (walls)' : '') + (b.colour !== undefined ? ` — ${COLOUR_NAMES[b.colour].toLowerCase()}` : '');
       lines.push(['Tile', name, `${b.perBox} per box`, b.boxes.boxes, `boxes (${b.boxes.tiles} tiles)`].map(q).join(','));
     }
     for (const a of attic) {
       const each = a.colours > 1 ? ' — each colour' : '';
+      if (a.sheets !== null) lines.push(['Tile', `Attic stock — ${sizeLabel(a.tile)}${each}`, '', a.sheets, 'sheets'].map(q).join(','));
       if (a.tiles !== null) lines.push(['Tile', `Attic stock — ${sizeLabel(a.tile)}${each}`, '', a.tiles, 'tiles'].map(q).join(','));
       if (a.boxes !== null) lines.push(['Tile', `Attic stock — ${sizeLabel(a.tile)}${each}`, '', a.boxes, 'boxes'].map(q).join(','));
     }
@@ -240,6 +253,18 @@ export default function TakeoffPanel() {
                     {tileLabel(t)} <span className="text-[10px] text-ink-muted">· {bufferLabel(t.buffers)}</span>
                   </span>
                   <span className="w-10 text-right font-mono font-medium text-ink">{rowOrders(t).reduce((a, b) => a + b, 0)}</span>
+                </div>
+              ))}
+              {sheets.lines.map((l) => (
+                <div key={l.id} className="flex text-[11px]" data-testid="takeoff-sheets">
+                  <span className="flex-1 truncate text-ink-secondary">
+                    {sizeLabel(l.tile)}
+                    {l.on !== 'floor' && (l.on === 'wall' ? ' (walls)' : ' (floor and walls)')}
+                    {l.colour && ` ${l.colour.toLowerCase()}`} · {l.pieces}/sheet
+                  </span>
+                  <span className="text-right font-mono font-medium text-ink">
+                    {scope === 'room' ? `needs ${needText(l.ownNeed)} sheets` : `${sheetsText(l.sheets)}${l.boxes !== null ? ` · ${l.boxes} ${l.boxes === 1 ? 'box' : 'boxes'}` : ''}`}
+                  </span>
                 </div>
               ))}
               {boxes.map((b) => (
