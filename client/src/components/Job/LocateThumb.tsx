@@ -22,7 +22,7 @@ export default function LocateThumb({ job, row }: { job: JobData; row: JobRow })
     return { x: minX - pad, y: minY - pad, w: w + 2 * pad, h: h + 2 * pad, size: Math.max(w, h) };
   }, [job.drawing.outlines]);
   const font = box.size * 0.045;
-  // 034 — a border's or frame's piece is thinner than a readable letter. It then stands beside the
+  // 034 — a border's, frame's or band's piece is thinner than a readable letter. It then stands beside the
   // piece, on the region's inner side, and once where several would cover each other: they share it.
   const region = job.regions.find((g) => g.rows.includes(row));
   const wide = font * 0.6 * row.id.length;
@@ -35,7 +35,7 @@ export default function LocateThumb({ job, row }: { job: JobData; row: JobRow })
           const dx = (minX + maxX) / 2 - p.x;
           const dy = (minY + maxY) / 2 - p.y;
           const out = (font + labelSize) / 2 + font * 0.4;
-          at = Math.min(p.x - minX, maxX - p.x) < Math.min(p.y - minY, maxY - p.y) ? { x: p.x + Math.sign(dx) * (out + (wide - font) / 2), y: p.y } : { x: p.x, y: p.y + Math.sign(dy) * out };
+          at = Math.min(p.x - minX, maxX - p.x) < Math.min(p.y - minY, maxY - p.y) ? { x: p.x + Math.sign(dx) * (out + (wide - font) / 2), y: p.y } : { x: p.x, y: p.y + (Math.sign(dy) || -1) * out };
         }
         return kept.some((k) => Math.abs(k.x - at.x) < wide * 1.3 && Math.abs(k.y - at.y) < font * 1.2) ? kept : [...kept, at];
       }, [])

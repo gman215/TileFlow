@@ -19,6 +19,7 @@ import { buyLabel, rowText, type SheetLine } from '../../utils/sheets';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
+import { wallDisplay } from './WallRunPanel';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
 
@@ -66,9 +67,19 @@ export function insideText(layout: RunLayout, system: MeasurementSystem): string
   return `${tiles} tiles${pieces !== tiles ? ` in ${pieces} pieces` : ''}, ${formatArea(n.reduce((a, x) => a + x.total.roomArea, 0), system)}`;
 }
 
-/** "Niche: 176 of 2 in × 2 in, incl. 10 % · 2 boxes" — a niche's own tile, bought apart. */
-export function nicheOrderText(l: RunLine, perBox: number | undefined, system: MeasurementSystem, sheets: SheetLine[] = []): string {
-  // 035 — on sheets: the job's, with what this niche uses of them.
+/** 038 — "Bottom edge 48 in up, 38 in above the ledger; top edge 51 in. The course below is full." */
+export function bandText(layout: RunLayout, system: MeasurementSystem): string {
+  const b = layout.band!;
+  const f = (mm: number) => formatWithUnit(mm, wallDisplay(system));
+  const from = layout.ledger ? b.bottom - layout.ledger.height : 0;
+  const ledger = Math.abs(from) < 0.05 ? (layout.ledger ? ', on the ledger' : '') : `, ${f(Math.abs(from))} ${from > 0 ? 'above' : 'below'} the ledger`;
+  const under = !b.below ? '' : b.below.height > b.below.whole - 0.05 ? ' The course below it is full.' : ` The course below it is cut to ${f(b.below.height)}.`;
+  return `Bottom edge ${f(b.bottom)} up${ledger}; top edge ${f(b.bottom + b.height)}.${under}`;
+}
+
+/** "Niche: 176 of 2 in × 2 in, incl. 10 % · 2 boxes" — a niche's own tile, or the band's, bought apart. */
+export function otherOrderText(l: RunLine, perBox: number | undefined, system: MeasurementSystem, sheets: SheetLine[] = []): string {
+  // 035 — on sheets: the job's, with what this uses of them.
   if (sheets.length) return `${sheets.map((x) => `${x.colour && `${x.colour} `}${rowText(x).buy}`).join(', ')}, ${tileSize(l.tile, system)} (${sheets.map((x) => rowText(x).more).join('; ')})`;
   const box = l.orders.length > 1 && l.tile.pattern !== 'checkerboard' ? null : boxesForOrders(l.orders, perBox);
   return `${l.order} of ${tileSize(l.tile, system)}, incl. ${l.pct} %${box ? ` · ${box.boxes} ${box.boxes === 1 ? 'box' : 'boxes'}` : ''}`;
@@ -117,7 +128,7 @@ export default function RunStatsPanel() {
       </>
     );
   }
-  // 032 — the run's tile, niche insides in it; then any other tile the niches have.
+  // 032 — the run's tile, niche insides in it; then any other tile the niches have, and the band's (038).
   const [line, ...others] = runLines(run, layout!, buffer.pct);
   const { orders: colourOrders, order } = line;
   const box = boxesForOrders(colourOrders, perBox);
@@ -151,10 +162,10 @@ export default function RunStatsPanel() {
               </div>
             )}
             {others.map((l) => (
-              <div key={l.id} className="mt-0.5 max-w-[260px] text-[11px] text-white/80" data-testid="run-niche-order">
-                {sheets.of(`${run.id}:${l.id}`).length ? '+ Niche: ' : '+ '}
-                {nicheOrderText(l, boxSizes[l.key], system, sheets.of(`${run.id}:${l.id}`))}
-                {!sheets.of(`${run.id}:${l.id}`).length && ' (niche)'}
+              <div key={l.id} className="mt-0.5 max-w-[260px] text-[11px] text-white/80" data-testid={l.id === 'band' ? 'run-band-order' : 'run-niche-order'}>
+                {sheets.of(`${run.id}:${l.id}`).length ? `+ ${l.name}: ` : '+ '}
+                {otherOrderText(l, boxSizes[l.key], system, sheets.of(`${run.id}:${l.id}`))}
+                {!sheets.of(`${run.id}:${l.id}`).length && ` (${l.name.toLowerCase()})`}
               </div>
             ))}
           </div>
@@ -170,7 +181,7 @@ export default function RunStatsPanel() {
             ['Full', String(total.fullTileCount)],
             ['Cut', String(total.cutTileCount)],
             ['Holes', String(layout!.holes.length)],
-            ['Tiled', formatArea(total.roomArea, system)],
+            ['Tiled', formatArea(total.roomArea + (layout!.band?.total.roomArea ?? 0), system)],
           ].map(([k, v]) => (
             <div key={k}>
               <div className="text-white/45">{k}</div>
@@ -182,6 +193,11 @@ export default function RunStatsPanel() {
           {layout!.interiors && (
             <div data-testid="run-niche">
               <span className="text-white/45">Inside the niche</span> {insideText(layout!, system)}
+            </div>
+          )}
+          {layout!.band && (
+            <div data-testid="run-band">
+              <span className="text-white/45">Band</span> {layout!.band.total.fullTileCount} full, {layout!.band.total.cutTileCount} cut. {bandText(layout!, system)}
             </div>
           )}
           <div data-testid="run-trim">
@@ -221,17 +237,17 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
   const system = useTileFlowStore((s) => s.system);
   const list = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
   const [copied, setCopied] = useState(false);
-  const coloured = list.groups.some((g) => g.variant !== undefined);
+  const coloured = [...list.groups, ...list.band].some((g) => g.variant !== undefined);
   const unit = system === 'metric' ? 'mm' : 'in';
 
   const csv = () => {
     const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const head = ['Label', 'Walls', ...(coloured ? ['Colour'] : []), `Width (${unit})`, `Height (${unit})`, 'Cut', `Notch (${unit})`, 'Pieces', 'Tiles'];
     const rows = [head.map(q).join(',')];
-    for (const g of list.groups) {
+    for (const g of [...list.groups, ...list.band]) {
       const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
       rows.push(
-        [g.label, panelNames(run, g.pieces.map((p) => p.panelId)), ...(coloured ? [COLOUR_NAMES[g.variant ?? 0]] : []), cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles]
+        [g.label, `${g.label.startsWith('b') ? 'Band: ' : ''}${panelNames(run, g.pieces.map((p) => p.panelId))}`, ...(coloured ? [g.variant === undefined && list.band.length ? '' : COLOUR_NAMES[g.variant ?? 0]] : []), cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles]
           .map(q)
           .join(',')
       );
@@ -246,13 +262,26 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
     for (const h of list.holes) {
       const size = h.round ? `⌀ ${cutLength(h.width, system)}` : `${cutLength(h.width, system)} × ${cutLength(h.height, system)}`;
       rows.push(
-        [h.label, panelNames(run, [h.panelId]), ...(coloured ? [''] : []), size, '', 'Drilled hole', `centre ${cutLength(h.fromLeft, system)} from left, ${cutLength(h.fromBottom, system)} from bottom`, 1, 1]
+        [h.label, `${h.band ? 'Band: ' : ''}${panelNames(run, [h.panelId])}`, ...(coloured ? [''] : []), size, '', 'Drilled hole', `centre ${cutLength(h.fromLeft, system)} from left, ${cutLength(h.fromBottom, system)} from bottom`, 1, 1]
           .map(q)
           .join(',')
       );
     }
     return rows.join('\n');
   };
+
+  const cutRow = (g: RunCutList['groups'][number], testid?: string) => (
+    <tr key={g.label} className="border-t border-white/5" data-testid={testid}>
+      <td className="px-2 py-1 font-mono font-semibold text-amber-300">{g.label}</td>
+      <td className="px-2 py-1 text-white/60">{panelNames(run, g.pieces.map((p) => p.panelId)).replace(/Wall /g, '')}</td>
+      {coloured && <td className="px-2 py-1 text-white/70">{g.variant === undefined && list.band.length ? '' : COLOUR_NAMES[g.variant ?? 0]}</td>}
+      <td className="whitespace-nowrap px-2 py-1 font-mono text-white/90">
+        {cutLength(g.width, system)} × {cutLength(g.height, system)}
+      </td>
+      <td className="px-2 py-1 text-white/60">{cutKindText(g, system)}</td>
+      <td className="px-2 py-1 text-right font-mono">{g.count}</td>
+    </tr>
+  );
 
   return (
     <aside aria-label="Wall cut list" className="absolute bottom-3 right-3 top-16 z-20 flex w-[min(400px,calc(100%-24px))] flex-col rounded-xl text-white" style={CARD_STYLE}>
@@ -287,7 +316,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
         </div>
       </header>
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {list.groups.length === 0 && list.holes.length === 0 && list.niches.length === 0 ? (
+        {list.groups.length === 0 && list.holes.length === 0 && list.niches.length === 0 && list.band.length === 0 ? (
           <p className="px-2 text-[12px] text-white/55">No cuts — every tile is full.</p>
         ) : (
           <table className="w-full text-[12px]">
@@ -302,22 +331,11 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
               </tr>
             </thead>
             <tbody>
-              {list.groups.map((g) => (
-                <tr key={g.label} className="border-t border-white/5">
-                  <td className="px-2 py-1 font-mono font-semibold text-amber-300">{g.label}</td>
-                  <td className="px-2 py-1 text-white/60">{panelNames(run, g.pieces.map((p) => p.panelId)).replace(/Wall /g, '')}</td>
-                  {coloured && <td className="px-2 py-1 text-white/70">{COLOUR_NAMES[g.variant ?? 0]}</td>}
-                  <td className="whitespace-nowrap px-2 py-1 font-mono text-white/90">
-                    {cutLength(g.width, system)} × {cutLength(g.height, system)}
-                  </td>
-                  <td className="px-2 py-1 text-white/60">{cutKindText(g, system)}</td>
-                  <td className="px-2 py-1 text-right font-mono">{g.count}</td>
-                </tr>
-              ))}
+              {list.groups.map((g) => cutRow(g))}
               {list.holes.map((h) => (
                 <tr key={h.label} className="border-t border-white/5" data-testid="hole-row">
                   <td className="px-2 py-1 font-mono font-semibold text-sky-300">{h.label}</td>
-                  <td className="px-2 py-1 text-white/60">{panelNames(run, [h.panelId]).replace(/Wall /g, '')}</td>
+                  <td className="px-2 py-1 text-white/60">{panelNames(run, [h.panelId]).replace(/Wall /g, '')}{h.band && ' · band'}</td>
                   {coloured && <td />}
                   <td className="whitespace-nowrap px-2 py-1 font-mono text-white/90">
                     {h.round ? `⌀ ${cutLength(h.width, system)}` : `${cutLength(h.width, system)} × ${cutLength(h.height, system)}`}
@@ -328,6 +346,14 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
                   <td className="px-2 py-1 text-right font-mono">1</td>
                 </tr>
               ))}
+              {list.band.length > 0 && (
+                <tr className="border-t border-white/10" data-testid="band-cuts">
+                  <td colSpan={coloured ? 6 : 5} className="px-2 pb-1 pt-3 text-[11px] font-semibold text-white/80">
+                    Band · {tileSize(layout.band!.tileConfig, system)}
+                  </td>
+                </tr>
+              )}
+              {list.band.map((g) => cutRow(g, 'band-cut-row'))}
               {list.niches.map((n) => (
                 <React.Fragment key={n.featureId}>
                   <tr className="border-t border-white/10" data-testid="niche-cuts">
@@ -355,7 +381,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
       </div>
       <footer className="border-t border-white/10 px-4 py-2 text-[10px] leading-relaxed text-white/45">
         <div className="text-white/70">
-          {list.pieces.length} pieces · {list.groups.length} sizes{list.niches.length ? ' on the walls' : ''}{list.holes.length ? ` · ${list.holes.length} drilled` : ''}
+          {list.pieces.length} pieces · {list.groups.length} sizes{list.niches.length || list.band.length ? ' on the walls' : ''}{list.band.length ? ` · ${list.band.reduce((n, g) => n + g.count, 0)} in the band` : ''}{list.holes.length ? ` · ${list.holes.length} drilled` : ''}
         </div>
         {list.groups.length > 0 && (() => {
           // 015 AC-4.5 — across the run's walls, never taken off the order.

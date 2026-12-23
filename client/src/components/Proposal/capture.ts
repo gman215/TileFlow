@@ -127,7 +127,7 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
     // 032 — niche insides: in the run's own surface when they are its tile, else a surface each product.
     runLines(run, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern)).forEach((l, i) => {
       const wall = l.id === 'wall';
-      const name = wall ? run.name : `${run.name.slice(0, 88)} — niche${i > 1 ? ` ${i}` : ''}`;
+      const name = wall ? run.name : `${run.name.slice(0, 88)} — ${l.id === 'band' ? 'band' : `niche${i > 1 ? ` ${i}` : ''}`}`;
       surfaces.push({
         ...surfaceOf(wall ? run.id : `${run.id}:${l.id}`, 'wall', name, l.tile, l.counts, l.pct, s),
         areaMm2: l.areaMm2,
@@ -180,8 +180,8 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
     .join('|');
 }
 
-/** 017 — a region surface's id is its room's plus this; 032 — a niche's own tile, its run's. */
-export const REGION_SUFFIX = /:(border|inlay|frame|niche\d*)$/;
+/** 017 — a region surface's id is its room's plus this; 032, 038 — a niche's own tile and the band, their run's. */
+export const REGION_SUFFIX = /:(border|inlay|frame|niche\d*|band)$/;
 
 /**
  * JSON with object keys sorted, so equal data is equal text. With `round`,

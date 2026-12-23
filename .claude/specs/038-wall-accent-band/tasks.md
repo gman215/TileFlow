@@ -5,7 +5,7 @@
 - [x] **T1 — Engine.** The band laid; areas, corners, features, heights, drilled holes, marks, check. *Verify:* area
       identity over every case in both units; the values before. (67 tests, `band.test.ts`; all 28 runs as before.)
 - [x] **T2 — Saved.** Server schema, `checkProject`, store edits, undo. *Verify:* round trip; what the live version does. (It opens such a file and drops the band without a word.)
-- [ ] **T3 — One resolver.** Card, takeoff, capture, supplier, materials, sheets, prices agree. *Verify:* one test over all;
+- [x] **T3 — One resolver.** Card, takeoff, capture, supplier, materials, sheets, prices agree. *Verify:* one test over all;
       the proposal schemas from before 038 accept it.
 - [ ] **T4 — Cut list, CSV, Job mode, sheet.**
 - [ ] **T5 — Controls and flat view.**

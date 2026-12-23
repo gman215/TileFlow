@@ -1,4 +1,4 @@
-import { DEFAULT_OPTIMIZATION_CONFIG as C, layoutRun, runJointMarks, runMeshData, foldRun, runQuality, runSetOut, runSurfaces, type AlignmentMode, type RunLayout, type TileConfig, type WallPanel, type WallRun } from '@tileflow/geometry';
+import { DEFAULT_OPTIMIZATION_CONFIG as C, layoutRun, runJointMarks, runMeshData, foldRun, runQuality, runSetOut, runSurfaces, type AlignmentMode, type RunLayout, type TileConfig, type WallBand, type WallPanel, type WallRun } from '@tileflow/geometry';
 import { buildRunCutList } from '../src/components/Controls/RunStatsPanel';
 import { runJob } from '../src/components/Job/useJobData';
 import { cutListSignature } from '../src/components/Job/ticks';
@@ -70,3 +70,9 @@ export function cases(system: System): [string, WallRun][] {
   for (const pattern of ['checkerboard', 'herringbone', 'basketweave'] as const) out.push([pattern, preset('backsplash', system, (r) => ({ ...r, tileConfig: { ...r.tileConfig, pattern } }))]);
   return out;
 }
+
+/** 038 — the preset's run with a 3 × 12 in band in it. */
+export const banded = (run: WallRun, system: System, more: Partial<WallBand> = {}): WallRun => ({
+  ...run,
+  band: { on: true, bottom: system === 'imperial' ? 48 * IN : 1200, rows: 1, tile: system === 'imperial' ? { width: 12 * IN, height: 3 * IN, grout: IN / 16, pattern: 'grid' } : { width: 300, height: 75, grout: 2, pattern: 'grid' }, ...more },
+});

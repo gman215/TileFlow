@@ -30,6 +30,7 @@ const MUTED = 'rgba(255,255,255,0.45)';
 const FEATURE = '#F59E0B';
 const BAD = '#F87171';
 const LEDGER = '#34D399';
+const BAND = '#E9D5FF';
 const PAD = 64;
 
 /**
@@ -97,6 +98,8 @@ export default function WallRunView() {
     () => new Map(look === 'finish' ? (layout?.interiors ?? []).filter((n) => n.ownTile).map((n) => [n.featureId, resolveFinish(finishes, finishKey(n.tileConfig, 'wall'))]) : []),
     [layout, look, finishes]
   );
+  const bandLook = useMemo(() => (layout?.band && look === 'finish' ? resolveFinish(finishes, finishKey(layout.band.tileConfig, 'wall')) : null), [layout, look, finishes]);
+  const bandImages = useTextureImages(bandLook ? [bandLook.light.image, bandLook.dark.image] : []);
   if (!run || !surfaces) return null;
 
   const d = wallDisplay(system);
@@ -207,6 +210,38 @@ export default function WallRunView() {
                 });
               })}
 
+              {/* 038 — the accent band, outlined so it reads as one in the cut colours too */}
+              {layout?.band?.panels.map((b) => {
+                const s = surfaces.panels.find((q) => q.panelId === b.panelId);
+                if (!s) return null;
+                const tc = layout.band!.tileConfig;
+                const own = bandLook ? finishPaint(bandLook, bandImages, Math.min(tc.width, tc.height) * scale >= TEXTURE_MIN_PX && tileCount <= MAX_TEXTURED_TILES) : null;
+                const [x, y] = [X(s.origin.x), Y(s.origin.y)];
+                return (
+                  <Group key={`band-${b.panelId}`} listening={false}>
+                    <Rect x={x} y={y + b.top * scale} width={s.width * scale} height={(b.bottom - b.top) * scale} fill={own ? own.grout : PANEL_FILL} />
+                    {b.result.tiles.flatMap((t) => {
+                      const p = own ? (t.variant === 1 ? own.dark : own.light) : null;
+                      return (t.pieces.length ? t.pieces : [t.clipped]).map((piece, k) => (
+                        <Line
+                          key={`${t.id}-${k}`}
+                          points={pts(piece, s.origin.x, s.origin.y)}
+                          closed
+                          fill={p ? p.color : t.isFull ? (t.variant === 1 ? FULL_DARK : FULL) : t.variant === 1 ? CUT_DARK : CUT}
+                          {...(p?.image ? patternProps(t.original, p.image, scale, x, y) : {})}
+                          stroke={p ? undefined : TILE_EDGE}
+                          strokeWidth={p ? 0 : 0.5}
+                          strokeEnabled={!p}
+                          perfectDrawEnabled={false}
+                        />
+                      ));
+                    })}
+                    {!own && <Line points={[x, y + b.top * scale, x + s.width * scale, y + b.top * scale]} stroke={BAND} strokeWidth={1.5} />}
+                    {!own && <Line points={[x, y + b.bottom * scale, x + s.width * scale, y + b.bottom * scale]} stroke={BAND} strokeWidth={1.5} />}
+                  </Group>
+                );
+              })}
+
               {/* 032 — a niche's back in its opening, and its shelves' front edges, as you face it */}
               {layout?.interiors?.map((n) => {
                 const s = surfaces.panels.find((q) => q.panelId === n.panelId);
@@ -248,6 +283,11 @@ export default function WallRunView() {
                   />
                 </Group>
               ))}
+
+              {/* 038 — how high the band's bottom edge is, in the right margin */}
+              {layout?.band && (
+                <Text x={X(W) + 6} y={Y(H - layout.band.bottom) - font} width={PAD - 8} text={`band ↑ ${fmt(layout.band.bottom)}`} fontSize={font - 1} fill={BAND} listening={false} />
+              )}
 
               {/* Ledger */}
               {ledger !== undefined && ledger > 0 && (
