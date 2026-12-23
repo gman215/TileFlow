@@ -414,7 +414,9 @@ export async function saveProject(): Promise<void> {
         await patch(localId!, detached);
         say('error', GONE);
       } else {
-        say('error', `Not saved on the server: ${serverError(err)}${kept ? ' It is kept on this device.' : ` ${NOT_KEPT}`}`);
+        // 036 — sent as it came: a server that cannot read it either says no, rather than losing it.
+        const newer = useProposalStore.getState().unread !== null ? ' Its proposal needs a newer version of TileFlow: reload the page, then save again.' : '';
+        say('error', `Not saved on the server: ${serverError(err)}${newer}${kept ? ' It is kept on this device.' : ` ${NOT_KEPT}`}`);
       }
     }
   } finally {
@@ -466,6 +468,26 @@ async function mayLeave(): Promise<boolean> {
   const goOn = await new Promise<boolean>((resolve) => useProjects.setState({ leaving: resolve }));
   useProjects.setState({ leaving: null });
   return goOn;
+}
+
+/** 036 — write the open project now. True only when it really is on this device. */
+export async function keepNow(): Promise<boolean> {
+  try {
+    await startProjects();
+    if (!(await keep())) return false;
+    const { status } = useLocalStore.getState();
+    return status !== 'none' && status !== 'failed';
+  } catch {
+    return false;
+  }
+}
+
+/** 036 — before a reload: what is typed is entered and written. Asks if it could not be (AC-3.1's question). */
+export async function readyToReload(): Promise<boolean> {
+  // A field enters its value when it is left.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  await startProjects();
+  return mayLeave();
 }
 
 /** One at a time: a second tap while a project is opening does nothing. */

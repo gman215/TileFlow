@@ -98,7 +98,7 @@ export interface ProjectDTO {
   ordering?: OrderSettings | null;
   /** 019 — tile looks; absent on older projects (checked with `validFinishes` on load) */
   finishes?: unknown;
-  /** 022 — the customer proposal draft; absent on older projects (checked with `parseDraft` on load) */
+  /** 022 — the customer proposal draft; absent on older projects (checked with `readDraft` on load) */
   proposal?: unknown;
   /** 017 — border, rug, angle, shuffle; absent on older projects (checked with `parseMix` on load) */
   mix?: unknown;

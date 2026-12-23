@@ -12,10 +12,11 @@ import { hasWebGL } from '../../utils/webgl';
 import { finishKey, resolveFinish } from '../../utils/finish';
 import { useTextureImages } from '../../hooks/useTextureImages';
 import UndoRedo from './UndoRedo';
+import PartBoundary, { lazyPart } from '../Shell/PartBoundary';
 import { finishPaint, patternProps, MAX_TEXTURED_TILES, TEXTURE_MIN_PX } from './tilePaint';
 
 // 020 — three.js and the 3D view are their own chunk, fetched the first time 3D is opened (AC-1.3).
-const WallRun3D = lazy(() => import('../../three/WallRun3D'));
+const WallRun3D = lazyPart(() => import('../../three/WallRun3D'));
 
 // The floor canvas's palette (TileCanvas), so a wall reads like a floor.
 const BG = '#1B1A18';
@@ -169,9 +170,9 @@ export default function WallRunView() {
       <div ref={boxRef} className="relative flex-1">
         {show3d ? (
           layout ? (
-            <Suspense fallback={<p className="p-4 text-[12px] text-white/60" data-testid="loading-3d">Loading 3D…</p>}>
+            <PartBoundary what="The 3D view" onClose={() => useTileFlowStore.getState().setWallView('flat')} closeLabel="Flat view" dark><Suspense fallback={<p className="p-4 text-[12px] text-white/60" data-testid="loading-3d">Loading 3D…</p>}>
               <WallRun3D run={run} layout={layout} />
-            </Suspense>
+            </Suspense></PartBoundary>
           ) : (
             <p className="p-4 text-[12px] text-white/60">Laying out the walls…</p>
           )

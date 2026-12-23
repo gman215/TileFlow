@@ -11,6 +11,7 @@ import type {
   LayoutResult,
 } from '@tileflow/geometry';
 import { toLayoutRoom, groupFrame, resolveRun } from '@tileflow/geometry';
+import { workerFailed } from '../offline/updates';
 import { useTileFlowStore, layoutRoom } from '../store/tileFlowStore';
 import { settingsOf } from '../store/planHelpers';
 
@@ -178,6 +179,7 @@ export function useLayoutWorker() {
 
     worker.addEventListener('error', (err) => {
       console.error('Layout worker error:', err);
+      workerFailed(err);
       setIsComputing(false);
     });
 

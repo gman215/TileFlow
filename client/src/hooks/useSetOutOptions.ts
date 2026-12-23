@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SetOutOption, SetOutOptionsRequest, WorkerResponse } from '@tileflow/geometry';
 import { activeMix, useTileFlowStore } from '../store/tileFlowStore';
+import { workerFailed } from '../offline/updates';
 import { allVariants, turnedTile, variantRoom, type SetOutVariant } from '../components/Guide/setout';
 
 /**
@@ -29,6 +30,7 @@ export function getWorker(): Worker | null {
   try {
     worker = new Worker(new URL('../workers/layout.worker.ts', import.meta.url), { type: 'module' });
     worker.addEventListener('message', (e: MessageEvent<WorkerResponse>) => listeners.forEach((l) => l(e.data)));
+    worker.addEventListener('error', workerFailed);
   } catch {
     worker = null;
   }

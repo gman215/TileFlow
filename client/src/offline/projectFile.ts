@@ -33,6 +33,8 @@ export async function parseFile(text: string): Promise<Parsed> {
     return no('This file was made by a newer version of TileFlow. Reload the app to update it, then try again.');
   const { checkProject } = await import('./checkProject');
   const checked = checkProject(f.project);
+  // 036 — a proposal is the part that grows: a newer version's is refused by name, not as damage.
+  if (!checked.ok && checked.reason.startsWith('proposal')) return no(`The proposal in this file cannot be read by this version of TileFlow. Reload the app to update it, then try again (${checked.reason}).`);
   return checked.ok ? checked : no(`This project file is damaged and was not opened (${checked.reason}).`);
 }
 
