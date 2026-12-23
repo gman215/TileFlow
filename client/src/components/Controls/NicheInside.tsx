@@ -5,7 +5,9 @@ import { withInterior } from '../../store/wallRuns';
 import { formatArea, groutDisplay, tileDisplay, type FieldDisplay } from '../../utils/measurements';
 import { finishKey, resolveFinish, type FinishPatch } from '../../utils/finish';
 import { parseBoxSize, productKey } from '../../utils/boxes';
+import { useOrderStore } from '../../store/orderStore';
 import DimensionField from './DimensionField';
+import SheetField from './SheetField';
 import { ColourInput } from './FinishPanel';
 import InfoTip from './InfoTip';
 
@@ -116,6 +118,7 @@ function NicheTile({ tile, runTile, onChange }: { tile: TileConfig; runTile: Til
   const setBoxSize = useTileFlowStore((s) => s.setBoxSize);
   const product = productKey(tile);
   const perBox = useTileFlowStore((s) => s.boxSizes[product]);
+  const onSheets = useOrderStore((s) => !!s.sheets?.[product]);
   const [box, setBox] = React.useState(perBox ? String(perBox) : '');
   React.useEffect(() => setBox(perBox ? String(perBox) : ''), [perBox, product]);
   const commitBox = () => {
@@ -159,11 +162,12 @@ function NicheTile({ tile, runTile, onChange }: { tile: TileConfig; runTile: Til
         Colour <ColourInput value={f.light.color} onChange={(c) => paint({ color: c })} label="Colour of the niche’s tile" testid="niche-colour" />
         {tile.pattern === 'checkerboard' && <ColourInput value={f.dark.color} onChange={(c) => paint({ color2: c })} label="Colour of the niche’s dark tile" testid="niche-colour2" />}
         Grout <ColourInput value={f.grout} onChange={(c) => paint({ grout: c })} label="Grout colour in the niche" testid="niche-grout" />
-        <label className="ml-auto flex items-center gap-1">
+        {!onSheets && <label className="ml-auto flex items-center gap-1">
           Per box
           <input className="input-field w-16 py-0.5 text-[11px] coarse:min-h-12" value={box} placeholder="pcs" onChange={(e) => setBox(e.target.value)} onBlur={commitBox} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} title="Pieces, or an area such as 10 ft²" />
-        </label>
+        </label>}
       </div>
+      <SheetField tile={tile} label="Niche tile" />
       {product === productKey(runTile) && <p className="text-[10px] leading-snug text-ink-muted">The same size as the wall’s tile, so they share a colour and a box size.</p>}
     </div>
   );

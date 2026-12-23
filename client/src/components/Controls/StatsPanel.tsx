@@ -11,6 +11,8 @@ import CutListPanel from './CutListPanel';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
 import { boxesForOrders, productKey } from '../../utils/boxes';
+import { useSheets } from '../../hooks/useSheets';
+import { buyText, ownText, toBuyText } from '../../utils/sheets';
 
 
 // Shared translucent-dark surface for canvas-floating chrome (the brief drawer
@@ -54,16 +56,18 @@ export default function StatsPanel() {
   const system = useTileFlowStore((s) => s.system);
   const isComputing = useTileFlowStore((s) => s.isComputing);
   const computeTimeMs = useTileFlowStore((s) => s.computeTimeMs);
-  const perBox = useTileFlowStore((s) => s.boxSizes[productKey(s.tileConfig)]);
   const tileConfig = useTileFlowStore((s) => s.tileConfig);
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
   // 015 — the room's buffer: its override, or its pattern's default.
   const buffer = useScreenBuffer();
   const setRoomBuffer = useOrderStore((s) => s.setRoomBuffer);
+  // 035 — products on sheets are ordered by the sheet, for the whole job.
+  const sheets = useSheets(buffer.id);
+  const boxSizes = sheets.boxes.order;
   // Attic stock is the project's, per product: on this card only in a single room (AC-2.3).
   const isPlan = useTileFlowStore((s) => s.plan !== null);
   const tileKey = useTileFlowStore((s) => productKey(s.tileConfig));
   const attic = useOrderStore((s) => s.attic[tileKey]);
+  const perBox = boxSizes[tileKey];
   // One drawer at a time on the right: the brief or the cut list.
   const [drawerOpen, setDrawerOpen] = useState<'brief' | 'cuts' | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -180,10 +184,12 @@ export default function StatsPanel() {
           return each.some((b) => b === null) ? null : each.reduce<{ boxes: number; tiles: number; spare: number }>((a, b) => ({ boxes: a.boxes + b!.boxes, tiles: a.tiles + b!.tiles, spare: a.spare + b!.spare }), { boxes: 0, tiles: 0, spare: 0 });
         })()
       : boxesForOrders(colourOrders, perBox);
-  const atticRow = isPlan ? null : atticLine(attic, perBox, colourOrders.length, tileConfig.pattern);
+  const atticRow = isPlan ? null : atticLine(attic, sheets.boxes.attic[tileKey], colourOrders.length, tileConfig.pattern, sheets.settings[tileKey]?.pieces);
   // To buy = order + attic stock, when both are countable (AC-2.2).
   const buyTiles = atticRow ? (atticRow.tiles === null ? null : buyCount + atticRow.tiles) : null;
   const buyBoxes = atticRow && box && atticRow.boxes !== null ? box.boxes + atticRow.boxes : null;
+  const buySheets = sheets.all ? sheets.lines.reduce((a, l) => a + l.sheets, 0) : null;
+  const onSheets = (id: string) => sheets.of(id === 'field' ? buffer.id : `${buffer.id}:${id}`);
   // Shared with statsDto() for the same reason.
   const roomAreaDisplay = formatArea(layout.floorArea ?? layout.roomArea, system);
 
@@ -208,7 +214,7 @@ export default function StatsPanel() {
         style={CARD_STYLE}
       >
         <span>
-          <span className="font-mono font-medium">{buyCount}</span> to buy
+          <span className="font-mono font-medium">{buySheets ?? buyCount}</span> {buySheets !== null && (buySheets === 1 ? 'sheet ' : 'sheets ')}to buy
           {box && (
             <span className="text-white/60">
               {' '}· <span className="font-mono">{box.boxes}</span> {box.boxes === 1 ? 'box' : 'boxes'}
@@ -243,10 +249,10 @@ export default function StatsPanel() {
       <div className="flex gap-8">
         <div>
           <div className="font-mono text-[32px] leading-none font-medium">
-            {buyCount}
+            {buySheets ?? buyCount}
           </div>
           <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/55">
-            Order to buy, incl.
+            {buySheets === null ? 'Order to buy, incl.' : 'Sheets to buy, incl.'}
             <BufferControl
               pct={buffer.pct}
               override={buffer.override}
@@ -254,7 +260,17 @@ export default function StatsPanel() {
               onChange={(pct) => setRoomBuffer(buffer.id, pct)}
             />
           </div>
-          {!lines && colourOrders.length > 1 && (
+          {!lines && sheets.lines.length > 0 && (
+            <div className="mt-0.5 max-w-[240px] text-[11px] text-white/80" data-testid="sheet-lines">
+              {sheets.lines.map((l) => (
+                <div key={l.id}>
+                  {l.colour && `${l.colour} `}
+                  {buyText(l)} <span className="text-white/50">({ownText(l)})</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {!lines && !sheets.lines.length && colourOrders.length > 1 && (
             <div className="mt-0.5 text-[11px] text-white/80" title={`Each colour, hand or size is ordered on its own, ${buffer.pct} % each`}>
               {colourOrders.map((n, i) => (
                 <span key={i}>
@@ -272,6 +288,13 @@ export default function StatsPanel() {
                   <span className="font-mono font-medium">{l.order}</span>
                   {l.orders.length > 1 && <span className="text-white/50"> ({l.orders.map((n, i) => `${l.names[i] ?? i + 1} ${n}`).join(' · ')})</span>}
                   <span className="text-white/40"> +{l.pct} %</span>
+                  {onSheets(l.id).map((x) => (
+                    <div key={x.id} className="max-w-[240px] pl-2">
+                      {x.colour && `${x.colour} `}
+                      {buyText(x)}
+                      {x.others.length > 0 && <span className="text-white/50"> ({ownText(x)})</span>}
+                    </div>
+                  ))}
                 </div>
               ))}
             </div>
@@ -291,7 +314,12 @@ export default function StatsPanel() {
               Attic stock +{atticRow.text}
             </div>
           )}
-          {atticRow && (buyTiles !== null || buyBoxes !== null) && (
+          {atticRow && atticRow.sheets !== null && !lines && buySheets !== null && (
+            <div className="mt-0.5 text-[11px] text-white" data-testid="to-buy">
+              To buy <span className="font-mono font-medium">{toBuyText(sheets.lines, atticRow)}</span>
+            </div>
+          )}
+          {atticRow && atticRow.sheets === null && buySheets === null && (buyTiles !== null || buyBoxes !== null) && (
             <div className="mt-0.5 text-[11px] text-white" data-testid="to-buy">
               To buy{' '}
               {buyTiles !== null && <span className="font-mono font-medium">{buyTiles}</span>}
