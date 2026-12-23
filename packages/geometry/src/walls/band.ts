@@ -129,19 +129,20 @@ const nearest = (list: number[], to: number): number | undefined => (list.length
 /**
  * Where a new band starts (AC-1.2): the height nearest `want` that leaves the
  * course below whole, on as many walls and clear of as many windows and
- * niches as can be. `want` itself where the pattern has no level joints.
+ * niches as can be, then of valves and other fittings. `want` itself where the pattern has no level joints.
  */
 export function bandStart(run: WallRun, layout: RunLayout | undefined, band: Pick<WallBand, 'rows' | 'tile'>, want: number): number {
   const W = bandHeight(band);
   const H = Math.max(...run.panels.map((p) => p.height));
   const list = layout ? bandHeights(run, layout, W) : [];
   if (!list.length) return Math.max(0, Math.min(want, H - W));
-  const against = (b: number) =>
+  const crossed = (b: number, square: boolean) =>
     run.panels.reduce(
-      (n, p) => n + (b + W > p.height ? 1 : 0) + p.features.filter((f) => (f.kind === 'niche' || f.kind === 'window') && f.y < b + W && f.y + f.height > b).length,
+      (n, p) => n + p.features.filter((f) => (f.kind === 'niche' || f.kind === 'window') === square && f.y < b + W && f.y + (f.round ? f.width : f.height) > b).length,
       0
     );
-  return [...list].sort((a, b) => against(a) - against(b) || Math.abs(a - want) - Math.abs(b - want))[0];
+  const against = (b: number) => run.panels.filter((p) => b + W > p.height).length + crossed(b, true);
+  return [...list].sort((a, b) => against(a) - against(b) || crossed(a, false) - crossed(b, false) || Math.abs(a - want) - Math.abs(b - want))[0];
 }
 
 /** Where square openings (windows, niches) cross a band on its wall: a drawing keeps these clear. Panel-local, as `b` is. */

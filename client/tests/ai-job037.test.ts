@@ -64,6 +64,15 @@ describe('what each kind of job adds', () => {
     expect(estimateJob()!.lines.filter((l) => l.category === 'other').map((l) => [l.item, l.quantity])).toEqual([['Centre drain', 1], ['Deck mud', 3]]);
   });
 
+  it('an accent band: its height, and its area with the walls’ (038)', () => {
+    setUp('wall run with a niche and an accent band');
+    const { facts, products } = buildBriefRequest(openRun())!.stats.job!;
+    const { layout } = laidRun(openRun()!)!;
+    expect(products.map((p) => p.name)).toHaveLength(3);
+    expect(get(facts, 'Accent band')).toContain('40 in');
+    expect(get(facts, 'Tiled area')).toBe(`${((layout.total.roomArea + layout.band!.total.roomArea) / 92_903.04).toFixed(1)} ft²`);
+  });
+
   it('sheets are bought whole, once for the job; the brief says how many are this place’s', () => {
     setUp('mosaic on sheets, floor and niche');
     const { order } = appFigures();

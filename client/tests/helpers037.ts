@@ -91,6 +91,10 @@ export const CASES: Record<string, () => void> = {
     s().setActiveRoom(s().plan!.rooms[0].id);
   },
   'wall run, niche in another tile': nicheRun,
+  'wall run with a niche and an accent band': () => {
+    nicheRun();
+    store.setState({ wallRuns: s().wallRuns.map((r) => ({ ...r, band: { on: true, bottom: 40 * IN, rows: 1, tile: { width: 6 * IN, height: 3 * IN, grout: IN / 8, pattern: 'grid' } } })) });
+  },
   'border and rug': () => {
     single();
     s().setMix(mix);

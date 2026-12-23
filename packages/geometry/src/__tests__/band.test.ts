@@ -246,6 +246,11 @@ describe('a new band starts on a joint, clear of the niche (AC-1.2)', () => {
     const beside = make([[], [niche]]);
     const b = bandStart(beside, lay(beside), spec, want);
     expect(b + bandHeight(spec) <= niche.y || b >= niche.y + niche.height).toBe(true);
+    // A valve is stepped clear of too, where a height near by allows it.
+    const valve = feat('v', 'valve', u(s, 360, 14.5), at - u(s, 60, 2.5), u(s, 180, 7), u(s, 180, 7), { round: true });
+    const withValve = make([[], [], [valve]]);
+    const c = bandStart(withValve, lay(withValve), spec, want);
+    expect(c + bandHeight(spec) <= valve.y || c >= valve.y + valve.width).toBe(true);
     // No level joint: the height asked for.
     const hex = { ...plain, tileConfig: { ...plain.tileConfig, pattern: 'herringbone' as const } };
     expect(bandStart(hex, lay(hex), spec, want)).toBe(want);

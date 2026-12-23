@@ -25,7 +25,7 @@ import {
 } from '@tileflow/geometry';
 import type { BriefFormattedDTO, EstimateCategory, FactDTO, JobDTO, JobLineDTO, LayoutStatsDTO } from '@api/_lib/types';
 import { ALIGNMENTS } from '../components/Controls/OptimizationPanel';
-import { insideText, trimText } from '../components/Controls/RunStatsPanel';
+import { bandText, insideText, trimText } from '../components/Controls/RunStatsPanel';
 import { PATTERNS } from '../components/Controls/TilePanel';
 import { FEATURE_NAMES, wallDisplay } from '../components/Controls/WallRunPanel';
 import { captureSurfaces } from '../components/Proposal/capture';
@@ -264,7 +264,8 @@ export function runJob(runId: string): JobDTO | null {
   const inside = insideText(layout, system);
   const corners = run.panels.slice(0, -1).map((p, i) => `walls ${i + 1} and ${i + 2}: ${p.corner === 'outside' ? 'outside' : 'inside'}, the pattern ${p.continuity === 'restart' ? 'starts again' : 'carries on round it'}`);
   const facts = [
-    fact('Tiled area', formatArea(layout.total.roomArea, system)),
+    // 038 — the band is a product of its own, so its area is not in the field's.
+    fact('Tiled area', formatArea(layout.total.roomArea + (layout.band?.total.roomArea ?? 0), system)),
     fact('Walls', run.panels.map((p, i) => `wall ${i + 1}: ${f(p.width)} × ${f(p.height)}`).join('; ')),
     ...(corners.length ? [fact('Corners', corners.join('; '))] : []),
     fact('Alignment', alignmentLabel(run.alignment)),
@@ -272,6 +273,7 @@ export function runJob(runId: string): JobDTO | null {
     ...(setOut.ledger !== undefined
       ? [fact('Ledger', `${f(setOut.ledger)} up on every wall${layout.ledger && layout.ledger.bottomCourse > 0 ? `; the course below is cut to ${f(layout.ledger.bottomCourse)}` : ''}`)]
       : []),
+    ...(layout.band ? [fact('Accent band', bandText(layout, system)!)] : []),
     fact('Plumb lines', setOut.plumbs.map((p) => `wall ${wallNo(p.panelId)}: ${f(p.fromLeft)} from the left, ${f(p.fromRight)} from the right`).join('; ')),
     fact('Waste', formatWaste(layout.total.wastePercentage)),
     ...rows.filter((r) => r.id === 'smallest' || (r.id === 'rows' && r.tone === 'good')).map((r) => fact(r.id === 'smallest' ? 'Smallest cut' : 'Rows', r.text)),
