@@ -12,6 +12,7 @@ import { resolveRun, type DerivedFloors, type LayoutResult, type Plan, type RunL
 import { settingsOf } from '../../store/planHelpers';
 import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
 import { colourOrders, productLines } from '../../utils/order';
+import { runLines } from '../../utils/runOrder';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { finishKey, resolveFinish, type FinishState, type Surface } from '../../utils/finish';
 import { OPTION_LETTERS, type Business, type OptionSurface, type ProposalDraft, type ProposalSnapshot } from './types';
@@ -101,13 +102,23 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
     skipped++;
   }
   for (const run of s.wallRuns) {
-    const layout = s.runLayouts[run.id]?.total;
-    if (!layout) {
+    const layout = s.runLayouts[run.id];
+    if (!layout?.total) {
       skipped++;
       continue;
     }
-    const surface = surfaceOf(run.id, 'wall', run.name, run.tileConfig, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern), s);
-    surfaces.push({ ...surface, ...runEdges(resolveRun(run, s.plan, s.derived).run) });
+    // 032 — niche insides: in the run's own surface when they are its tile, else a surface each product.
+    runLines(run, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern)).forEach((l, i) => {
+      const wall = l.id === 'wall';
+      const name = wall ? run.name : `${run.name.slice(0, 88)} — niche${i > 1 ? ` ${i}` : ''}`;
+      surfaces.push({
+        ...surfaceOf(wall ? run.id : `${run.id}:${l.id}`, 'wall', name, l.tile, l.counts, l.pct, s),
+        areaMm2: l.areaMm2,
+        // Trim and niches are the run's, counted once.
+        ...(wall ? runEdges(resolveRun(run, s.plan, s.derived).run) : { trimMm: 0, niches: 0 }),
+        ...(l.nicheMm2 ? { nicheMm2: l.nicheMm2 } : {}),
+      });
+    });
   }
   return { surfaces, skipped };
 }
@@ -151,8 +162,8 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
     .join('|');
 }
 
-/** 017 — a region surface's id is its room's plus this. */
-export const REGION_SUFFIX = /:(border|inlay|frame)$/;
+/** 017 — a region surface's id is its room's plus this; 032 — a niche's own tile, its run's. */
+export const REGION_SUFFIX = /:(border|inlay|frame|niche\d*)$/;
 
 /**
  * JSON with object keys sorted, so equal data is equal text. With `round`,

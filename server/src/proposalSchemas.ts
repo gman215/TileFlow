@@ -52,6 +52,8 @@ const SurfaceSchema = z
     // 027 — a wall run's trim length (mm) and niche count; absent before 027
     trimMm: z.number().finite().min(0).max(1e7).optional(),
     niches: z.number().int().min(0).max(100).optional(),
+    // 032 — the part of the area inside niches
+    nicheMm2: z.number().finite().min(0).max(1e12).optional(),
   })
   .strict();
 

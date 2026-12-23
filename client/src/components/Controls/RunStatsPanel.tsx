@@ -1,15 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import type { RunLayout, WallRun } from '@tileflow/geometry';
+import type { NicheCutGroup, NicheCutList, NicheFaceKind, RunLayout, WallRun } from '@tileflow/geometry';
 import { runCutList, type RunCutList } from '@tileflow/geometry';
 import { runWhyLine } from '../../utils/runCheck';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
-import { colourOrders as colourOrdersOf, lineName, COLOUR_NAMES } from '../../utils/order';
+import { lineName, COLOUR_NAMES } from '../../utils/order';
+import { nicheEdges, runLines, type RunLine } from '../../utils/runOrder';
+import { runEdges } from '../Proposal/capture';
+import { tileSize } from '../Proposal/format';
 import { useRunBuffer } from '../../hooks/useOrder';
 import { useOrderStore } from '../../store/orderStore';
 import BufferControl from './BufferControl';
 import { runReuse, reuseHeadline, reuseRule } from '../../utils/reuse';
-import { formatArea, formatWaste, type MeasurementSystem } from '../../utils/measurements';
+import { formatArea, formatWaste, formatWithUnit, type MeasurementSystem } from '../../utils/measurements';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
 import { downloadCsv, fileSlug } from '../../utils/csv';
@@ -28,6 +31,45 @@ export function panelNames(run: WallRun, ids: string[]): string {
   return n.map((i) => `Wall ${i}`).join(', ');
 }
 
+const FACE_NAMES: Record<NicheFaceKind, string> = {
+  back: 'back',
+  left: 'left side',
+  right: 'right side',
+  sill: 'sill',
+  top: 'top',
+  'shelf-top': 'shelf top',
+  'shelf-under': 'under the shelf',
+  'shelf-front': 'shelf edge',
+};
+/** 032 — "left side, right side": where in the niche a cut goes. */
+export const nicheFaces = (g: Pick<NicheCutGroup, 'pieces'>): string => [...new Set(g.pieces.map((p) => FACE_NAMES[p.face]))].join(', ');
+
+/** 032 — "Niche on wall 2", and its tile when it is not the run's. */
+export const nicheTitle = (run: WallRun, n: Pick<NicheCutList, 'panelId' | 'ownTile' | 'tileConfig'>, system: MeasurementSystem): string =>
+  `Niche on ${panelNames(run, [n.panelId]).toLowerCase()}${n.ownTile ? ` · ${tileSize(n.tileConfig, system)}` : ''}`;
+
+/** 027's trim length for the run, with the niches' edges beside it: they may be in the niche's own price. */
+export function trimText(run: WallRun, layout: RunLayout, system: MeasurementSystem): string {
+  const f = (mm: number) => formatWithUnit(mm, system === 'imperial' ? { unit: 'feet', imperialFormat: 'feet-inches' } : { unit: 'm', imperialFormat: 'decimal' });
+  const niche = nicheEdges(layout);
+  return `${f(runEdges(run).trimMm)}${niche ? `, and ${f(niche)} round the niche` : ''}`;
+}
+
+/** "12 tiles in 21 pieces, 10.2 ft²" for the insides laid in a run. */
+export function insideText(layout: RunLayout, system: MeasurementSystem): string | null {
+  const n = layout.interiors ?? [];
+  if (!n.length) return null;
+  const tiles = n.reduce((a, x) => a + x.total.fullTileCount + x.total.cutTileCount, 0);
+  const pieces = n.reduce((a, x) => a + x.total.fullTileCount + x.pieces, 0);
+  return `${tiles} tiles${pieces !== tiles ? ` in ${pieces} pieces` : ''}, ${formatArea(n.reduce((a, x) => a + x.total.roomArea, 0), system)}`;
+}
+
+/** "Niche: 176 of 2 in × 2 in, incl. 10 % · 2 boxes" — a niche's own tile, bought apart. */
+export function nicheOrderText(l: RunLine, perBox: number | undefined, system: MeasurementSystem): string {
+  const box = l.orders.length > 1 && l.tile.pattern !== 'checkerboard' ? null : boxesForOrders(l.orders, perBox);
+  return `${l.order} of ${tileSize(l.tile, system)}, incl. ${l.pct} %${box ? ` · ${box.boxes} ${box.boxes === 1 ? 'box' : 'boxes'}` : ''}`;
+}
+
 /**
  * The open run's figures (014 AC-6.1), where the floor's stats card sits: the
  * order with the same buffer resolver and box rounding (`utils/order`, `utils/boxes`) as
@@ -39,7 +81,8 @@ export default function RunStatsPanel() {
   const layout = useTileFlowStore((s) => (run ? s.runLayouts[run.id] : undefined));
   const system = useTileFlowStore((s) => s.system);
   const isComputing = useTileFlowStore((s) => s.isComputing);
-  const perBox = useTileFlowStore((s) => (run ? s.boxSizes[productKey(run.tileConfig)] : undefined));
+  const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const perBox = run ? boxSizes[productKey(run.tileConfig)] : undefined;
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
   // 015 — the run's buffer: its override, or its pattern's default.
@@ -69,8 +112,9 @@ export default function RunStatsPanel() {
       </>
     );
   }
-  const colourOrders = colourOrdersOf(total, buffer.pct);
-  const order = colourOrders.reduce((s, n) => s + n, 0);
+  // 032 — the run's tile, niche insides in it; then any other tile the niches have.
+  const [line, ...others] = runLines(run, layout!, buffer.pct);
+  const { orders: colourOrders, order } = line;
   const box = boxesForOrders(colourOrders, perBox);
   const waste = total.wastePercentage;
 
@@ -94,6 +138,11 @@ export default function RunStatsPanel() {
                 {box.boxes} {box.boxes === 1 ? 'box' : 'boxes'} · {box.spare} spare
               </div>
             )}
+            {others.map((l) => (
+              <div key={l.id} className="mt-0.5 text-[11px] text-white/80" data-testid="run-niche-order">
+                + {nicheOrderText(l, boxSizes[l.key], system)} (niche)
+              </div>
+            ))}
           </div>
           <div>
             <div className="font-mono text-[32px] leading-none font-medium" style={{ color: waste > 10 ? '#F87171' : '#4ADE80' }}>
@@ -114,6 +163,16 @@ export default function RunStatsPanel() {
               <div className="font-mono">{v}</div>
             </div>
           ))}
+        </div>
+        <div className="mt-2 w-0 min-w-full space-y-0.5 text-[11px] leading-snug text-white/75" data-testid="run-extras">
+          {layout!.interiors && (
+            <div data-testid="run-niche">
+              <span className="text-white/45">Inside the niche</span> {insideText(layout!, system)}
+            </div>
+          )}
+          <div data-testid="run-trim">
+            <span className="text-white/45">Edge trim</span> {trimText(run, layout!, system)}
+          </div>
         </div>
         {why && (
           // As wide as the card, never wider: it wraps rather than stretching it.
@@ -163,6 +222,12 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
           .join(',')
       );
     }
+    for (const n of list.niches)
+      for (const g of n.groups) {
+        const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
+        // Strips share tiles, so there is no tile count by size.
+        rows.push([g.label, `${nicheTitle(run, n, system)}: ${nicheFaces(g)}`, ...(coloured ? [g.variant === undefined ? '' : COLOUR_NAMES[g.variant]] : []), cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, ''].map(q).join(','));
+      }
     // Holes: a size, and where its centre is on the tile.
     for (const h of list.holes) {
       const size = h.round ? `⌀ ${cutLength(h.width, system)}` : `${cutLength(h.width, system)} × ${cutLength(h.height, system)}`;
@@ -208,7 +273,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
         </div>
       </header>
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {list.groups.length === 0 && list.holes.length === 0 ? (
+        {list.groups.length === 0 && list.holes.length === 0 && list.niches.length === 0 ? (
           <p className="px-2 text-[12px] text-white/55">No cuts — every tile is full.</p>
         ) : (
           <table className="w-full text-[12px]">
@@ -249,13 +314,34 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
                   <td className="px-2 py-1 text-right font-mono">1</td>
                 </tr>
               ))}
+              {list.niches.map((n) => (
+                <React.Fragment key={n.featureId}>
+                  <tr className="border-t border-white/10" data-testid="niche-cuts">
+                    <td colSpan={coloured ? 6 : 5} className="px-2 pb-1 pt-3 text-[11px] font-semibold text-white/80">
+                      {nicheTitle(run, n, system)}
+                    </td>
+                  </tr>
+                  {n.groups.map((g) => (
+                    <tr key={g.label} className="border-t border-white/5" data-testid="niche-cut-row">
+                      <td className="px-2 py-1 font-mono font-semibold text-amber-300">{g.label}</td>
+                      <td className="px-2 py-1 text-white/60">{nicheFaces(g)}</td>
+                      {coloured && <td className="px-2 py-1 text-white/70">{g.variant === undefined ? '' : COLOUR_NAMES[g.variant]}</td>}
+                      <td className="whitespace-nowrap px-2 py-1 font-mono text-white/90">
+                        {cutLength(g.width, system)} × {cutLength(g.height, system)}
+                      </td>
+                      <td className="px-2 py-1 text-white/60">{cutKindText(g, system)}</td>
+                      <td className="px-2 py-1 text-right font-mono">{g.count}</td>
+                    </tr>
+                  ))}
+                </React.Fragment>
+              ))}
             </tbody>
           </table>
         )}
       </div>
       <footer className="border-t border-white/10 px-4 py-2 text-[10px] leading-relaxed text-white/45">
         <div className="text-white/70">
-          {list.pieces.length} pieces · {list.groups.length} sizes{list.holes.length ? ` · ${list.holes.length} drilled` : ''}
+          {list.pieces.length} pieces · {list.groups.length} sizes{list.niches.length ? ' on the walls' : ''}{list.holes.length ? ` · ${list.holes.length} drilled` : ''}
         </div>
         {list.groups.length > 0 && (() => {
           // 015 AC-4.5 — across the run's walls, never taken off the order.

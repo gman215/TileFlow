@@ -170,6 +170,9 @@ export function fillOption(
       fresh.push({ id: itemId(), surfaceId: s.id, label: labourLabel('niche'), qty: s.niches, unit: 'each', unitPrice: list.labour.niche, source: 'list', ref: 'niche' });
     }
   }
+  if (surfaces.some((s) => s.nicheMm2) && [...kept, ...fresh].some((it) => it.ref === 'niche' && it.qty > 0) && (labourWall ?? labour) !== null) {
+    notes.push('The niche price covers tiling inside it, so that area is not in the labour by the area.');
+  }
   if (old027) notes.push('This option was captured before trim and niches were measured — recapture it to price them.');
   for (const m of list.materials) {
     // A material without a price is for the supplier order only — never a $0 line.

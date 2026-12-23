@@ -321,15 +321,29 @@ const Len = z.number().finite().min(1).max(20_000);
 /** Positions on a panel may be 0 (on its edge) */
 const Pos = z.number().finite().min(0).max(20_000);
 
-const WallFeatureSchema = z.object({
-  id: Id,
-  kind: z.enum(['window', 'niche', 'valve', 'outlet', 'cut-out']),
-  x: Pos,
-  y: Pos,
-  width: Len,
-  height: Len,
-  round: z.boolean().optional(),
-});
+/** 032 — how a niche is tiled inside; its own tile, or the run's when there is none. */
+const NicheInteriorSchema = z
+  .object({
+    tiled: z.boolean(),
+    depth: z.number().finite().min(10).max(1000),
+    tile: PlanTileSchema.strict().optional(),
+    shelves: z.array(Pos).max(3).optional(),
+    shelfThickness: z.number().finite().min(1).max(200).optional(),
+  })
+  .strict();
+
+const WallFeatureSchema = z
+  .object({
+    id: Id,
+    kind: z.enum(['window', 'niche', 'valve', 'outlet', 'cut-out']),
+    x: Pos,
+    y: Pos,
+    width: Len,
+    height: Len,
+    round: z.boolean().optional(),
+    interior: NicheInteriorSchema.optional(),
+  })
+  .refine((f) => !f.interior || f.kind === 'niche', { path: ['interior'], message: 'Only a niche has an inside' });
 
 const WallPanelSchema = z.object({
   id: Id,

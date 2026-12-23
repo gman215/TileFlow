@@ -21,8 +21,9 @@ import {
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { useSheetRooms, type SheetRoom } from '../Print/SetOutSheet';
-import { buildRunCutList, panelNames } from '../Controls/RunStatsPanel';
+import { buildRunCutList, nicheFaces, nicheTitle, panelNames } from '../Controls/RunStatsPanel';
 import { colourOrders as colourOrdersOf, layoutOrder, lineNames, productLines } from '../../utils/order';
+import { runLines } from '../../utils/runOrder';
 import { useBufferOf } from '../../store/orderStore';
 import { boxesForOrders, productKey, type BoxOrder } from '../../utils/boxes';
 import type { MeasurementSystem } from '../../utils/measurements';
@@ -56,7 +57,7 @@ export interface JobRow {
   /** A hole's centre on its tile, from the left and bottom edges */
   holeAt?: { fromLeft: number; fromBottom: number };
   count: number;
-  /** Wall runs: "Wall 1, Wall 3" */
+  /** Wall runs: "Wall 1, Wall 3"; inside a niche, "Niche on wall 2 — sill, top" */
   walls?: string;
   pieces: JobPiece[];
 }
@@ -136,6 +137,14 @@ function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number,
   };
 }
 
+/** 032 — a run's order: its tile with the niche insides in it, then the niches' own tiles. */
+function runOrderOf(run: WallRun, layout: RunLayout, boxSizes: Record<string, number>, bufferPct: number): JobOrder {
+  const [wall, ...rest] = runLines(run, layout, bufferPct);
+  const o = orderOf(wall.counts, boxSizes[wall.key], bufferPct, run.tileConfig);
+  if (!rest.length) return o;
+  return { ...o, order: o.order + rest.reduce((a, l) => a + l.order, 0), regions: rest.map((l) => ({ name: l.name, order: l.order, pct: l.pct })), box: null };
+}
+
 export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string, number>, bufferPct: number): JobData {
   // 016 — a shower floor's cuts are read from its split layout (slope lines, drain).
   const piece = pieceOf(r.cutLayout ?? r.layout);
@@ -189,6 +198,30 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
       return poly ? [{ poly: shift(poly, d), labelAt: { x: p.labelAt.x + d.x, y: p.labelAt.y + d.y } }] : [];
     }),
   }));
+  // 032 — inside the niches. The back is drawn in its opening; the rest has no place on the walls.
+  for (const n of list.niches) {
+    const laid = layout.interiors!.find((x) => x.featureId === n.featureId)!;
+    const d = at(n.panelId);
+    for (const g of n.groups) {
+      rows.push({
+        id: g.label,
+        kind: g.kind,
+        ...(g.variant !== undefined ? { variant: g.variant } : {}),
+        width: g.width,
+        height: g.height,
+        ...(g.notch ? { notch: g.notch } : {}),
+        count: g.count,
+        walls: `${nicheTitle(run, n, system)} — ${nicheFaces(g)}`,
+        pieces: g.pieces.flatMap((p) => {
+          const face = laid.faces.find((x) => x.id === p.faceId)!;
+          if (face.kind !== 'back') return [];
+          const t = face.result.tiles.find((x) => x.id === p.tileId)!;
+          const o = { x: d.x + face.at.x, y: d.y + face.at.y };
+          return [{ poly: shift(t.pieces?.[p.piece] ?? t.clipped, o), labelAt: { x: p.labelAt.x + o.x, y: p.labelAt.y + o.y } }];
+        }),
+      });
+    }
+  }
   // Drilled holes: a different tool, but still a piece of work to tick off.
   for (const h of list.holes) {
     const t = tileIn.get(h.panelId)?.get(h.tileId);
@@ -215,9 +248,12 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
     drawing: {
       outlines: surfaces.panels.map((p) => rect(p.origin.x, p.origin.y, p.width, p.height)),
       holes: surfaces.panels.flatMap((p) => (p.room.shape?.holes ?? []).map((h) => shift(h, p.origin))),
-      tiles: layout.panels.flatMap((p) => allPieces(p.result, at(p.panelId))),
+      tiles: [
+        ...layout.panels.flatMap((p) => allPieces(p.result, at(p.panelId))),
+        ...(layout.interiors ?? []).flatMap((n) => n.faces.filter((x) => x.kind === 'back').flatMap((x) => allPieces(x.result, { x: at(n.panelId).x + x.at.x, y: at(n.panelId).y + x.at.y }))),
+      ],
     },
-    order: orderOf(layout.total, boxSizes[productKey(run.tileConfig)], bufferPct, run.tileConfig),
+    order: runOrderOf(run, layout, boxSizes, bufferPct),
     precision: system === 'metric' ? '1 mm' : '1/16 in',
     run: { run, layout, setOut, surfaces, marks: runJointMarks(run, layout, setOut, surfaces) },
   };

@@ -14,6 +14,7 @@ import type {
 } from '@tileflow/geometry';
 import { boundingBoxOf } from '@tileflow/geometry';
 import { layoutUnits } from '../utils/order';
+import { runLines } from '../utils/runOrder';
 import type { BufferOf } from './orderStore';
 
 /**
@@ -232,21 +233,25 @@ export function tileTotals(
 export function wallTotals(runs: WallRun[], runLayouts: Record<string, RunLayout>, bufferOf: BufferOf): TileTotal[] {
   const rows = new Map<string, TileTotal>();
   for (const run of runs) {
-    const layout = runLayouts[run.id]?.total;
-    if (!layout) continue;
-    const t = run.tileConfig;
-    const key = `walls|${t.width.toFixed(3)}×${t.height.toFixed(3)}|${t.pattern}`;
-    const row = rows.get(key) ?? { key, tileConfig: t, tiles: 0, cuts: 0, area: 0, rooms: [], walls: true, units: [], buffers: [] };
-    row.tiles += layout.fullTileCount + layout.cutTileCount;
-    addOrder(row, layout, bufferOf('run', run.id, t.pattern));
-    if (layout.variantCounts) {
-      const add = layout.variantCounts.map((c) => c.full + c.cut);
-      row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
+    const laid = runLayouts[run.id];
+    if (!laid?.total) continue;
+    // 032 — the run's tile, then any other its niches have.
+    for (const line of runLines(run, laid, bufferOf('run', run.id, run.tileConfig.pattern))) {
+      const layout = line.counts;
+      const t = line.tile;
+      const key = `walls|${t.width.toFixed(3)}×${t.height.toFixed(3)}|${t.pattern}`;
+      const row = rows.get(key) ?? { key, tileConfig: t, tiles: 0, cuts: 0, area: 0, rooms: [], walls: true, units: [], buffers: [] };
+      row.tiles += layout.fullTileCount + layout.cutTileCount;
+      addOrder(row, layout, line.pct);
+      if (layout.variantCounts) {
+        const add = layout.variantCounts.map((c) => c.full + c.cut);
+        row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
+      }
+      row.cuts += layout.cutTileCount;
+      row.area += layout.roomArea;
+      if (!row.rooms.includes(run.name)) row.rooms.push(run.name);
+      rows.set(key, row);
     }
-    row.cuts += layout.cutTileCount;
-    row.area += layout.roomArea;
-    row.rooms.push(run.name);
-    rows.set(key, row);
   }
   return [...rows.values()];
 }
