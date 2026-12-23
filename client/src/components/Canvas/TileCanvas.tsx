@@ -1470,7 +1470,7 @@ export default function TileCanvas() {
       {plan && planNotice && (
         <button
           onClick={clearPlanNotice}
-          className="absolute bottom-3 right-3 z-10 rounded-full px-3 py-1.5 text-[12px] text-red-300 shadow-lg"
+          className="absolute bottom-3 right-3 z-20 max-w-[calc(100%-24px)] rounded-full px-3 py-1.5 text-left text-[12px] text-red-300 shadow-lg"
           style={PILL_STYLE}
           title="Dismiss"
         >

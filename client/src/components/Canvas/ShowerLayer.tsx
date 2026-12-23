@@ -63,8 +63,9 @@ export default function ShowerLayer({ scale, interactive }: { scale: number; int
   const onDragEnd = (e: KonvaEventObject<DragEvent>) => {
     const p = snap({ x: e.target.x(), y: e.target.y() });
     moveDrain(p);
-    const d = room.shower!.drain;
-    if (d.kind === 'centre') e.target.position(d.at); // the store re-renders it where it landed
+    // Where the store put it, read after the move: this render's drain is the old one.
+    const d = useTileFlowStore.getState().room.shower?.drain;
+    if (d?.kind === 'centre') e.target.position(d.at);
   };
 
   // A label inside each wall, at its middle: how high the floor is there.
