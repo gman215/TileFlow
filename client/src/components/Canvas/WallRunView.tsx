@@ -11,6 +11,7 @@ import { wallDisplay, FEATURE_NAMES } from '../Controls/WallRunPanel';
 import { hasWebGL } from '../../utils/webgl';
 import { finishKey, resolveFinish } from '../../utils/finish';
 import { useTextureImages } from '../../hooks/useTextureImages';
+import UndoRedo from './UndoRedo';
 import { finishPaint, patternProps, MAX_TEXTURED_TILES, TEXTURE_MIN_PX } from './tilePaint';
 
 // 020 — three.js and the 3D view are their own chunk, fetched the first time 3D is opened (AC-1.3).
@@ -59,21 +60,13 @@ export default function WallRunView() {
     return () => ro.disconnect();
   }, []);
   // The floor canvas is not mounted here, so the keys that are not about the
-  // floor are handled again: undo/redo, help, and the sidebar (010 R5).
+  // floor are handled again: help and the sidebar (010 R5). Undo is the stage's (033).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       const st = useTileFlowStore.getState();
-      const key = e.key.toLowerCase();
-      // 032 — a tick box or a list just used keeps the focus and has no undo of its own, so Ctrl+Z is the project's.
-      const undo = (e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y');
-      const noText = el?.tagName === 'SELECT' || (el?.tagName === 'INPUT' && ['checkbox', 'radio', 'color'].includes((el as HTMLInputElement).type));
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable) && !(undo && noText)) return;
-      if (undo) {
-        e.preventDefault();
-        if (key === 'y' || e.shiftKey) st.redoShape();
-        else st.undoShape();
-      } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.key === '?') st.setHelpOpen(true);
         else if (e.key === '[') st.toggleSidebar();
       }
@@ -132,37 +125,40 @@ export default function WallRunView() {
         <span className="text-[11px] text-white/55">
           {run.panels.length} wall{run.panels.length > 1 ? 's' : ''} · {fmt(W)} {show3d ? 'round the corners' : 'unfolded'}
         </span>
-        {/* 019 R3 — the same Cuts / Finish switch as the floor (3D has its own chips) */}
-        {!show3d && (
-          <div className="ml-auto flex items-center gap-1" role="group" aria-label="Look" data-testid="wall-look-switch">
-            {(['cuts', 'finish'] as const).map((v) => (
+        <div className="ml-auto flex items-center gap-1">
+          <UndoRedo />
+          {/* 019 R3 — the same Cuts / Finish switch as the floor (3D has its own chips) */}
+          {!show3d && (
+            <div className="flex items-center gap-1" role="group" aria-label="Look" data-testid="wall-look-switch">
+              {(['cuts', 'finish'] as const).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setLook(v)}
+                  aria-pressed={look === v}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 ${look === v ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
+                >
+                  {v === 'cuts' ? 'Cuts' : 'Finish'}
+                </button>
+              ))}
+              <span className="mx-1 h-4 w-px bg-white/15" />
+            </div>
+          )}
+          {/* 020 AC-1.1, 1.4 — Flat or 3D; 3D says why when the browser cannot draw it. */}
+          <div className="flex items-center gap-1" role="group" aria-label="Wall view">
+            {(['flat', '3d'] as const).map((v) => (
               <button
                 key={v}
-                onClick={() => setLook(v)}
-                aria-pressed={look === v}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 ${look === v ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
+                onClick={() => setWallView(v)}
+                disabled={v === '3d' && !webgl}
+                title={v === '3d' && !webgl ? "3D isn't available in this browser — WebGL is off or not supported." : v === '3d' ? 'The walls standing as they will be' : 'Unfolded, every wall face on — exact dimensions'}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 disabled:cursor-not-allowed disabled:opacity-40 ${
+                  (v === '3d' ? show3d : !show3d) ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'
+                }`}
               >
-                {v === 'cuts' ? 'Cuts' : 'Finish'}
+                {v === 'flat' ? 'Flat' : '3D'}
               </button>
             ))}
-            <span className="mx-1 h-4 w-px bg-white/15" />
           </div>
-        )}
-        {/* 020 AC-1.1, 1.4 — Flat or 3D; 3D says why when the browser cannot draw it. */}
-        <div className={`${show3d ? 'ml-auto ' : ''}flex items-center gap-1`} role="group" aria-label="Wall view">
-          {(['flat', '3d'] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => setWallView(v)}
-              disabled={v === '3d' && !webgl}
-              title={v === '3d' && !webgl ? "3D isn't available in this browser — WebGL is off or not supported." : v === '3d' ? 'The walls standing as they will be' : 'Unfolded, every wall face on — exact dimensions'}
-              className={`rounded-full px-2.5 py-0.5 text-[11px] coarse:min-h-12 coarse:px-3.5 disabled:cursor-not-allowed disabled:opacity-40 ${
-                (v === '3d' ? show3d : !show3d) ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'
-              }`}
-            >
-              {v === 'flat' ? 'Flat' : '3D'}
-            </button>
-          ))}
         </div>
       </div>
       {wallView === '3d' && !webgl && (

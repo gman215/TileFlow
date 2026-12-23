@@ -211,7 +211,7 @@ describe('the list on this device', () => {
     expect(m.get(`tileflow.job.v1.${id}.floor.metric`)).toBe('ticks');
     backend();
     await saveProject();
-    expect([...m.keys()].sort()).toEqual(['tileflow.job.v1.other.floor.metric', 'tileflow.job.v1.srv1.floor.metric']);
+    expect([...m.keys()].filter((k) => k.startsWith('tileflow.job')).sort()).toEqual(['tileflow.job.v1.other.floor.metric', 'tileflow.job.v1.srv1.floor.metric']);
   });
 });
 

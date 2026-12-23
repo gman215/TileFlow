@@ -844,17 +844,7 @@ export default function TileCanvas() {
       if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
-      if (mod && key === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redoShape();
-        else undoShape();
-        return;
-      }
-      if (mod && key === 'y') {
-        e.preventDefault();
-        redoShape();
-        return;
-      }
+      // Undo and redo are the stage's (`useUndoKeys`, 033).
       if (mod || e.altKey) return;
       if (e.key === '?') {
         setHelpOpen(true);
@@ -887,7 +877,7 @@ export default function TileCanvas() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [plan, drawing, activeRoomId, undoShape, redoShape, setHelpOpen, selectWall, setPlanTool, cancelDraft, startDraw, fitToScreen, toggleEditMode]);
+  }, [plan, drawing, activeRoomId, setHelpOpen, selectWall, setPlanTool, cancelDraft, startDraw, fitToScreen, toggleEditMode]);
 
   const handleStageClick = useCallback(
     (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
