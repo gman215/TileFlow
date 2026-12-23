@@ -15,7 +15,7 @@ import { runReuse, reuseHeadline, reuseRule } from '../../utils/reuse';
 import { formatArea, formatWaste, formatWithUnit, type MeasurementSystem } from '../../utils/measurements';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { useSheets } from '../../hooks/useSheets';
-import { buyText, ownText, type SheetLine } from '../../utils/sheets';
+import { buyLabel, rowText, type SheetLine } from '../../utils/sheets';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
@@ -69,7 +69,7 @@ export function insideText(layout: RunLayout, system: MeasurementSystem): string
 /** "Niche: 176 of 2 in × 2 in, incl. 10 % · 2 boxes" — a niche's own tile, bought apart. */
 export function nicheOrderText(l: RunLine, perBox: number | undefined, system: MeasurementSystem, sheets: SheetLine[] = []): string {
   // 035 — on sheets: the job's, with what this niche uses of them.
-  if (sheets.length) return `${sheets.map((x) => `${x.colour && `${x.colour} `}${buyText(x)}`).join(', ')}, ${tileSize(l.tile, system)} (${sheets.map(ownText).join('; ')})`;
+  if (sheets.length) return `${sheets.map((x) => `${x.colour && `${x.colour} `}${rowText(x).buy}`).join(', ')}, ${tileSize(l.tile, system)} (${sheets.map((x) => rowText(x).more).join('; ')})`;
   const box = l.orders.length > 1 && l.tile.pattern !== 'checkerboard' ? null : boxesForOrders(l.orders, perBox);
   return `${l.order} of ${tileSize(l.tile, system)}, incl. ${l.pct} %${box ? ` · ${box.boxes} ${box.boxes === 1 ? 'box' : 'boxes'}` : ''}`;
 }
@@ -133,13 +133,13 @@ export default function RunStatsPanel() {
               {wallSheets.length ? wallSheets.reduce((a, l) => a + l.sheets, 0) : order}
             </div>
             <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/55">
-              {wallSheets.length ? 'Sheets to buy, incl.' : 'Order to buy, incl.'}
+              {wallSheets.length ? buyLabel(wallSheets) : 'Order to buy, incl.'}
               <BufferControl pct={buffer.pct} override={buffer.override} auto={buffer.auto} onChange={(pct) => setRunBuffer(run.id, pct)} />
             </div>
             {wallSheets.map((l) => (
               <div key={l.id} className="mt-0.5 max-w-[240px] text-[11px] text-white/80" data-testid="run-sheets">
                 {l.colour && `${l.colour} `}
-                {buyText(l)} <span className="text-white/50">({ownText(l)})</span>
+                {rowText(l).buy} <span className="text-white/50">({rowText(l).more})</span>
               </div>
             ))}
             {!wallSheets.length && colourOrders.length > 1 && (

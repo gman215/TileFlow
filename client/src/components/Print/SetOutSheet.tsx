@@ -701,7 +701,7 @@ function RoomPage({
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
                 {atticRow && <Row k="Attic stock" v={`+${atticRow.text}`} />}
                 {atticRow && atticRow.sheets !== null && sheets.all && !regionLines.length && (
-                  <Row k="To buy" v={<b>{toBuyText(sheets.lines, atticRow)}</b>} />
+                  <Row k={sheets.lines.some((l) => l.others.length) ? 'To buy, whole job' : 'To buy'} v={<b>{toBuyText(sheets.lines, atticRow)}</b>} />
                 )}
                 {atticRow && atticRow.sheets === null && !sheets.of(r.id).length && atticRow.tiles !== null && (
                   <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />

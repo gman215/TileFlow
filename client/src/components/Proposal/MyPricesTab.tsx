@@ -92,7 +92,8 @@ export default function MyPricesTab({ system }: { system: MeasurementSystem }) {
             hex: s.tile.pattern === 'hexagon',
             price: null,
             per: s.sheets ? 'sheet' : 'box',
-            perBox: s.perBox,
+            // 035 — pieces in a box of sheets can pass the list's limit.
+            perBox: s.perBox !== null && s.perBox <= 10_000 ? s.perBox : null,
             coverage: null,
           })
         ),

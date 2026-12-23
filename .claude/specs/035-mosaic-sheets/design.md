@@ -18,7 +18,7 @@ than 36 drawn tiles do, and pieces alone order short on an open floor.
 **Why once per job.** What is left of the floor's last sheet does the niche. Order of rooms does not matter
 to the total.
 
-**Leftover strips.** Mesh can be cut between tiles, so a part sheet is taken to be usable. Pieces already
+**Leftover strips.** Assumed usable: a sheet is cut between its tiles and what is left goes elsewhere. Pieces already
 include the overage.
 
 Limits, not modelled:
@@ -53,7 +53,9 @@ surface add up to the job's. A surface can get 0: its tile comes out of sheets a
 `Project.ordering.sheets[productKey] = { pieces, width?, height?, perBox? }` (`perBox` is sheets). Not in
 `boxes`, so switching off brings the old box size back. Like materials, `newProject` keeps it.
 
-An older app drops the setting and opens the project.
+An older app opens such a project and ignores the setting. Its schemas are strict, though, as for every field
+added since 022: it reads a proposal with an option counted in sheets, or a price per sheet, as empty, and
+refuses to import the project's file.
 
 ## Client
 
@@ -66,4 +68,6 @@ An older app drops the setting and opens the project.
 - `fillOption` with a box size from My prices: a box holds ⌊pieces per box ÷ pieces per sheet⌋ sheets, or
   the coverage ÷ sheet area (1 % slack for a rounded label); boxes are shared out as above.
 - Attic stock typed as "2 sheets" is stored as tiles, so the saved format does not change.
+- A room or run that shares its sheets leads with its own need, "16.5 of the job's 21 sheets", so that nobody
+  adds the pages up and buys twice (029 had the same trap with bags).
 - A walls-only job leaves its floor out (029 R4); the floor's own card then counts that floor alone.

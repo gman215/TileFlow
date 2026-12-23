@@ -11,7 +11,7 @@ import { supplierOrder } from '../src/components/Proposal/supplier';
 import { DraftSchema, EMPTY_BUSINESS, EMPTY_DRAFT, SnapshotSchema, type OptionSurface, type TilePriceUnit } from '../src/components/Proposal/types';
 import { materialLines } from '../src/utils/materials';
 import { atticInput, parseAttic } from '../src/utils/order';
-import { sheetLines, withSheets } from '../src/utils/sheets';
+import { sheetLines, sheetRows, withSheets } from '../src/utils/sheets';
 import { EMPTY_ORDER, parseOrderSettings, useOrderStore, type OrderSettings } from '../src/store/orderStore';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 
@@ -102,6 +102,39 @@ describe('on', () => {
     expect(sheetLines(check).map((l) => [l.colour, l.sheets])).toEqual([['Light', 2], ['Dark', 2]]);
     const mill = captureSurfaces({ ...base, tileConfig: { ...mosaic, height: 25 * 1, pattern: 'windmill' }, layout: lay({}) }, { ...off, sheets: { '25x50.8': SHEET } }).surfaces;
     expect(mill[0]).not.toHaveProperty('sheets');
+  });
+});
+
+describe('a plan: two rooms and a niche in one mosaic', () => {
+  it('is one total on every surface, where rounding each apart would buy more', () => {
+    const job = showerJob(true);
+    const room = (id: string, name: string) => ({ id, name, seed: { x: 0, y: 0 }, holes: [], expansionGap: 0, tileConfig: mosaic, alignment: 'optimize', weights: { alpha: 0.7, beta: 0.3 } });
+    const lay = (tiles: number, ft2: number) => ({ fullTileCount: tiles, cutTileCount: 0, roomArea: ft2 * FT2, wastePercentage: 1, tiles: [] }) as unknown as LayoutResult;
+    const plan = { version: 2, nodes: [], walls: [], assemblies: [], rooms: [room('a', 'Kitchen'), room('b', 'Hall')], groups: [], openings: [], junctions: [] } as unknown as CaptureState['plan'];
+    const derived = { rooms: new Map([['a', { status: 'ok' }], ['b', { status: 'ok' }]]) } as unknown as CaptureState['derived'];
+    const state: CaptureState = { ...job, plan, derived, layout: null, roomLayouts: { a: lay(337, 10.1), b: lay(171, 5.1) } };
+    const order = on({ ...SHEET, perBox: 11 });
+    const { surfaces } = captureSurfaces(state, order);
+    const [all, ...rest] = sheetLines(surfaces);
+    expect(rest).toEqual([]);
+    const needs = surfaces.flatMap((s) => s.sheets?.needs ?? []);
+    expect(needs).toHaveLength(3);
+    expect(all.sheets).toBeLessThan(sum(needs.map(Math.ceil)));
+    // Option lines
+    expect(sum(surfaces.flatMap((s) => s.sheets?.counts ?? []))).toBe(all.sheets);
+    const cost = costOption({ surfaces, prices: { tile: { [MOSAIC]: { amount: 1, per: 'sheet' } }, labour: null } }, [], { areaUnit: 'ft2', taxPct: 0, depositPct: 0 });
+    expect(cost.subtotal).toBe(all.sheets * 100);
+    // A room's or run's card and page, and the phone
+    for (const id of ['a', 'b', 'run1']) {
+      const [own] = sheetLines(surfaces, (x) => x === id || x.startsWith(`${id}:`));
+      expect([own.sheets, own.boxes], id).toEqual([all.sheets, all.boxes]);
+      const [row] = sheetRows([own]);
+      expect(row.buy).toMatch(new RegExp(`^\\d+\\.\\d of the job’s ${all.sheets} sheets of 36`));
+    }
+    // Supplier
+    const [line] = supplierOrder(surfaces, { list: null, attic: {}, boxSizes, unit: 'ft2', sizeName: () => 'x' }).tiles;
+    expect([line.sheets, line.boxes, line.pieces]).toEqual([all.sheets, all.boxes, all.order]);
+    expect(all.sheets * 36).toBeGreaterThanOrEqual(all.order);
   });
 });
 

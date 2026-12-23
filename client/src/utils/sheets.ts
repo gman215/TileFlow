@@ -109,11 +109,17 @@ export const needText = (x: number) => (x < 0.1 ? 'under 0.1' : (Math.round(x * 
 export const buyText = (l: Pick<SheetLine, 'sheets' | 'pieces' | 'boxes' | 'perBox'>) =>
   `${sheetsText(l.sheets)} of ${l.pieces}${l.boxes !== null ? ` · ${n(l.boxes, 'box', 'boxes')} of ${l.perBox}` : ''}`;
 
-/** What a room or run takes of them: "575 tiles", or "16.5 here for 575 tiles, shared with Shower — niche". */
-export const ownText = (l: Pick<SheetLine, 'ownNeed' | 'ownOrder' | 'others'>) => {
+/**
+ * One room's or run's row. On its own it is what to buy: "17 sheets of 36". Shared, it leads with
+ * its need, so that adding pages up does not buy the job's sheets twice (as 029's bags):
+ * "16.5 of the job’s 21 sheets of 36", then "575 tiles, shared with Shower — niche".
+ */
+export function rowText(l: SheetLine): { buy: string; more: string } {
   const tiles = n(l.ownOrder, 'tile');
-  return l.others.length ? `${needText(l.ownNeed)} here for ${tiles}, shared with ${l.others.join(', ')}` : tiles;
-};
+  return l.others.length ? { buy: `${needText(l.ownNeed)} of the job’s ${buyText(l)}`, more: `${tiles}, shared with ${l.others.join(', ')}` } : { buy: buyText(l), more: tiles };
+}
+/** Over a card's total: whose it is. */
+export const buyLabel = (lines: SheetLine[]) => (lines.some((l) => l.others.length) ? 'Sheets for the whole job, incl.' : 'Sheets to buy, incl.');
 
 /** "23 sheets · 3 boxes": the order and the attic stock, each boxed on its own (015). */
 export function toBuyText(lines: SheetLine[], attic: { sheets: number | null; boxes: number | null }): string {
@@ -121,9 +127,9 @@ export function toBuyText(lines: SheetLine[], attic: { sheets: number | null; bo
   return `${sheetsText(lines.reduce((a, l) => a + l.sheets, attic.sheets ?? 0))}${boxes !== null ? ` · ${n(boxes, 'box', 'boxes')}` : ''}`;
 }
 
-/** Order rows for paper and phone: "17 sheets of 36", then its pieces, and the job it is for. */
+/** Order rows for paper and phone. */
 export const sheetRows = (lines: SheetLine[], name: (l: SheetLine) => string = () => '') =>
-  lines.map((l) => ({ id: l.id, k: [name(l) || 'Sheets', l.colour].filter(Boolean).join(', '), buy: buyText(l), more: ownText(l) }));
+  lines.map((l) => ({ id: l.id, k: [name(l) || 'Sheets', l.colour].filter(Boolean).join(', '), ...rowText(l) }));
 
 /** Box sizes in pieces: for the order (a product on sheets has none — its sheets are boxed), and for attic stock. */
 export function sheetBoxSizes(boxSizes: Record<string, number>, sheets: Record<string, SheetSetting> | undefined) {

@@ -12,7 +12,7 @@ import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { useSheets } from '../../hooks/useSheets';
-import { buyText, ownText, toBuyText } from '../../utils/sheets';
+import { buyLabel, rowText, toBuyText } from '../../utils/sheets';
 
 
 // Shared translucent-dark surface for canvas-floating chrome (the brief drawer
@@ -172,6 +172,7 @@ export default function StatsPanel() {
   const lines = layout.regions?.length ? productLines(layout, tileConfig, buffer.pct) : null;
   const names = lineNames(tileConfig, layout);
   const buyCount = lines ? lines.reduce((s, l) => s + l.order, 0) : colourOrders.reduce((s, n) => s + n, 0);
+  const onSheets = (id: string) => sheets.of(id === 'field' ? buffer.id : `${buffer.id}:${id}`);
   // Windmill and Versailles are several sizes: no one box size counts them (017).
   const multiSize = (layout.partCounts?.length ?? 0) > 1 && tileConfig.pattern !== 'chevron';
   // 012 AC-3.2 — the same order, in boxes, once the box size is known; with
@@ -180,8 +181,9 @@ export default function StatsPanel() {
     ? null
     : lines
       ? (() => {
-          const each = lines.map((l) => boxesForOrders(l.orders, boxSizes[l.key]));
-          return each.some((b) => b === null) ? null : each.reduce<{ boxes: number; tiles: number; spare: number }>((a, b) => ({ boxes: a.boxes + b!.boxes, tiles: a.tiles + b!.tiles, spare: a.spare + b!.spare }), { boxes: 0, tiles: 0, spare: 0 });
+          // 035 — what is on sheets has its own line; the rest is still by the box.
+          const each = lines.filter((l) => !onSheets(l.id).length).map((l) => boxesForOrders(l.orders, boxSizes[l.key]));
+          return !each.length || each.some((b) => b === null) ? null : each.reduce<{ boxes: number; tiles: number; spare: number }>((a, b) => ({ boxes: a.boxes + b!.boxes, tiles: a.tiles + b!.tiles, spare: a.spare + b!.spare }), { boxes: 0, tiles: 0, spare: 0 });
         })()
       : boxesForOrders(colourOrders, perBox);
   const atticRow = isPlan ? null : atticLine(attic, sheets.boxes.attic[tileKey], colourOrders.length, tileConfig.pattern, sheets.settings[tileKey]?.pieces);
@@ -189,7 +191,6 @@ export default function StatsPanel() {
   const buyTiles = atticRow ? (atticRow.tiles === null ? null : buyCount + atticRow.tiles) : null;
   const buyBoxes = atticRow && box && atticRow.boxes !== null ? box.boxes + atticRow.boxes : null;
   const buySheets = sheets.all ? sheets.lines.reduce((a, l) => a + l.sheets, 0) : null;
-  const onSheets = (id: string) => sheets.of(id === 'field' ? buffer.id : `${buffer.id}:${id}`);
   // Shared with statsDto() for the same reason.
   const roomAreaDisplay = formatArea(layout.floorArea ?? layout.roomArea, system);
 
@@ -252,7 +253,7 @@ export default function StatsPanel() {
             {buySheets ?? buyCount}
           </div>
           <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/55">
-            {buySheets === null ? 'Order to buy, incl.' : 'Sheets to buy, incl.'}
+            {buySheets === null ? 'Order to buy, incl.' : buyLabel(sheets.lines)}
             <BufferControl
               pct={buffer.pct}
               override={buffer.override}
@@ -265,7 +266,7 @@ export default function StatsPanel() {
               {sheets.lines.map((l) => (
                 <div key={l.id}>
                   {l.colour && `${l.colour} `}
-                  {buyText(l)} <span className="text-white/50">({ownText(l)})</span>
+                  {rowText(l).buy} <span className="text-white/50">({rowText(l).more})</span>
                 </div>
               ))}
             </div>
@@ -291,8 +292,8 @@ export default function StatsPanel() {
                   {onSheets(l.id).map((x) => (
                     <div key={x.id} className="max-w-[240px] pl-2">
                       {x.colour && `${x.colour} `}
-                      {buyText(x)}
-                      {x.others.length > 0 && <span className="text-white/50"> ({ownText(x)})</span>}
+                      {rowText(x).buy}
+                      {x.others.length > 0 && <span className="text-white/50"> ({rowText(x).more})</span>}
                     </div>
                   ))}
                 </div>
@@ -306,6 +307,7 @@ export default function StatsPanel() {
             >
               <span className="font-mono font-medium">{box.boxes}</span> {box.boxes === 1 ? 'box' : 'boxes'} ·{' '}
               <span className="font-mono">{box.tiles}</span> tiles
+              {lines && sheets.lines.length > 0 && ' not on sheets'}
               {box.spare > 0 && <span className="text-white/50"> ({box.spare} spare)</span>}
             </div>
           )}
