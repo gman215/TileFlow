@@ -1,5 +1,5 @@
-import type { NicheInterior, OptimizationWeights, TileConfig, WallFeature, WallFeatureKind, WallPanel, WallRun } from '@tileflow/geometry';
-import { DEFAULT_NICHE_DEPTH, MM_PER_INCH, newId } from '@tileflow/geometry';
+import type { NicheInterior, OptimizationWeights, RunLayout, TileConfig, WallBand, WallFeature, WallFeatureKind, WallPanel, WallRun } from '@tileflow/geometry';
+import { bandHeight, bandStart, DEFAULT_NICHE_DEPTH, MAX_BAND_ROWS, MM_PER_INCH, newId } from '@tileflow/geometry';
 
 /**
  * Wall runs (014): presets and pure edits. The store calls these and owns
@@ -104,6 +104,27 @@ export function withInterior(f: WallFeature, patch: Partial<NicheInterior>): Nic
   if (!next.tile) delete next.tile;
   if (!next.shelves?.length) delete next.shelves;
   if (next.shelfThickness === undefined) delete next.shelfThickness;
+  return next;
+}
+
+/** 038 — a new band's colour, for a tile that has none yet: off-white on an off-white wall would not show. */
+export const BAND_COLOUR = '#5B6B73';
+
+/** 038 — a run's first band: one 3 × 12 in row on the joint nearest 48 in up (half way up a low wall), clear of niches where it can be. */
+export function newBand(run: WallRun, layout: RunLayout | undefined, system: System): WallBand {
+  const tile: TileConfig = { width: L(system, 12, 300), height: L(system, 3, 75), grout: run.tileConfig.grout, pattern: 'grid' };
+  const spec = { rows: 1, tile };
+  const H = Math.max(...run.panels.map((p) => p.height));
+  const want = H < L(system, 60, 1500) ? (H - bandHeight(spec)) / 2 : L(system, 48, 1200);
+  return { on: true, bottom: bandStart(run, layout, spec, want), ...spec };
+}
+
+/** 038 — a run's band with a change made to it; a size or height that is not one is left as it was. */
+export function withBand(b: WallBand, patch: Partial<WallBand>): WallBand {
+  const next = { ...b, ...patch };
+  next.bottom = next.bottom >= 0 ? Math.min(next.bottom, 20_000) : b.bottom;
+  next.rows = Math.max(1, Math.min(MAX_BAND_ROWS, Math.round(next.rows) || b.rows));
+  if (!(next.tile.width > 0) || !(next.tile.height > 0)) next.tile = b.tile;
   return next;
 }
 

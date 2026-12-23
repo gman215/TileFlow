@@ -78,6 +78,8 @@ function problem(p: ProjectPayload): string | null {
   for (const r of runs) {
     found ??= unique('walls', r.panels.map((x) => x.id)) ?? unique('wall features', r.panels.flatMap((x) => x.features.map((f) => f.id)));
     count(r.panels.reduce((sum, x) => sum + x.width * x.height, 0), r.tileConfig);
+    // 038 — an accent band round the walls.
+    if (r.band?.on) count(r.panels.reduce((sum, x) => sum + x.width, 0) * r.band.rows * r.band.tile.height, r.band.tile);
     // 032 — a niche's back and returns, and both faces of each shelf.
     for (const f of r.panels.flatMap((x) => x.features)) {
       const n = f.interior;
