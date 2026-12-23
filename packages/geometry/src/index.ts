@@ -106,6 +106,8 @@ export {
   type RunSurfaces,
 } from './walls/surface';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
+// Accent bands (038)
+export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandStart, levelCourses } from './walls/band';
 // Niche interiors (032)
 export {
   layoutNiche,
@@ -145,7 +147,7 @@ export {
   type RunOption,
   type RunFix,
 } from './walls/quality';
-export { runCutList, runSetOut, type RunCutList, type RunCutPiece, type RunHoleRow, type RunSetOut, type PlumbLine } from './walls/cuts';
+export { runCutList, runSetOut, bandCuts, type BandCutGroup, type RunCutList, type RunCutPiece, type RunHoleRow, type RunSetOut, type PlumbLine } from './walls/cuts';
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
 // Wall runs in 3D (020)
 export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';

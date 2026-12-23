@@ -1,4 +1,4 @@
-import { pointInPolygon, type CutPiece, type LayoutResult, type Polygon, type Vec2 } from '@tileflow/geometry';
+import { pointInPolygon, type CutPiece, type Polygon, type Vec2 } from '@tileflow/geometry';
 import type { CutList, RegionCutList } from '../../hooks/useCutList';
 import { pieceKey } from '../../hooks/useCutList';
 
@@ -32,7 +32,7 @@ function beside(p: Vec2, outline: Polygon, off: number, along = 0): Vec2 {
 }
 
 /**
- * The sheet's cut letters. The field's: fitted to the piece, never under
+ * The sheet's cut letters, a floor's or (038) a banded run's. The field's: fitted to the piece, never under
  * `min`. 034 — a border's, rug's and frame's follow the same rule, and where
  * the piece is too small for `min`: a band's letter stands off the band on a
  * leader (a mitred corner has two slivers against the wall), clear of the
@@ -40,8 +40,8 @@ function beside(p: Vec2, outline: Polygon, off: number, along = 0): Vec2 {
  */
 export function sheetLetters(
   field: CutList['groups'],
-  regions: RegionCutList[],
-  laid: LayoutResult['regions'],
+  regions: { id: RegionCutList['id'] | 'band'; name: string; groups: CutList['groups'] }[],
+  laid: { id: string; outline: Polygon[] }[] | undefined,
   min: number,
   max: number
 ): { letters: SheetLetter[]; left: string[] } {

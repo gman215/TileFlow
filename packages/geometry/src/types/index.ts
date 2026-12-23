@@ -539,6 +539,19 @@ export interface WallRun {
   /** A horizontal joint at this height above the panel bottom (the ledger); absent = by alignment */
   startHeight?: number;
   anchor?: RunAnchor;
+  /** 038 — one level band of another tile round the run. Absent: never had one. */
+  band?: WallBand;
+}
+
+/** 038 — an accent band (listello) round a run's walls. Turning `on` off keeps the rest. */
+export interface WallBand {
+  on: boolean;
+  /** Its bottom edge above the panel bottoms, mm */
+  bottom: number;
+  /** Rows of its tile, 1–`MAX_BAND_ROWS` */
+  rows: number;
+  /** Its tile as it stands: `width` along the wall, `height` up it. One of `BAND_PATTERNS`. */
+  tile: TileConfig;
 }
 
 export interface RunIssue {
@@ -559,6 +572,35 @@ export interface RunHole {
   /** Feature centre from the tile's left and bottom edges, mm */
   fromLeft: number;
   fromBottom: number;
+  /** 038 — `tileId` is in the band's layout, not the panel's */
+  band?: true;
+}
+
+/** 038 — the accent band, laid. Derived, never stored. */
+export interface BandLayout {
+  tileConfig: TileConfig;
+  rows: number;
+  /** Bottom edge above the panel bottoms, and the band's own height, mm */
+  bottom: number;
+  height: number;
+  /** The field's joint, kept clear above and below it, mm */
+  gap: number;
+  /** The walls it is on. Tile ids are unique over all of them. */
+  panels: {
+    panelId: string;
+    /** Its strip in panel coordinates (y down) */
+    top: number;
+    bottom: number;
+    result: LayoutResult;
+  }[];
+  /** Counts and areas over the walls; `tiles` is empty */
+  total: LayoutResult;
+  /** The field's course under the band: as cut, and whole. Absent without level joints, or with nothing below. */
+  below?: { height: number; whole: number };
+  /** The nearest bottom edge that leaves the course below whole; absent when it is, or when there is none */
+  lineUp?: number;
+  /** What the band runs into, in plain words */
+  notes: string[];
 }
 
 export type NicheFaceKind = 'back' | 'left' | 'right' | 'top' | 'sill' | 'shelf-top' | 'shelf-under' | 'shelf-front';
@@ -610,6 +652,8 @@ export interface RunLayout {
     /** The frame origin this panel was set out from, run engine space (y down) */
     setOut: Vec2;
     offset: { x: number; y: number };
+    /** 038 — the offset of the field above the band; `offset` is then that of the field below */
+    above?: { x: number; y: number };
     result: LayoutResult;
   }[];
   holes: RunHole[];
@@ -617,6 +661,8 @@ export interface RunLayout {
   total: LayoutResult;
   /** 032 — niches tiled inside; absent when there are none. Not in `total`: `runProducts` adds them up. */
   interiors?: NicheLayout[];
+  /** 038 — absent without one. Not in `total`, which is the field's: field + band is what the walls have tiled. */
+  band?: BandLayout;
   /** With a start height: the ledger and the cut height of the course below it */
   ledger?: { height: number; bottomCourse: number };
   issues: RunIssue[];

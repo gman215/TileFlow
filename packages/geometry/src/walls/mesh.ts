@@ -5,7 +5,7 @@
  * cut list does not have (Constitution I).
  */
 
-import type { NicheFaceKind, Polygon, RunLayout, TileConfig, WallFeatureKind, WallRun } from '../types';
+import type { LayoutResult, NicheFaceKind, Polygon, RunLayout, TileConfig, WallFeatureKind, WallRun } from '../types';
 import type { RunSurfaces } from './surface';
 import { featureOutline } from './surface';
 import { toWorld, type PanelFrame, type Vec3 } from './fold';
@@ -66,10 +66,14 @@ export interface MeshTile {
   tileId: number;
   piece: number;
   interior?: { featureId: string; faceId: string };
+  /** 038 — a tile of the accent band: its ids are the band's own */
+  band?: true;
 }
 
+/** A set of tiles in a look of its own: a niche's inside (032), or one wall's band (038). */
 export interface NicheMesh {
   panelId: string;
+  /** The niche; `band` for the band */
   featureId: string;
   tileConfig: TileConfig;
   faces: Record<Bucket, MeshBucket>;
@@ -85,7 +89,7 @@ export interface RunMesh {
   sides: Record<Bucket, MeshBucket>;
   /** One per drawn piece */
   tiles: MeshTile[];
-  /** 032 — the insides of niches in a tile of their own, each with its own look; the run's tile is in `faces` */
+  /** 032 — the insides of niches in a tile of their own, and 038's band, each with its own look; the run's tile is in `faces` */
   niches: NicheMesh[];
   /** The wall behind the tiles (the grout colour), with windows, doors and niches open */
   backing: Solid;
@@ -225,12 +229,15 @@ export function runMeshData(
   const insides = layout.interiors ?? [];
 
   // ── Tiles: every piece of every tile, face out at the tile thickness ──
-  for (const entry of layout.panels) {
-    const f = frameOf.get(entry.panelId);
-    if (!f) continue;
+  const newSet = () => Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
+  const done = (s: Record<Bucket, Builder>) => Object.fromEntries(BUCKETS.map((b) => [b, s[b].bucket()])) as Record<Bucket, MeshBucket>;
+  const draw = (panelId: string, f: PanelFrame, list: LayoutResult['tiles'], into: { faces: Record<Bucket, Builder>; sides: Record<Bucket, Builder> }, band?: true) => {
     // 032 — a niche within one tile is drilled out of it: open the tile, so the inside shows.
-    const cutOut = insides.filter((n) => n.panelId === entry.panelId && drilledIds.has(n.featureId)).map((n) => ({ tile: layout.holes.find((h) => h.featureId === n.featureId)!.tileId, poly: rectangle(n.box) }));
-    for (const tile of entry.result.tiles) {
+    const cutOut = insides
+      .filter((n) => n.panelId === panelId && drilledIds.has(n.featureId))
+      .map((n) => ({ hole: layout.holes.find((h) => h.featureId === n.featureId)!, poly: rectangle(n.box) }))
+      .filter((c) => c.hole.band === band);
+    for (const tile of list) {
       const b = bucketOf(tile.isFull, tile.variant);
       const pieces = tile.pieces?.length ? tile.pieces : [tile.clipped];
       const tf = textureFrame(tile.original);
@@ -239,10 +246,10 @@ export function runMeshData(
       pieces.forEach((poly, piece) => {
         if (poly.vertices.length < 3) return;
         const tag = tiles.length;
-        tiles.push({ panelId: entry.panelId, tileId: tile.id, piece });
-        const gone = cutOut.filter((c) => c.tile === tile.id).map((c) => c.poly);
+        tiles.push({ panelId, tileId: tile.id, piece, ...(band ? { band } : {}) });
+        const gone = cutOut.filter((c) => c.hole.tileId === tile.id).map((c) => c.poly);
         let n = 0;
-        for (const part of gone.length ? bandsOf(poly, gone) : [poly]) n += faces[b].polygon(part, (x, y) => toWorld(f, x, y, t), f.normal, tag, uvOf, size);
+        for (const part of gone.length ? bandsOf(poly, gone) : [poly]) n += into.faces[b].polygon(part, (x, y) => toWorld(f, x, y, t), f.normal, tag, uvOf, size);
         if (n === 0) {
           tiles.pop();
           return;
@@ -251,29 +258,41 @@ export function runMeshData(
         for (let i = 0; i < v.length; i++) {
           const p = v[i];
           const q = v[(i + 1) % v.length];
-          sides[b].quad(toWorld(f, p.x, p.y, g), toWorld(f, q.x, q.y, g), toWorld(f, q.x, q.y, t), toWorld(f, p.x, p.y, t), tag);
+          into.sides[b].quad(toWorld(f, p.x, p.y, g), toWorld(f, q.x, q.y, g), toWorld(f, q.x, q.y, t), toWorld(f, p.x, p.y, t), tag);
         }
       });
     }
+  };
+  for (const entry of layout.panels) {
+    const f = frameOf.get(entry.panelId);
+    if (f) draw(entry.panelId, f, entry.result.tiles, { faces, sides });
   }
 
   // ── The wall behind: each panel less its openings (drilled features stay whole) ──
   const backing = new Builder();
   const tiledInside = new Set(insides.map((n) => n.featureId));
+  const niches: NicheMesh[] = [];
   for (const s of surfaces.panels) {
     const f = frameOf.get(s.panelId);
     if (!f) continue;
     const rect: Polygon = { vertices: [{ x: 0, y: 0 }, { x: s.width, y: 0 }, { x: s.width, y: s.height }, { x: 0, y: s.height }] };
     const open = s.features.filter((x) => !drilledIds.has(x.id) || tiledInside.has(x.id)).map((x) => x.polygon);
-    for (const band of bandsOf(rect, open)) backing.polygon(band, (x, y) => toWorld(f, x, y, g), f.normal);
+    // 038 — the band is a set of its own, with its own grout behind it: the wall's stops for it.
+    const b = layout.band?.panels.find((x) => x.panelId === s.panelId);
+    const strip = b && rectangle({ x: 0, y: b.top, width: s.width, height: b.bottom - b.top });
+    for (const part of bandsOf(rect, strip ? [...open, strip] : open)) backing.polygon(part, (x, y) => toWorld(f, x, y, g), f.normal);
+    if (!b || !strip) continue;
+    const own = { faces: newSet(), sides: newSet() };
+    const behind = new Builder();
+    draw(s.panelId, f, b.result.tiles, own, true);
+    for (const part of bandsOf(strip, open)) behind.polygon(part, (x, y) => toWorld(f, x, y, g), f.normal);
+    niches.push({ panelId: s.panelId, featureId: 'band', tileConfig: layout.band!.tileConfig, faces: done(own.faces), sides: done(own.sides), backing: behind.solid() });
   }
 
   // ── Inside the niches (032): the run's tile joins the wall's, another keeps apart ──
-  const niches: NicheMesh[] = [];
   for (const n of insides) {
     const f = frameOf.get(n.panelId);
     if (!f) continue;
-    const newSet = () => Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
     const into = n.ownTile ? { faces: newSet(), sides: newSet(), backing: new Builder() } : { faces, sides, backing };
     for (const face of n.faces) {
       const q = INWARD[face.kind];
@@ -307,7 +326,6 @@ export function runMeshData(
       into.backing.polygon(rectangle({ x: -k, y: -ky, width: face.width + 2 * k, height: face.height + 2 * ky }), (x, y) => at(x, y, -k, front), facing);
     }
     if (n.ownTile) {
-      const done = (s: Record<Bucket, Builder>) => Object.fromEntries(BUCKETS.map((b) => [b, s[b].bucket()])) as Record<Bucket, MeshBucket>;
       niches.push({ panelId: n.panelId, featureId: n.featureId, tileConfig: n.tileConfig, faces: done(into.faces), sides: done(into.sides), backing: into.backing.solid() });
     }
   }

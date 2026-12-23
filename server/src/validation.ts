@@ -386,6 +386,16 @@ const RunAnchorSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('point'), at: PointSchema }),
 ]);
 
+/** 038 — an accent band round the run: its patterns are those that make whole rows. */
+const WallBandSchema = z
+  .object({
+    on: z.boolean(),
+    bottom: Pos,
+    rows: z.number().int().min(1).max(12),
+    tile: PlanTileSchema.extend({ pattern: z.enum(['grid', 'offset-1/2', 'checkerboard']) }).strict(),
+  })
+  .strict();
+
 /**
  * A tiled wall run. References inside the run are checked here; references to
  * the plan (a linked panel's wall and room, a plan opening used as an anchor)
@@ -401,6 +411,7 @@ export const WallRunSchema = z
     weights: WeightsSchema,
     startHeight: Pos.optional(),
     anchor: RunAnchorSchema.optional(),
+    band: WallBandSchema.optional(),
   })
   .superRefine((run, ctx) => {
     const panels = new Set(run.panels.map((p) => p.id));

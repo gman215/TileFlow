@@ -1,0 +1,1324 @@
+{
+ "imperial: shower center-tile": {
+  "counts": [
+   17,
+   60,
+   0
+  ],
+  "layout": "05eae37dba970f24",
+  "cuts": "70f4605758e12d40",
+  "ticks": "13-d77ce6e2",
+  "job": "c8ade330b65b5865",
+  "marks": "37a6ce4a26a4fe1b",
+  "quality": "ac400eb3126af5e1",
+  "mesh": "3a6791f95a3f1907",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 8175468,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 77,
+    "orders": [
+     85
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 43.3,
+    "trimMm": 3353,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:8175468",
+  "fingerprint": "19c033af591b06c4"
+ },
+ "imperial: shower optimize": {
+  "counts": [
+   15,
+   53,
+   0
+  ],
+  "layout": "89f61a85ff88df51",
+  "cuts": "28538bd1e592a387",
+  "ticks": "26-0c6d11af",
+  "job": "4496e5814456208c",
+  "marks": "466e2c469286d95f",
+  "quality": "3774ca45784b566e",
+  "mesh": "e873d0a1480a478d",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 8175468,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 68,
+    "orders": [
+     75
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 35.8,
+    "trimMm": 3353,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:8175468",
+  "fingerprint": "a3fb41c700d2f1ff"
+ },
+ "imperial: tub center-tile": {
+  "counts": [
+   7,
+   46,
+   0
+  ],
+  "layout": "9306d1b9d62b86c2",
+  "cuts": "5e4376446a46cadf",
+  "ticks": "16-cf7fb470",
+  "job": "447db6511a2c8148",
+  "marks": "3cf8adb1e0ad8239",
+  "quality": "09f8e355228853d4",
+  "mesh": "4e6abd32b2e4cfe7",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 5574182,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 53,
+    "orders": [
+     59
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 43.8,
+    "trimMm": 3048,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:5574182",
+  "fingerprint": "38e100c2f860c02e"
+ },
+ "imperial: tub optimize": {
+  "counts": [
+   8,
+   40,
+   0
+  ],
+  "layout": "c71b052a68a2a902",
+  "cuts": "93ad224b4b04722a",
+  "ticks": "26-ced614e4",
+  "job": "e59ffa102cb1be4f",
+  "marks": "3124288d0150d060",
+  "quality": "d681edebcb45bdb6",
+  "mesh": "4911683b12597a4b",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 5574182,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 48,
+    "orders": [
+     53
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 37.9,
+    "trimMm": 3048,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:5574182",
+  "fingerprint": "95bf81096f25ec64"
+ },
+ "imperial: backsplash center-tile": {
+  "counts": [
+   73,
+   42,
+   0
+  ],
+  "layout": "5a84a318697f736b",
+  "cuts": "1660f48486d61474",
+  "ticks": "6-d4953077",
+  "job": "a7e4bb262c0e6aac",
+  "marks": "0b0b43b3cc4759b0",
+  "quality": "2c12657e09004905",
+  "mesh": "e59d5ea0de3aaf40",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1114836,
+    "tile": {
+     "width": 152.39999999999998,
+     "height": 76.19999999999999,
+     "grout": 1.5875,
+     "pattern": "offset-1/2"
+    },
+    "product": "76.2x152.4",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 115,
+    "orders": [
+     127
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 19.1,
+    "trimMm": 2438,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1114836",
+  "fingerprint": "658c1428142efa84"
+ },
+ "imperial: backsplash optimize": {
+  "counts": [
+   58,
+   41,
+   0
+  ],
+  "layout": "cfc8c301c7e133ec",
+  "cuts": "7e1f57d80ae0d680",
+  "ticks": "10-da6c37f0",
+  "job": "d51e3dac91957d41",
+  "marks": "d4eb10961683de7f",
+  "quality": "c02ff3de148a2cd4",
+  "mesh": "ba1f69c0db263ad9",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1114836,
+    "tile": {
+     "width": 152.39999999999998,
+     "height": 76.19999999999999,
+     "grout": 1.5875,
+     "pattern": "offset-1/2"
+    },
+    "product": "76.2x152.4",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 99,
+    "orders": [
+     109
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 5.7,
+    "trimMm": 2438,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1114836",
+  "fingerprint": "925ea2224137a0be"
+ },
+ "imperial: single center-tile": {
+  "counts": [
+   21,
+   24,
+   0
+  ],
+  "layout": "c999e5acc741f4e0",
+  "cuts": "538d038b4b166f42",
+  "ticks": "5-cd752245",
+  "job": "79da5cfabb1cbc34",
+  "marks": "53ccd18c2b9aef0c",
+  "quality": "b3c2b3c5286cdf21",
+  "mesh": "cd9651ddb62f7866",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 5945795,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 45,
+    "orders": [
+     50
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 29.4,
+    "trimMm": 2438,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:5945795",
+  "fingerprint": "b8544bb393f4979c"
+ },
+ "imperial: single optimize": {
+  "counts": [
+   15,
+   21,
+   0
+  ],
+  "layout": "4b7d71ec1bcaa314",
+  "cuts": "e46ac60f607cb975",
+  "ticks": "10-491e0157",
+  "job": "a95fdba5bc627130",
+  "marks": "5a863b5ab755b6e5",
+  "quality": "453254c8a28386f1",
+  "mesh": "2d1a7bf1de0bc8a0",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 5945795,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 36,
+    "orders": [
+     40
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 11.7,
+    "trimMm": 2438,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:5945795",
+  "fingerprint": "0434a0a17f666f15"
+ },
+ "imperial: fitted": {
+  "counts": [
+   13,
+   64,
+   1
+  ],
+  "layout": "fd7d9ddfcf48df6c",
+  "cuts": "6edd87b55bfe29a2",
+  "ticks": "25-1957faad",
+  "job": "3c18a8a01eb0386b",
+  "marks": "37a6ce4a26a4fe1b",
+  "quality": "9eacb270d31e7c72",
+  "mesh": "4c8de7d52ed4463a",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 8338047,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 83,
+    "orders": [
+     92
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 44.6,
+    "trimMm": 3353,
+    "niches": 1,
+    "nicheMm2": 348386
+   }
+  ],
+  "sig": "w:run-1:8338047",
+  "fingerprint": "a953ff24e9d1ed77"
+ },
+ "imperial: fitted, own tile, ledger": {
+  "counts": [
+   12,
+   64,
+   0
+  ],
+  "layout": "a5b4f5d086018959",
+  "cuts": "a3fdacf8ed25d20d",
+  "ticks": "37-b95a27cc",
+  "job": "1ba7c51c393ad012",
+  "marks": "d08c4e650130cecb",
+  "quality": "96102917e0308664",
+  "mesh": "db2c29a153ac88f7",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 7964992,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 76,
+    "orders": [
+     84
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 44,
+    "trimMm": 3353,
+    "niches": 1
+   },
+   {
+    "id": "run-1:niche",
+    "kind": "wall",
+    "name": "Walls — niche",
+    "areaMm2": 348386,
+    "tile": {
+     "width": 50.8,
+     "height": 50.8,
+     "grout": 3.175,
+     "pattern": "grid"
+    },
+    "product": "50.8x50.8",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 144,
+    "orders": [
+     159
+    ],
+    "bufferPct": 10,
+    "perBox": 100,
+    "boxes": 2,
+    "wastePct": 15.5,
+    "trimMm": 0,
+    "niches": 0,
+    "nicheMm2": 348386
+   }
+  ],
+  "sig": "w:run-1:8313378",
+  "fingerprint": "e543ac78a4503e97"
+ },
+ "imperial: restart, unequal heights": {
+  "counts": [
+   12,
+   46,
+   0
+  ],
+  "layout": "9b88870ef36f260e",
+  "cuts": "5214c7cd14ddc06a",
+  "ticks": "23-9ebc07e4",
+  "job": "b7fb3e217cd6c388",
+  "marks": "769ad4784ac6e590",
+  "quality": "efba9263547a939b",
+  "mesh": "552a5294d800a8b2",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 7134515,
+    "tile": {
+     "width": 609.5999999999999,
+     "height": 304.79999999999995,
+     "grout": 1.5875,
+     "pattern": "offset-1/3"
+    },
+    "product": "304.8x609.6",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 58,
+    "orders": [
+     64
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 34.3,
+    "trimMm": 4491,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:7134515",
+  "fingerprint": "cc426e8317d9eae1"
+ },
+ "imperial: checkerboard": {
+  "counts": [
+   75,
+   44,
+   0
+  ],
+  "layout": "2246596d21148bfb",
+  "cuts": "5bcf1b011662bb9f",
+  "ticks": "5-a0499391",
+  "job": "423a423b7282fe0c",
+  "marks": "2ff75a2e50c93949",
+  "quality": "a3e7246b92cb04a9",
+  "mesh": "3c3cc6e31fec1d5c",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1114836,
+    "tile": {
+     "width": 152.39999999999998,
+     "height": 76.19999999999999,
+     "grout": 1.5875,
+     "pattern": "checkerboard"
+    },
+    "product": "76.2x152.4",
+    "look": {
+     "color": "#F2EFE9",
+     "color2": "#5F6368",
+     "grout": "#8E8C88"
+    },
+    "placed": 119,
+    "orders": [
+     65,
+     66
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 21.8,
+    "trimMm": 2438,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1114836",
+  "fingerprint": "b069abf0598c6f02"
+ },
+ "imperial: herringbone": {
+  "counts": [
+   61,
+   56,
+   0
+  ],
+  "layout": "d42575f798af613b",
+  "cuts": "9e438ec0450e5041",
+  "ticks": "6-b35c770b",
+  "job": "079b26f562e17be0",
+  "marks": "348650fda9343bca",
+  "quality": "027df95851432add",
+  "mesh": "2d374a7a88e724fb",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1114836,
+    "tile": {
+     "width": 152.39999999999998,
+     "height": 76.19999999999999,
+     "grout": 1.5875,
+     "pattern": "herringbone"
+    },
+    "product": "76.2x152.4",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 117,
+    "orders": [
+     135
+    ],
+    "bufferPct": 15,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 20.4,
+    "trimMm": 2438,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1114836",
+  "fingerprint": "d0684785d41a2742"
+ },
+ "imperial: basketweave": {
+  "counts": [
+   68,
+   55,
+   0
+  ],
+  "layout": "51d77a2111d46c71",
+  "cuts": "a30da369e9296054",
+  "ticks": "9-da7d1bb8",
+  "job": "e2327e9885c06ecf",
+  "marks": "cc94e9f8f3e4c592",
+  "quality": "042a9df119df9471",
+  "mesh": "a609bb4ab0453d01",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1114836,
+    "tile": {
+     "width": 152.39999999999998,
+     "height": 76.19999999999999,
+     "grout": 1.5875,
+     "pattern": "basketweave"
+    },
+    "product": "76.2x152.4",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 123,
+    "orders": [
+     142
+    ],
+    "bufferPct": 15,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 25.1,
+    "trimMm": 2438,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1114836",
+  "fingerprint": "e5752a2e140fc62a"
+ },
+ "metric: shower center-tile": {
+  "counts": [
+   17,
+   60,
+   0
+  ],
+  "layout": "e35f61b7376f97d8",
+  "cuts": "1579fd4f312ef587",
+  "ticks": "13-d3ebf88c",
+  "job": "376a46a8ed476c34",
+  "marks": "d59bce77c0048be5",
+  "quality": "bfaf3ea5631de20a",
+  "mesh": "4f9ca94fa691f239",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 7920000,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 77,
+    "orders": [
+     85
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 43.4,
+    "trimMm": 3300,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:7920000",
+  "fingerprint": "e903af1c25ecb43e"
+ },
+ "metric: shower optimize": {
+  "counts": [
+   17,
+   47,
+   0
+  ],
+  "layout": "b168e8c5e01343eb",
+  "cuts": "b055488c70de09af",
+  "ticks": "18-396db669",
+  "job": "e2a3ba1810b4115a",
+  "marks": "b3c36801cd3fe10b",
+  "quality": "26ce14e93a028a7c",
+  "mesh": "b575d09b2ca03fdd",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 7920000,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 64,
+    "orders": [
+     71
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 32.1,
+    "trimMm": 3300,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:7920000",
+  "fingerprint": "c86e99c56160b202"
+ },
+ "metric: tub center-tile": {
+  "counts": [
+   7,
+   46,
+   0
+  ],
+  "layout": "a6e803bbc1a78d7e",
+  "cuts": "f1a7222990c6dcb5",
+  "ticks": "16-72bcd752",
+  "job": "87708dbbe4900eb6",
+  "marks": "8107a87d831b2003",
+  "quality": "97219d4f10aaa4f0",
+  "mesh": "7e4ed181db8e029d",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 5400000,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 53,
+    "orders": [
+     59
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 43.9,
+    "trimMm": 3000,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:5400000",
+  "fingerprint": "500041b274c6a726"
+ },
+ "metric: tub optimize": {
+  "counts": [
+   8,
+   40,
+   0
+  ],
+  "layout": "00b397f27ca646ab",
+  "cuts": "e5c4fec778774a04",
+  "ticks": "26-ff975d7f",
+  "job": "be1b8a7226d73ba5",
+  "marks": "9ebea498f305d77a",
+  "quality": "8607a75f970fd12b",
+  "mesh": "bbdbe03ea61539e1",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 5400000,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 48,
+    "orders": [
+     53
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 38.1,
+    "trimMm": 3000,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:5400000",
+  "fingerprint": "b75412114a3a2eba"
+ },
+ "metric: backsplash center-tile": {
+  "counts": [
+   73,
+   42,
+   0
+  ],
+  "layout": "64121fdda0a9c138",
+  "cuts": "14dcda2ff6f64014",
+  "ticks": "4-cab9a1e7",
+  "job": "c9201b5424015f2d",
+  "marks": "d523f9b76f11dec5",
+  "quality": "813154eed3c4d9ed",
+  "mesh": "ed39e8428e6b2226",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1080000,
+    "tile": {
+     "width": 150,
+     "height": 75,
+     "grout": 2,
+     "pattern": "offset-1/2"
+    },
+    "product": "75x150",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 115,
+    "orders": [
+     127
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 19.8,
+    "trimMm": 2400,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1080000",
+  "fingerprint": "e799c26e265ab22f"
+ },
+ "metric: backsplash optimize": {
+  "counts": [
+   58,
+   41,
+   0
+  ],
+  "layout": "acd8a32a2df1afd1",
+  "cuts": "a8fca88adb95e937",
+  "ticks": "10-50b7362b",
+  "job": "577389d614e6a172",
+  "marks": "52ab8d56785923ee",
+  "quality": "db63ab4260acda14",
+  "mesh": "a9b8194e5f12be27",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1080000,
+    "tile": {
+     "width": 150,
+     "height": 75,
+     "grout": 2,
+     "pattern": "offset-1/2"
+    },
+    "product": "75x150",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 99,
+    "orders": [
+     109
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 6.4,
+    "trimMm": 2400,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1080000",
+  "fingerprint": "b296f88b414478bc"
+ },
+ "metric: single center-tile": {
+  "counts": [
+   21,
+   24,
+   0
+  ],
+  "layout": "181107ada9ef1ee6",
+  "cuts": "ebec33bb15ea2058",
+  "ticks": "5-c644f1ca",
+  "job": "52934d8e01f5b4b3",
+  "marks": "5169032696822989",
+  "quality": "246319e6342ede89",
+  "mesh": "6d790b753e1c8226",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 5760000,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 45,
+    "orders": [
+     50
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 29.6,
+    "trimMm": 2400,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:5760000",
+  "fingerprint": "f044e3a16d67beb7"
+ },
+ "metric: single optimize": {
+  "counts": [
+   15,
+   21,
+   0
+  ],
+  "layout": "a3aa889e691c2cd6",
+  "cuts": "d7eca3596188b190",
+  "ticks": "10-496ae97a",
+  "job": "7d2b79f61787b7a6",
+  "marks": "dbfdb857e5b2e266",
+  "quality": "a5b0cbe5e3bba2fa",
+  "mesh": "d40c38779372e7fa",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 5760000,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 36,
+    "orders": [
+     40
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 11.9,
+    "trimMm": 2400,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:5760000",
+  "fingerprint": "c9fb8417d5a24840"
+ },
+ "metric: fitted": {
+  "counts": [
+   13,
+   64,
+   1
+  ],
+  "layout": "f4942b560e7c2d9d",
+  "cuts": "92b98225dff07072",
+  "ticks": "25-33509d10",
+  "job": "8243fbec863c6f59",
+  "marks": "d59bce77c0048be5",
+  "quality": "b9755c1261825487",
+  "mesh": "ba9007b404e1c568",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 8082000,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 83,
+    "orders": [
+     92
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 44.7,
+    "trimMm": 3300,
+    "niches": 1,
+    "nicheMm2": 342000
+   }
+  ],
+  "sig": "w:run-1:8082000",
+  "fingerprint": "3023ff0b2d894b06"
+ },
+ "metric: fitted, own tile, ledger": {
+  "counts": [
+   12,
+   63,
+   0
+  ],
+  "layout": "4751a4284b618cd8",
+  "cuts": "2dd8c7707fcae32b",
+  "ticks": "36-62d27805",
+  "job": "f57a96ce132d0225",
+  "marks": "c96e2f4a1ce6bbff",
+  "quality": "73b38bb3e701dcc9",
+  "mesh": "5a8b40d7d15bc9f3",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 7714716,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 75,
+    "orders": [
+     83
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 43.4,
+    "trimMm": 3300,
+    "niches": 1
+   },
+   {
+    "id": "run-1:niche",
+    "kind": "wall",
+    "name": "Walls — niche",
+    "areaMm2": 342000,
+    "tile": {
+     "width": 50,
+     "height": 50,
+     "grout": 3,
+     "pattern": "grid"
+    },
+    "product": "50x50",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 144,
+    "orders": [
+     159
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 13.9,
+    "trimMm": 0,
+    "niches": 0,
+    "nicheMm2": 342000
+   }
+  ],
+  "sig": "w:run-1:8056716",
+  "fingerprint": "852df7345ab8e1f3"
+ },
+ "metric: restart, unequal heights": {
+  "counts": [
+   12,
+   46,
+   0
+  ],
+  "layout": "0c6cb1099e92a06c",
+  "cuts": "12c60b25163fea50",
+  "ticks": "24-953826fc",
+  "job": "bba8bbd338a36c91",
+  "marks": "82b152fa690bdfe8",
+  "quality": "235370c47e26cf40",
+  "mesh": "87d8329d4c18f4dc",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 6930000,
+    "tile": {
+     "width": 600,
+     "height": 300,
+     "grout": 2,
+     "pattern": "offset-1/3"
+    },
+    "product": "300x600",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 58,
+    "orders": [
+     64
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 34.2,
+    "trimMm": 4400,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:6930000",
+  "fingerprint": "387078ffbc94662c"
+ },
+ "metric: checkerboard": {
+  "counts": [
+   75,
+   44,
+   0
+  ],
+  "layout": "260718ded06a970a",
+  "cuts": "6d16928bd254b168",
+  "ticks": "5-5e000731",
+  "job": "d801660477198255",
+  "marks": "ced7420b0fe9b3ab",
+  "quality": "c7380f4e4116e883",
+  "mesh": "6f27503829d3de40",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1080000,
+    "tile": {
+     "width": 150,
+     "height": 75,
+     "grout": 2,
+     "pattern": "checkerboard"
+    },
+    "product": "75x150",
+    "look": {
+     "color": "#F2EFE9",
+     "color2": "#5F6368",
+     "grout": "#8E8C88"
+    },
+    "placed": 119,
+    "orders": [
+     65,
+     66
+    ],
+    "bufferPct": 10,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 22.5,
+    "trimMm": 2400,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1080000",
+  "fingerprint": "7705fa598a592006"
+ },
+ "metric: herringbone": {
+  "counts": [
+   61,
+   56,
+   0
+  ],
+  "layout": "d95b75c2ccb0cc40",
+  "cuts": "ce25723f5ce1a05f",
+  "ticks": "6-141b4d28",
+  "job": "9f911b3da28d01a1",
+  "marks": "fbe36a25adb316ba",
+  "quality": "1c0b8cbb59bb7cb9",
+  "mesh": "d79c9cc7169edffc",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1080000,
+    "tile": {
+     "width": 150,
+     "height": 75,
+     "grout": 2,
+     "pattern": "herringbone"
+    },
+    "product": "75x150",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 117,
+    "orders": [
+     135
+    ],
+    "bufferPct": 15,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 21.1,
+    "trimMm": 2400,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1080000",
+  "fingerprint": "011f7ed630475572"
+ },
+ "metric: basketweave": {
+  "counts": [
+   68,
+   55,
+   0
+  ],
+  "layout": "aaa52bd5427457cc",
+  "cuts": "6b7a31474acc212c",
+  "ticks": "9-cf081982",
+  "job": "ee0128ed292f125d",
+  "marks": "330a08cc52eba093",
+  "quality": "c398d1dc6846dd3a",
+  "mesh": "57f53efe836994bf",
+  "captured": [
+   {
+    "id": "run-1",
+    "kind": "wall",
+    "name": "Walls",
+    "areaMm2": 1080000,
+    "tile": {
+     "width": 150,
+     "height": 75,
+     "grout": 2,
+     "pattern": "basketweave"
+    },
+    "product": "75x150",
+    "look": {
+     "color": "#F2EFE9",
+     "grout": "#8E8C88"
+    },
+    "placed": 123,
+    "orders": [
+     142
+    ],
+    "bufferPct": 15,
+    "perBox": null,
+    "boxes": null,
+    "wastePct": 26,
+    "trimMm": 2400,
+    "niches": 0
+   }
+  ],
+  "sig": "w:run-1:1080000",
+  "fingerprint": "a82bea03097767d0"
+ }
+}

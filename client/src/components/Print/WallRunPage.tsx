@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hasWebGL } from '../../utils/webgl';
-import type { NicheLayout, Polygon, RunLayout, WallRun } from '@tileflow/geometry';
-import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import type { BandLayout, NicheLayout, Polygon, RunLayout, WallRun } from '@tileflow/geometry';
+import { bandOpenings, resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { lineName } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
@@ -17,9 +17,10 @@ import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type Measurement
 import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { FEATURE_NAMES, wallDisplay } from '../Controls/WallRunPanel';
-import { buildRunCutList, nicheOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
+import { bandText, buildRunCutList, otherOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
 import NichePage, { useNicheLook } from './NichePage';
 import { CutTable, Header, Row, th, td, mono, h3, PAD, SIDE, FIRST_PAGE_ROWS, MORE_ROWS } from './SetOutSheet';
+import { sheetLetters } from './cutLetters';
 import { FinishRows, sheetTileFill, useSheetFinish } from './sheetLook';
 import { finishKey, nicheLooks, regionLooks, resolveFinish, type ResolvedFinish } from '../../utils/finish';
 import { settingsOf } from '../../store/planHelpers';
@@ -112,13 +113,14 @@ export default function WallRunPage({
   const surfaces = useMemo(() => runSurfaces(run), [run]);
   const setOut = useMemo(() => runSetOut(run, layout, surfaces), [run, layout, surfaces]);
   const cuts = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
+  const bandLetters = useMemo(() => bandLettersOf(layout, cuts, surfaces), [layout, cuts, surfaces]);
   const wd = wallDisplay(system);
   const f = (mm: number) => formatWithUnit(mm, wd);
   const tile = tileDisplay(system);
   const total = layout.total;
   const { lines: materials, several } = useMaterialLines(run.id);
   const buffer = useRunBuffer(run.id, run.tileConfig.pattern);
-  // 032 — the run's tile, niche insides in it; then the niches' own tiles.
+  // 032 — the run's tile, niche insides in it; then the niches' own tiles, and the band's (038).
   const [line, ...others] = runLines(run, layout, buffer.pct);
   const { orders: colourOrders, order } = line;
   const sheets = useSheets(run.id); // 035
@@ -129,10 +131,25 @@ export default function WallRunPage({
   // As on a floor's page, the side column is measured and cut rows move on.
   const sideRef = useRef<HTMLDivElement>(null);
   const [firstRows, setFirstRows] = useState(FIRST_PAGE_ROWS);
-  useLayoutEffect(() => setFirstRows(FIRST_PAGE_ROWS), [layout]);
+  // 038 — the band's cuts stand under the walls' where there is room, else on a page of their own.
+  const [bandBeside, setBandBeside] = useState(true);
+  // …and where a banded run's column is still too long with no cuts left in it, so does the order.
+  const [orderOver, setOrderOver] = useState(false);
+  useLayoutEffect(() => {
+    setFirstRows(FIRST_PAGE_ROWS);
+    setBandBeside(true);
+    setOrderOver(false);
+  }, [layout]);
   useLayoutEffect(() => {
     const el = sideRef.current;
-    if (el && firstRows > (cuts.holes.length ? -1 : 0) && el.scrollHeight > el.clientHeight + 1) setFirstRows((n) => n - 1);
+    if (!el || el.scrollHeight <= el.clientHeight + 1) return;
+    if (cuts.band.length && bandBeside) setBandBeside(false);
+    else if (firstRows > (cuts.holes.length ? -1 : 0)) setFirstRows((n) => n - 1);
+    else if (layout.band && !orderOver) {
+      // It leaves room for the cuts again.
+      setOrderOver(true);
+      setFirstRows(FIRST_PAGE_ROWS);
+    }
   });
   // Below no rows at all, the drilled holes move on too.
   const holesOver = firstRows < 0;
@@ -164,7 +181,7 @@ export default function WallRunPage({
           {cuts.holes.map((h) => (
             <tr key={h.label}>
               <td style={{ ...td, ...mono, fontWeight: 700, color: '#1d4ed8' }}>{h.label}</td>
-              <td style={td}>{panelNames(run, [h.panelId]).replace('Wall ', '')}</td>
+              <td style={td}>{panelNames(run, [h.panelId]).replace('Wall ', '')}{h.band && ', band'}</td>
               <td style={{ ...td, ...mono }}>{h.round ? `⌀ ${cutLength(h.width, system)}` : `${cutLength(h.width, system)} × ${cutLength(h.height, system)}`}</td>
               <td style={{ ...td, ...mono }}>
                 {cutLength(h.fromLeft, system)} ← · ↑ {cutLength(h.fromBottom, system)}
@@ -175,6 +192,41 @@ export default function WallRunPage({
       </table>
     </>
   );
+
+  const orderRows = (
+    <>
+      <div style={h3}>Order</div>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <tbody>
+          <Row k="Tiles placed" v={`${line.placed} (${line.counts.fullTileCount} full, ${line.counts.cutTileCount} cut)${line.nicheMm2 ? ', niche included' : ''}`} />
+          <Row k="Order" v={<b>{order} tiles incl. {buffer.pct} %</b>} />
+          {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')} />}
+          {sheetRows(sheets.of(run.id)).map((s) => <Row key={s.id} k={s.k} v={<><b>{s.buy}</b>{` (${s.more})`}</>} />)}
+          {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
+          {others.map((l) => (
+            <Row key={l.id} k={`${l.name} tile`} v={<b>{otherOrderText(l, boxSizes[l.key], system, sheets.of(`${run.id}:${l.id}`))}</b>} />
+          ))}
+          {materials.map((m, i) => (
+            <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
+          ))}
+          {total.cutTileCount > 0 && (
+            <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), line.placed).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
+          )}
+        </tbody>
+      </table>
+    </>
+  );
+
+  const bandHead = layout.band && (
+    <div style={h3}>
+      Band cuts <span style={{ fontWeight: 400, color: '#78716c' }}>· {formatWithUnit(layout.band.tileConfig.width, tile)} × {formatWithUnit(layout.band.tileConfig.height, tile)}, {cuts.band.reduce((n, g) => n + g.count, 0)} pieces</span>
+    </div>
+  );
+  /** Columns of the band's own pages, two to a page */
+  const bandColumns: (typeof cuts.band)[] = [];
+  for (let i = 0; i < cuts.band.length; i += MORE_ROWS - 2) bandColumns.push(cuts.band.slice(i, i + MORE_ROWS - 2));
+  // One column of them shares the order's page, when that has one.
+  const withOrder = orderOver && !bandBeside && bandColumns.length === 1;
 
   const pattern = PATTERNS.find((p) => p.value === run.tileConfig.pattern)?.label ?? run.tileConfig.pattern;
   const alignment = ALIGNMENTS.find((a) => a.value === run.alignment)?.label ?? run.alignment;
@@ -213,13 +265,13 @@ export default function WallRunPage({
             {thumb && (
               <img src={thumb} alt={`${run.name} in 3D`} data-testid="wall-3d-thumb" style={{ display: 'block', width: '66mm', height: `${THUMB_H}mm`, objectFit: 'contain', border: '0.2mm solid #e7e5e4' }} />
             )}
-            <Elevation run={run} layout={layout} surfaces={surfaces} setOut={setOut} cuts={cuts} boxW={drawW} boxH={thumb ? bodyH - THUMB_H - 2 : bodyH} fmt={f} />
+            <Elevation run={run} layout={layout} surfaces={surfaces} setOut={setOut} cuts={cuts} bandLetters={bandLetters.letters} boxW={drawW} boxH={thumb ? bodyH - THUMB_H - 2 : bodyH} fmt={f} />
           </div>
           <div ref={sideRef} style={{ width: `${SIDE}mm`, fontSize: '8pt', height: `${bodyH}mm`, overflow: 'hidden' }}>
             <div style={{ ...h3, marginTop: 0 }}>Layout</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
-                <Row k="Tiled area" v={formatArea(total.roomArea, system)} />
+                <Row k="Tiled area" v={formatArea(total.roomArea + (layout.band?.total.roomArea ?? 0), system)} />
                 <Row k="Walls" v={run.panels.map((p, i) => `${i + 1}: ${f(p.width)} × ${f(p.height)}`).join(' · ')} />
                 <Row k="Tile" v={`${formatWithUnit(run.tileConfig.width, tile)} × ${formatWithUnit(run.tileConfig.height, tile)}`} />
                 <Row k="Grout" v={formatWithUnit(run.tileConfig.grout, groutDisplay(system))} />
@@ -231,7 +283,7 @@ export default function WallRunPage({
               </tbody>
             </table>
 
-            <div style={h3}>Ledger and plumb lines</div>
+            <div style={h3}>{layout.band ? 'Ledger, band and plumb lines' : 'Ledger and plumb lines'}</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row
@@ -247,6 +299,7 @@ export default function WallRunPage({
                     )
                   }
                 />
+                {layout.band && <Row k="Band" v={<span data-testid="sheet-band">{bandText(layout, system)}</span>} />}
                 {setOut.plumbs.map((p, i) => (
                   <Row
                     key={p.panelId}
@@ -262,25 +315,7 @@ export default function WallRunPage({
               </tbody>
             </table>
 
-            <div style={h3}>Order</div>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <tbody>
-                <Row k="Tiles placed" v={`${line.placed} (${line.counts.fullTileCount} full, ${line.counts.cutTileCount} cut)${line.nicheMm2 ? ', niche included' : ''}`} />
-                <Row k="Order" v={<b>{order} tiles incl. {buffer.pct} %</b>} />
-                {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')} />}
-                {sheetRows(sheets.of(run.id)).map((s) => <Row key={s.id} k={s.k} v={<><b>{s.buy}</b>{` (${s.more})`}</>} />)}
-                {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
-                {others.map((l) => (
-                  <Row key={l.id} k="Niche tile" v={<b>{nicheOrderText(l, boxSizes[l.key], system, sheets.of(`${run.id}:${l.id}`))}</b>} />
-                ))}
-                {materials.map((m, i) => (
-                  <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
-                ))}
-                {total.cutTileCount > 0 && (
-                  <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), line.placed).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
-                )}
-              </tbody>
-            </table>
+            {orderOver ? <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>The order is on the next page.</p> : orderRows}
 
             {!holesOver && holes}
 
@@ -289,13 +324,39 @@ export default function WallRunPage({
             </div>
             {cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} />}
             {(rest.length > 0 || holesOver) && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>{holesOver ? 'Drilled holes and the cut list are on the next pages.' : `Continued on the next page (${rest.length} more sizes).`}</p>}
+            {cuts.band.length > 0 &&
+              (bandBeside ? (
+                <div data-testid="sheet-band-cuts">
+                  {bandHead}
+                  <CutTable groups={cuts.band} system={system} />
+                </div>
+              ) : (
+                <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Band cuts: on {withOrder ? 'the next' : 'their own'} page.</p>
+              ))}
           </div>
         </div>
         <div style={{ fontSize: '6.8pt', color: '#78716c', marginTop: '2mm', display: 'flex', justifyContent: 'space-between' }}>
-          <span>Walls drawn unfolded, as you face them; dashed lines are corners. Every figure is from the layout engine.</span>
+          <span>Walls drawn unfolded, as you face them; dashed lines are corners. Every figure is from the layout engine.{bandLetters.left.length > 0 && ' Band: letters that would overlap are left out; Job mode shows every piece.'}</span>
           <span>Wall widths as measured — the tile on the butting wall at an inside corner is inside the grout tolerance.</span>
         </div>
       </section>
+
+      {orderOver && (
+        <section className="sheet-page" style={pageStyle} data-testid="sheet-order-page">
+          <Header title={`${title} — order${withOrder ? ' and band cuts' : ''}`} projectName={projectName} page={`${run.name} (walls)`} />
+          <div style={{ display: 'flex', gap: '8mm' }}>
+            <div style={{ flex: 1 }}>{orderRows}</div>
+            <div style={{ flex: 1 }} data-testid={withOrder ? 'sheet-band-cuts' : undefined}>
+              {withOrder && (
+                <>
+                  {bandHead}
+                  <CutTable groups={cuts.band} system={system} />
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {more.map((chunk, i) => (
         <section key={i} className="sheet-page" style={pageStyle}>
@@ -309,6 +370,21 @@ export default function WallRunPage({
           </div>
         </section>
       ))}
+
+      {!bandBeside && !withOrder &&
+        bandColumns.map((_, i) =>
+          i % 2 ? null : (
+            <section key={`b${i}`} className="sheet-page" style={pageStyle} data-testid="sheet-band-cuts">
+              <Header title={`${title} — band cuts`} projectName={projectName} page={`${run.name} (walls)`} />
+              {bandHead}
+              <div style={{ display: 'flex', gap: '8mm' }}>
+                {[bandColumns[i], bandColumns[i + 1]].map((c, j) => (
+                  <div key={j} style={{ flex: 1 }}>{c && <CutTable groups={c} system={system} />}</div>
+                ))}
+              </div>
+            </section>
+          )
+        )}
 
       {layout.interiors?.map((n, i) => (
         <NichePage key={n.featureId} run={run} niche={n} cuts={cuts.niches[i]} look={look} system={system} paper={paper} projectName={projectName} />
@@ -342,12 +418,61 @@ function NicheFront({ n, at, look: runLook, hair }: { n: NicheLayout; at: { x: n
   );
 }
 
+/** The drawing's text size, mm on the wall */
+const letterSize = (s: ReturnType<typeof runSurfaces>) => Math.max(s.width, s.height) / 55;
+
+/** 038 — the letters of the band's cuts, clear of the walls' (034's rule), and whether any had no room. */
+function bandLettersOf(layout: RunLayout, cuts: ReturnType<typeof buildRunCutList>, s: ReturnType<typeof runSurfaces>): ReturnType<typeof sheetLetters> {
+  const b = layout.band;
+  if (!b) return { letters: [], left: [] };
+  const origin = new Map(s.panels.map((p) => [p.panelId, p.origin]));
+  const placed = (groups: typeof cuts.groups) =>
+    groups.map((g) => ({ ...g, pieces: g.pieces.map((p) => ({ ...p, labelAt: { x: p.labelAt.x + origin.get(p.panelId)!.x, y: p.labelAt.y + origin.get(p.panelId)!.y } })) }));
+  const bottom = s.height - b.bottom;
+  const outline = { vertices: [{ x: 0, y: bottom - b.height }, { x: s.width, y: bottom - b.height }, { x: s.width, y: bottom }, { x: 0, y: bottom }] };
+  const fs = letterSize(s);
+  const all = sheetLetters(placed(cuts.groups), [{ id: 'band', name: 'Band', groups: placed(cuts.band) }], [{ id: 'band', outline: [outline] }], fs * 0.45, fs * 1.1);
+  return { ...all, letters: all.letters.filter((l) => l.key.startsWith('band:')) };
+}
+
+/** 038 — the band on the walls, in its own colour; an opening it meets stays clear. */
+function BandFront({ b, look: runLook, surfaces, holes, hair }: { b: BandLayout; look: ResolvedFinish | null; surfaces: ReturnType<typeof runSurfaces>; holes: Set<number>; hair: number }) {
+  const own = useSheetFinish(b.tileConfig, 'wall');
+  const look = runLook && own;
+  return (
+    <g data-testid="sheet-band-front">
+      {b.panels.map((p) => {
+        const s = surfaces.panels.find((q) => q.panelId === p.panelId)!;
+        const o = s.origin;
+        return (
+          <g key={p.panelId}>
+            {look && <rect x={o.x} y={o.y + p.top} width={s.width} height={p.bottom - p.top} fill={look.grout} />}
+            {look && bandOpenings(s, p).map((r, i) => <rect key={`o${i}`} x={o.x + r.x} y={o.y + r.y} width={r.width} height={r.height} fill={runLook!.grout} />)}
+            {p.result.tiles.flatMap((t) =>
+              (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
+                <polygon
+                  key={`${t.id}:${j}`}
+                  points={pts(poly, o.x, o.y)}
+                  fill={look ? sheetTileFill(look, t.variant) : holes.has(t.id) ? '#dbeafe' : t.isFull ? (t.variant === 1 ? '#94a3b8' : '#cbd5e1') : t.variant === 1 ? '#d6a26f' : '#fde7c8'}
+                  stroke={look ? look.grout : '#475569'}
+                  strokeWidth={hair * 3}
+                />
+              ))
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 function Elevation({
   run,
   layout,
   surfaces,
   setOut,
   cuts,
+  bandLetters,
   boxW,
   boxH,
   fmt,
@@ -357,6 +482,7 @@ function Elevation({
   surfaces: ReturnType<typeof runSurfaces>;
   setOut: ReturnType<typeof runSetOut>;
   cuts: ReturnType<typeof buildRunCutList>;
+  bandLetters: ReturnType<typeof sheetLetters>['letters'];
   boxW: number;
   boxH: number;
   fmt: (mm: number) => string;
@@ -365,16 +491,18 @@ function Elevation({
   const H = surfaces.height;
   // Room round the drawing for the wall dimensions above and the plumb labels below.
   const m = Math.max(W, H) * 0.08;
-  const vbW = W + 2 * m;
+  // The band's height is written at the right, so there is more room there with one.
+  const vbW = W + 2 * m + (layout.band ? m * 0.5 : 0);
   const vbH = H + 2 * m;
   const k = Math.min(boxW / vbW, boxH / vbH);
-  const fs = Math.max(W, H) / 55;
+  const fs = letterSize(surfaces);
   const hair = fs / 12;
   const origin = new Map(surfaces.panels.map((p) => [p.panelId, p.origin]));
   const inside = new Set((layout.interiors ?? []).map((n) => n.featureId));
-  const holeTiles = new Set(layout.holes.map((h) => `${h.panelId}:${h.tileId}`));
+  const holeTiles = new Set(layout.holes.filter((h) => !h.band).map((h) => `${h.panelId}:${h.tileId}`));
   // 019 R4 — the finish look, as on a floor's page.
   const look = useSheetFinish(run.tileConfig, 'wall');
+  const band = layout.band;
   return (
     <svg viewBox={`${-m} ${-m} ${vbW} ${vbH}`} width={`${vbW * k}mm`} height={`${vbH * k}mm`} style={{ display: 'block', margin: '0 auto' }} aria-label={`${run.name} elevation`}>
       <defs>
@@ -399,6 +527,7 @@ function Elevation({
           ))
         );
       })}
+      {band && <BandFront b={band} look={look} surfaces={surfaces} holes={new Set(layout.holes.filter((h) => h.band).map((h) => h.tileId))} hair={hair} />}
       {layout.interiors?.map((n) => <NicheFront key={n.featureId} n={n} at={origin.get(n.panelId)!} look={look} hair={hair} />)}
       {/* Features: hatched where there is no tile; drilled ones outlined only */}
       {surfaces.panels.flatMap((p) =>
@@ -443,6 +572,23 @@ function Elevation({
           </text>
         );
       })}
+      {bandLetters.map((l) => (
+        <g key={l.key}>
+          {l.from && <line x1={l.from.x} y1={l.from.y} x2={l.at.x} y2={l.at.y} stroke="#7c2d12" strokeWidth={hair * 1.5} />}
+          <text x={l.at.x} y={l.at.y} fontSize={l.size} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill="#7c2d12" stroke="#fff" strokeWidth={look || l.from ? l.size * 0.25 : 0} paintOrder="stroke">
+            {l.label}
+          </text>
+        </g>
+      ))}
+      {/* 038 — the band's bottom edge, at the right: the ledger's height is at the left */}
+      {band && (
+        <g>
+          <line x1={W} y1={H - band.bottom} x2={W + fs * 0.6} y2={H - band.bottom} stroke="#1c1917" strokeWidth={hair * 3} />
+          <text x={W + fs * 0.8} y={H - band.bottom} fontSize={fs * 0.85} dominantBaseline="middle" fill="#1c1917" fontWeight={700} data-testid="sheet-band-height">
+            {fmt(band.bottom)}
+          </text>
+        </g>
+      )}
       {/* Ledger */}
       {setOut.ledger !== undefined && (
         <g>

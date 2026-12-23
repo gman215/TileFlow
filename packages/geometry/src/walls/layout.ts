@@ -29,6 +29,7 @@ import { computeAlignmentOffset, basketweaveBlock, type PatternFrame } from '../
 import { optimizeGroup, layoutGroup, localFrame } from '../plan/group';
 import type { LayoutRoom } from '../plan/adapter';
 import { boundingBox, pointInPolygon, polygonCentroid } from '../utils/math';
+import { bandLayer, describeBand, nicheAbove, offsetAbove, partAt, planBand, tilesIn } from './band';
 import { layoutNiche } from './niche';
 import { runSurfaces, toElevation, type PanelSurface, type RunSurfaces } from './surface';
 
@@ -314,6 +315,46 @@ export function layoutRun(
     });
   });
 
+  // ── The accent band (038): set out on the field as found above, which it does not move ──
+  const { band: plan, issues: bandIssues } = planBand(run, surfaces);
+  issues.push(...bandIssues);
+  const band = plan && bandLayer(plan, run, weights, H);
+  /** The band's tiles on each wall, and where a tile of it starts from the set-out line */
+  const strips = new Map<string, LayoutResult>();
+  const bandX = new Map<string, number>();
+  const strip = (h: number) => ({ top: h - plan!.bottom - plan!.height, bottom: h - plan!.bottom });
+  const layBand = (list: PanelSurface[]) => {
+    let next = 0;
+    for (const p of list) {
+      if (!bandX.has(p.panelId)) continue;
+      const r = band!.strips(p, placed.get(p.panelId)!.frame, bandX.get(p.panelId)!, next);
+      next += r.tiles.length;
+      strips.set(p.panelId, r);
+    }
+  };
+  if (band) {
+    segs.forEach((seg, k) => {
+      const at = placed.get(seg.panels[0].panelId)!;
+      const fromEdge = run.alignment !== 'optimize' && Boolean(anchor!.fullTiles) && anchor!.edge === 'vertical' && (k === 0 || anchorInSegment(run, seg, anchor!.at));
+      const x = band.along({ panels: seg.panels, ...at, fromEdge });
+      for (const p of seg.panels) {
+        if (!plan.on.has(p.panelId)) continue;
+        bandX.set(p.panelId, x);
+        results.set(p.panelId, band.field(p, at.frame, at.offset));
+      }
+    });
+    layBand(surfaces.panels);
+  }
+  /** The tiles a feature may be drilled in. With a band, only those of the part it is wholly in: a tile's outline runs on behind it. */
+  const drillable = (p: PanelSurface, poly: Polygon): { tiles: LayoutResult['tiles']; band: boolean } => {
+    const tiles = results.get(p.panelId)!.tiles;
+    const mine = strips.get(p.panelId);
+    if (!mine) return { tiles, band: false };
+    const part = partAt(strip(p.height), plan!.gap, poly, HOLE_MARGIN);
+    if (part === null) return { tiles: [], band: false };
+    return part === 'band' ? { tiles: mine.tiles, band: true } : { tiles: tilesIn(tiles, strip(p.height), part), band: false };
+  };
+
   // ── Drilled holes (AC-2.3) ──
   // A feature that sits inside one tile's face is drilled, not cut round: lay
   // that panel again with the feature left in the tile, at the same set-out.
@@ -322,7 +363,7 @@ export function layoutRun(
   const drilled = new Set<string>();
   for (const p of surfaces.panels) {
     for (const f of p.features) {
-      if (results.get(p.panelId)!.tiles.some((t) => insideFace(f.polygon, t.original))) drilled.add(f.id);
+      if (drillable(p, f.polygon).tiles.some((t) => insideFace(f.polygon, t.original))) drilled.add(f.id);
     }
   }
   let final = surfaces;
@@ -331,15 +372,16 @@ export function layoutRun(
     for (const p of final.panels) {
       if (!p.drilled.length) continue;
       const { frame: f, offset } = placed.get(p.panelId)!;
-      results.set(p.panelId, layoutGroup([{ room: p.room, origin: p.origin }], tile, weights, f, offset)[0]);
+      results.set(p.panelId, strips.has(p.panelId) ? band!.field(p, f, offset) : layoutGroup([{ room: p.room, origin: p.origin }], tile, weights, f, offset)[0]);
     }
+    if (band) layBand(final.panels);
   }
   const holes: RunHole[] = [];
   for (const p of final.panels) {
-    const result = results.get(p.panelId)!;
     for (const id of p.drilled) {
       const poly = p.features.find((f) => f.id === id)!.polygon;
-      const t = result.tiles.find((tt) => insideFace(poly, tt.original));
+      const from = drillable(p, poly);
+      const t = from.tiles.find((tt) => insideFace(poly, tt.original));
       if (!t) continue;
       const fb = boundingBox(poly);
       const tb = boundingBox(t.original);
@@ -354,28 +396,34 @@ export function layoutRun(
         // Room coordinates run y down: a tile's bottom edge is its maxY.
         fromLeft: (fb.minX + fb.maxX) / 2 - tb.minX,
         fromBottom: tb.maxY - (fb.minY + fb.maxY) / 2,
+        ...(from.band ? { band: true as const } : {}),
       });
     }
   }
 
   const panels = final.panels.map((p) => {
     const { frame: f, offset } = placed.get(p.panelId)!;
-    return { panelId: p.panelId, x0: p.x0, setOut: f.origin, offset, result: results.get(p.panelId)! };
+    const above = strips.has(p.panelId) ? { above: offsetAbove(plan!, tile, H, f, offset) } : {};
+    return { panelId: p.panelId, x0: p.x0, setOut: f.origin, offset, ...above, result: results.get(p.panelId)! };
   });
   // 032 — the insides of the niches that are laid, on the wall's final set-out.
   const interiors = final.panels.flatMap((p) =>
     p.features.flatMap(({ id }) => {
       const f = run.panels[p.index].features.find((q) => q.id === id)!;
-      const { frame: fr, offset } = placed.get(p.panelId)!;
+      const { frame: fr } = placed.get(p.panelId)!;
+      const own = panels[p.index];
+      const offset = own.above && nicheAbove(plan!, f) ? own.above : own.offset;
       const n = layoutNiche(f, p, tile, weights, { frame: localFrame(fr, p.origin), offset });
       return n ? [n] : [];
     })
   );
+  const laid = final.panels.flatMap((p) => (strips.has(p.panelId) ? [{ panelId: p.panelId, result: strips.get(p.panelId)! }] : []));
   return {
     runId: run.id,
     panels,
     holes,
     ...(interiors.length ? { interiors } : {}),
+    ...(plan ? { band: describeBand(plan, run, surfaces, laid, placed.get(surfaces.panels[0].panelId)!) } : {}),
     total: totalOf(panels.map((p) => p.result), tile, weights, firstOffset),
     ...(ledger ? { ledger } : {}),
     issues,

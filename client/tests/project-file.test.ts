@@ -97,6 +97,24 @@ it('brings plan-room borders and showers, and a tiled niche, back exactly', asyn
   expect(back.walls).toEqual(payload.walls);
 });
 
+it('brings an accent band back exactly, on or off, and counts its tiles (038)', async () => {
+  waveSix();
+  const id = s().wallRuns[0].id;
+  s().setBand(id, { on: true });
+  s().setBand(id, { rows: 2, bottom: 1111.25, tile: { ...s().wallRuns[0].band!.tile, pattern: 'checkerboard' } });
+  for (const on of [true, false]) {
+    s().setBand(id, { on });
+    const payload = JSON.parse(JSON.stringify(projectPayload()));
+    expect(payload.walls[0].band).toMatchObject({ on, rows: 2, bottom: 1111.25 });
+    expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+    expect(await importFile(file(toFile(payload)))).toBe(true);
+    expect(JSON.parse(JSON.stringify(projectPayload())).walls).toEqual(payload.walls);
+    Object.assign(payload.walls[0].band.tile, { width: 0.01 });
+    // Off, it lays nothing.
+    expect((await parseFile(toFile(payload))).ok).toBe(!on);
+  }
+});
+
 it('brings a mosaic on sheets, and an option counted in them, back exactly (035)', async () => {
   waveSix();
   const sheets = { '50x50': { pieces: 36, width: 300, height: 300, perBox: 11 }, '100x100': { pieces: 9 } };
