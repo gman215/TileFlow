@@ -58,6 +58,29 @@ The order figure on the stats card already includes the overage shown beside it,
 offcuts, future repairs and matching the dye lot.
 `;
 
+/**
+ * 037 — says which scope the brief was written for. An older route has no such
+ * header and would describe a wall run as a floor, so the client looks for it.
+ */
+export const SCOPE_HEADER = 'X-Brief-Scope';
+
+/** The same for walls: no room centre, no floor. No figures either. */
+export const DEMO_BRIEF_WALLS = `## Setting out
+Example brief — live AI is unavailable right now, so this one was not written for your walls.
+Fix a level ledger, strike a plumb line on each wall, and work up from the ledger.
+
+## Cut list
+Cut tiles fall at the ends of the rows, the corners, the top and round the niche and fittings. Your
+counts are on the wall card.
+
+## Watch out for
+- Check the corners for plumb before the first row.
+- Take the ledger down once the rows above it have set, then fit the row below.
+
+## Tile and materials
+The order on the wall card already includes the overage shown beside it.
+`;
+
 function textResponse(body: BodyInit, extra: Record<string, string> = {}): Response {
   return new Response(body, {
     headers: {
@@ -89,6 +112,20 @@ export function herringboneMismatch(tile: BriefInput['stats']['tile']): boolean 
  * or later say it (the lesson of 003's ASSISTANT_V1).
  */
 export function briefFacts(body: BriefInput) {
+  const { job } = body.stats;
+  if (job) {
+    const walls = job.scope === 'run';
+    return {
+      kind: walls ? 'walls' : 'floor',
+      name: job.name,
+      note: job.note,
+      facts: job.facts,
+      products: job.products,
+      checks: job.checks,
+      alignmentMode: body.stats.tile.alignment,
+      ...(walls ? {} : { sliverRisk: body.sliverRisk, sliverThreshold: body.sliverThreshold, herringboneMismatch: herringboneMismatch(body.stats.tile) }),
+    };
+  }
   return {
     figures: body.formatted,
     alignmentMode: body.stats.tile.alignment,
@@ -112,11 +149,14 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const body = await readJson(request, BriefIn, MAX_BODY_BYTES);
     checkRateLimit(request, ROUTE);
-    if (budgetExhausted()) return textResponse(DEMO_BRIEF, { [DEMO_HEADER]: 'true' });
+    const { job } = body.stats;
+    const scope: Record<string, string> = job ? { [SCOPE_HEADER]: job.scope } : {};
+    const demo = () => textResponse(job?.scope === 'run' ? DEMO_BRIEF_WALLS : DEMO_BRIEF, { ...scope, [DEMO_HEADER]: 'true' });
+    if (budgetExhausted()) return demo();
 
     // Before budget is spent, and outside the try below: an unwritten prompt is
     // a `config` failure (503), not an upstream one (see 003's assistant route).
-    const instruction = systemInstruction(ROUTE);
+    const instruction = systemInstruction(job ? 'brief-job' : ROUTE);
     const client = getClient();
     noteModelCall();
 
@@ -144,7 +184,7 @@ export async function POST(request: Request): Promise<Response> {
       if (isProviderExhausted(err)) {
         console.error(`[api/ai] ${ROUTE}: provider refused, serving demo content:`, err);
         noteProviderExhausted();
-        return textResponse(DEMO_BRIEF, { [DEMO_HEADER]: 'true' });
+        return demo();
       }
       throw new ApiError('upstream', `Gemini call failed for ${ROUTE}`, err);
     }
@@ -179,7 +219,7 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
 
-    return textResponse(stream);
+    return textResponse(stream, scope);
   } catch (err) {
     return toResponse(err);
   }

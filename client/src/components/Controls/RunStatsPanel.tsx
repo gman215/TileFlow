@@ -21,6 +21,7 @@ import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
+import RunBriefButton from '../AI/RunBriefButton';
 
 /** A run's cut list in the user's precision (014 AC-6.2). */
 export function buildRunCutList(layout: RunLayout, run: WallRun, system: MeasurementSystem): RunCutList {
@@ -196,10 +197,7 @@ export default function RunStatsPanel() {
         )}
         <div className="mt-3 flex items-center gap-2">
           <span className="text-[11px] text-white/55">{run.name}</span>
-          {/* 014 AC-7.1 — the brief is written from a floor's figures only, for now. */}
-          <button disabled className={`ml-auto ${button}`} title="The installation brief covers floors only for now — open the floor to write one.">
-            Brief
-          </button>
+          <RunBriefButton runId={run.id} className={`ml-auto ${button}`} />
           <button onClick={() => setJob(true)} className={button} title="Job mode — tick off cuts, joint marks, the sheet on a phone">
             Job
           </button>

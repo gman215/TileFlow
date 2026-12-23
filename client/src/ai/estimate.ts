@@ -1,23 +1,20 @@
 /**
- * The cost estimator's arithmetic (005) — every multiplication and every sum
- * the estimate shows happens here, never in the model (Constitution I).
+ * The cost estimator's arithmetic (005, 037) — every multiplication and every
+ * sum the estimate shows happens here, never in the model (Constitution I).
  *
- * The model returns quantities and unit rates with a stated basis. Before
- * anything is shown, this module:
+ * The materials are the app's own lines (`ai/job.ts`: the supplier order, the
+ * Materials panel, a shower's and a run's extras). From the model come labour,
+ * sundries, and a unit price for an app line that has none. Before anything is
+ * shown, this module:
  *
- *   1. `sanityFilter`            drops lines a careful person would not trust —
- *                                no basis, impossible numbers, a unit that makes
- *                                no sense for the material, or a quantity far
- *                                outside a per-area bound (AC-1.5, AC-5.2);
- *   2. `overrideEngineQuantities` forces the tile and area quantities to the
- *                                engine's, whatever the model said (AC-1.1, 1.2);
- *   3. `applyPrices`             costs each line with the user's own price where
- *                                there is one (AC-3.1);
- *   4. `computeTotals`           subtotal = quantity × unit cost, total = their
- *                                sum, in integer cents (AC-2.1, AC-2.2).
+ *   1. `appCounts`     leaves out a model line for something the app counts;
+ *   2. `sanityFilter`  drops lines a careful person would not trust — no basis,
+ *                      impossible numbers, implausible hours (AC-1.5, AC-5.2);
+ *   3. `costLines`     prices each line: My prices, the user's price or the
+ *                      placeholder, or the model's (AC-3.1), in integer cents.
  *
- * Steps 2–4 are pure and cheap, so a price edit re-runs them locally with no
- * model call (AC-3.3) — which is why prices are kept apart from quantities.
+ * Step 3 is pure and cheap, so a price edit re-runs it locally with no model
+ * call (AC-3.3) — which is why prices are kept apart from quantities.
  */
 
 import { z } from 'zod';
@@ -28,30 +25,11 @@ import type {
   EstimatePricesDTO,
   MeasurementSystem,
 } from '@api/_lib/types';
+import { lineCents, round2 } from '../components/Proposal/math';
+import type { AppLine, EstimateJob } from './job';
 
-// ─── Context ──────────────────────────────────────────────────────────────────
-
-/** What the arithmetic needs to know about the layout — all engine figures. */
-export interface EstimateContext {
-  system: MeasurementSystem;
-  /** The engine's order quantity, including the room's overage. */
-  orderQuantity: number;
-  /** 015 — "15%", the overage the order includes, for the tile line's basis */
-  orderBuffer: string;
-  /** 015 — attic stock in tiles (single room, known count), a line of its own; 0 for none */
-  atticTiles: number;
-  /** The engine's floor area in the user's area unit (ft² or m²), as shown on the stats card. */
-  roomArea: number;
-  areaUnit: 'ft²' | 'm²';
-  /** Floor area in m², for the per-m² sanity bounds. */
-  roomAreaM2: number;
-  /** One tile's face area in the user's area unit — for a per-area tile price. */
-  tileFaceArea: number;
-  /** The `PatternType` value: labour bounds depend on it. */
-  pattern: string;
-}
-
-const KG_PER_LB = 0.45359237;
+/** What the arithmetic needs to know about the job — all the app's figures. */
+export type EstimateContext = Pick<EstimateJob, 'lines' | 'system' | 'areas' | 'areaM2' | 'patterns' | 'places'>;
 
 // ─── Shape ────────────────────────────────────────────────────────────────────
 
@@ -67,7 +45,8 @@ const EstimateShape = z.object({
     item: z.string(), category: z.enum(['tile', 'adhesive', 'grout', 'labour', 'other']),
     quantity: z.number(), unit: z.string(), unitCost: z.number(), basis: z.string(),
     source: z.enum(['engine', 'estimated']),
-  })).min(1).max(20),
+  })).max(20),
+  rates: z.array(z.object({ id: z.string(), unitCost: z.number() })).max(60).optional(),
   assumptions: z.array(z.string()).max(12),
   confidence: z.number().min(0).max(1),
   notes: z.string(),
@@ -130,31 +109,57 @@ export function effectivePrices(
   };
 }
 
-// ─── 1. Sanity ────────────────────────────────────────────────────────────────
+// ─── 1. What the app counts already ───────────────────────────────────────────
+
+/** Things named after tile or grout that are not tile or grout. */
+const ACCESSORY =
+  /\b(spacers?|clips?|wedges?|level+ing|seal(er|ers|ing|ant|ants)|haze|floats?|sponges?|removers?|cleaners?|blades?|trowels?|buckets?|mixers?|paddles?|saws?|cutters?|nippers?|bits?|rental|tools?|delivery|disposal|removal|demolition|backer|underlay\w*|uncoupling|primer|trims?|profiles?|edging|transitions?|thresholds?|caulk\w*|silicone|membrane|waterproof\w*|release|additive)\b/i;
+const NAMES: Record<Exclude<AppLine['counts'], 'material' | 'tile' | 'thinset' | 'grout'>, RegExp> = {
+  trim: /\b(trims?|profiles?|edging|bullnose|jolly|schluter)\b/i,
+  drain: /\bdrains?\b/i,
+  'mortar bed': /\b(deck mud|mud bed|dry[- ]?pack|mortar bed|sloped? (bed|mortar)|pre-?slope|screed)\b/i,
+  sealant: /\b(sealants?|silicone|caulk\w*)\b/i,
+  membrane: /\b(membrane|waterproof\w*)\b/i,
+};
+const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * True when a model line is for something the app has its own line for (037
+ * AC-1.3). Tile, thinset and grout always are; the rest when this job has them.
+ * An older route still sends those three: this is what leaves them out.
+ */
+export function appCounts(line: Pick<EstimateLineDTO, 'item' | 'category'>, app: AppLine[]): boolean {
+  if (line.category === 'tile' || line.category === 'adhesive' || line.category === 'grout') return true;
+  if (line.category === 'labour') return false;
+  const { item } = line;
+  if (!ACCESSORY.test(item) && /\b(thin-?set|mortar|adhesive|mastic|grout|tiles?|mosaics?)\b/i.test(item)) return true;
+  return app.some((a) => {
+    if (a.counts === 'tile' || a.counts === 'thinset' || a.counts === 'grout') return false;
+    if (a.counts !== 'material') return NAMES[a.counts].test(item);
+    const [x, y] = [words(a.item), words(item)];
+    return x.length > 3 && y.length > 3 && (x.includes(y) || y.includes(x));
+  });
+}
+
+// ─── 2. Sanity ────────────────────────────────────────────────────────────────
 
 export interface DroppedLine {
   line: EstimateLineDTO;
   reason: string;
 }
 
-/** Units a line of each kind may sensibly be counted in, mapped to kg where weight. */
-const WEIGHT_UNITS: Record<string, number> = { kg: 1, kgs: 1, lb: KG_PER_LB, lbs: KG_PER_LB };
 const HOUR_UNITS = new Set(['h', 'hr', 'hrs', 'hour', 'hours']);
 const AREA_UNITS = new Set(['ft²', 'ft2', 'sq ft', 'sqft', 'm²', 'm2', 'sq m', 'sqm']);
 const norm = (unit: string) => unit.trim().toLowerCase().replace(/\.$/, '');
 
 /**
- * Upper bounds per m² of floor, from the design's table. Generous on purpose:
- * they exist to catch a decimal in the wrong place, not to second-guess a rate.
+ * Upper bounds on labour, hours per m² tiled. Generous on purpose: they catch a
+ * decimal in the wrong place, not second-guess a rate. Herringbone and 45°
+ * diagonal are laid at 2–4 ft²/hour where a grid goes at 6–10; a pattern-blind
+ * 2 h/m² (≈ 5.4 ft²/h) dropped the model's herringbone line for a 128 ft²
+ * kitchen in testing, so these get 5.
  */
-const MAX_PER_M2: Partial<Record<EstimateCategory, number>> = { adhesive: 15, grout: 5, labour: 2 };
-
-/**
- * Herringbone and 45° diagonal are laid at 2–4 ft²/hour where a grid goes at
- * 6–10 — the very difference the estimate is meant to show (005 item 9). A
- * pattern-blind 2 h/m² cap (≈ 5.4 ft²/h) dropped the model's herringbone
- * labour line for a 128 ft² kitchen in testing, so these get 5 h/m².
- */
+const LABOUR_PER_M2 = 2;
 const SLOW_PATTERN_LABOUR_PER_M2 = 5;
 // Patterns with more cutting and fitting per tile (013 adds basketweave and hexagon).
 const SLOW_PATTERNS = new Set(['herringbone', 'diagonal-45', 'basketweave', 'hexagon', 'chevron', 'windmill', 'versailles']);
@@ -162,9 +167,9 @@ const MIN_LABOUR_PER_M2 = 0.05;
 
 /**
  * Labour does not scale to zero with the room: setting out, mixing and
- * clean-up take a day whatever the size. A pure 2 h/m² cap dropped the
- * model's (sensible) 8 h for a 40 ft² bathroom in testing — 2.15 h/m² — so
- * the cap carries a fixed day on top. It still catches 80 h for a bathroom.
+ * clean-up take a day whatever the size — here, a day for each room or run. A
+ * pure 2 h/m² cap dropped the model's (sensible) 8 h for a 40 ft² bathroom in
+ * testing. It still catches 80 h for a bathroom.
  */
 const LABOUR_FIXED_HOURS = 8;
 
@@ -173,10 +178,14 @@ const LABOUR_FIXED_HOURS = 8;
  * a reason, and the caller shows how many — a silently dropped line is how a
  * wrong total hides (AC-5.2).
  */
-export function sanityFilter(lines: EstimateLineDTO[], ctx: EstimateContext) {
+export function sanityFilter(lines: EstimateLineDTO[], ctx: Pick<EstimateContext, 'areas' | 'areaM2' | 'patterns' | 'places'>) {
   const kept: EstimateLineDTO[] = [];
   const dropped: DroppedLine[] = [];
   const drop = (line: EstimateLineDTO, reason: string) => dropped.push({ line, reason });
+  const max = (ctx.patterns.some((p) => SLOW_PATTERNS.has(p)) ? SLOW_PATTERN_LABOUR_PER_M2 : LABOUR_PER_M2) * ctx.areaM2 + LABOUR_FIXED_HOURS * ctx.places;
+  const sums = (l: EstimateLineDTO) => l.category === 'labour' && HOUR_UNITS.has(norm(l.unit)) && Number.isFinite(l.quantity) && l.quantity > 0;
+  const allHours = lines.filter(sums).reduce((a, l) => a + l.quantity, 0);
+  let hours = 0;
 
   for (const line of lines) {
     if (!line.basis.trim()) { drop(line, 'no basis given'); continue; }
@@ -184,122 +193,95 @@ export function sanityFilter(lines: EstimateLineDTO[], ctx: EstimateContext) {
     if (!Number.isFinite(line.quantity) || line.quantity < 0) { drop(line, 'impossible quantity'); continue; }
     if (!Number.isFinite(line.unitCost) || line.unitCost < 0) { drop(line, 'impossible unit cost'); continue; }
 
-    const unit = norm(line.unit);
-    if (line.category === 'adhesive' || line.category === 'grout') {
-      const toKg = WEIGHT_UNITS[unit];
-      if (toKg === undefined) { drop(line, `"${line.unit}" is not a unit of weight`); continue; }
-      const perM2 = ctx.roomAreaM2 > 0 ? (line.quantity * toKg) / ctx.roomAreaM2 : 0;
-      if (perM2 > MAX_PER_M2[line.category]!) { drop(line, `implausibly large for the floor area (${line.quantity} ${line.unit})`); continue; }
-    }
     if (line.category === 'labour') {
-      if (!HOUR_UNITS.has(unit)) { drop(line, `"${line.unit}" is not a unit of time`); continue; }
-      const perM2 = SLOW_PATTERNS.has(ctx.pattern) ? SLOW_PATTERN_LABOUR_PER_M2 : MAX_PER_M2.labour!;
-      const max = perM2 * ctx.roomAreaM2 + LABOUR_FIXED_HOURS;
-      const min = MIN_LABOUR_PER_M2 * ctx.roomAreaM2;
-      if (line.quantity > max || line.quantity < min) { drop(line, `implausible hours for the floor area (${line.quantity} ${line.unit})`); continue; }
+      if (!HOUR_UNITS.has(norm(line.unit))) { drop(line, `"${line.unit}" is not a unit of time`); continue; }
+      // Floors and walls may be two lines: the cap is on what they come to.
+      if (hours + line.quantity > max || allHours < MIN_LABOUR_PER_M2 * ctx.areaM2) { drop(line, `implausible hours for the tiled area (${line.quantity} ${line.unit})`); continue; }
+      hours += line.quantity;
+    } else if (AREA_UNITS.has(norm(line.unit)) && line.quantity > 1.5 * Math.max(...ctx.areas)) {
+      drop(line, `more than the tiled area (${line.quantity} ${line.unit})`);
+      continue;
     }
     kept.push(line);
   }
   return { kept, dropped };
 }
 
-// ─── 2. Engine quantities ─────────────────────────────────────────────────────
+// ─── 3. Costing ───────────────────────────────────────────────────────────────
 
-/**
- * The tile quantity and the floor area belong to the engine. Whatever the
- * model put there is replaced (AC-1.1, AC-1.2); a missing tile line is added,
- * because a takeoff without the tiles is not one.
- */
-export function overrideEngineQuantities(lines: EstimateLineDTO[], ctx: EstimateContext): EstimateLineDTO[] {
-  const out = lines.map((line): EstimateLineDTO => {
-    if (line.category === 'tile') {
-      return { ...line, quantity: ctx.orderQuantity, unit: 'tiles', source: 'engine' };
+export interface CostedLine {
+  item: string;
+  category: EstimateCategory;
+  quantity: number;
+  unit: string;
+  basis: string;
+  source: 'engine' | 'estimated';
+  /** The price and what it is for: subtotal = amount × qty. Null when there is no price. */
+  rate: { amount: number; qty: number; unit: string } | null;
+  /** My prices, the price typed above (or its placeholder), or the model's placeholder */
+  priced: 'list' | 'user' | 'model' | null;
+  /** Why there is no price */
+  gap?: string;
+  /** For a bag: the price per lb or kg behind it */
+  perWeight?: number;
+  /** Null when it has no price: not in the total */
+  subtotal: number | null;
+}
+
+/** Subtotal in whole cents, by the rule a proposal uses: qty to 2 dp × price to the cent. */
+const cents = (r: { amount: number; qty: number }) => lineCents(round2(r.qty), r.amount);
+
+/** One app line, priced. The quantity is the app's whatever happens. */
+function costAppLine(l: AppLine, prices: EstimatePricesDTO, ctx: Pick<EstimateContext, 'system'>, rates: Map<string, number>): CostedLine {
+  const base = { item: l.item, category: l.category, quantity: l.quantity, unit: l.unit, basis: l.basis, source: 'engine' as const };
+  const at = (amount: number, qty: number, unit: string, priced: CostedLine['priced'], more: Partial<CostedLine> = {}): CostedLine => {
+    const rate = { amount: round2(amount), qty: round2(qty), unit };
+    return { ...base, rate, priced, subtotal: cents(rate) / 100, ...more };
+  };
+  const none = (gap: string): CostedLine => ({ ...base, rate: null, priced: null, gap, subtotal: null });
+  const p = l.price;
+  switch (p.by) {
+    case 'list':
+      return at(p.rate, p.qty, p.unit, 'list');
+    case 'tile': {
+      const area = prices.tileUnit === 'area';
+      const qty = area ? p.area : p.pieces;
+      if (qty === null) return none('The box size is not set, so its tiles are not known');
+      return at(prices.tile ?? 0, qty, area ? (ctx.system === 'imperial' ? 'ft²' : 'm²') : 'tiles', 'user');
     }
-    if (line.source === 'engine' && AREA_UNITS.has(norm(line.unit))) {
-      return { ...line, quantity: ctx.roomArea, unit: ctx.areaUnit };
+    case 'adhesive':
+    case 'grout': {
+      const per = prices[p.by] ?? 0;
+      return at(per * p.weight, l.quantity, l.unit, 'user', { perWeight: per });
     }
-    // Weights in the user's system, so the price per kg / per lb applies as-is.
-    const toKg = WEIGHT_UNITS[norm(line.unit)];
-    if ((line.category === 'adhesive' || line.category === 'grout') && toKg !== undefined) {
-      const wantLb = ctx.system === 'imperial';
-      const isLb = toKg !== 1;
-      if (wantLb !== isLb) {
-        const kg = line.quantity * toKg;
-        return { ...line, quantity: round(wantLb ? kg / KG_PER_LB : kg, 1), unit: wantLb ? 'lb' : 'kg' };
-      }
+    case 'model': {
+      const rate = rates.get(l.id);
+      return rate === undefined ? none('No price for this yet') : at(rate, l.quantity, l.unit, 'model');
     }
-    return line;
-  });
-  if (!out.some((l) => l.category === 'tile')) {
-    out.unshift({
-      item: 'Tile', category: 'tile', quantity: ctx.orderQuantity, unit: 'tiles', unitCost: 0,
-      basis: `Order quantity from the layout engine, including ${ctx.orderBuffer}.`, source: 'engine',
-    });
+    case 'none':
+      return none(p.why);
   }
-  // 015 AC-3.3 — attic stock is the user's own figure: added here, never sent to
-  // or priced by the model; it takes the tile's price like the order does.
-  if (ctx.atticTiles > 0) {
-    const at = out.findIndex((l) => l.category === 'tile');
-    out.splice(at + 1, 0, {
-      item: 'Tile — attic stock', category: 'tile', quantity: ctx.atticTiles, unit: 'tiles', unitCost: out[at]?.unitCost ?? 0,
-      basis: 'Spare tile to leave with the owner, as entered in the Tile step.', source: 'engine',
-    });
-  }
-  return out;
 }
 
-// ─── 3. Prices ────────────────────────────────────────────────────────────────
-
-export interface PricedLine extends EstimateLineDTO {
-  /** Whose unit cost this is: the user's price, or the model's placeholder. */
-  priced: 'user' | 'model';
-  /** For a per-area tile price: the price as typed, shown beside the per-tile cost. */
-  perArea?: number;
+/** The model's unit prices for app lines that asked for one; anything else it sent is ignored. */
+function ratesFor(dto: EstimateDTO, app: AppLine[]): Map<string, number> {
+  const asked = new Set(app.filter((l) => l.price.by === 'model').map((l) => l.id));
+  return new Map((dto.rates ?? []).filter((r) => asked.has(r.id) && Number.isFinite(r.unitCost) && r.unitCost > 0 && r.unitCost <= 100_000).map((r) => [r.id, r.unitCost]));
 }
 
-/**
- * Cost each line with the user's price where they gave one. A per-area tile
- * price becomes a per-tile cost here, by the tile's face area — arithmetic
- * the model must not do, and in testing did wrongly (it put a per-ft² price
- * on a line counted in tiles). Unit costs are rounded to the cent, so the
- * figure shown × the quantity shown reproduces the subtotal shown.
- */
-export function applyPrices(lines: EstimateLineDTO[], prices: EstimatePricesDTO, ctx: EstimateContext): PricedLine[] {
-  return lines.map((line): PricedLine => {
-    const user =
-      line.category === 'adhesive' ? prices.adhesive
-      : line.category === 'grout' ? prices.grout
-      : line.category === 'labour' ? prices.labour
-      : line.category === 'tile' ? prices.tile
-      : null;
-    if (user === null) return { ...line, unitCost: round(line.unitCost, 2), priced: 'model' };
-    if (line.category === 'tile' && prices.tileUnit === 'area') {
-      return { ...line, unitCost: round(user * ctx.tileFaceArea, 2), priced: 'user', perArea: user };
-    }
-    return { ...line, unitCost: round(user, 2), priced: 'user' };
+/** The app's lines, then labour, then sundries. */
+export function costLines(model: EstimateLineDTO[], dto: EstimateDTO, prices: EstimatePricesDTO, ctx: EstimateContext): CostedLine[] {
+  const rates = ratesFor(dto, ctx.lines);
+  const mine = ctx.lines.map((l) => costAppLine(l, prices, ctx, rates));
+  const theirs = [...model.filter((l) => l.category === 'labour'), ...model.filter((l) => l.category !== 'labour')].map((l): CostedLine => {
+    const user = l.category === 'labour' && prices.labour !== null;
+    const quantity = round2(l.quantity);
+    const rate = { amount: round2(user ? prices.labour! : l.unitCost), qty: quantity, unit: l.unit };
+    // A sundry laid over the floor or the walls: that area is the app's when it is exactly it.
+    const area = AREA_UNITS.has(norm(l.unit)) && ctx.areas.some((a) => Math.abs(a - l.quantity) < 0.005);
+    return { item: l.item, category: l.category, quantity, unit: l.unit, basis: l.basis, source: area ? 'engine' : 'estimated', rate, priced: user ? 'user' : 'model', subtotal: cents(rate) / 100 };
   });
-}
-
-// ─── 4. Totals ────────────────────────────────────────────────────────────────
-
-export interface CostedLine extends PricedLine {
-  subtotal: number;
-}
-
-/** Subtotals and the total, in integer cents so the column adds up exactly. */
-export function computeTotals(lines: PricedLine[]): { lines: CostedLine[]; total: number } {
-  let cents = 0;
-  const costed = lines.map((line) => {
-    const c = Math.round(line.quantity * line.unitCost * 100);
-    cents += c;
-    return { ...line, subtotal: c / 100 };
-  });
-  return { lines: costed, total: cents / 100 };
-}
-
-function round(v: number, dp: number): number {
-  const f = 10 ** dp;
-  return Math.round(v * f) / f;
+  return [...mine, ...theirs];
 }
 
 // ─── Discrepancies ────────────────────────────────────────────────────────────
@@ -345,6 +327,8 @@ export interface EstimateView {
   lines: CostedLine[];
   dropped: DroppedLine[];
   total: number;
+  /** Lines without a price, so not in the total */
+  unpriced: number;
   assumptions: string[];
   confidence: number;
   demoMode: boolean;
@@ -353,12 +337,34 @@ export interface EstimateView {
 /**
  * Model response → what is displayed. Re-run on every price edit with the same
  * response, so editing a price never calls the network (AC-3.3). Returns null
- * when every line was dropped: an estimate with nothing trustworthy in it is a
- * failed estimate (design failure table).
+ * when everything the model sent was implausible: that is a failed estimate
+ * (design failure table), not a list of materials.
  */
 export function buildEstimateView(dto: EstimateDTO, prices: EstimatePricesDTO, ctx: EstimateContext): EstimateView | null {
-  const { kept, dropped } = sanityFilter(dto.lineItems, ctx);
-  if (kept.length === 0) return null;
-  const { lines, total } = computeTotals(applyPrices(overrideEngineQuantities(kept, ctx), prices, ctx));
-  return { lines, dropped, total, assumptions: dto.assumptions, confidence: dto.confidence, demoMode: Boolean(dto.demoMode) };
+  const seen = new Set<string>();
+  const theirs = dto.lineItems.filter((l) => {
+    const key = `${l.category}|${words(l.item)}`;
+    if (appCounts(l, ctx.lines) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const { kept, dropped } = sanityFilter(theirs, ctx);
+  if (kept.length === 0 && dropped.length > 0) return null;
+  const lines = costLines(kept, dto, prices, ctx);
+  return {
+    lines,
+    dropped,
+    total: lines.reduce((a, l) => a + (l.rate ? cents(l.rate) : 0), 0) / 100,
+    unpriced: lines.filter((l) => l.rate === null).length,
+    assumptions: dto.assumptions,
+    confidence: dto.confidence,
+    demoMode: Boolean(dto.demoMode),
+  };
 }
+
+/**
+ * 022 AC-2.5 — what the proposal may add from an estimate: costed lines that are
+ * not tile. What My prices priced is left out: a proposal fills those itself.
+ */
+export const proposalLines = (view: EstimateView) =>
+  view.lines.filter((l) => l.category !== 'tile' && l.rate !== null && l.priced !== 'list').map((l) => ({ item: l.item, quantity: l.rate!.qty, unit: l.unit, unitCost: l.rate!.amount }));
