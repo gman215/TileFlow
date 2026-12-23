@@ -19,12 +19,12 @@ import {
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
-import { atticLine, bufferLabel, colourOrders as colourOrdersOf, lineName, productLines, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
+import { atticLine, bufferLabel, colourOrders as colourOrdersOf, lineName, productLines, projectAttic, rowOrders, COLOUR_NAMES, type ProductLine } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import { roomReuse, reuseHeadline } from '../../utils/reuse';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
-import { buildCutList, cutLength, cutKindText, pieceKey, regionCutLists, type CutList } from '../../hooks/useCutList';
+import { buildCutList, cutLength, cutKindText, cutTileName, regionCutLists, type CutList, type RegionCutList } from '../../hooks/useCutList';
 import { showerView, type ShowerView } from '../../hooks/useShower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
@@ -44,6 +44,7 @@ import {
   type MeasurementSystem,
 } from '../../utils/measurements';
 import { Markdown } from '../AI/markdown';
+import { sheetLetters } from './cutLetters';
 import WallRunPage, { useSheetRuns } from './WallRunPage';
 import { FinishRows, SheetFinishContext, sheetTileFill, useSheetFinish } from './sheetLook';
 
@@ -62,7 +63,7 @@ export const PAD = 9; // mm
 export const SIDE = 82; // mm — the right-hand column
 /** Most cut rows the first page tries; fewer when the side column would overflow. */
 export const FIRST_PAGE_ROWS = 18;
-export const MORE_ROWS = 34; // per column, two columns on a continuation page
+export const MORE_ROWS = 30; // per column, two columns on a continuation page; 34 ran past the foot of an A4 one
 
 export interface SheetRoom {
   id: string;
@@ -228,7 +229,7 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
 
 // ─── Drawing ──────────────────────────────────────────────────────────────────
 
-function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementSystem; boxW: number; boxH: number }) {
+function Drawing({ r, regionCuts, system, boxW, boxH }: { r: SheetRoom; regionCuts: RegionCutList[]; system: MeasurementSystem; boxW: number; boxH: number }) {
   const xs = r.walls.vertices.map((v) => v.x);
   const ys = r.walls.vertices.map((v) => v.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
@@ -240,9 +241,9 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
   const fs = 2.6 / k;
   const minLabel = 1.5 / k;
   const hair = 0.15 / k;
+  const { letters, left } = useMemo(() => sheetLetters(r.cuts.groups, regionCuts, r.layout.regions, minLabel, fs * 1.1), [r, regionCuts, minLabel, fs]);
   // 019 R4 — the finish look: tiles in their colour, grout between; labels haloed.
   const look = useSheetFinish(r.tileConfig, 'floor');
-  const halo = look ? { stroke: '#fff', strokeWidth: fs * 0.22, paintOrder: 'stroke' as const } : {};
 
   // Wall lengths, outside each wall, kept upright.
   const walls = r.walls.vertices.map((a, i) => {
@@ -379,7 +380,7 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
           />
         ));
       })}
-      {/* 017 — the border, rug and frame where they lie; their cuts are in their own tables */}
+      {/* 017 — the border, rug and frame where they lie */}
       {(r.layout.regions ?? []).flatMap((x) =>
         x.result.tiles.flatMap((t) =>
           (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
@@ -392,27 +393,24 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
       ))}
       <polygon points={pts(r.walls)} fill="none" stroke="#1c1917" strokeWidth={hair * 6} />
       {(r.shower || r.joints) && <ShowerSvg shower={r.shower} joints={r.joints} fs={fs} hair={hair} system={system} />}
-      {/* Cut letters, the drawer's and the table's */}
-      {r.cuts.groups.flatMap((g) =>
-        g.pieces.map((pc) => {
-          const size = Math.max(minLabel, Math.min(pc.labelSize * 0.7, fs * 1.1));
-          return (
-            <text
-              key={pieceKey(pc.tileId, pc.piece)}
-              x={pc.labelAt.x}
-              y={pc.labelAt.y}
-              fontSize={size}
-              fontWeight={700}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="#7c2d12"
-              {...(look ? { ...halo, strokeWidth: size * 0.25 } : {})}
-            >
-              {g.label}
-            </text>
-          );
-        })
-      )}
+      {/* Cut letters, the drawer's and the tables' — 034: the border's, rug's and frame's too */}
+      {letters.map((l) => (
+        <g key={l.key}>
+          {l.from && <line x1={l.from.x} y1={l.from.y} x2={l.at.x} y2={l.at.y} stroke="#7c2d12" strokeWidth={hair * 1.5} />}
+          <text
+            x={l.at.x}
+            y={l.at.y}
+            fontSize={l.size}
+            fontWeight={700}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="#7c2d12"
+            {...(look || l.from ? { stroke: '#fff', paintOrder: 'stroke' as const, strokeWidth: l.size * 0.25 } : {})}
+          >
+            {l.label}
+          </text>
+        </g>
+      ))}
       {lines}
       <g>
         {look && (
@@ -434,6 +432,11 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
         <text x={bx + bar + fs * 0.6} y={by} fontSize={fs * 0.85} dominantBaseline="middle" fill="#44403c">
           {barLabel}
         </text>
+        {left.length > 0 && (
+          <text x={maxX} y={by} fontSize={fs * 0.8} textAnchor="end" dominantBaseline="middle" fill="#44403c">
+            {left.join(' and ')}: letters that would overlap are left out. Job mode shows every piece.
+          </text>
+        )}
       </g>
     </svg>
   );
@@ -446,14 +449,16 @@ export const td: React.CSSProperties = { padding: '0.55mm 1mm', borderTop: '0.2m
 export const mono: React.CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' };
 export const h3: React.CSSProperties = { fontSize: '8.5pt', fontWeight: 700, margin: '2.5mm 0 1mm' };
 
-export function CutTable({ groups, system }: { groups: CutList['groups']; system: MeasurementSystem }) {
-  const coloured = groups.some((g) => g.variant !== undefined);
+export function CutTable({ groups, system, tile }: { groups: CutList['groups']; system: MeasurementSystem; tile?: TileConfig }) {
+  // 034 — a cut's colour, hand or size: which tile to take for it.
+  const from = (g: CutList['groups'][number]) => (tile ? cutTileName(g, tile) : g.variant === undefined ? '' : COLOUR_NAMES[g.variant]);
+  const coloured = groups.some((g) => from(g) !== '');
   return (
     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
       <thead>
         <tr>
           <th style={th}></th>
-          {coloured && <th style={th}>Colour</th>}
+          {coloured && <th style={th}>{groups.some((g) => g.part !== undefined) ? 'Piece' : 'Colour'}</th>}
           <th style={th}>Size ({system === 'metric' ? 'mm' : 'in'})</th>
           <th style={th}>Cut</th>
           <th style={{ ...th, textAlign: 'right' }}>Pcs</th>
@@ -463,7 +468,7 @@ export function CutTable({ groups, system }: { groups: CutList['groups']; system
         {groups.map((g) => (
           <tr key={g.label}>
             <td style={{ ...td, ...mono, fontWeight: 700, color: '#9a3412' }}>{g.label}</td>
-            {coloured && <td style={td}>{COLOUR_NAMES[g.variant ?? 0]}</td>}
+            {coloured && <td style={td}>{from(g)}</td>}
             <td style={{ ...td, ...mono, whiteSpace: 'nowrap' }}>
               {cutLength(g.width, system)} × {cutLength(g.height, system)}
             </td>
@@ -509,7 +514,7 @@ function RegionCuts({ x, groups, system }: { x: RegionCutsOf; groups: CutList['g
       <div style={h3}>
         {x.name} cuts <span style={{ fontWeight: 400, color: '#78716c' }}>· {x.pieces} pieces from {x.tiles} tiles</span>
       </div>
-      {x.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts.</p> : <CutTable groups={groups} system={system} />}
+      {x.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts.</p> : <CutTable groups={groups} system={system} tile={x.tileConfig} />}
     </>
   );
 }
@@ -525,6 +530,33 @@ function regionPages(lists: RegionCutsOf[]) {
   const pages: (typeof columns[number] | null)[][] = [];
   for (let i = 0; i < columns.length; i += 2) pages.push([columns[i], columns[i + 1] ?? null]);
   return pages;
+}
+
+/** 034 — each product's tiles placed and to order, side by side; the rows above add them up. */
+function ProductTable({ products, sizeOf }: { products: ProductLine[]; sizeOf: (t: TileConfig) => string }) {
+  const num: React.CSSProperties = { ...td, ...mono, textAlign: 'right' };
+  return (
+    <table style={{ width: '100%', borderCollapse: 'collapse' }} data-testid="sheet-products">
+      <thead>
+        <tr>
+          <th style={th}></th>
+          <th style={th}>Tile</th>
+          {['Placed', 'Overage', 'Order'].map((h) => <th key={h} style={{ ...th, textAlign: 'right' }}>{h}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {products.map((l) => (
+          <tr key={l.id}>
+            <td style={{ ...td, color: '#78716c', whiteSpace: 'nowrap' }}>{l.name}</td>
+            <td style={{ ...td, whiteSpace: 'nowrap' }}>{sizeOf(l.tile)}</td>
+            <td style={num}>{l.placed.reduce((a, n) => a + n, 0)}</td>
+            <td style={num}>{l.pct} %</td>
+            <td style={{ ...num, fontWeight: 700 }}>{l.order}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 function RoomPage({
@@ -549,7 +581,10 @@ function RoomPage({
   const colourOrders = colourOrdersOf(r.layout, bufferPct);
   const fieldOrder = colourOrders.reduce((s, n) => s + n, 0);
   // 017 — the border, rug and frame, each at its own overage; the order is every product's.
-  const regionLines = productLines(r.layout, r.tileConfig, bufferPct).slice(1);
+  const products = productLines(r.layout, r.tileConfig, bufferPct);
+  const regionLines = products.slice(1);
+  // 034 — placed counts what the order does: every product; each one's own figures follow.
+  const placed = (l: LayoutResult[]) => { const full = l.reduce((a, x) => a + x.fullTileCount, 0), cut = l.reduce((a, x) => a + x.cutTileCount, 0); return `${full + cut} (${full} full, ${cut} cut)`; };
   const order = regionLines.reduce((s, l) => s + l.order, fieldOrder);
   const perBox = boxSizes[productKey(r.tileConfig)];
   const multiSize = colourOrders.length > 1 && r.tileConfig.pattern !== 'checkerboard' && r.tileConfig.pattern !== 'chevron';
@@ -572,8 +607,8 @@ function RoomPage({
   // A new layout starts from the full budget again.
   const regionCuts = useMemo(() => regionCutLists(r.layout, system), [r.layout, system]);
   // 031 — what does not fit goes to a page of its own, never cut off: 1, the border's and
-  // rug's cuts; 2, the shower's figures and the movement joints too.
-  const [moved, setMoved] = useState<0 | 1 | 2>(0);
+  // rug's cuts; 2, the shower's figures and the movement joints too; 3, the order (034).
+  const [moved, setMoved] = useState<0 | 1 | 2 | 3>(0);
   const regionsBeside = moved === 0;
   useLayoutEffect(() => {
     setFirstRows(FIRST_PAGE_ROWS);
@@ -586,6 +621,9 @@ function RoomPage({
     else if (firstRows > 0) setFirstRows((n) => n - 1);
     else if (moved < 2 && (r.shower || r.joints)) {
       setMoved(2);
+      setFirstRows(FIRST_PAGE_ROWS);
+    } else if (moved < 3) {
+      setMoved(3);
       setFirstRows(FIRST_PAGE_ROWS);
     }
   });
@@ -611,6 +649,38 @@ function RoomPage({
   const showerRows = (
     <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
   );
+  const orderRows = (
+    <>
+      <div style={h3}>Order</div>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <tbody>
+          <Row k="Tiles placed" v={placed(products.map((l) => l.layout))} />
+          <Row k="Order" v={<b>{order} tiles incl. {regionLines.length > 0 ? 'overage' : `${bufferPct} %`}</b>} />
+          {regionLines.length > 0 && (
+            <tr>
+              <td colSpan={2} style={{ padding: 0 }}>
+                <ProductTable products={products} sizeOf={sizeOf} />
+              </td>
+            </tr>
+          )}
+          {colourOrders.length > 1 && (
+            <Row k={`${regionLines.length > 0 ? 'Field by' : 'By'} ${r.tileConfig.pattern === 'checkerboard' ? 'colour' : 'piece'}`} v={colourOrders.map((n, i) => `${lineName(r.tileConfig, i)} ${n}`).join(' · ')} />
+          )}
+          {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
+          {atticRow && <Row k="Attic stock" v={`+${atticRow.text}`} />}
+          {atticRow && atticRow.tiles !== null && (
+            <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />
+          )}
+          {materials.map((m, i) => (
+            <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
+          ))}
+          {reuse && (
+            <Row k={regionLines.length > 0 ? 'Field offcuts' : 'Offcuts'} v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
+          )}
+        </tbody>
+      </table>
+    </>
+  );
   const pageStyle: React.CSSProperties = { width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' };
   const bodyH = paper.h - 2 * PAD - 12 - 7;
   const drawW = paper.w - 2 * PAD - SIDE - 5;
@@ -621,9 +691,9 @@ function RoomPage({
         <Header title={title} projectName={projectName} page={r.name} />
         <div style={{ display: 'flex', gap: '5mm', height: `${bodyH}mm` }}>
           <div style={{ width: `${drawW}mm`, display: 'flex', alignItems: 'center' }}>
-            <Drawing r={r} system={system} boxW={drawW} boxH={bodyH} />
+            <Drawing r={r} regionCuts={regionCuts} system={system} boxW={drawW} boxH={bodyH} />
           </div>
-          <div ref={sideRef} style={{ width: `${SIDE}mm`, fontSize: '8pt', height: `${bodyH}mm`, overflow: 'hidden' }}>
+          <div ref={sideRef} data-testid="sheet-side" style={{ width: `${SIDE}mm`, fontSize: '8pt', height: `${bodyH}mm`, overflow: 'hidden' }}>
             <div style={{ ...h3, marginTop: 0 }}>Layout</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
@@ -676,44 +746,21 @@ function RoomPage({
               Measured to the {isPlan ? 'finish face of the wall' : 'wall'}, square to the line.
             </p>
 
-            <div style={h3}>Order</div>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <tbody>
-                <Row k="Tiles placed" v={`${total} (${r.layout.fullTileCount} full, ${r.layout.cutTileCount} cut)`} />
-                <Row k="Order" v={<b>{order} tiles incl. {bufferPct} %</b>} />
-                {regionLines.length > 0 && <Row k="Field" v={`${fieldOrder} tiles incl. ${bufferPct} %`} />}
-                {regionLines.map((l) => (
-                  <Row key={l.id} k={l.name} v={`${l.order} × ${sizeOf(l.tile)} incl. ${l.pct} % (${l.placed.reduce((a, n) => a + n, 0)} placed)`} />
-                ))}
-                {colourOrders.length > 1 && (
-                  <Row k={r.tileConfig.pattern === 'checkerboard' ? 'By colour' : 'By piece'} v={colourOrders.map((n, i) => `${lineName(r.tileConfig, i)} ${n}`).join(' · ')} />
-                )}
-                {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
-                {atticRow && <Row k="Attic stock" v={`+${atticRow.text}`} />}
-                {atticRow && atticRow.tiles !== null && (
-                  <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />
-                )}
-                {materials.map((m, i) => (
-                  <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
-                ))}
-                {reuse && (
-                  <Row k="Offcuts" v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
-                )}
-              </tbody>
-            </table>
+            {moved < 3 && orderRows}
 
             {moved < 2 && showerRows}
 
             <div style={h3}>
-              Cut list <span style={{ fontWeight: 400, color: '#78716c' }}>· {r.cuts.pieces} pieces from {r.cuts.tiles} tiles, to {r.cuts.precision}</span>
+              {regionLines.length > 0 ? 'Field cuts' : 'Cut list'} <span style={{ fontWeight: 400, color: '#78716c' }}>· {r.cuts.pieces} pieces from {r.cuts.tiles} tiles, to {r.cuts.precision}</span>
             </div>
             {r.cuts.shower && (r.cuts.shower.fold > 0 || r.cuts.shower.drain > 0) && (
               <p style={{ fontSize: '6.8pt', color: '#0369a1', margin: '0 0 1mm' }}>
-                Includes {[r.cuts.shower.fold > 0 ? `${r.cuts.shower.fold} tiles cut along the slope lines` : '', r.cuts.shower.drain > 0 ? `${r.cuts.shower.drain} round the drain` : ''].filter(Boolean).join(' and ')} — a tile cut in two is still one tile to buy, so the order above is unchanged.
+                Includes {[r.cuts.shower.fold > 0 ? `${r.cuts.shower.fold} tiles cut along the slope lines` : '', r.cuts.shower.drain > 0 ? `${r.cuts.shower.drain} round the drain` : ''].filter(Boolean).join(' and ')} — a tile cut in two is still one tile to buy, so the order is unchanged.
               </p>
             )}
-            {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} />}
+            {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} tile={r.tileConfig} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
+            {moved === 3 && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Order: on its own page.</p>}
             {/* 017 AC-4.3 — the border's, rug's and frame's cuts, labelled b1, r1, f1 */}
             {regionsBeside
               ? regionCuts.map((x) => <RegionCuts key={x.id} x={x} groups={x.groups} system={system} />)
@@ -729,7 +776,14 @@ function RoomPage({
         </div>
       </section>
 
-      {moved === 2 && (
+      {moved === 3 && (
+        <section className="sheet-page" style={pageStyle}>
+          <Header title={`${title} — order`} projectName={projectName} page={r.name} />
+          <div style={{ width: '60%' }}>{orderRows}</div>
+        </section>
+      )}
+
+      {moved >= 2 && (r.shower || r.joints) && (
         <section className="sheet-page" style={pageStyle}>
           <Header title={`${title} — ${r.shower ? 'shower floor' : 'movement joints'}`} projectName={projectName} page={r.name} />
           <div style={{ width: '60%' }}>{showerRows}</div>
@@ -741,9 +795,9 @@ function RoomPage({
           <Header title={`${title} — cut list (continued)`} projectName={projectName} page={r.name} />
           <div style={{ display: 'flex', gap: '8mm' }}>
             <div style={{ flex: 1 }}>
-              <CutTable groups={chunk.slice(0, MORE_ROWS)} system={system} />
+              <CutTable groups={chunk.slice(0, MORE_ROWS)} system={system} tile={r.tileConfig} />
             </div>
-            <div style={{ flex: 1 }}>{chunk.length > MORE_ROWS && <CutTable groups={chunk.slice(MORE_ROWS)} system={system} />}</div>
+            <div style={{ flex: 1 }}>{chunk.length > MORE_ROWS && <CutTable groups={chunk.slice(MORE_ROWS)} system={system} tile={r.tileConfig} />}</div>
           </div>
         </section>
       ))}
