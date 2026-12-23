@@ -63,10 +63,13 @@ export default function WallRunView() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       const st = useTileFlowStore.getState();
       const key = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
+      // 032 — a tick box or a list just used keeps the focus and has no undo of its own, so Ctrl+Z is the project's.
+      const undo = (e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y');
+      const noText = el?.tagName === 'SELECT' || (el?.tagName === 'INPUT' && ['checkbox', 'radio', 'color'].includes((el as HTMLInputElement).type));
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable) && !(undo && noText)) return;
+      if (undo) {
         e.preventDefault();
         if (key === 'y' || e.shiftKey) st.redoShape();
         else st.undoShape();
@@ -303,7 +306,7 @@ export default function WallRunView() {
                       {f.round ? (
                         <Circle x={X(ex + f.width / 2)} y={Y(ey + f.width / 2)} radius={(f.width / 2) * scale} fill="rgba(245,158,11,0.15)" stroke={color} strokeWidth={1.5} />
                       ) : (
-                        <Rect x={X(ex)} y={Y(ey)} width={f.width * scale} height={fh * scale} fill={f.kind === 'window' ? 'rgba(147,197,253,0.18)' : 'rgba(245,158,11,0.12)'} stroke={color} strokeWidth={1.5} dash={f.kind === 'niche' ? undefined : [6, 3]} />
+                        <Rect x={X(ex)} y={Y(ey)} width={f.width * scale} height={fh * scale} fill={f.kind === 'window' ? 'rgba(147,197,253,0.18)' : f.interior?.tiled ? 'rgba(0,0,0,0)' : 'rgba(245,158,11,0.12)'} stroke={color} strokeWidth={1.5} dash={f.kind === 'niche' ? undefined : [6, 3]} />
                       )}
                       {/* Inside the feature: it is the one place with no tile behind it. */}
                       <Text

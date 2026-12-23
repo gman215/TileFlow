@@ -15,7 +15,7 @@ import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type Measurement
 import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { FEATURE_NAMES, wallDisplay } from '../Controls/WallRunPanel';
-import { buildRunCutList, insideText, nicheOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
+import { buildRunCutList, nicheOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
 import NichePage, { useNicheLook } from './NichePage';
 import { CutTable, Header, Row, th, td, mono, h3, PAD, SIDE, FIRST_PAGE_ROWS, MORE_ROWS } from './SetOutSheet';
 import { FinishRows, sheetTileFill, useSheetFinish } from './sheetLook';
@@ -128,12 +128,43 @@ export default function WallRunPage({
   useLayoutEffect(() => setFirstRows(FIRST_PAGE_ROWS), [layout]);
   useLayoutEffect(() => {
     const el = sideRef.current;
-    if (el && firstRows > 0 && el.scrollHeight > el.clientHeight + 1) setFirstRows((n) => n - 1);
+    if (el && firstRows > (cuts.holes.length ? -1 : 0) && el.scrollHeight > el.clientHeight + 1) setFirstRows((n) => n - 1);
   });
-  const first = cuts.groups.slice(0, firstRows);
-  const rest = cuts.groups.slice(firstRows);
+  // Below no rows at all, the drilled holes move on too.
+  const holesOver = firstRows < 0;
+  const onFirst = Math.max(0, firstRows);
+  const first = cuts.groups.slice(0, onFirst);
+  const rest = cuts.groups.slice(onFirst);
   const more: (typeof cuts.groups)[] = [];
   for (let i = 0; i < rest.length; i += MORE_ROWS * 2) more.push(rest.slice(i, i + MORE_ROWS * 2));
+
+  const holes = cuts.holes.length > 0 && (
+    <>
+      <div style={h3}>Drilled holes</div>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr>
+            <th style={th}></th>
+            <th style={th}>Wall</th>
+            <th style={th}>Size</th>
+            <th style={th}>Centre on the tile</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cuts.holes.map((h) => (
+            <tr key={h.label}>
+              <td style={{ ...td, ...mono, fontWeight: 700, color: '#1d4ed8' }}>{h.label}</td>
+              <td style={td}>{panelNames(run, [h.panelId]).replace('Wall ', '')}</td>
+              <td style={{ ...td, ...mono }}>{h.round ? `⌀ ${cutLength(h.width, system)}` : `${cutLength(h.width, system)} × ${cutLength(h.height, system)}`}</td>
+              <td style={{ ...td, ...mono }}>
+                {cutLength(h.fromLeft, system)} ← · ↑ {cutLength(h.fromBottom, system)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
 
   const pattern = PATTERNS.find((p) => p.value === run.tileConfig.pattern)?.label ?? run.tileConfig.pattern;
   const alignment = ALIGNMENTS.find((a) => a.value === run.alignment)?.label ?? run.alignment;
@@ -179,7 +210,6 @@ export default function WallRunPage({
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row k="Tiled area" v={formatArea(total.roomArea, system)} />
-                {layout.interiors && <Row k="Inside niche" v={insideText(layout, system)} />}
                 <Row k="Walls" v={run.panels.map((p, i) => `${i + 1}: ${f(p.width)} × ${f(p.height)}`).join(' · ')} />
                 <Row k="Tile" v={`${formatWithUnit(run.tileConfig.width, tile)} × ${formatWithUnit(run.tileConfig.height, tile)}`} />
                 <Row k="Grout" v={formatWithUnit(run.tileConfig.grout, groutDisplay(system))} />
@@ -241,39 +271,13 @@ export default function WallRunPage({
               </tbody>
             </table>
 
-            {cuts.holes.length > 0 && (
-              <>
-                <div style={h3}>Drilled holes</div>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr>
-                      <th style={th}></th>
-                      <th style={th}>Wall</th>
-                      <th style={th}>Size</th>
-                      <th style={th}>Centre on the tile</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cuts.holes.map((h) => (
-                      <tr key={h.label}>
-                        <td style={{ ...td, ...mono, fontWeight: 700, color: '#1d4ed8' }}>{h.label}</td>
-                        <td style={td}>{panelNames(run, [h.panelId]).replace('Wall ', '')}</td>
-                        <td style={{ ...td, ...mono }}>{h.round ? `⌀ ${cutLength(h.width, system)}` : `${cutLength(h.width, system)} × ${cutLength(h.height, system)}`}</td>
-                        <td style={{ ...td, ...mono }}>
-                          {cutLength(h.fromLeft, system)} ← · ↑ {cutLength(h.fromBottom, system)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
+            {!holesOver && holes}
 
             <div style={h3}>
               Cut list <span style={{ fontWeight: 400, color: '#78716c' }}>· {cuts.pieces.length} pieces, to {system === 'metric' ? '1 mm' : '1/16 in'}</span>
             </div>
-            {cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : <CutTable groups={first} system={system} />}
-            {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
+            {cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} />}
+            {(rest.length > 0 || holesOver) && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>{holesOver ? 'Drilled holes and the cut list are on the next pages.' : `Continued on the next page (${rest.length} more sizes).`}</p>}
           </div>
         </div>
         <div style={{ fontSize: '6.8pt', color: '#78716c', marginTop: '2mm', display: 'flex', justifyContent: 'space-between' }}>
@@ -282,6 +286,12 @@ export default function WallRunPage({
         </div>
       </section>
 
+      {holesOver && (
+        <section className="sheet-page" style={pageStyle}>
+          <Header title={`${title} — drilled holes`} projectName={projectName} page={`${run.name} (walls)`} />
+          <div style={{ width: `${SIDE}mm`, fontSize: '8pt' }}>{holes}</div>
+        </section>
+      )}
       {more.map((chunk, i) => (
         <section key={i} className="sheet-page" style={pageStyle}>
           <Header title={`${title} — cut list (continued)`} projectName={projectName} page={`${run.name} (walls)`} />

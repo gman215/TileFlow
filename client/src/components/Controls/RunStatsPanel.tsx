@@ -52,7 +52,7 @@ export const nicheTitle = (run: WallRun, n: Pick<NicheCutList, 'panelId' | 'ownT
 export function trimText(run: WallRun, layout: RunLayout, system: MeasurementSystem): string {
   const f = (mm: number) => formatWithUnit(mm, system === 'imperial' ? { unit: 'feet', imperialFormat: 'feet-inches' } : { unit: 'm', imperialFormat: 'decimal' });
   const niche = nicheEdges(layout);
-  return `${f(runEdges(run).trimMm)}${niche ? `, and ${f(niche)} round the niche` : ''}`;
+  return `${f(runEdges(run).trimMm)}${niche ? `, niche ${f(niche)}` : ''}`;
 }
 
 /** "12 tiles in 21 pieces, 10.2 ft²" for the insides laid in a run. */
