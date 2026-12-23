@@ -11,6 +11,8 @@ import RunStatsPanel from '../Controls/RunStatsPanel';
 import { selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import RestoredNotice from './RestoredNotice';
+import PartBoundary from './PartBoundary';
+import UpdateNotice from './UpdateNotice';
 import InstallHint from './InstallHint';
 
 /** What sits on the stage, the same on every viewport (018 D2). */
@@ -24,12 +26,16 @@ export default function CanvasStage() {
   return (
     <>
       {/* A wall run replaces the floor canvas: its toolbar, legend and tools are the floor's. */}
-      {walls ? <WallRunView /> : floor3d ? <FloorView3D /> : <TileCanvas />}
+      {/* 036 — by view, so that one failing is over when another is chosen. */}
+      <PartBoundary key={walls ? 'walls' : floor3d ? '3d' : 'flat'} what="The drawing" dark>
+        {walls ? <WallRunView /> : floor3d ? <FloorView3D /> : <TileCanvas />}
+      </PartBoundary>
       {/* Floating stats card (bottom-left over the stage): the floor's, or the open run's */}
       {walls ? <RunStatsPanel /> : <StatsPanel />}
       {inPlan && elevationOpen && !walls && !floor3d && <ElevationView />}
       <StartCard />
       <RestoredNotice />
+      <UpdateNotice />
       <InstallHint />
     </>
   );

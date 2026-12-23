@@ -132,6 +132,8 @@ export function tileflowServiceWorker(): Plugin {
       // '/index.html' is the offline answer to every navigation: always listed.
       const precache = ['/', ...[...new Set([...files, '/index.html'])].sort()];
       const version = hash.digest('hex').slice(0, 12);
+      const page = bundle['index.html'];
+      if (page?.type === 'asset') page.source = finishPage(String(page.source), version);
       const source = fs
         .readFileSync(template, 'utf8')
         .replace('self.__VERSION__', JSON.stringify(version))
@@ -139,6 +141,21 @@ export function tileflowServiceWorker(): Plugin {
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };
+}
+
+/**
+ * 036 — the built page says which version it is, so a tab can tell a newer one is
+ * installed; and the app's stylesheet moves from the head, where it would hold
+ * back the first paint, to after the "Loading…" that must not wait for it.
+ */
+export function finishPage(html: string, version: string): string {
+  const sheets: string[] = [];
+  const page = html
+    .replace(/\n?[ \t]*<link rel="stylesheet"[^>]*href="\/assets\/[^>]*>/g, (tag) => (sheets.push(tag.trim()), ''))
+    .replace('<meta name="tileflow-build" content="" />', `<meta name="tileflow-build" content="${version}" />`)
+    .replace('<div id="root"></div>', `${sheets.join('\n    ')}\n    <div id="root"></div>`);
+  if (!page.includes(`content="${version}"`) || sheets.length === 0) throw new Error('index.html is not as finishPage() expects it');
+  return page;
 }
 
 /** Connect `IncomingMessage` → Web `Request`, the shape the handlers take. */

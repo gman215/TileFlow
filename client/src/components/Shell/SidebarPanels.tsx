@@ -16,6 +16,7 @@ import WallRunPanel from '../Controls/WallRunPanel';
 import { selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useGuideStore } from '../../store/guideStore';
+import PartBoundary from './PartBoundary';
 import GuidedPanels, { AllControlsBar } from '../Guide/GuidedPanels';
 
 /**
@@ -26,7 +27,7 @@ import GuidedPanels, { AllControlsBar } from '../Guide/GuidedPanels';
  */
 export default function SidebarPanels() {
   const guided = useGuideStore((s) => s.mode === 'guided');
-  return guided ? <GuidedPanels /> : <AllPanels />;
+  return <PartBoundary what="This panel">{guided ? <GuidedPanels /> : <AllPanels />}</PartBoundary>;
 }
 
 /** Today's sidebar, every panel at once (023 AC-1.5). */
@@ -60,9 +61,13 @@ function AllPanels() {
       <TilePanel />
       <OptimizationPanel />
       {!walls && <WallRunPanel />}
-      <AssistantPanel />
+      <PartBoundary what="The assistant">
+        <AssistantPanel />
+      </PartBoundary>
       <MaterialsPanel />
-      <EstimatePanel />
+      <PartBoundary what="The cost estimate">
+        <EstimatePanel />
+      </PartBoundary>
       {inPlan && <TakeoffPanel />}
       <ProjectPanel />
     </>

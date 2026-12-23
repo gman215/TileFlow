@@ -414,7 +414,9 @@ export async function saveProject(): Promise<void> {
         await patch(localId!, detached);
         say('error', GONE);
       } else {
-        say('error', `Not saved on the server: ${serverError(err)}${kept ? ' It is kept on this device.' : ` ${NOT_KEPT}`}`);
+        // 036 — sent as it came: a server that cannot read it either says no, rather than losing it.
+        const newer = useProposalStore.getState().unread !== null ? ' Its proposal needs a newer version of TileFlow: reload the page, then save again.' : '';
+        say('error', `Not saved on the server: ${serverError(err)}${newer}${kept ? ' It is kept on this device.' : ` ${NOT_KEPT}`}`);
       }
     }
   } finally {
@@ -459,13 +461,34 @@ export async function sendWaiting(): Promise<void> {
 // ─── Opening something else ──────────────────────────────────────────────────
 
 /** Whether the open project is safe to leave; asks when it is not (AC-3.1). */
-async function mayLeave(): Promise<boolean> {
+async function mayLeave(write: (list: boolean) => Promise<boolean> = keep): Promise<boolean> {
   // A project only named is the user's too. (`startNew` takes a name typed over the starting room along instead.)
   const named = fresh !== null && useTileFlowStore.getState().projectName !== fresh.name;
-  if ((await keep(named)) || fresh || statusOf(session) === 'synced') return true;
+  if ((await write(named)) || fresh || statusOf(session) === 'synced') return true;
   const goOn = await new Promise<boolean>((resolve) => useProjects.setState({ leaving: resolve }));
   useProjects.setState({ leaving: null });
   return goOn;
+}
+
+/** Storage that does not answer counts as a write that failed: nobody should wait for it for ever. */
+const inTime = (p: Promise<boolean>): Promise<boolean> => Promise.race([p, new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]);
+
+/** 036 — write the open project now. True only when it really is on this device. */
+export async function keepNow(): Promise<boolean> {
+  try {
+    if (!(await inTime(startProjects().then(() => keep())))) return false;
+    const { status } = useLocalStore.getState();
+    return status !== 'none' && status !== 'failed';
+  } catch {
+    return false;
+  }
+}
+
+/** 036 — before a reload: what is typed is entered and written. Asks if it could not be (AC-3.1's question). */
+export async function readyToReload(): Promise<boolean> {
+  // A field enters its value when it is left.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  return mayLeave((list) => inTime(startProjects().then(() => keep(list))));
 }
 
 /** One at a time: a second tap while a project is opening does nothing. */

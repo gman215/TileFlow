@@ -15,12 +15,56 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- 036 — not until it has arrived: a stylesheet in the head holds back the page and its scripts, and this one is another host's. -->
     <link
       href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
     />
+    <!-- 036 — the build's own version, stamped by the service worker plugin -->
+    <meta name="tileflow-build" content="" />
   </head>
   <body class="bg-shell text-ink">
+    <!-- 036 R2 — what shows until the app does, and if it cannot. It depends on nothing: no script, stylesheet or font
+         has to arrive (the build puts the app's stylesheet after it). main.tsx hides it, and brings it back if everything fails. -->
+    <style>
+      #boot { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; background: #f4f3f0; color: #1b1b19; font: 15px/1.5 system-ui, sans-serif; text-align: center; }
+      #boot[hidden] { display: none; }
+      #boot p { margin: 0; max-width: 34em; }
+      #boot button { margin-top: 16px; min-width: 120px; min-height: 48px; border: 0; border-radius: 8px; background: #1b1b19; color: #fff; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+      @media print { #boot { display: none; } }
+    </style>
+    <div id="boot">
+      <div>
+        <p id="boot-text" role="status">Loading…</p>
+        <button id="boot-reload" type="button" hidden onclick="location.reload()">Reload</button>
+        <noscript><p>This page needs JavaScript.</p></noscript>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var box = document.getElementById('boot'), text = document.getElementById('boot-text'), button = document.getElementById('boot-reload');
+        var started = false, unstyled = false;
+        function say(words, reload) { text.textContent = words; button.hidden = !reload; box.hidden = false; }
+        var DID_NOT = 'This page could not start. Check your connection, then press Reload.';
+        var slow = setTimeout(function () { say('Still loading. This can take a while on a slow connection.', false); }, 10000);
+        var stuck = setTimeout(function () { say('This page is taking too long to start. Check your connection, then press Reload.', true); }, 25000);
+        window.__boot = {
+          done: function () { started = true; clearTimeout(slow); clearTimeout(stuck); if (!unstyled) box.hidden = true; },
+          fail: function (words) { clearTimeout(slow); clearTimeout(stuck); say(words || DID_NOT, true); }
+        };
+        // Capture: a script or stylesheet that does not load says so only on its own element.
+        window.addEventListener('error', function (e) {
+          var el = e.target, url = (el && (el.src || el.href)) || e.filename || '';
+          if (started || String(url).indexOf(location.origin + '/') !== 0) return;
+          var sheet = el && el.tagName === 'LINK' && el.rel === 'stylesheet';
+          if (el && el.tagName && el.tagName !== 'SCRIPT' && !sheet) return;
+          unstyled = unstyled || !!sheet;
+          window.__boot.fail();
+        }, true);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

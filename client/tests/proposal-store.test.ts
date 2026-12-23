@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseDraft, proposalPayload, useProposalStore, draftOf } from '../src/store/proposalStore';
+import { loadSavedProposal, proposalPayload, readDraft, savedProposal, useProposalStore, draftOf } from '../src/store/proposalStore';
 import { parseBusiness } from '../src/components/Proposal/business';
+import { EMPTY_PRICE_LIST } from '../src/components/Proposal/priceList';
 import { EMPTY_DRAFT, type ProposalOption } from '../src/components/Proposal/types';
 
 // 022 — the draft saved with the project, and the business details (AC-2.4, AC-3.1).
@@ -18,7 +19,9 @@ const option = (id: string): ProposalOption => ({
   prices: { tile: {}, labour: null },
 });
 
-describe('parseDraft', () => {
+const parseDraft = (raw: unknown) => readDraft(raw).draft;
+
+describe('readDraft', () => {
   it('a project saved before 022 loads with an empty proposal', () => {
     expect(parseDraft(null)).toEqual(EMPTY_DRAFT);
     expect(parseDraft(undefined)).toEqual(EMPTY_DRAFT);
@@ -59,6 +62,44 @@ describe('the store', () => {
     useProposalStore.getState().patch({ taxPct: 5 });
     expect(proposalPayload(useProposalStore.getState())).toEqual({ ...EMPTY_DRAFT, taxPct: 5 });
     expect(Object.keys(draftOf(useProposalStore.getState()))).not.toContain('estimateLines');
+  });
+});
+
+describe('what the fields allow, this version can read back (036)', () => {
+  const back = () => readDraft(JSON.parse(JSON.stringify(savedProposal())));
+  beforeEach(() => useProposalStore.getState().reset());
+  it('a cleared name, a huge quantity, a price list row out of range', () => {
+    const s = useProposalStore.getState();
+    s.addOption(option('oa'));
+    s.addItem('oa', { id: 'i1', surfaceId: null, label: 'Skip', qty: 5_000_000, unit: 'each', unitPrice: 1, source: 'manual' });
+    s.addExtra({ id: 'e1', name: '', qtyMode: 'fixed', qty: 5_000_000, unit: 'job', unitPrice: 0, kind: 'included' });
+    const ok = { id: 'p1', name: 'Tile', width: 300, height: 600, hex: false, price: 5, per: 'box' as const, perBox: 8, coverage: null };
+    s.patch({ priceList: { ...EMPTY_PRICE_LIST, products: [ok, { ...ok, id: 'p2', perBox: 50_000 }] } });
+    const { draft, unread } = back();
+    expect(unread).toBeNull();
+    expect(draft.extras[0]).toMatchObject({ name: ' ', qty: 1_000_000 });
+    expect(draft.options[0].prices.items![0].qty).toBe(1_000_000);
+    expect(draft.priceList!.products).toEqual([ok]);
+    // Saving what was read back changes nothing: a synced project stays synced.
+    const once = JSON.stringify(savedProposal());
+    s.load(draft);
+    expect(JSON.stringify(savedProposal())).toBe(once);
+  });
+});
+
+describe('a proposal this version cannot read (036)', () => {
+  const newer = { ...EMPTY_DRAFT, options: [{ ...option('oa'), surfaces: [{ ...option('oa').surfaces[0], somethingNew: 1 }] }] };
+  it('is saved back as it came, whatever is patched, until another one is loaded', () => {
+    loadSavedProposal(newer);
+    expect(useProposalStore.getState().options).toEqual([]);
+    useProposalStore.getState().patch({ notes: 'typed over it' });
+    expect(savedProposal()).toBe(newer);
+    loadSavedProposal(null);
+    expect(savedProposal()).toBeNull();
+    loadSavedProposal('garbage');
+    expect(savedProposal()).toBe('garbage');
+    useProposalStore.getState().reset();
+    expect(savedProposal()).toBeNull();
   });
 });
 

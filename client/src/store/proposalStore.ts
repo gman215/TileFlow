@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { parsePriceList } from '../components/Proposal/priceList';
 import { DraftSchema, EMPTY_DRAFT, MAX_EXTRAS, MAX_ITEMS, MAX_OPTIONS, type ExtraItem, type OptionItem, type ProposalDraft, type ProposalOption, type TilePrice } from '../components/Proposal/types';
 
 /**
@@ -24,8 +25,11 @@ type ListKey = 'included' | 'excluded' | 'allowances';
 interface ProposalState extends ProposalDraft {
   /** The estimate panel's last costed non-tile lines; not saved */
   estimateLines: EstimateLine[] | null;
+  /** 036 — the saved proposal as it is, when this version cannot read it; it is saved back untouched. Null = read, or none. */
+  unread: unknown;
   patch: (p: Partial<ProposalDraft>) => void;
-  load: (d: ProposalDraft) => void;
+  /** `unread`: the raw value, when `d` is only an empty stand-in for it */
+  load: (d: ProposalDraft, unread?: unknown) => void;
   /** A new project starts with an empty proposal — the business details are the browser's, not this */
   reset: () => void;
   addOption: (o: ProposalOption) => void;
@@ -55,9 +59,10 @@ const mapOption = (options: ProposalOption[], id: string, f: (o: ProposalOption)
 export const useProposalStore = create<ProposalState>()((set) => ({
   ...EMPTY_DRAFT,
   estimateLines: null,
+  unread: null,
   patch: (p) => set(p),
-  load: (d) => set({ ...EMPTY_DRAFT, priceList: undefined, before: undefined, ...d }),
-  reset: () => set({ ...EMPTY_DRAFT, priceList: undefined, before: undefined }),
+  load: (d, unread = null) => set({ ...EMPTY_DRAFT, priceList: undefined, before: undefined, ...d, unread }),
+  reset: () => set({ ...EMPTY_DRAFT, priceList: undefined, before: undefined, unread: null }),
   addOption: (o) => set((s) => (s.options.length >= MAX_OPTIONS ? {} : { options: [...s.options, o], recommended: s.recommended ?? o.id })),
   replaceOption: (id, o) => set((s) => ({ options: mapOption(s.options, id, (old) => ({ ...old, ...o })) })),
   patchOption: (id, p) => set((s) => ({ options: mapOption(s.options, id, (o) => ({ ...o, ...p })) })),
@@ -119,6 +124,16 @@ export const useProposalStore = create<ProposalState>()((set) => ({
   setEstimateLines: (estimateLines) => set({ estimateLines }),
 }));
 
+/** The schemas' cap on a quantity. */
+const MAX_QTY = 1_000_000;
+
+/**
+ * 036 — what the fields let through and the schemas do not: a blank extra (its name just
+ * cleared), a quantity past the cap. Saved as typed, they made the whole proposal unreadable.
+ */
+const savable = <T extends { name?: string; qty: number }>(rows: T[]): T[] =>
+  rows.some((r) => r.name === '' || r.qty > MAX_QTY) ? rows.map((r) => ({ ...r, ...(r.name === '' ? { name: ' ' } : {}), qty: Math.min(r.qty, MAX_QTY) })) : rows;
+
 /** Only the draft — what is saved and fingerprinted. */
 export function draftOf(s: ProposalDraft): ProposalDraft {
   return {
@@ -126,9 +141,9 @@ export function draftOf(s: ProposalDraft): ProposalDraft {
     currency: s.currency,
     areaUnit: s.areaUnit,
     client: s.client,
-    options: s.options,
+    options: s.options.map((o) => (o.prices.items ? { ...o, prices: { ...o.prices, items: savable(o.prices.items) } } : o)),
     recommended: s.recommended,
-    extras: s.extras,
+    extras: savable(s.extras),
     taxPct: s.taxPct,
     depositPct: s.depositPct,
     included: s.included,
@@ -138,7 +153,8 @@ export function draftOf(s: ProposalDraft): ProposalDraft {
     validUntil: s.validUntil,
     notes: s.notes,
     // 027 — absent unless set, so a 022 draft saves and fingerprints as it did
-    ...(s.priceList ? { priceList: s.priceList } : {}),
+    // 036: only its well-formed lines, as this browser keeps it
+    ...(s.priceList ? { priceList: parsePriceList(s.priceList) } : {}),
     ...(s.before ? { before: s.before } : {}),
   };
 }
@@ -146,22 +162,35 @@ export function draftOf(s: ProposalDraft): ProposalDraft {
 /**
  * A stored draft is outside input (as 015's `parseOrderSettings`): one that
  * does not parse loads as empty rather than half-applied. Null or absent is a
- * project saved before 022.
+ * project saved before 022. 036: what did not parse, most likely a newer
+ * version's, comes back as `unread`, so that no save writes over it.
  */
-export function parseDraft(raw: unknown): ProposalDraft {
-  if (raw === null || raw === undefined) return { ...EMPTY_DRAFT };
+export function readDraft(raw: unknown): { draft: ProposalDraft; unread: unknown } {
+  if (raw === null || raw === undefined) return { draft: { ...EMPTY_DRAFT }, unread: null };
   const r = DraftSchema.safeParse(raw);
   if (!r.success) {
-    console.warn('[proposal] the saved proposal could not be read; starting empty');
-    return { ...EMPTY_DRAFT };
+    console.warn('[proposal] the saved proposal could not be read; it is kept as it is');
+    return { draft: { ...EMPTY_DRAFT }, unread: raw };
   }
   const d = r.data as ProposalDraft;
   // A recommendation must name one of the options.
-  return { ...d, recommended: d.options.some((o) => o.id === d.recommended) ? d.recommended : null };
+  return { draft: { ...d, recommended: d.options.some((o) => o.id === d.recommended) ? d.recommended : null }, unread: null };
+}
+
+/** Put a saved proposal, read or not, in the store. */
+export function loadSavedProposal(raw: unknown): void {
+  const { draft, unread } = readDraft(raw);
+  useProposalStore.getState().load(draft, unread);
 }
 
 /** What to save: null for a proposal nobody has started, so old projects stay as they were. */
 export function proposalPayload(d: ProposalDraft): ProposalDraft | null {
   const blank = JSON.stringify({ ...EMPTY_DRAFT, currency: d.currency, areaUnit: d.areaUnit });
   return JSON.stringify(draftOf(d)) === blank ? null : draftOf(d);
+}
+
+/** 036 — the open project's proposal as every save writes it: one that could not be read goes back as it came. */
+export function savedProposal(): ProposalDraft | null {
+  const s = useProposalStore.getState();
+  return s.unread !== null ? (s.unread as ProposalDraft) : proposalPayload(s);
 }

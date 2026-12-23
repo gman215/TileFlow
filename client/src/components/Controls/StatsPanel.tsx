@@ -10,6 +10,7 @@ import BriefPanel from '../AI/BriefPanel';
 import CutListPanel from './CutListPanel';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
+import PartBoundary from '../Shell/PartBoundary';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { useSheets } from '../../hooks/useSheets';
 import { buyLabel, rowText, toBuyText } from '../../utils/sheets';
@@ -136,7 +137,9 @@ export default function StatsPanel() {
   );
   const drawer =
     drawerOpen === 'brief' ? (
-      <BriefPanel onClose={() => setDrawerOpen(null)} />
+      <PartBoundary what="The brief" onClose={() => setDrawerOpen(null)} overlay>
+        <BriefPanel onClose={() => setDrawerOpen(null)} />
+      </PartBoundary>
     ) : drawerOpen === 'cuts' ? (
       <CutListPanel onClose={() => setDrawerOpen(null)} />
     ) : null;

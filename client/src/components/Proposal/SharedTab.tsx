@@ -55,7 +55,8 @@ export function ShareButton({ ready, waiting, geometry, onShared }: { ready: boo
   const [error, setError] = useState<string | null>(null);
   const blocked = waiting ? 'Wait for the layout to finish computing' : !ready ? 'Capture an option first' : !projectId ? (noServer ? 'A link for your client needs a server, and this site has none. Print the proposal or save it as a PDF instead' : 'Save the project first (Save in the top bar)') : null;
   const share = async () => {
-    if (!projectId || geometry === null) return;
+    // 036 — the draft is only a stand-in for one this version cannot read: never send it over that.
+    if (!projectId || geometry === null || useProposalStore.getState().unread !== null) return;
     setBusy(true);
     setError(null);
     try {
