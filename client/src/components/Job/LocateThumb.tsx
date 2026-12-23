@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import type { Polygon } from '@tileflow/geometry';
+import type { Polygon, Vec2 } from '@tileflow/geometry';
 import type { JobData, JobRow } from './useJobData';
 
 const pts = (p: Polygon) => p.vertices.map((v) => `${v.x},${v.y}`).join(' ');
@@ -22,6 +22,24 @@ export default function LocateThumb({ job, row }: { job: JobData; row: JobRow })
     return { x: minX - pad, y: minY - pad, w: w + 2 * pad, h: h + 2 * pad, size: Math.max(w, h) };
   }, [job.drawing.outlines]);
   const font = box.size * 0.045;
+  // 034 — a border's or frame's piece is thinner than a readable letter. It then stands beside the
+  // piece, on the region's inner side, and once where several would cover each other: they share it.
+  const region = job.regions.find((g) => g.rows.includes(row));
+  const wide = font * 0.6 * row.id.length;
+  const letters = region
+    ? row.pieces.reduce<Vec2[]>((kept, { labelAt: p, labelSize = 0 }) => {
+        let at = p;
+        if (labelSize < wide) {
+          // Square to the side it is nearest.
+          const { minX, minY, maxX, maxY } = region.box;
+          const dx = (minX + maxX) / 2 - p.x;
+          const dy = (minY + maxY) / 2 - p.y;
+          const out = (font + labelSize) / 2 + font * 0.4;
+          at = Math.min(p.x - minX, maxX - p.x) < Math.min(p.y - minY, maxY - p.y) ? { x: p.x + Math.sign(dx) * (out + (wide - font) / 2), y: p.y } : { x: p.x, y: p.y + Math.sign(dy) * out };
+        }
+        return kept.some((k) => Math.abs(k.x - at.x) < wide * 1.3 && Math.abs(k.y - at.y) < font * 1.2) ? kept : [...kept, at];
+      }, [])
+    : row.pieces.map((p) => p.labelAt);
   const label = row.kind === 'hole' ? row.id.replace('Hole ', 'H') : row.id;
 
   return (
@@ -43,16 +61,16 @@ export default function LocateThumb({ job, row }: { job: JobData; row: JobRow })
           <polygon key={`h${i}`} points={pts(h)} fill="#d4d4d4" stroke="#525252" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         ))}
         {row.pieces.map((p, i) => (
-          <polygon key={`p${i}`} data-testid="locate-piece" points={pts(p.poly)} fill="#f59e0b" stroke="#000" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <polygon key={`p${i}`} data-testid="locate-piece" points={pts(p.poly)} fill="#f59e0b" stroke={region ? '#b45309' : '#000'} strokeWidth={region ? 1 : 2} vectorEffect="non-scaling-stroke" />
         ))}
         {job.drawing.outlines.map((o, i) => (
           <polygon key={`w${i}`} points={pts(o)} fill="none" stroke="#000" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
         ))}
-        {row.pieces.map((p, i) => (
+        {letters.map((p, i) => (
           <text
             key={`l${i}`}
-            x={p.labelAt.x}
-            y={p.labelAt.y}
+            x={p.x}
+            y={p.y}
             fontSize={font}
             fontWeight={800}
             fontFamily="ui-monospace, monospace"

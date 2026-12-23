@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 /**
  * 021 R1 — ticks: how many pieces of each lettered cut are done.
@@ -11,6 +11,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
  * row. A recompute that gives the same list keeps them; a different list
  * makes them *stale*: they are not shown, and the view offers to clear them —
  * never re-assigned to whatever now has that letter (AC-1.6).
+ *
+ * 034 — a border, rug and frame each have a key and a signature of their own,
+ * so the field's ticks are read exactly as they were saved before them.
  */
 
 /** What a row contributes to the signature: everything that makes it a different cut. */
@@ -136,31 +139,56 @@ export function progress(rows: { id: string; count: number }[], ticks: Record<st
   return { done, total };
 }
 
-/**
- * The ticks for one scope's cut list. `stale` → none are shown and `clear()`
- * is the way on; `change` is refused while stale (it would mix two lists).
- */
-export function useTicks(key: string, rows: TickRow[]) {
-  const sig = useMemo(() => cutListSignature(rows), [rows]);
-  const [stored, setStored] = useState<TickState | null>(() => readTicks(key));
-  // Another scope or system: read its own ticks.
-  useEffect(() => setStored(readTicks(key)), [key]);
-  const { stale, ticks } = resolveTicks(stored, sig);
+/** One cut list ticked on its own: the field's, or a border's, rug's or frame's (034). */
+export interface TickSection {
+  /** Its storage key: the scope's, then `<scope>:<region>` */
+  key: string;
+  rows: TickRow[];
+}
 
-  const save = useCallback(
-    (next: TickState) => {
-      setStored(next);
-      writeTicks(key, next);
-    },
-    [key]
+/**
+ * The ticks of a scope's cut lists, each kept and refused on its own: a new
+ * rug tile does not throw away what was ticked for the field. `stale` → none
+ * are shown and `clear()` is the way on; a change is refused while stale (it
+ * would mix two lists).
+ */
+export function useTicks(sections: TickSection[]) {
+  const keys = sections.map((x) => x.key).join('\n');
+  const read = useMemo(() => new Map(keys.split('\n').map((k) => [k, readTicks(k)])), [keys]);
+  // What was ticked in this view; it outlasts a storage that is full or blocked.
+  const [edited, setEdited] = useState<Record<string, TickState>>({});
+  const lists = useMemo(
+    () =>
+      sections.map(({ key, rows }) => {
+        const sig = cutListSignature(rows);
+        const { stale, ticks } = resolveTicks(edited[key] ?? read.get(key) ?? null, sig);
+        // Without a cut there is nothing a tick could be wrong about.
+        const list = { key, rows, stale: stale && rows.length > 0, ticks };
+        const save = (next: Record<string, number>) => {
+          const state = { sig, ticks: next };
+          setEdited((prev) => ({ ...prev, [key]: state }));
+          writeTicks(key, state);
+        };
+        return {
+          ...list,
+          change: (row: { id: string; count: number }, delta: number | 'all' | 'none') => {
+            if (!stale) save(bump(ticks, row, delta));
+          },
+          clear: () => save({}),
+        };
+      }),
+    [sections, read, edited]
   );
-  const change = useCallback(
-    (row: { id: string; count: number }, delta: number | 'all' | 'none') => {
-      if (stale) return;
-      save({ sig, ticks: bump(ticks, row, delta) });
-    },
-    [stale, save, sig, ticks]
-  );
-  const clear = useCallback(() => save({ sig, ticks: {} }), [save, sig]);
-  return { ticks, stale, change, clear, sig };
+  return { lists, ...tally(lists) };
+}
+
+/** Progress over every list; a stale one's ticks do not count. `stale`: none of them can be read. */
+export function tally(lists: { rows: { id: string; count: number }[]; ticks: Record<string, number>; stale: boolean }[]): { done: number; total: number; stale: boolean } {
+  const each = lists.map((x) => progress(x.rows, x.stale ? {} : x.ticks));
+  const withCuts = lists.filter((x) => x.rows.length > 0);
+  return {
+    done: each.reduce((a, p) => a + p.done, 0),
+    total: each.reduce((a, p) => a + p.total, 0),
+    stale: withCuts.length > 0 && withCuts.every((x) => x.stale),
+  };
 }

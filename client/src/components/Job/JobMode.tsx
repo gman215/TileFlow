@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocalStore } from '../../offline/localProject';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useJobData, type JobScope } from './useJobData';
-import { progress, ticksKey, useTicks } from './ticks';
+import { ticksKey, useTicks } from './ticks';
 import CutRows from './CutRows';
 import MarksView from './MarksView';
 import PhoneSheet from './PhoneSheet';
@@ -32,10 +32,14 @@ export default function JobMode({ scope, onClose }: { scope: JobScope; onClose: 
   const localId = useLocalStore((s) => s.localId);
   const projectName = useTileFlowStore((s) => s.projectName);
   const [tab, setTab] = useState<Tab>('cuts');
-  const rows = useMemo(() => job?.rows ?? [], [job]);
-  const key = ticksKey({ id: projectId ?? localId, name: projectName }, job?.scopeKey ?? scope, system);
-  const ticks = useTicks(key, rows);
-  const { done, total } = progress(rows, ticks.ticks);
+  // 034 — the field's cuts, then each region's under a key of its own.
+  const sections = useMemo(() => {
+    const at = job?.scopeKey ?? scope;
+    const key = (k: string) => ticksKey({ id: projectId ?? localId, name: projectName }, k, system);
+    return [{ key: key(at), rows: job?.rows ?? [] }, ...(job?.regions ?? []).map((g) => ({ key: key(`${at}:${g.id}`), rows: g.rows }))];
+  }, [job, scope, projectId, localId, projectName, system]);
+  const ticks = useTicks(sections);
+  const { done, total } = ticks;
   const exitRef = useRef<HTMLButtonElement>(null);
 
   // While Job mode is up, the app's single-key shortcuts must not fire
