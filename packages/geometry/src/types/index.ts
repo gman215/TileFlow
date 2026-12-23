@@ -443,6 +443,21 @@ export interface WallFeature {
   height: number;
   /** A circle of diameter `width` centred in the box (a valve trim plate) */
   round?: boolean;
+  /** 032 — a niche's inside. Absent (every niche saved before 032): not tiled inside. */
+  interior?: NicheInterior;
+}
+
+/** 032 — how a niche is tiled inside. Turning `tiled` off keeps the rest. */
+export interface NicheInterior {
+  tiled: boolean;
+  /** From the wall's face to the back, mm */
+  depth: number;
+  /** Its own tile; absent = the run's */
+  tile?: TileConfig;
+  /** Undersides of the shelves, mm up from the niche's bottom */
+  shelves?: number[];
+  /** mm; absent = `DEFAULT_SHELF_THICKNESS` */
+  shelfThickness?: number;
 }
 
 export interface WallPanel {
@@ -512,6 +527,46 @@ export interface RunHole {
   fromBottom: number;
 }
 
+export type NicheFaceKind = 'back' | 'left' | 'right' | 'top' | 'sill' | 'shelf-top' | 'shelf-under' | 'shelf-front';
+
+/**
+ * 032 — one flat surface inside a niche, laid. Its own coordinates are the
+ * niche unfolded round its back, as you face each surface: x right, y down.
+ */
+export interface NicheFace {
+  /** Unique in the niche: 'back-0', 'shelf-top-1' */
+  id: string;
+  kind: NicheFaceKind;
+  /** The space between shelves (0 = the lowest), or the shelf (0 = the lowest) */
+  index: number;
+  /** Where the face meets the wall's plane, panel coordinates (y down): see `nichePoint` */
+  at: Vec2;
+  width: number;
+  height: number;
+  result: LayoutResult;
+}
+
+/** 032 — a niche's inside, laid. Derived, never stored. */
+export interface NicheLayout {
+  panelId: string;
+  featureId: string;
+  /** The opening in panel coordinates (y down) */
+  box: Rect;
+  depth: number;
+  tileConfig: TileConfig;
+  /** A different product from the run's tile */
+  ownTile: boolean;
+  /** Shelves laid: top edge in panel coordinates (y down) */
+  shelves: { y: number; thickness: number }[];
+  faces: NicheFace[];
+  /** Tiles used and area laid; `tiles` is empty — the faces hold them. Strips share tiles, so fewer than the pieces. */
+  total: LayoutResult;
+  /** Cut pieces in all */
+  pieces: number;
+  /** What was left out, and why */
+  issues: string[];
+}
+
 /** A laid run. Derived, never stored. */
 export interface RunLayout {
   runId: string;
@@ -526,6 +581,8 @@ export interface RunLayout {
   holes: RunHole[];
   /** Summed over the panels; `tiles` is empty — the panels hold them */
   total: LayoutResult;
+  /** 032 — niches tiled inside; absent when there are none. Not in `total`: `runProducts` adds them up. */
+  interiors?: NicheLayout[];
   /** With a start height: the ledger and the cut height of the course below it */
   ledger?: { height: number; bottomCourse: number };
   issues: RunIssue[];

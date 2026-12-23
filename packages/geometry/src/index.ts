@@ -106,6 +106,22 @@ export {
   type RunSurfaces,
 } from './walls/surface';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
+// Niche interiors (032)
+export {
+  layoutNiche,
+  nichePoint,
+  packStrips,
+  runProducts,
+  nicheCuts,
+  shelfHeights,
+  DEFAULT_NICHE_DEPTH,
+  DEFAULT_SHELF_THICKNESS,
+  MAX_SHELVES,
+  type RunProduct,
+  type NicheCutGroup,
+  type NicheCutList,
+  type NicheCutPiece,
+} from './walls/niche';
 export { nicheSnap, runWarnings, type RunWarning } from './walls/warnings';
 export {
   runQuality,

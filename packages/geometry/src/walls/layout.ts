@@ -26,9 +26,10 @@ import type {
 } from '../types';
 import { tileFaceArea } from '../types';
 import { computeAlignmentOffset, basketweaveBlock, type PatternFrame } from '../patterns';
-import { optimizeGroup, layoutGroup } from '../plan/group';
+import { optimizeGroup, layoutGroup, localFrame } from '../plan/group';
 import type { LayoutRoom } from '../plan/adapter';
 import { boundingBox, pointInPolygon, polygonCentroid } from '../utils/math';
+import { layoutNiche } from './niche';
 import { runSurfaces, toElevation, type PanelSurface, type RunSurfaces } from './surface';
 
 /** Patterns with no horizontal joint running the length of the wall. */
@@ -361,10 +362,20 @@ export function layoutRun(
     const { frame: f, offset } = placed.get(p.panelId)!;
     return { panelId: p.panelId, x0: p.x0, setOut: f.origin, offset, result: results.get(p.panelId)! };
   });
+  // 032 — the insides of the niches that are laid, on the wall's final set-out.
+  const interiors = final.panels.flatMap((p) =>
+    p.features.flatMap(({ id }) => {
+      const f = run.panels[p.index].features.find((q) => q.id === id)!;
+      const { frame: fr, offset } = placed.get(p.panelId)!;
+      const n = layoutNiche(f, p, tile, weights, { frame: localFrame(fr, p.origin), offset });
+      return n ? [n] : [];
+    })
+  );
   return {
     runId: run.id,
     panels,
     holes,
+    ...(interiors.length ? { interiors } : {}),
     total: totalOf(panels.map((p) => p.result), tile, weights, firstOffset),
     ...(ledger ? { ledger } : {}),
     issues,

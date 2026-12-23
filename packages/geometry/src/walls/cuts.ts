@@ -10,6 +10,7 @@
 
 import type { RunHole, RunLayout, TileConfig, WallRun } from '../types';
 import { cutPieces, groupCuts, type CutGroup, type CutPiece } from '../cuts';
+import { nicheCuts, type NicheCutList } from './niche';
 import { runSurfaces, type RunSurfaces } from './surface';
 
 export type RunCutPiece = CutPiece & { panelId: string };
@@ -23,6 +24,8 @@ export interface RunCutList {
   pieces: RunCutPiece[];
   groups: (Omit<CutGroup, 'pieces'> & { pieces: RunCutPiece[] })[];
   holes: RunHoleRow[];
+  /** 032 — each niche's inside, lettered on from one another ("nA", "nB" …); empty without any */
+  niches: NicheCutList[];
 }
 
 /** Every cut piece in the run, grouped to `stepMM`, and the drilled holes. */
@@ -35,7 +38,7 @@ export function runCutList(layout: RunLayout, tile: TileConfig, stepMM: number):
   const holes = [...layout.holes]
     .sort((a, b) => (order.get(a.panelId) ?? 0) - (order.get(b.panelId) ?? 0))
     .map((h, i) => ({ ...h, label: `Hole ${i + 1}` }));
-  return { pieces, groups, holes };
+  return { pieces, groups, holes, niches: nicheCuts(layout, stepMM) };
 }
 
 export interface PlumbLine {
