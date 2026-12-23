@@ -67,15 +67,15 @@ export function showerFor(derived: DerivedRoom, shower: PlanShower, origin: Vec2
 }
 
 /** The other way: an engine shower as a plan room keeps it. */
-export function planShower(shower: ShowerFloor, origin: Vec2, refOf: (edge: number) => WallRef | null): PlanShower {
+export function planShower(shower: ShowerFloor, origin: Vec2, refOf: (edge: number, what: 'curb' | 'drain') => WallRef | null): PlanShower {
   const { drain, curb } = shower;
   return {
     ...shower,
     drain:
       drain.kind === 'centre'
         ? { ...drain, at: { x: drain.at.x + origin.x, y: drain.at.y + origin.y } }
-        : { ...drain, wall: refOf(drain.wall) },
-    curb: curb && { ...curb, wall: refOf(curb.wall) },
+        : { ...drain, wall: refOf(drain.wall, 'drain') },
+    curb: curb && { ...curb, wall: refOf(curb.wall, 'curb') },
   };
 }
 

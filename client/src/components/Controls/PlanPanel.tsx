@@ -3,6 +3,7 @@ import type { LocationLine, TileConfig } from '@tileflow/geometry';
 import { polygonArea, polygonPerimeter, totalThickness, IMPERIAL_ASSEMBLY_IDS, METRIC_ASSEMBLY_IDS } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileTotals, wallTotals } from '../../store/planHelpers';
+import { roomFeatureNotes } from '../../store/planFeatures';
 import { productBoxes } from '../../utils/boxes';
 import { formatDisplayFromMM, groutDisplay, roomDisplay, tileDisplay } from '../../utils/measurements';
 import { bufferLabel, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
@@ -98,7 +99,7 @@ export default function PlanPanel() {
               t.tileConfig.height,
               tileDims.unit,
               tileDims.imperialFormat
-            )} · ${t.tileConfig.pattern}${t.walls ? ' · walls' : ''}`,
+            )} · ${t.tileConfig.pattern}${t.region ? ` · ${t.region.toLowerCase()}` : ''}${t.walls ? ' · walls' : ''}`,
           }))
         : [],
     [plan, derived, roomLayouts, wallRuns, runLayouts, bufferOf, tileDims.unit, tileDims.imperialFormat]
@@ -159,9 +160,10 @@ export default function PlanPanel() {
         {plan.rooms.map((r) => {
           const d = derived.rooms.get(r.id);
           const isActive = r.id === activeRoomId;
+          const notes = roomFeatureNotes(plan, derived, r);
           return (
+            <React.Fragment key={r.id}>
             <div
-              key={r.id}
               onClick={() => setActiveRoom(r.id)}
               className={`flex items-center gap-1.5 rounded-md px-2 py-1 cursor-pointer transition-colors ${
                 isActive ? 'bg-amber-50' : 'hover:bg-[#F0EFEB]'
@@ -210,6 +212,12 @@ export default function PlanPanel() {
                 ×
               </button>
             </div>
+            {notes.map((t) => (
+              <p key={t} role="note" className="rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-800" data-testid="room-note">
+                {t}
+              </p>
+            ))}
+            </React.Fragment>
           );
         })}
       </div>
@@ -296,6 +304,9 @@ export default function PlanPanel() {
             </div>
           ) : (
             plan.rooms.length > 1 && (
+              active.shower ? (
+                <p className="text-[11px] text-ink-muted">A shower is set out from its own drain, so this room cannot share a pattern.</p>
+              ) : (
               <select
                 className="input-field py-0.5 text-[11px]"
                 value=""
@@ -306,11 +317,12 @@ export default function PlanPanel() {
                 {plan.rooms
                   .filter((r) => r.id !== active.id)
                   .map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
+                    <option key={r.id} value={r.id} disabled={Boolean(r.shower)}>
+                      {r.name}{r.shower ? ' (a shower)' : ''}
                     </option>
                   ))}
               </select>
+              )
             )
           )}
 

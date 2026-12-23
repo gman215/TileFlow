@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useProposalStore } from '../../store/proposalStore';
+import { showerCount } from '../../store/planFeatures';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { effectiveList, usePriceListStore } from '../../store/priceListStore';
 import { eachItem, fillOption, materialItem } from './fill';
@@ -37,9 +38,8 @@ export function MoneyInput({ value, onChange, label, className = '' }: { value: 
  * with.
  */
 export function fillFromList(o: ProposalOption, list: PriceList, unit: AreaUnit, system: MeasurementSystem): string[] {
-  // 016 — a shower floor on screen has a drain to price.
-  const { plan, room } = useTileFlowStore.getState();
-  const r = fillOption(o, list, unit, (s) => tileSize(s.tile, system), !plan && room.shower ? 1 : 0);
+  // 016 — each shower floor in the job has a drain to price.
+  const r = fillOption(o, list, unit, (s) => tileSize(s.tile, system), showerCount(useTileFlowStore.getState()));
   const { applyFill, patch } = useProposalStore.getState();
   applyFill(o.id, { surfaces: r.surfaces, prices: r.prices });
   patch({ priceList: list });

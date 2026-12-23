@@ -182,7 +182,7 @@ export {
   DEFAULT_CHEVRON_ANGLE,
 } from './patterns/p017';
 // 017 — borders and rugs
-export { layoutMix, withMix, layBand, bandTile, mergeResults, insetPolygon, bandPieces, bandWidth, mixGeometry, fieldGeom, type BandPiece, type MixShapes } from './mix';
+export { layoutMix, withMix, mixIssues, layBand, bandTile, mergeResults, insetPolygon, bandPieces, bandWidth, mixGeometry, fieldGeom, type BandPiece, type MixShapes } from './mix';
 export { prepareClipRegion } from './clipping';
 export { layoutFromTiles } from './optimization';
 

@@ -65,6 +65,33 @@ function surfaceOf(
 }
 
 /**
+ * 017 AC-4.4 — a floor's surfaces, one per product: the field, then the border,
+ * rug and frame, their areas adding up to the floor's (the field's is the floor
+ * less theirs). The single room and a plan's rooms alike (031).
+ */
+function floorSurfaces(id: string, name: string, layout: LayoutResult, tile: TileConfig, pct: number, s: CaptureState): OptionSurface[] {
+  const lines = productLines(layout, tile, pct);
+  // Whole mm² that add up exactly, so a border does not change the floor's signature.
+  const floor = Math.round(layout.floorArea ?? layout.roomArea);
+  const regionAreas = lines.slice(1).map((l) => Math.round(l.areaMm2));
+  return lines.map((l, i) => {
+    const area = i === 0 ? (lines.length > 1 ? Math.max(0, floor - regionAreas.reduce((a, n) => a + n, 0)) : Math.round(l.areaMm2)) : regionAreas[i - 1];
+    return {
+      ...surfaceOf(
+        l.id === 'field' ? id : `${id}:${l.id}`,
+        'floor',
+        l.id === 'field' ? (lines.length > 1 ? `${name} — field` : name) : `${name} — ${l.name.toLowerCase()}`,
+        l.tile,
+        l.layout,
+        l.pct,
+        s
+      ),
+      areaMm2: area,
+    };
+  });
+}
+
+/**
  * Every tiled floor and wall run with a finished layout. `skipped` counts the
  * ones left out (a room still computing, a run with no layout) so the panel can
  * say so (AC-1.2).
@@ -80,23 +107,12 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
         continue;
       }
       const tile = settingsOf(s.plan, r).tileConfig;
-      surfaces.push(surfaceOf(r.id, 'floor', r.name, tile, layout, bufferOf(order, 'room', r.id, tile.pattern), s));
+      surfaces.push(...floorSurfaces(r.id, r.name, layout, tile, bufferOf(order, 'room', r.id, tile.pattern), s));
     }
   } else if (s.floorOff) {
     // Nothing: the job's surfaces are its walls.
   } else if (s.layout) {
-    // 017 AC-4.4 — one surface per product: the field, then the border, rug and frame,
-    // their areas adding up to the floor's (the field's is the floor less theirs).
-    const lines = productLines(s.layout, s.tileConfig, bufferOf(order, 'room', SINGLE_ROOM, s.tileConfig.pattern));
-    // Whole mm² that add up exactly, so a border does not change the floor's signature.
-    const floor = Math.round(s.layout.floorArea ?? s.layout.roomArea);
-    const regionAreas = lines.slice(1).map((l) => Math.round(l.areaMm2));
-    lines.forEach((l, i) => {
-      const id = l.id === 'field' ? SINGLE_ROOM : `${SINGLE_ROOM}:${l.id}`;
-      const name = l.id === 'field' ? (lines.length > 1 ? 'Floor — field' : 'Floor') : `Floor — ${l.name.toLowerCase()}`;
-      const area = i === 0 ? (lines.length > 1 ? Math.max(0, floor - regionAreas.reduce((a, n) => a + n, 0)) : Math.round(l.areaMm2)) : regionAreas[i - 1];
-      surfaces.push({ ...surfaceOf(id, 'floor', name, l.tile, l.layout, l.pct, s), areaMm2: area });
-    });
+    surfaces.push(...floorSurfaces(SINGLE_ROOM, 'Floor', s.layout, s.tileConfig, bufferOf(order, 'room', SINGLE_ROOM, s.tileConfig.pattern), s));
   } else {
     skipped++;
   }

@@ -197,7 +197,8 @@ export default function TilePanel() {
   const setPatternOption = useTileFlowStore((s) => s.setPatternOption);
   const noPlan = useTileFlowStore((s) => !s.plan);
   const onWalls = useTileFlowStore(selectWallsView);
-  const singleFloor = noPlan && !onWalls;
+  const roomLaid = useTileFlowStore((s) => Boolean(s.activeRoomId && s.roomOrigins[s.activeRoomId]));
+  const ownFloor = (noPlan || roomLaid) && !onWalls;
   const windmillBad = windmillMismatch(tileConfig);
   const weaveMismatch = basketweaveMismatch(tileConfig);
   const longTile = overOffsetWarning(tileConfig);
@@ -454,8 +455,8 @@ export default function TilePanel() {
       {/* 019 — what it will look like */}
       <FinishPanel />
 
-      {/* 017 — a border and a rug, each its own product (single-room floors) */}
-      {singleFloor && <MixPanel />}
+      {/* 017 — a border and a rug, each its own product (a plan's active room, 031) */}
+      {ownFloor && <MixPanel />}
     </div>
   );
 }

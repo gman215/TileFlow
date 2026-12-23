@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { useMovementJoints, useShower } from '../../hooks/useShower';
+import { useMovementJoints, useShower, useWallNames } from '../../hooks/useShower';
 import { jointsNote, showerCheckRows, showerOrderText, type ShowerTone } from '../../utils/shower';
 
 const DOT: Record<ShowerTone, string> = { good: 'bg-green-600', warn: 'bg-amber-500', bad: 'bg-red-600' };
@@ -14,7 +14,7 @@ export default function ShowerCheck() {
   const view = useShower();
   const joints = useMovementJoints();
   const system = useTileFlowStore((s) => s.system);
-  const rect = useTileFlowStore((s) => !s.room.shape);
+  const rect = useWallNames();
   if (!view && !joints) return null;
   const rows = view
     ? showerCheckRows(view.slope, view.suit, view.split ? { foldTiles: view.split.foldTiles.length, drainTiles: view.split.drainTiles.length } : null, system, rect)

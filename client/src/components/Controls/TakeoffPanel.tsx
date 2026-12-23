@@ -107,7 +107,7 @@ export default function TakeoffPanel() {
       t.tileConfig.height,
       tileDims.unit,
       tileDims.imperialFormat
-    )} ${t.tileConfig.pattern} tile${t.walls ? ' (walls)' : ''}`;
+    )} ${t.tileConfig.pattern} tile${t.region ? ` (${t.region.toLowerCase()})` : ''}${t.walls ? ' (walls)' : ''}`;
   const sheetLabel = (w: number, h: number) => sheetChoices.find((c) => c.width === w && c.height === h)?.label ?? '';
 
   const projectName = useTileFlowStore.getState().projectName;
