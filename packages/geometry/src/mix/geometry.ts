@@ -185,7 +185,8 @@ export function mixGeometry(room: Room, grout: number): MixGeometry | null {
   const issues: string[] = [];
   const parts: MultiPolygon[] = [];
   const out: MixGeometry = { exclusion: [], issues };
-  const boundary = roomShape(room).boundary;
+  // At a doorway the border keeps to the wall line; the field tiles the strip beyond it.
+  const boundary = room.wallLine ?? roomShape(room).boundary;
 
   const b = mix.border;
   if (b && b.width > 0 && b.height > 0) {
@@ -194,7 +195,7 @@ export function mixGeometry(room: Room, grout: number): MixGeometry | null {
     const outer = insetPolygon(boundary, inset);
     const inner = outer ? insetPolygon(boundary, inset + width) : null;
     const clearIn = inner ? insetPolygon(boundary, inset + width + g) : null;
-    const clearOut = inset > g ? insetPolygon(boundary, inset - g) : boundary;
+    const clearOut = inset > g || room.wallLine ? insetPolygon(boundary, inset - g) : boundary;
     if (!outer || !inner || !clearIn || !clearOut) {
       issues.push('The border does not fit this room at that distance from the walls.');
     } else {

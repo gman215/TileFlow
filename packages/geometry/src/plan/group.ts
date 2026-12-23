@@ -124,7 +124,7 @@ export function optimizeGroup(
   frame: PatternFrame
 ): GroupLayoutResult {
   const { weights } = config;
-  const prepared = members.map((m) => prepareClipShape(m.room));
+  const prepared = members.map((m) => prepareClipShape(m.room, tileConfig.grout));
 
   if (alignment !== 'optimize') {
     // Alignment offsets are measured from the frame origin, so they mean the

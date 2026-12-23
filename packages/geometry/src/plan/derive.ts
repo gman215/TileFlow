@@ -336,6 +336,7 @@ export function deriveFloors(plan: Plan): DerivedFloors {
         holes,
         edgeWalls: tileRing ? (strips.length > 0 ? edgeWallsFor(tileRing, tile.geometry) : bounding) : [],
         labelPoint: probe,
+        ...(tileRegion && strips.length > 0 ? { wallLine: tileRegion.ring } : {}),
       });
       // The placement point stays where the user put it, as in Revit. It
       // only moves when a wall has reached it — buried, or so close to a face

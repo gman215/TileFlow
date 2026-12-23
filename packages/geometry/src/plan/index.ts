@@ -18,7 +18,7 @@ export {
 } from './walls';
 export { deriveFloors, regionAt, interiorPoint, enclosedRegions, type DerivedFloors } from './derive';
 export * from './edit';
-export { toLayoutRoom, planFromRoom, emptyPlan, type LayoutRoom, type RoomTileSettings } from './adapter';
+export { toLayoutRoom, moveMix, planFromRoom, emptyPlan, type LayoutRoom, type RoomTileSettings } from './adapter';
 export {
   groupFrame,
   localFrame,

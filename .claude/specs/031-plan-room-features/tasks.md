@@ -1,6 +1,6 @@
 # 031 — Tasks
 
-- [ ] **T1** Engine: mix on plan rooms (types, adapter, `wallLine`, groups). *Verify:* geometry tests incl. parity, off-origin, doorway, group.
+- [x] **T1** Engine: mix on plan rooms (types, adapter, `wallLine`, groups). *Verify:* geometry tests incl. parity, off-origin, doorway, group.
 - [ ] **T2** Store, worker, load and server schema for the mix. *Verify:* store tests (undo, load, stale room), server tests.
 - [ ] **T3** Every consumer of the mix: totals, stats, capture, canvas, sheet, 3D, panels. *Verify:* capture/order/material parity tests, browser.
 - [ ] **T4** Engine: shower on plan rooms, wall references, conversion. *Verify:* geometry tests: parity; wall moved, split, merged, deleted; doorway.
