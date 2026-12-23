@@ -1,6 +1,6 @@
 # 031 — Borders, rugs and showers on floor-plan rooms
 
-**Status:** in progress · **Phase:** F · Builds on 008 (plan), 016 (shower floors), 017 (borders and rugs), 029 (materials)
+**Status:** done · **Phase:** F · Builds on 008 (plan), 016 (shower floors), 017 (borders and rugs), 029 (materials)
 
 A single-room floor can have a border, a rug and a sloped shower pan. A room in a floor plan can have none of
 them, and "Convert to floor plan" drops the ones the room had. This spec gives plan rooms the same three
