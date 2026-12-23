@@ -59,8 +59,8 @@ function messageFor(err: unknown): string {
 /**
  * The cost estimator (005, 037), for the whole job: the materials are the app's
  * own lines, the model supplies labour, sundries and missing unit prices, and
- * every subtotal and the total are computed here, in the browser (Constitution I). Editing a price re-costs the last estimate locally
- * with no network call (AC-3.3). Prices live for the session only (AC-3.4).
+ * every subtotal and the total are computed here, in the browser (Constitution
+ * I). Editing a price re-costs the last estimate locally with no network call (AC-3.3). Prices live for the session only (AC-3.4).
  */
 export default function EstimatePanel() {
   const system = useTileFlowStore((s) => s.system);
@@ -100,8 +100,8 @@ export default function EstimatePanel() {
     [result, system, prices.tile, prices.tileUnit, prices.adhesive, prices.grout, prices.labour]
   );
 
-  // 022 AC-2.5 — the costed non-tile lines, offered to the proposal as items to
-  // edit (thinset and grout with them). Quantities and unit costs only; the proposal does its own sums.
+  // 022 AC-2.5 — the costed non-tile lines, thinset and grout with them, offered
+  // to the proposal as items to edit. The proposal does its own sums.
   useEffect(() => {
     useProposalStore.getState().setEstimateLines(view ? proposalLines(view) : null);
   }, [view]);
