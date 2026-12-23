@@ -32,6 +32,8 @@ export function spotWords(s: RunSpot): string {
       return `the ${s.side} end of ${wall(s.panel)}`;
     case 'feature':
       return `round the ${FEATURE_WORD[s.feature]} on ${wall(s.panel)}`;
+    case 'band':
+      return `the band on ${wall(s.panel)}`;
     case 'field':
       return `the middle of ${wall(s.panel)}`;
   }
@@ -119,6 +121,10 @@ function causeText(c: WasteCause, tile: TileConfig, system: MeasurementSystem, s
     case 'features': {
       const names = joinWords(c.features.map((x) => `the ${FEATURE_WORD[x.kind]}`));
       return short ? `cutting round ${names}` : `cutting round ${names}.`;
+    }
+    case 'band': {
+      const to = c.lineUp !== undefined ? ` (${f(c.lineUp)} up leaves the course below it whole)` : '';
+      return short ? `the tiles cut to meet the band${to}` : `the tiles cut to meet the band${to}.`;
     }
   }
 }

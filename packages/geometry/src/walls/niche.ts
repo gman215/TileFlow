@@ -92,7 +92,7 @@ const addTally = <T extends Tally[]>(a: T | undefined, b: T | undefined): T | un
   !b ? a : !a ? (b.map((c) => ({ ...c })) as T) : (b.map((c, i) => ({ full: c.full + (a[i]?.full ?? 0), cut: c.cut + (a[i]?.cut ?? 0) })) as T);
 
 /** Counts and areas added up; `tiles` stays empty. */
-function addUp(parts: LayoutResult[], tile: TileConfig): LayoutResult {
+export function addUp(parts: LayoutResult[], tile: TileConfig): LayoutResult {
   const sum = (f: (r: LayoutResult) => number) => parts.reduce((a, r) => a + f(r), 0);
   const full = sum((r) => r.fullTileCount);
   const cut = sum((r) => r.cutTileCount);
@@ -281,8 +281,8 @@ export function layoutNiche(
 
 /** One tile product of a run: what is laid in it, on the walls and inside the niches. */
 export interface RunProduct {
-  /** 'wall': the run's tile, with the insides laid in it. 'niche': another tile, inside niches only. */
-  kind: 'wall' | 'niche';
+  /** 'wall': the run's tile, with the insides laid in it. 'niche': another tile, inside niches only. 'band': 038's. */
+  kind: 'wall' | 'niche' | 'band';
   tileConfig: TileConfig;
   /** Counts and areas, insides included; `tiles` is empty. The run's tile keeps the walls' waste. */
   result: LayoutResult;
@@ -291,7 +291,7 @@ export interface RunProduct {
 }
 
 /** A run's tile products (032): each is ordered once, however many niches it is in. */
-export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLayout, 'total' | 'interiors'>): RunProduct[] {
+export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLayout, 'total' | 'interiors' | 'band'>): RunProduct[] {
   const inside = layout.interiors ?? [];
   const refs = (list: NicheLayout[]) => list.map((n) => ({ panelId: n.panelId, featureId: n.featureId, area: n.total.roomArea }));
   const mine = inside.filter((n) => !n.ownTile);
@@ -318,6 +318,8 @@ export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLa
     else others.push([n]);
   }
   for (const g of others) out.push({ kind: 'niche', tileConfig: g[0].tileConfig, result: addUp(g.map((n) => n.total), g[0].tileConfig), niches: refs(g) });
+  // Last, so the niches' own lines stay where they were.
+  if (layout.band) out.push({ kind: 'band', tileConfig: layout.band.tileConfig, result: layout.band.total, niches: [] });
   return out;
 }
 

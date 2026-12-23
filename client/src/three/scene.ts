@@ -293,7 +293,7 @@ function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palett
   const faceMeshes = new Map<THREE.Mesh, { bucket: Bucket; faces: RunMesh['faces'] }>();
   const keyOf = (tag: number) => {
     const t = mesh.tiles[tag];
-    return `${t.panelId}:${t.interior ? `${t.interior.featureId}:${t.interior.faceId}:` : ''}${t.tileId}`;
+    return `${t.panelId}:${t.band ? 'band:' : ''}${t.interior ? `${t.interior.featureId}:${t.interior.faceId}:` : ''}${t.tileId}`;
   };
   /** A set of tiles in one look: the wall's, or a niche's own tile (032). */
   const tilesOf = (set: Pick<RunMesh, 'faces' | 'sides'>, name: string) =>

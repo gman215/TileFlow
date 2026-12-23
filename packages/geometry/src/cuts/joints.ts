@@ -11,6 +11,7 @@
 import type { LayoutResult, Polygon, RunLayout, TileConfig, Vec2, WallRun } from '../types';
 import type { SetOut, SetOutLine } from './setout';
 import type { RunSetOut } from '../walls/cuts';
+import { tilesIn } from '../walls/band';
 import { coursesOf } from '../walls/layout';
 import { runSurfaces, type RunSurfaces } from '../walls/surface';
 
@@ -250,7 +251,7 @@ export interface PanelMarks {
    * edge, which is what sits on a ledger — above the panel bottom, and from the
    * ledger when there is one (the ledger course reads 0).
    */
-  heights: { status: 'continuous' | 'none'; reason?: string; marks: { height: number; fromLedger?: number }[] };
+  heights: { status: 'continuous' | 'none'; reason?: string; marks: { height: number; fromLedger?: number; /** 038 — the band's bottom edge, or the course that stands on it */ band?: 'bottom' | 'above' }[] };
   /** Vertical joints, from the panel's plumb line and its left / right edges */
   across: {
     status: 'continuous' | 'course' | 'none';
@@ -278,7 +279,18 @@ export function runJointMarks(run: WallRun, layout: RunLayout, setOut: RunSetOut
     const plumb = setOut.plumbs.find((p) => p.panelId === entry.panelId);
     if (!s) continue;
     const H = s.height;
-    const placed = entry.result.tiles.filter((t) => !t.isOutside && t.original.vertices.length >= 3).map((t) => t.original);
+    const laid = entry.result.tiles.filter((t) => !t.isOutside && t.original.vertices.length >= 3);
+    const placed = laid.map((t) => t.original);
+    // 038 — above a band the courses start again, and a cut tile's outline runs on behind it: read each part alone.
+    const b = layout.band?.panels.find((p) => p.panelId === entry.panelId);
+    const up = { x: 0, y: -1 };
+    const floor = { x: 0, y: H };
+    const parts = b
+      ? [
+          { tiles: tilesIn(laid, b, 'below').map((t) => t.original), lo: 0, hi: H - b.bottom - layout.band!.gap },
+          { tiles: tilesIn(laid, b, 'above').map((t) => t.original), lo: H - b.top + layout.band!.gap, hi: H },
+        ].filter((p) => p.tiles.length > 0 && p.hi > p.lo)
+      : [{ tiles: placed, lo: 0, hi: H }];
 
     // ── Heights: horizontal joints, measured up from the floor ──
     let heights: PanelMarks['heights'];
@@ -286,13 +298,13 @@ export function runJointMarks(run: WallRun, layout: RunLayout, setOut: RunSetOut
       heights = { status: 'none', reason: courses.reason, marks: [] };
     } else {
       // Normal pointing up the wall: −y in engine space, from the floor (y = H).
-      const js = jointsAcross(placed, { x: 0, y: H }, { x: 0, y: -1 }, g, 0, H).filter((j) => j.continuous);
+      const js = parts.flatMap((p) => jointsAcross(p.tiles, floor, up, g, p.lo, p.hi).filter((j) => j.continuous));
+      const own = b ? [{ height: H - b.bottom, band: 'bottom' as const }, ...(b.top - layout.band!.gap > SAME ? [{ height: H - b.top + layout.band!.gap, band: 'above' as const }] : [])] : [];
       heights = {
         status: 'continuous',
-        marks: js.map((j) => {
-          const height = j.s + g / 2;
-          return { height, ...(ledger !== undefined ? { fromLedger: height - ledger } : {}) };
-        }),
+        marks: [...js.map((j): { height: number; band?: 'bottom' | 'above' } => ({ height: j.s + g / 2 })), ...own]
+          .sort((p, q) => p.height - q.height)
+          .map(({ height, band }) => ({ height, ...(ledger !== undefined ? { fromLedger: height - ledger } : {}), ...(band ? { band } : {}) })),
       };
     }
 
@@ -312,13 +324,17 @@ export function runJointMarks(run: WallRun, layout: RunLayout, setOut: RunSetOut
       } else {
         // An offset bond: the course nearest the ledger (else the floor),
         // above it first, that has a joint on the plumb line.
-        const up = { x: 0, y: -1 };
-        const floor = { x: 0, y: H };
-        const rows = jointsAcross(placed, floor, up, g, 0, H).filter((j) => j.continuous).map((j) => j.s);
         const ref = ledger ?? 0;
-        const found = courseThrough(placed, floor, up, [0, ...rows, H], (lo) => (lo + 1e-6 >= ref - g ? lo - ref : H + ref - lo), base, { x: 1, y: 0 }, g, -plumb.fromLeft, plumb.fromRight);
+        let found: ReturnType<typeof courseThrough> = null;
+        let start = 0;
+        for (const p of parts) {
+          const rows = jointsAcross(p.tiles, floor, up, g, p.lo, p.hi).filter((j) => j.continuous).map((j) => j.s);
+          found = courseThrough(p.tiles, floor, up, [p.lo, ...rows, p.hi], (lo) => (lo + 1e-6 >= ref - g ? lo - ref : H + ref - lo), base, { x: 1, y: 0 }, g, -plumb.fromLeft, plumb.fromRight);
+          start = p.lo;
+          if (found) break;
+        }
         across = found
-          ? { status: 'course', marks: list(found.joints), courseAt: found.lo === 0 ? 0 : found.lo + g / 2 }
+          ? { status: 'course', marks: list(found.joints), courseAt: found.lo === start ? start : found.lo + g / 2 }
           : { status: 'none', reason: 'The joints are staggered and no course has a joint on the plumb line.', marks: [] };
       }
     }

@@ -29,6 +29,8 @@ export type RunSpot =
   /** At the open left end of the first wall or right end of the last */
   | { kind: 'end'; panel: number; side: 'left' | 'right' }
   | { kind: 'feature'; panel: number; featureId: string; feature: WallFeatureKind }
+  /** 038 — along the accent band */
+  | { kind: 'band'; panel: number }
   /** Inside the wall, not at an edge (a pattern's own cut) */
   | { kind: 'field'; panel: number };
 
@@ -80,6 +82,13 @@ export type WasteCause =
       kind: 'features';
       share: number;
       features: { id: string; kind: WallFeatureKind; panel: number }[];
+    }
+  | {
+      /** 038 — the courses cut to meet the accent band */
+      kind: 'band';
+      share: number;
+      /** The nearest height for it that leaves the course below whole, mm */
+      lineUp?: number;
     };
 
 export interface RunQuality {
@@ -96,7 +105,7 @@ export interface RunQuality {
   waste: {
     /** Lost tile area, mm² — Σ (tile face − laid area) over cut tiles */
     lost: number;
-    parts: { sides: number; rows: number; features: number; other: number };
+    parts: { sides: number; rows: number; features: number; other: number; /** 038 */ band?: number };
     /** The biggest cause, and the second when it is at least a fifth of the loss */
     causes: WasteCause[];
   };
@@ -154,6 +163,15 @@ interface Ctx {
   surfaces: RunSurfaces;
   /** Features cut round on each panel (drilled ones are left in the tile) */
   cutFeatures: Map<number, { id: string; polygon: Polygon }[]>;
+  /** 038 — where the field stops for the band on each panel it is on: the two edges, y down */
+  bandEdges: Map<number, { above: number; below: number }>;
+}
+
+/** Whether a piece was cut to meet the band: from below, or from above by a pattern that runs on behind it. */
+function atBand(ctx: Ctx, panel: number, pb: Box, ob: Box): boolean {
+  const e = ctx.bandEdges.get(panel);
+  if (!e) return false;
+  return (pb.minY > ob.minY + LEN_TOL && Math.abs(pb.minY - e.below) <= EDGE) || (pb.maxY < ob.maxY - LEN_TOL && Math.abs(pb.maxY - e.above) <= EDGE);
 }
 
 function sideSpot(ctx: Ctx, panel: number, side: 'left' | 'right'): RunSpot {
@@ -179,7 +197,7 @@ function spotOf(ctx: Ctx, panel: number, poly: Polygon, original: Polygon): RunS
   const wRatio = (pb.maxX - pb.minX) / Math.max(1e-9, ob.maxX - ob.minX);
   const hRatio = (pb.maxY - pb.minY) / Math.max(1e-9, ob.maxY - ob.minY);
   const across: RunSpot | null = e.left ? sideSpot(ctx, panel, 'left') : e.right ? sideSpot(ctx, panel, 'right') : null;
-  const up: RunSpot | null = e.top ? { kind: 'top', panel } : e.bottom ? { kind: 'bottom', panel } : null;
+  const up: RunSpot | null = e.top ? { kind: 'top', panel } : e.bottom ? { kind: 'bottom', panel } : atBand(ctx, panel, pb, ob) ? { kind: 'band', panel } : null;
   if (across && up) return wRatio <= hRatio ? across : up;
   if (across || up) return (across ?? up)!;
   const f = touchedFeature([poly], ctx.cutFeatures.get(panel) ?? []);
@@ -206,7 +224,8 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
   const tile = run.tileConfig;
   const A = tileFaceArea(tile);
   const drilled = new Set(layout.holes.map((h) => h.featureId));
-  const ctx: Ctx = { run, surfaces, cutFeatures: new Map() };
+  const ctx: Ctx = { run, surfaces, cutFeatures: new Map(), bandEdges: new Map() };
+  for (const b of layout.band?.panels ?? []) ctx.bandEdges.set(surfaces.panels.findIndex((s) => s.panelId === b.panelId), { above: b.top - layout.band!.gap, below: b.bottom + layout.band!.gap });
   surfaces.panels.forEach((s, i) => ctx.cutFeatures.set(i, s.features.filter((f) => !drilled.has(f.id))));
   const courses = coursesOf(tile);
   const rowTile = 'reason' in courses ? 0 : courses.bottom;
@@ -223,6 +242,7 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
   const sideLoss = surfaces.panels.map(() => 0);
   let rowLoss = 0;
   let otherLoss = 0;
+  let bandLoss = 0;
   const featureLoss = new Map<string, { panel: number; mm2: number }>();
   let lost = 0;
 
@@ -290,6 +310,7 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
         const along = Math.max(0, (W - w) * h);
         const inner = Math.max(0, loss - up - along);
         if (e.top || e.bottom) rowLoss += up;
+        else if (atBand(ctx, panel, cb, ob)) bandLoss += up;
         else toFeature(up);
         if (e.left || e.right) sideLoss[panel] += along;
         else toFeature(along);
@@ -297,7 +318,8 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
       } else {
         // A turned tile (diagonal, herringbone): by the edges it was cut at.
         const cats = [e.top || e.bottom, e.left || e.right].filter(Boolean).length;
-        if (cats === 0) toFeature(loss);
+        if (cats === 0 && atBand(ctx, panel, cb, ob)) bandLoss += loss;
+        else if (cats === 0) toFeature(loss);
         else {
           if (e.top || e.bottom) rowLoss += loss / cats;
           if (e.left || e.right) sideLoss[panel] += loss / cats;
@@ -377,6 +399,7 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
           }),
       });
     }
+    if (bandLoss > 0) ranked.push({ kind: 'band', share: bandLoss / lost, ...(layout.band?.lineUp !== undefined ? { lineUp: layout.band.lineUp } : {}) });
     ranked.sort((a, b) => b.share - a.share);
     if (ranked[0]) causes.push(ranked[0]);
     if (ranked[1] && ranked[1].share >= 0.2) causes.push(ranked[1]);
@@ -391,7 +414,7 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
     rows: rowTile > 0 ? { top, bottom, tileHeight: rowTile } : null,
     corners,
     warnings: runWarnings(run, layout, surfaces),
-    waste: { lost, parts: { sides, rows: rowLoss, features, other: otherLoss }, causes },
+    waste: { lost, parts: { sides, rows: rowLoss, features, other: otherLoss, ...(layout.band ? { band: bandLoss } : {}) }, causes },
   };
 }
 
@@ -498,9 +521,10 @@ export function runVariants(run: WallRun, opts: { grouts?: number[] } = {}): Run
   if (!('reason' in coursesOf(run.tileConfig))) {
     out.push({ id: 'rows-auto', kind: 'rows-auto', group: 'up', change: { startHeight: null } });
     out.push({ id: 'ledger-floor', kind: 'ledger-floor', group: 'up', change: { startHeight: 0 } });
-    const top = topRowLedger(run);
+    // With a band (038) the rows start again above it, so no ledger height does either of these.
+    const top = run.band?.on ? null : topRowLedger(run);
     if (top !== null) out.push({ id: 'ledger-top', kind: 'ledger-top', group: 'up', change: { startHeight: top } });
-    const even = evenRowsLedger(run);
+    const even = run.band?.on ? null : evenRowsLedger(run);
     if (even !== null) out.push({ id: 'ledger-even', kind: 'ledger-even', group: 'up', change: { startHeight: even } });
   }
   if (multi) {
@@ -598,7 +622,8 @@ export function evaluateRunOption(id: string, run: WallRun, config: Optimization
   const surfaces = runSurfaces(run);
   const layout = layoutRun(run, config, surfaces);
   const quality = runQuality(run, layout, surfaces);
-  const count = layout.panels.reduce((n, p) => n + p.result.tiles.length, 0);
+  const strips = layout.band?.panels ?? [];
+  const count = [...layout.panels, ...strips].reduce((n, p) => n + p.result.tiles.length, 0);
   let preview: RunOption['preview'] = null;
   if (count <= PREVIEW_TILE_CAP) {
     preview = { full: [], cut: [], thin: [] };
@@ -621,6 +646,13 @@ export function evaluateRunOption(id: string, run: WallRun, config: Optimization
           (thin.has(`${t.id}:${i}`) ? preview!.thin : preview!.cut).push(flatAt(poly, s.origin.x, s.origin.y));
         });
       }
+    }
+  }
+  for (const b of preview ? strips : []) {
+    const s = surfaces.panels.find((q) => q.panelId === b.panelId);
+    if (!s) continue;
+    for (const t of b.result.tiles) {
+      for (const poly of t.isFull ? [t.original] : t.pieces?.length ? t.pieces : [t.clipped]) (t.isFull ? preview!.full : preview!.cut).push(flatAt(poly, s.origin.x, s.origin.y));
     }
   }
   return {
