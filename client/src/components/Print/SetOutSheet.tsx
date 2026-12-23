@@ -35,6 +35,8 @@ import { useFloorLeftOut } from '../../store/floorCount';
 import { useMaterialLines } from '../../hooks/useMaterials';
 import { materialNeed } from '../../utils/materials';
 import { boxesForOrders, productBoxes, productKey } from '../../utils/boxes';
+import { useSheets } from '../../hooks/useSheets';
+import { buyText, sheetRows, toBuyText } from '../../utils/sheets';
 import {
   formatArea,
   formatImperialFeetInches,
@@ -532,14 +534,12 @@ function RoomPage({
   system,
   paper,
   projectName,
-  boxSizes,
   isPlan,
 }: {
   r: SheetRoom;
   system: MeasurementSystem;
   paper: { w: number; h: number };
   projectName: string;
-  boxSizes: Record<string, number>;
   isPlan: boolean;
 }) {
   const tile = tileDisplay(system);
@@ -551,14 +551,17 @@ function RoomPage({
   // 017 — the border, rug and frame, each at its own overage; the order is every product's.
   const regionLines = productLines(r.layout, r.tileConfig, bufferPct).slice(1);
   const order = regionLines.reduce((s, l) => s + l.order, fieldOrder);
-  const perBox = boxSizes[productKey(r.tileConfig)];
+  // 035 — products on sheets: the job's sheets, with what this room uses of them.
+  const sheets = useSheets(r.id);
+  const tileKey = productKey(r.tileConfig);
+  const perBox = sheets.boxes.order[tileKey];
   const multiSize = colourOrders.length > 1 && r.tileConfig.pattern !== 'checkerboard' && r.tileConfig.pattern !== 'chevron';
   const box = multiSize || regionLines.length ? null : boxesForOrders(colourOrders, perBox);
   const sizeOf = (t: TileConfig) => (t.pattern === 'hexagon' ? `${formatWithUnit(t.width, tile)} hex` : `${formatWithUnit(Math.min(t.width, t.height), tile)} × ${formatWithUnit(Math.max(t.width, t.height), tile)}`);
   // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
   // 029 — this room's thinset and grout; with other rooms or runs, the bags are on the last page.
   const { lines: materials, several } = useMaterialLines(r.id);
-  const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length, r.tileConfig.pattern);
+  const attic = atticLine(useOrderStore((s) => s.attic[tileKey]), sheets.boxes.attic[tileKey], colourOrders.length, r.tileConfig.pattern, sheets.settings[tileKey]?.pieces);
   const atticRow = isPlan ? null : attic;
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
   const hexagon = r.tileConfig.pattern === 'hexagon';
@@ -688,9 +691,19 @@ function RoomPage({
                 {colourOrders.length > 1 && (
                   <Row k={r.tileConfig.pattern === 'checkerboard' ? 'By colour' : 'By piece'} v={colourOrders.map((n, i) => `${lineName(r.tileConfig, i)} ${n}`).join(' · ')} />
                 )}
+                {sheets.all && !regionLines.length
+                  ? sheetRows(sheets.lines).map((s) => <Row key={s.id} k={s.k} v={<><b>{s.buy}</b>{` (${s.more})`}</>} />)
+                  : ['field', ...regionLines.map((l) => l.id)].flatMap((id) =>
+                      sheetRows(sheets.of(id === 'field' ? r.id : `${r.id}:${id}`), () => `${id === 'field' ? 'Field' : regionLines.find((l) => l.id === id)!.name} sheets`).map((s) => (
+                        <Row key={`${id}|${s.id}`} k={s.k} v={<><b>{s.buy}</b>{` (${s.more})`}</>} />
+                      ))
+                    )}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
                 {atticRow && <Row k="Attic stock" v={`+${atticRow.text}`} />}
-                {atticRow && atticRow.tiles !== null && (
+                {atticRow && atticRow.sheets !== null && sheets.all && !regionLines.length && (
+                  <Row k="To buy" v={<b>{toBuyText(sheets.lines, atticRow)}</b>} />
+                )}
+                {atticRow && atticRow.sheets === null && !sheets.of(r.id).length && atticRow.tiles !== null && (
                   <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />
                 )}
                 {materials.map((m, i) => (
@@ -807,7 +820,8 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const plan = useTileFlowStore((s) => s.plan);
   const derived = useTileFlowStore((s) => s.derived);
   const roomLayouts = useTileFlowStore((s) => s.roomLayouts);
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const sheets = useSheets();
+  const boxSizes = sheets.boxes.order;
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
   const bufferOf = useBufferOf();
@@ -819,7 +833,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const boxesOf = (walls: boolean) =>
     productBoxes(rows.filter((t) => Boolean(t.walls) === walls).map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })), boxSizes).map((b) => ({ ...b, walls }));
   const boxes = [...boxesOf(false), ...boxesOf(true)];
-  const attic = projectAttic(rows, boxSizes, atticStock);
+  const attic = projectAttic(rows, sheets.boxes.attic, atticStock, sheets.settings);
   const size = (t: { width: number; height: number }) => `${formatWithUnit(t.width, tile)} × ${formatWithUnit(t.height, tile)}`;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
@@ -858,6 +872,22 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
           ))}
         </tbody>
       </table>
+      {sheets.lines.length > 0 && (
+        <>
+          <div style={h3}>By the sheet</div>
+          <table style={{ width: '60%', borderCollapse: 'collapse' }} data-testid="sheet-project-sheets">
+            <tbody>
+              {sheets.lines.map((l) => (
+                <Row
+                  key={l.id}
+                  k={size(l.tile) + (l.on === 'floor' ? '' : l.on === 'wall' ? ' (walls)' : ' (floor and walls)') + (l.colour && ` ${l.colour.toLowerCase()}`)}
+                  v={<><b>{buyText(l)}</b>{` (order ${l.order} tiles)`}</>}
+                />
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
       {boxes.length > 0 && (
         <>
           <div style={h3}>By the box</div>
@@ -890,6 +920,8 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
       <p style={{ fontSize: '7pt', color: '#78716c', marginTop: '4mm' }}>
         {boxes.length > 0
           ? 'Boxes are counted on the combined order of every room using that tile.'
+          : sheets.lines.length > 0
+          ? 'Sheets are counted once for every room and wall using that tile.'
           : 'Enter the pieces per box in the Tile step to order by the box.'}{' '}
         Each room’s set-out sheet has its own cut list.
       </p>
@@ -899,7 +931,6 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
 
 export default function SetOutSheet({ onClose }: { onClose: () => void }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const { rooms: allRooms, projectName, isPlan } = useSheetRooms();
   // 029 R4 — a walls-only job prints no page for the floor nobody is tiling.
   const floorOff = useFloorLeftOut();
@@ -958,7 +989,7 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             {rooms.map((r) => (
-              <RoomPage key={r.id} r={r} system={system} paper={paper} projectName={projectName} boxSizes={boxSizes} isPlan={isPlan} />
+              <RoomPage key={r.id} r={r} system={system} paper={paper} projectName={projectName} isPlan={isPlan} />
             ))}
             {runs.map(({ run, layout }) => (
               <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />

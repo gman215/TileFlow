@@ -10,6 +10,8 @@ import { materialNeed } from '../../utils/materials';
 import { useRunBuffer } from '../../hooks/useOrder';
 import { runReuse, reuseHeadline } from '../../utils/reuse';
 import { boxesForOrders, productKey } from '../../utils/boxes';
+import { useSheets } from '../../hooks/useSheets';
+import { sheetRows } from '../../utils/sheets';
 import { cutLength } from '../../hooks/useCutList';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 import { PATTERNS } from '../Controls/TilePanel';
@@ -61,7 +63,6 @@ export default function WallRunPage({
   paper: { w: number; h: number };
   projectName: string;
 }) {
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const plan = useTileFlowStore((s) => s.plan);
   const derived = useTileFlowStore((s) => s.derived);
   const roomId = run.panels.find((p) => p.source)?.source?.roomId ?? null;
@@ -120,6 +121,8 @@ export default function WallRunPage({
   // 032 — the run's tile, niche insides in it; then the niches' own tiles.
   const [line, ...others] = runLines(run, layout, buffer.pct);
   const { orders: colourOrders, order } = line;
+  const sheets = useSheets(run.id); // 035
+  const boxSizes = sheets.boxes.order;
   const perBox = boxSizes[productKey(run.tileConfig)];
   const box = boxesForOrders(colourOrders, perBox);
 
@@ -265,9 +268,10 @@ export default function WallRunPage({
                 <Row k="Tiles placed" v={`${line.placed} (${line.counts.fullTileCount} full, ${line.counts.cutTileCount} cut)${line.nicheMm2 ? ', niche included' : ''}`} />
                 <Row k="Order" v={<b>{order} tiles incl. {buffer.pct} %</b>} />
                 {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')} />}
+                {sheetRows(sheets.of(run.id)).map((s) => <Row key={s.id} k={s.k} v={<><b>{s.buy}</b>{` (${s.more})`}</>} />)}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
                 {others.map((l) => (
-                  <Row key={l.id} k="Niche tile" v={<b>{nicheOrderText(l, boxSizes[l.key], system)}</b>} />
+                  <Row key={l.id} k="Niche tile" v={<b>{nicheOrderText(l, boxSizes[l.key], system, sheets.of(`${run.id}:${l.id}`))}</b>} />
                 ))}
                 {materials.map((m, i) => (
                   <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />

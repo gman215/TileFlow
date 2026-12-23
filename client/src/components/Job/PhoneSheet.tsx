@@ -120,7 +120,12 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
       )}
 
       <Section title="Order">
-        <Item k="Order">
+        {o.sheets?.map((s) => (
+          <Item key={s.id} k={s.k}>
+            <b className="font-mono text-[22px]" data-testid="phone-sheets">{s.buy}</b> ({s.more})
+          </Item>
+        ))}
+        <Item k={o.sheets ? 'In tiles' : 'Order'}>
           {/* The buffer from its one source, so a choosable buffer (015) cannot leave a stale label here. */}
           <b className="font-mono text-[22px]">{o.order}</b> tiles incl. {o.bufferPct} %
         </Item>

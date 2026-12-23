@@ -11,7 +11,8 @@ import { captureStateNow, useCurrentCapture } from './useCapture';
 import { effectiveList } from '../../store/priceListStore';
 import { fillFromList } from './PricesTab';
 import { BeforePhotoEditor } from './BeforeAfter';
-import { costOption, formatMoney, optionFigures } from './math';
+import { costOption, formatMoney, optionFigures, orderWords } from './math';
+import { sheetsText } from '../../utils/sheets';
 import { area, patternName, tileSize } from './format';
 import { MAX_OPTIONS, OPTION_LETTERS, type OptionSurface, type ProposalOption } from './types';
 
@@ -156,7 +157,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
                     <dt className="text-ink-muted">Tiles placed</dt>
                     <dd className="text-right font-mono" data-testid="option-placed">{fig.placed}</dd>
                     <dt className="text-ink-muted">Order</dt>
-                    <dd className="text-right font-mono" data-testid="option-order">{fig.order}</dd>
+                    <dd className="text-right font-mono" data-testid="option-order">{orderWords(fig)}</dd>
                     <dt className="text-ink-muted">Boxes</dt>
                     <dd className="text-right font-mono">{fig.boxes ?? '—'}</dd>
                     <dt className="text-ink-muted">Waste</dt>
@@ -168,7 +169,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
                         <Swatch color={s.look.color} />
                         {s.look.color2 && <Swatch color={s.look.color2} />}
                         <span className="truncate">
-                          {s.name}: {tileSize(s.tile, system)} {patternName(s.tile.pattern).toLowerCase()} · order {s.orders.reduce((a, n) => a + n, 0)} incl. {s.bufferPct ?? '?'} %
+                          {s.name}: {tileSize(s.tile, system)} {patternName(s.tile.pattern).toLowerCase()} · order {s.sheets ? `${sheetsText(s.sheets.counts.reduce((a, n) => a + n, 0))}, ` : ''}{s.orders.reduce((a, n) => a + n, 0)} incl. {s.bufferPct ?? '?'} %
                         </span>
                       </li>
                     ))}

@@ -121,7 +121,7 @@ export function supplierOrder(
   return { unit, tiles, attic, materials, notes };
 }
 
-const boxText = (l: SupplierTileLine) => (l.boxes === null ? '' : `${l.boxes} ${l.boxes === 1 ? 'box' : 'boxes'}${l.perBox ? ` of ${l.perBox}` : ''}`);
+const boxText = (l: SupplierTileLine) => (l.boxes === null ? '' : `${l.boxes} ${l.boxes === 1 ? 'box' : 'boxes'}${l.perBox ? ` of ${l.perSheet ? `${l.perBox / l.perSheet} sheets` : l.perBox}` : ''}`);
 const sheetText = (n: number, of: number | null) => `${n} ${n === 1 ? 'sheet' : 'sheets'}${of ? ` of ${of}` : ''}`;
 
 /** The order as plain lines, for the clipboard and the email. */

@@ -1,6 +1,6 @@
 import React from 'react';
 import { formatWaste } from '../../utils/measurements';
-import { costOption, formatMoney, formatPrice, formatQty, optionFigures, type OptionCost } from './math';
+import { costOption, formatMoney, formatPrice, formatQty, optionFigures, orderWords, type OptionCost } from './math';
 import { area, dateText, patternName, tileSize, groutWidth } from './format';
 import type { ProposalSnapshot, SnapshotOption } from './types';
 import { BeforeAfterBlock } from './BeforeAfterBlock';
@@ -91,7 +91,7 @@ function OptionCard({ o, s, cost, selected, onSelect }: { o: SnapshotOption; s: 
           <dt className="text-[#7A7873]">Tiles laid</dt>
           <dd className="text-right tabular-nums">{fig.placed}</dd>
           <dt className="text-[#7A7873]">Tiles to buy</dt>
-          <dd className="text-right tabular-nums">{fig.order}{fig.boxes !== null && ` (${fig.boxes} ${fig.boxes === 1 ? 'box' : 'boxes'})`}</dd>
+          <dd className="text-right tabular-nums">{orderWords(fig)}{fig.boxes !== null && ` (${fig.boxes} ${fig.boxes === 1 ? 'box' : 'boxes'})`}</dd>
           <dt className="text-[#7A7873]">Offcuts (waste)</dt>
           <dd className="text-right tabular-nums">{formatWaste(fig.wastePct)}</dd>
         </dl>

@@ -109,8 +109,21 @@ export const needText = (x: number) => (x < 0.1 ? 'under 0.1' : (Math.round(x * 
 export const buyText = (l: Pick<SheetLine, 'sheets' | 'pieces' | 'boxes' | 'perBox'>) =>
   `${sheetsText(l.sheets)} of ${l.pieces}${l.boxes !== null ? ` · ${n(l.boxes, 'box', 'boxes')} of ${l.perBox}` : ''}`;
 
-/** "16.5 here; the rest for Shower — niche", or '' when nothing else uses them. */
-export const hereText = (l: Pick<SheetLine, 'ownNeed' | 'others'>) => (l.others.length ? `${needText(l.ownNeed)} here; for the whole job, with ${l.others.join(', ')}` : '');
+/** What a room or run takes of them: "575 tiles", or "16.5 here for 575 tiles, shared with Shower — niche". */
+export const ownText = (l: Pick<SheetLine, 'ownNeed' | 'ownOrder' | 'others'>) => {
+  const tiles = n(l.ownOrder, 'tile');
+  return l.others.length ? `${needText(l.ownNeed)} here for ${tiles}, shared with ${l.others.join(', ')}` : tiles;
+};
+
+/** "23 sheets · 3 boxes": the order and the attic stock, each boxed on its own (015). */
+export function toBuyText(lines: SheetLine[], attic: { sheets: number | null; boxes: number | null }): string {
+  const boxes = attic.boxes !== null && lines.every((l) => l.boxes !== null) ? lines.reduce((a, l) => a + l.boxes!, attic.boxes) : null;
+  return `${sheetsText(lines.reduce((a, l) => a + l.sheets, attic.sheets ?? 0))}${boxes !== null ? ` · ${n(boxes, 'box', 'boxes')}` : ''}`;
+}
+
+/** Order rows for paper and phone: "17 sheets of 36", then its pieces, and the job it is for. */
+export const sheetRows = (lines: SheetLine[], name: (l: SheetLine) => string = () => '') =>
+  lines.map((l) => ({ id: l.id, k: [name(l) || 'Sheets', l.colour].filter(Boolean).join(', '), buy: buyText(l), more: ownText(l) }));
 
 /** Box sizes in pieces: for the order (a product on sheets has none — its sheets are boxed), and for attic stock. */
 export function sheetBoxSizes(boxSizes: Record<string, number>, sheets: Record<string, SheetSetting> | undefined) {

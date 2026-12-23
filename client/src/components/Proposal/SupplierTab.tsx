@@ -45,6 +45,7 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
   const href = mailtoHref(email, `Tile order: ${projectName || 'project'}`, `Hello${list?.supplier.name ? ` ${list.supplier.name}` : ''},\n\nPlease quote / supply:\n\n${text}\n\nThank you`);
   const u = AREA_LABEL[unit];
   const colours = order.tiles.some((l) => l.colour);
+  const sheets = order.tiles.some((l) => l.sheets !== null);
 
   const copy = async () => {
     try {
@@ -111,6 +112,7 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
               <tr className="text-left text-[10px] uppercase tracking-wide text-ink-muted">
                 <th className="py-1">Product</th>
                 {colours && <th>Colour</th>}
+                {sheets && <th className="text-right">Sheets</th>}
                 <th className="text-right">Pieces</th>
                 <th className="text-right">Boxes</th>
                 <th className="text-right">Area ({u})</th>
@@ -123,14 +125,16 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
                     {l.name} <span className="text-ink-muted">· {l.size}</span>
                   </td>
                   {colours && <td>{l.colour}</td>}
+                  {sheets && <td className="text-right font-mono font-medium" data-testid="supplier-sheets">{l.sheets === null ? '—' : `${l.sheets} × ${l.perSheet}`}</td>}
                   <td className="text-right font-mono">{l.pieces}</td>
-                  <td className="text-right font-mono">{l.boxes === null ? '—' : `${l.boxes}${l.perBox ? ` × ${l.perBox}` : ''}`}</td>
+                  <td className="text-right font-mono">{l.boxes === null ? '—' : `${l.boxes}${l.perBox ? ` × ${l.perSheet ? `${l.perBox / l.perSheet} sheets` : l.perBox}` : ''}`}</td>
                   <td className="text-right font-mono">{formatQty(l.area)}</td>
                 </tr>
               ))}
               {order.attic.map((a, i) => (
                 <tr key={`a${i}`} className="border-t border-hairline text-ink-secondary">
                   <td className="py-1" colSpan={colours ? 2 : 1}>{a.name}</td>
+                  {sheets && <td className="text-right font-mono">{a.sheets ?? '—'}</td>}
                   <td className="text-right font-mono">{a.tiles ?? '—'}</td>
                   <td className="text-right font-mono">{a.boxes ?? '—'}</td>
                   <td />
@@ -139,7 +143,7 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
               {order.materials.map((m, i) => (
                 <tr key={`m${i}`} className="border-t border-hairline" data-testid="supplier-material">
                   <td className="py-1" colSpan={colours ? 2 : 1}>{m.name}</td>
-                  <td className="text-right font-mono" colSpan={2}>
+                  <td className="text-right font-mono" colSpan={sheets ? 3 : 2}>
                     {m.qty} {m.unit}
                   </td>
                   <td />
@@ -147,7 +151,7 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-[11px] text-ink-muted">Pieces include the spare for cuts and breakage set per room and run. Boxes are counted on each line’s total.</p>
+          <p className="mt-2 text-[11px] text-ink-muted">Pieces include the spare for cuts and breakage set per room and run. Boxes are counted on each line’s total.{sheets && ' Sheets are counted once for the job, floor and walls together.'}</p>
           {order.notes.map((n, i) => (
             <p key={i} className="text-[11px] text-amber-800">{n}</p>
           ))}

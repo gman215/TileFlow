@@ -7,6 +7,6 @@
       project file; bad values dropped / refused; an old project unchanged.
 - [x] **T3 — Resolver, options, prices, supplier.** `captureSurfaces`, `utils/sheets.ts`, `math`, `fill`, `supplier`, schemas.
       *Verify:* covers pieces and area; floor + niche rounded once; every price unit; `before035.json` unchanged.
-- [ ] **T4 — The field**, in the tile step, border / rug and niche; attic stock in sheets.
-- [ ] **T5 — Every surface.** Cards, plan totals, takeoff, sheet, phone, options, prices.
+- [x] **T4 — The field**, in the tile step, border / rug and niche; attic stock in sheets.
+- [x] **T5 — Every surface.** Cards, plan totals, takeoff, sheet, phone, options, prices.
 - [ ] **T6 — Gate.** Tests, builds, `typecheck:api`, browser at 360 / 820 / 1280 without a key.
