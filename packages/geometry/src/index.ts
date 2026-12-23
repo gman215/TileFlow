@@ -152,6 +152,7 @@ export {
   floorPresets,
   singleRoomScene,
   planFloorScene,
+  type FloorSlope,
   DEFAULT_FLOOR_OPTIONS,
   GHOST_WALL_HEIGHT,
   ghostWallHeight,

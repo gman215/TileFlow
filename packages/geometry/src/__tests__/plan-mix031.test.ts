@@ -9,6 +9,7 @@ import { deriveFloors } from '../plan/derive';
 import { planFromRoom, toLayoutRoom, moveMix } from '../plan/adapter';
 import { groupFrame, optimizeGroup } from '../plan/group';
 import { polygonArea } from '../utils/math';
+import { planFloorScene, singleRoomScene } from '../scene3d/floor';
 import { IN, FT } from './plan-fixtures';
 
 const W = DEFAULT_OPTIMIZATION_CONFIG.weights;
@@ -116,5 +117,35 @@ describe('031 border and rug on a plan room', () => {
     const plan = planFromRoom(room, settings('center-grout'));
     expect(plan.rooms[0].anchor).toEqual(room.anchor);
     expect(cuts(lay(derivedRoom(plan).lr.room, 'center-grout'))).toEqual(cuts(lay(room, 'center-grout')));
+  });
+});
+
+describe('031 in 3D', () => {
+  it('a plan scene has the border and rug where the single room has them, moved to the room', () => {
+    const plan = shift(planFromRoom(bath(both), settings('center-tile')), 5000, -3000);
+    const derived = deriveFloors(plan);
+    const id = plan.rooms[0].id;
+    const lr = toLayoutRoom(derived.rooms.get(id)!, plan.rooms[0])!;
+    const layout = lay(lr.room, 'center-tile');
+    const s = planFloorScene(plan, derived, { [id]: layout }, { [id]: lr.origin }, [id]);
+    const one = singleRoomScene(bath(both), lay(bath(both), 'center-tile'), tile, { alignment: 'center-tile', weights: W });
+    expect(s.rooms.map((r) => r.key)).toEqual([id, `${id}:border`, `${id}:inlay`, `${id}:frame`]);
+    expect(s.rooms.map((r) => r.tiles.tiles.length)).toEqual(one.rooms.map((r) => r.tiles.tiles.length));
+    const xs = Object.values(s.rooms[1].tiles.faces).flatMap((b) => Array.from(b.positions).filter((_, i) => i % 3 === 0));
+    expect(Math.min(...xs)).toBeCloseTo(5000, 1);
+    expect(s.presets.length).toBe(3);
+  });
+
+  it('a sloped plan room: tiles and grout rise from the drain at the room’s own place', () => {
+    const plan = shift(planFromRoom(bath(), settings('center-tile')), 5000, -3000);
+    const derived = deriveFloors(plan);
+    const id = plan.rooms[0].id;
+    const lr = toLayoutRoom(derived.rooms.get(id)!, plan.rooms[0])!;
+    const sq = { vertices: [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 1000 }] };
+    const s = planFloorScene(plan, derived, { [id]: lay(lr.room, 'center-tile') }, { [id]: lr.origin }, [id], {
+      slopes: { [id]: { heightAt: (p) => p.x / 100, planes: [sq] } },
+    });
+    const p = Array.from(s.rooms[0].grout.positions);
+    for (let i = 0; i < p.length; i += 3) expect(p[i + 1]).toBeCloseTo(6.5 + (p[i] - 5000) / 100, 3);
   });
 });
