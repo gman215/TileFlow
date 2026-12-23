@@ -379,6 +379,14 @@ function Drawing({ r, system, boxW, boxH }: { r: SheetRoom; system: MeasurementS
           />
         ));
       })}
+      {/* 017 — the border, rug and frame where they lie; their cuts are in their own tables */}
+      {(r.layout.regions ?? []).flatMap((x) =>
+        x.result.tiles.flatMap((t) =>
+          (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
+            <polygon key={`${x.id}:${t.id}:${j}`} points={pts(poly)} fill={t.variant === 1 ? '#c7c2ba' : t.isFull ? '#e7e5e4' : '#f6dfc0'} stroke="#a8a29e" strokeWidth={hair * 2} />
+          ))
+        )
+      )}
       {r.room.shape?.holes.map((hole, i) => (
         <polygon key={`h${i}`} points={pts(hole)} fill={`url(#hatch-${r.id})`} stroke="#57534e" strokeWidth={hair * 4} />
       ))}
@@ -493,6 +501,32 @@ export function Header({ title, projectName, page }: { title: string; projectNam
   );
 }
 
+type RegionCutsOf = ReturnType<typeof regionCutLists>[number];
+
+function RegionCuts({ x, groups, system }: { x: RegionCutsOf; groups: CutList['groups']; system: MeasurementSystem }) {
+  return (
+    <>
+      <div style={h3}>
+        {x.name} cuts <span style={{ fontWeight: 400, color: '#78716c' }}>· {x.pieces} pieces from {x.tiles} tiles</span>
+      </div>
+      {x.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts.</p> : <CutTable groups={groups} system={system} />}
+    </>
+  );
+}
+
+/** Region cut tables in columns, two to a page, each short enough for the page. */
+function regionPages(lists: RegionCutsOf[]) {
+  const rows = MORE_ROWS - 2; // its heading
+  const columns = lists.flatMap((x) => {
+    const out: { x: RegionCutsOf; groups: CutList['groups'] }[] = [];
+    for (let i = 0; i === 0 || i < x.groups.length; i += rows) out.push({ x, groups: x.groups.slice(i, i + rows) });
+    return out;
+  });
+  const pages: (typeof columns[number] | null)[][] = [];
+  for (let i = 0; i < columns.length; i += 2) pages.push([columns[i], columns[i + 1] ?? null]);
+  return pages;
+}
+
 function RoomPage({
   r,
   system,
@@ -536,10 +570,24 @@ function RoomPage({
   const sideRef = useRef<HTMLDivElement>(null);
   const [firstRows, setFirstRows] = useState(FIRST_PAGE_ROWS);
   // A new layout starts from the full budget again.
-  useLayoutEffect(() => setFirstRows(FIRST_PAGE_ROWS), [r.layout]);
+  const regionCuts = useMemo(() => regionCutLists(r.layout, system), [r.layout, system]);
+  // 031 — what does not fit goes to a page of its own, never cut off: 1, the border's and
+  // rug's cuts; 2, the shower's figures and the movement joints too.
+  const [moved, setMoved] = useState<0 | 1 | 2>(0);
+  const regionsBeside = moved === 0;
+  useLayoutEffect(() => {
+    setFirstRows(FIRST_PAGE_ROWS);
+    setMoved(0);
+  }, [r.layout]);
   useLayoutEffect(() => {
     const el = sideRef.current;
-    if (el && firstRows > 0 && el.scrollHeight > el.clientHeight + 1) setFirstRows((n) => n - 1);
+    if (!el || el.scrollHeight <= el.clientHeight + 1) return;
+    if (moved === 0 && regionCuts.length > 0) setMoved(1);
+    else if (firstRows > 0) setFirstRows((n) => n - 1);
+    else if (moved < 2 && (r.shower || r.joints)) {
+      setMoved(2);
+      setFirstRows(FIRST_PAGE_ROWS);
+    }
   });
   const first = r.cuts.groups.slice(0, firstRows);
   const rest = r.cuts.groups.slice(firstRows);
@@ -560,6 +608,9 @@ function RoomPage({
           : 'the room centre');
   const herring = r.setOut.lines.every((l) => !l.onJoint);
   const title = isPlan ? `Set-out sheet — ${r.name}` : 'Set-out sheet';
+  const showerRows = (
+    <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
+  );
   const pageStyle: React.CSSProperties = { width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' };
   const bodyH = paper.h - 2 * PAD - 12 - 7;
   const drawW = paper.w - 2 * PAD - SIDE - 5;
@@ -651,7 +702,7 @@ function RoomPage({
               </tbody>
             </table>
 
-            <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
+            {moved < 2 && showerRows}
 
             <div style={h3}>
               Cut list <span style={{ fontWeight: 400, color: '#78716c' }}>· {r.cuts.pieces} pieces from {r.cuts.tiles} tiles, to {r.cuts.precision}</span>
@@ -661,17 +712,12 @@ function RoomPage({
                 Includes {[r.cuts.shower.fold > 0 ? `${r.cuts.shower.fold} tiles cut along the slope lines` : '', r.cuts.shower.drain > 0 ? `${r.cuts.shower.drain} round the drain` : ''].filter(Boolean).join(' and ')} — a tile cut in two is still one tile to buy, so the order above is unchanged.
               </p>
             )}
-            {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : <CutTable groups={first} system={system} />}
+            {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
             {/* 017 AC-4.3 — the border's, rug's and frame's cuts, labelled b1, r1, f1 */}
-            {regionCutLists(r.layout, system).map((x) => (
-              <React.Fragment key={x.id}>
-                <div style={h3}>
-                  {x.name} cuts <span style={{ fontWeight: 400, color: '#78716c' }}>· {x.pieces} pieces from {x.tiles} tiles</span>
-                </div>
-                {x.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts.</p> : <CutTable groups={x.groups} system={system} />}
-              </React.Fragment>
-            ))}
+            {regionsBeside
+              ? regionCuts.map((x) => <RegionCuts key={x.id} x={x} groups={x.groups} system={system} />)
+              : regionCuts.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>{regionCuts.map((x) => x.name).join(', ')} cuts: on their own page.</p>}
           </div>
         </div>
         <div style={{ fontSize: '6.8pt', color: '#78716c', marginTop: '2mm', display: 'flex', justifyContent: 'space-between' }}>
@@ -682,6 +728,13 @@ function RoomPage({
           <span>Sizes along the tile’s width × height. Each cut uses a whole tile.</span>
         </div>
       </section>
+
+      {moved === 2 && (
+        <section className="sheet-page" style={pageStyle}>
+          <Header title={`${title} — ${r.shower ? 'shower floor' : 'movement joints'}`} projectName={projectName} page={r.name} />
+          <div style={{ width: '60%' }}>{showerRows}</div>
+        </section>
+      )}
 
       {more.map((chunk, i) => (
         <section key={i} className="sheet-page" style={pageStyle}>
@@ -694,6 +747,18 @@ function RoomPage({
           </div>
         </section>
       ))}
+
+      {!regionsBeside &&
+        regionPages(regionCuts).map((columns, i) => (
+          <section key={`rc${i}`} className="sheet-page" style={pageStyle}>
+            <Header title={`${title} — border and rug cuts`} projectName={projectName} page={r.name} />
+            <div style={{ display: 'flex', gap: '8mm' }}>
+              {columns.map((c, j) => (
+                <div key={j} style={{ flex: 1 }}>{c && <RegionCuts x={c.x} groups={c.groups} system={system} />}</div>
+              ))}
+            </div>
+          </section>
+        ))}
 
       {r.brief && (
         <section className="sheet-page sheet-flow" style={{ ...pageStyle, minHeight: `${paper.h}mm` }}>
