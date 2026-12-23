@@ -63,10 +63,13 @@ export default function WallRunView() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       const st = useTileFlowStore.getState();
       const key = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
+      // 032 — a tick box or a list just used keeps the focus and has no undo of its own, so Ctrl+Z is the project's.
+      const undo = (e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y');
+      const noText = el?.tagName === 'SELECT' || (el?.tagName === 'INPUT' && ['checkbox', 'radio', 'color'].includes((el as HTMLInputElement).type));
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable) && !(undo && noText)) return;
+      if (undo) {
         e.preventDefault();
         if (key === 'y' || e.shiftKey) st.redoShape();
         else st.undoShape();
@@ -96,6 +99,11 @@ export default function WallRunView() {
     [run, look, finishes]
   );
   const images = useTextureImages(resolvedLook ? [resolvedLook.light.image, resolvedLook.dark.image] : []);
+  // 032 — niches in a tile of their own have their own look.
+  const nicheLooks = useMemo(
+    () => new Map(look === 'finish' ? (layout?.interiors ?? []).filter((n) => n.ownTile).map((n) => [n.featureId, resolveFinish(finishes, finishKey(n.tileConfig, 'wall'))]) : []),
+    [layout, look, finishes]
+  );
   if (!run || !surfaces) return null;
 
   const d = wallDisplay(system);
@@ -203,6 +211,32 @@ export default function WallRunView() {
                 });
               })}
 
+              {/* 032 — a niche's back in its opening, and its shelves' front edges, as you face it */}
+              {layout?.interiors?.map((n) => {
+                const s = surfaces.panels.find((q) => q.panelId === n.panelId);
+                if (!s) return null;
+                const own = nicheLooks.get(n.featureId);
+                return (
+                  <Group key={`in-${n.featureId}`} listening={false}>
+                    <Rect x={X(s.origin.x + n.box.x)} y={Y(s.origin.y + n.box.y)} width={n.box.width * scale} height={n.box.height * scale} fill={own ? own.grout : paint ? paint.grout : PANEL_FILL} />
+                    {n.faces
+                      .filter((face) => face.kind === 'back' || face.kind === 'shelf-front')
+                      .flatMap((face) =>
+                        face.result.tiles.flatMap((t) =>
+                          t.pieces.map((piece, k) => {
+                            const colour = own ? (t.variant === 1 ? own.dark.color : own.light.color) : paint ? (t.variant === 1 ? paint.dark.color : paint.light.color) : t.isFull ? (t.variant === 1 ? FULL_DARK : FULL) : t.variant === 1 ? CUT_DARK : CUT;
+                            const image = own ? undefined : (t.variant === 1 ? paint?.dark : paint?.light)?.image;
+                            const photo = image ? patternProps(t.original, image, scale, X(s.origin.x + face.at.x), Y(s.origin.y + face.at.y)) : {};
+                            return <Line key={`${face.id}-${t.id}-${k}`} points={pts(piece, s.origin.x + face.at.x, s.origin.y + face.at.y)} closed fill={colour} stroke={paint ? undefined : TILE_EDGE} strokeWidth={0.5} strokeEnabled={!paint} perfectDrawEnabled={false} {...photo} />;
+                          })
+                        )
+                      )}
+                    {/* Set back from the wall's face: a shade darker */}
+                    <Rect x={X(s.origin.x + n.box.x)} y={Y(s.origin.y + n.box.y)} width={n.box.width * scale} height={n.box.height * scale} fill="rgba(0,0,0,0.18)" />
+                  </Group>
+                );
+              })}
+
               {/* Corners between walls */}
               {surfaces.panels.slice(1).map((p, i) => (
                 <Group key={`c-${p.panelId}`} listening={false}>
@@ -272,7 +306,7 @@ export default function WallRunView() {
                       {f.round ? (
                         <Circle x={X(ex + f.width / 2)} y={Y(ey + f.width / 2)} radius={(f.width / 2) * scale} fill="rgba(245,158,11,0.15)" stroke={color} strokeWidth={1.5} />
                       ) : (
-                        <Rect x={X(ex)} y={Y(ey)} width={f.width * scale} height={fh * scale} fill={f.kind === 'window' ? 'rgba(147,197,253,0.18)' : 'rgba(245,158,11,0.12)'} stroke={color} strokeWidth={1.5} dash={f.kind === 'niche' ? undefined : [6, 3]} />
+                        <Rect x={X(ex)} y={Y(ey)} width={f.width * scale} height={fh * scale} fill={f.kind === 'window' ? 'rgba(147,197,253,0.18)' : f.interior?.tiled ? 'rgba(0,0,0,0)' : 'rgba(245,158,11,0.12)'} stroke={color} strokeWidth={1.5} dash={f.kind === 'niche' ? undefined : [6, 3]} />
                       )}
                       {/* Inside the feature: it is the one place with no tile behind it. */}
                       <Text
@@ -282,7 +316,8 @@ export default function WallRunView() {
                         align="center"
                         text={f.round ? '' : fromPlan ? `${f.kind === 'window' ? 'Window' : 'Door'} · plan` : FEATURE_NAMES[f.kind]}
                         fontSize={font - 1}
-                        fill={color}
+                        fill={f.interior?.tiled ? '#fff' : color}
+                        {...(f.interior?.tiled ? { shadowColor: '#000', shadowBlur: 3, shadowOpacity: 0.9 } : {})}
                         listening={false}
                       />
                     </Group>

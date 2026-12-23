@@ -333,3 +333,72 @@ describe('the floor under a run', () => {
     expect(area3D(footprintSolid(foldRun(one, s)))).toBeCloseTo(96 * IN * 1000, 0);
   });
 });
+
+// 032 — the inside of a niche, on the back wall ('B').
+describe('runMeshData — a niche tiled inside', () => {
+  const D = 3.5 * IN;
+  const niche = (interior?: WallFeature['interior'], size: Partial<WallFeature> = {}): WallFeature => ({ id: 'n', kind: 'niche', x: 24 * IN, y: 48 * IN, width: 12 * IN, height: 24 * IN, ...size, ...(interior ? { interior } : {}) });
+  const build = (f: WallFeature) => meshOf(showerRun('offset-1/3', 24 * IN, 12 * IN, [[], [f], []]));
+  const mosaic = { width: 2 * IN, height: 2 * IN, grout: IN / 8, pattern: 'grid' as const };
+  const insideArea = (l: ReturnType<typeof meshOf>['l']) => l.interiors![0].total.totalTileArea;
+  const all = (set: Record<Bucket, MeshBucket>) => BUCKETS.reduce((a, b) => a + area3D(set[b]), 0);
+  const outOf = (fr: ReturnType<typeof meshOf>['fr'], p: Float32Array, i: number) => {
+    const f = fr.find((x) => x.panelId === 'B')!;
+    return (p[i] - f.origin.x) * f.normal.x + (p[i + 2] - f.origin.z) * f.normal.z;
+  };
+
+  it('the run’s tile joins the wall’s, area for area, and the untiled box goes', () => {
+    const { l, m } = build(niche({ tiled: true, depth: D, shelves: [300], shelfThickness: 19 }));
+    const wall = l.panels.reduce((a, p) => a + p.result.totalTileArea, 0);
+    expect(all(m.faces) / 1e6).toBeCloseTo((wall + insideArea(l)) / 1e6, 4);
+    expect(m.niches).toEqual([]);
+    expect(m.features.filter((f) => f.featureId === 'n')).toEqual([]);
+    const inside = m.tiles.filter((t) => t.interior);
+    expect(new Set(inside.map((t) => t.interior!.faceId))).toEqual(new Set(l.interiors![0].faces.map((f) => f.id)));
+  });
+
+  it('another tile is kept apart, its faces between the wall and the niche’s depth, all looking into the opening', () => {
+    const { l, m, fr } = build(niche({ tiled: true, depth: D, tile: mosaic }));
+    expect(m.niches).toHaveLength(1);
+    const [n] = m.niches;
+    expect(all(n.faces) / 1e6).toBeCloseTo(insideArea(l) / 1e6, 4);
+    expect(m.tiles.filter((t) => t.interior)).toHaveLength(BUCKETS.reduce((a, b) => a + new Set(n.faces[b].triTile).size, 0));
+    const frame = fr.find((x) => x.panelId === 'B')!;
+    const c = 30 * IN;
+    const mid = { x: frame.origin.x + frame.along.x * c + frame.normal.x * (8 - D / 2), y: 60 * IN, z: frame.origin.z + frame.along.z * c + frame.normal.z * (8 - D / 2) };
+    for (const b of BUCKETS) {
+      const { positions: P, indices: I } = n.faces[b];
+      for (let i = 0; i < P.length; i += 3) {
+        expect(outOf(fr, P, i)).toBeGreaterThan(8 - D - 0.01);
+        expect(outOf(fr, P, i)).toBeLessThan(8 + 0.01);
+      }
+      for (let t = 0; t < I.length; t += 3) {
+        const v = [0, 1, 2].map((k) => [0, 1, 2].map((a) => P[I[t + k] * 3 + a]));
+        const u = v[1].map((x, a) => x - v[0][a]);
+        const w = v[2].map((x, a) => x - v[0][a]);
+        const nrm = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        expect(nrm[0] * (mid.x - v[0][0]) + nrm[1] * (mid.y - v[0][1]) + nrm[2] * (mid.z - v[0][2])).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('a niche within one tile is opened in it', () => {
+    const f = niche({ tiled: true, depth: D }, { x: 27 * IN, y: 46 * IN, width: 4 * IN, height: 4 * IN });
+    const { l, m } = build(f);
+    expect(l.holes.map((h) => h.featureId)).toEqual(['n']);
+    const wall = l.panels.reduce((a, p) => a + p.result.totalTileArea, 0);
+    expect(all(m.faces) / 1e6).toBeCloseTo((wall - f.width * f.height + insideArea(l)) / 1e6, 4);
+  });
+
+  it('not tiled: the plain box, as deep as it is set, 89 mm when it never was', () => {
+    const deep = (f: WallFeature) => {
+      const { m, fr } = build(f);
+      const s = m.features.find((x) => x.role === 'niche')!.solid.positions;
+      let min = Infinity;
+      for (let i = 0; i < s.length; i += 3) min = Math.min(min, outOf(fr, s, i));
+      return min;
+    };
+    expect(deep(niche())).toBeCloseTo(-89, 3);
+    expect(deep(niche({ tiled: false, depth: 140 }))).toBeCloseTo(8 - 140, 3);
+  });
+});

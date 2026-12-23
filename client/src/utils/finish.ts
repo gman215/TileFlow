@@ -9,7 +9,7 @@
  * photo handling is in `finishImage.ts`.
  */
 
-import type { PatternType } from '@tileflow/geometry';
+import type { PatternType, RunLayout } from '@tileflow/geometry';
 import { productKey } from './boxes';
 
 /** One product's look. Colours are '#rrggbb'; textures are ids into `FinishState.textures`. */
@@ -240,4 +240,14 @@ export function validFinishes(raw: unknown): FinishState {
 /** What to save: null when nothing is chosen, so an untouched project stores nothing. */
 export function finishesPayload(state: FinishState): FinishState | null {
   return Object.keys(state.tiles).length ? prune(state) : null;
+}
+
+/** 032 — the looks of a run's niches that have a tile of their own, by finish key. */
+export function nicheLooks(layout: Pick<RunLayout, 'interiors'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
+  const out = new Map<string, ResolvedFinish>();
+  for (const n of layout?.interiors ?? []) {
+    const key = finishKey(n.tileConfig, 'wall');
+    if (n.ownTile) out.set(key, resolveFinish(finishes, key));
+  }
+  return out;
 }

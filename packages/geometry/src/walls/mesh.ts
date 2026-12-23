@@ -5,11 +5,12 @@
  * cut list does not have (Constitution I).
  */
 
-import type { Polygon, RunLayout, WallFeatureKind, WallRun } from '../types';
+import type { NicheFaceKind, Polygon, RunLayout, TileConfig, WallFeatureKind, WallRun } from '../types';
 import type { RunSurfaces } from './surface';
 import { featureOutline } from './surface';
 import { toWorld, type PanelFrame, type Vec3 } from './fold';
 import { bandsOf, triangulate } from './triangulate';
+import { nichePoint } from './niche';
 import { textureFrame, textureUV } from '../finish/texture';
 
 export type Bucket = 'full' | 'cut' | 'full-dark' | 'cut-dark';
@@ -59,13 +60,33 @@ export interface FeatureSolid {
   outline: Vec3[];
 }
 
+/** A drawn piece; `interior` when it is inside a niche, where tile ids start again on every face (032). */
+export interface MeshTile {
+  panelId: string;
+  tileId: number;
+  piece: number;
+  interior?: { featureId: string; faceId: string };
+}
+
+export interface NicheMesh {
+  panelId: string;
+  featureId: string;
+  tileConfig: TileConfig;
+  faces: Record<Bucket, MeshBucket>;
+  sides: Record<Bucket, MeshBucket>;
+  /** What shows in its joints */
+  backing: Solid;
+}
+
 export interface RunMesh {
   /** The tiles' faces, by colour */
   faces: Record<Bucket, MeshBucket>;
   /** The tiles' edges — the thin band from the wall to the face that makes a joint read as a joint */
   sides: Record<Bucket, MeshBucket>;
   /** One per drawn piece */
-  tiles: { panelId: string; tileId: number; piece: number }[];
+  tiles: MeshTile[];
+  /** 032 — the insides of niches in a tile of their own, each with its own look; the run's tile is in `faces` */
+  niches: NicheMesh[];
   /** The wall behind the tiles (the grout colour), with windows, doors and niches open */
   backing: Solid;
   features: FeatureSolid[];
@@ -77,7 +98,7 @@ export interface RunMesh {
 export interface MeshOptions {
   /** How far a tile's face stands off the wall, mm (drawing only) */
   tileThickness: number;
-  /** A niche's depth into the wall, mm */
+  /** Depth of a niche that has none of its own (032), mm */
   nicheDepth: number;
   /**
    * 024 — how far the grout's surface sits below the tile face, mm. The
@@ -93,6 +114,23 @@ export const DEFAULT_MESH_OPTIONS: MeshOptions = { tileThickness: 8, nicheDepth:
 
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const crossV = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+
+/** 032 — how far a niche's tile faces stand proud of its finished size, mm (drawing only) */
+const SKIN = 0.3;
+/** Out of each face, into the opening: panel x, panel y (down), off the wall */
+const INWARD: Record<NicheFaceKind, { x: number; y: number; out: number }> = {
+  back: { x: 0, y: 0, out: 1 },
+  'shelf-front': { x: 0, y: 0, out: 1 },
+  left: { x: 1, y: 0, out: 0 },
+  right: { x: -1, y: 0, out: 0 },
+  sill: { x: 0, y: -1, out: 0 },
+  'shelf-top': { x: 0, y: -1, out: 0 },
+  top: { x: 0, y: 1, out: 0 },
+  'shelf-under': { x: 0, y: 1, out: 0 },
+};
+const rectangle = (r: { x: number; y: number; width: number; height: number }): Polygon => ({
+  vertices: [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y }, { x: r.x + r.width, y: r.y + r.height }, { x: r.x, y: r.y + r.height }],
+});
 
 /** Growable typed arrays; one per bucket and per solid. */
 export class Builder {
@@ -184,10 +222,14 @@ export function runMeshData(
   // none drilled, and the backing would show a hole behind a whole tile.
   const drilledIds = new Set(layout.holes.map((h) => h.featureId));
 
+  const insides = layout.interiors ?? [];
+
   // ── Tiles: every piece of every tile, face out at the tile thickness ──
   for (const entry of layout.panels) {
     const f = frameOf.get(entry.panelId);
     if (!f) continue;
+    // 032 — a niche within one tile is drilled out of it: open the tile, so the inside shows.
+    const cutOut = insides.filter((n) => n.panelId === entry.panelId && drilledIds.has(n.featureId)).map((n) => ({ tile: layout.holes.find((h) => h.featureId === n.featureId)!.tileId, poly: rectangle(n.box) }));
     for (const tile of entry.result.tiles) {
       const b = bucketOf(tile.isFull, tile.variant);
       const pieces = tile.pieces?.length ? tile.pieces : [tile.clipped];
@@ -198,7 +240,9 @@ export function runMeshData(
         if (poly.vertices.length < 3) return;
         const tag = tiles.length;
         tiles.push({ panelId: entry.panelId, tileId: tile.id, piece });
-        const n = faces[b].polygon(poly, (x, y) => toWorld(f, x, y, t), f.normal, tag, uvOf, size);
+        const gone = cutOut.filter((c) => c.tile === tile.id).map((c) => c.poly);
+        let n = 0;
+        for (const part of gone.length ? bandsOf(poly, gone) : [poly]) n += faces[b].polygon(part, (x, y) => toWorld(f, x, y, t), f.normal, tag, uvOf, size);
         if (n === 0) {
           tiles.pop();
           return;
@@ -215,12 +259,57 @@ export function runMeshData(
 
   // ── The wall behind: each panel less its openings (drilled features stay whole) ──
   const backing = new Builder();
+  const tiledInside = new Set(insides.map((n) => n.featureId));
   for (const s of surfaces.panels) {
     const f = frameOf.get(s.panelId);
     if (!f) continue;
     const rect: Polygon = { vertices: [{ x: 0, y: 0 }, { x: s.width, y: 0 }, { x: s.width, y: s.height }, { x: 0, y: s.height }] };
-    const open = s.features.filter((x) => !drilledIds.has(x.id)).map((x) => x.polygon);
+    const open = s.features.filter((x) => !drilledIds.has(x.id) || tiledInside.has(x.id)).map((x) => x.polygon);
     for (const band of bandsOf(rect, open)) backing.polygon(band, (x, y) => toWorld(f, x, y, g), f.normal);
+  }
+
+  // ── Inside the niches (032): the run's tile joins the wall's, another keeps apart ──
+  const niches: NicheMesh[] = [];
+  for (const n of insides) {
+    const f = frameOf.get(n.panelId);
+    if (!f) continue;
+    const newSet = () => Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
+    const into = n.ownTile ? { faces: newSet(), sides: newSet(), backing: new Builder() } : { faces, sides, backing };
+    for (const face of n.faces) {
+      const q = INWARD[face.kind];
+      /** A point `off` mm into the opening from the face's finished surface */
+      const at = (x: number, y: number, off: number, front = 0): Vec3 => {
+        const p = nichePoint(face, n.depth, x, y);
+        return toWorld(f, p.x + q.x * off, p.y + q.y * off, t - Math.max(p.depth, front) + q.out * off);
+      };
+      const facing = sub(at(0, 0, 1), at(0, 0, 0));
+      for (const tile of face.result.tiles) {
+        const b = bucketOf(tile.isFull, tile.variant);
+        const tf = textureFrame(tile.original);
+        const uvOf = (x: number, y: number) => textureUV(tf, { x, y });
+        const size = easeSize(tile.original, tf);
+        (tile.pieces?.length ? tile.pieces : [tile.clipped]).forEach((poly, piece) => {
+          if (poly.vertices.length < 3) return;
+          const tag = tiles.length;
+          // A hair proud, so a return never fights the wall tiles' edges beside it.
+          if (!into.faces[b].polygon(poly, (x, y) => at(x, y, SKIN), facing, tag, uvOf, size)) return;
+          tiles.push({ panelId: n.panelId, tileId: tile.id, piece, interior: { featureId: n.featureId, faceId: face.id } });
+          poly.vertices.forEach((p, i) => {
+            const r = poly.vertices[(i + 1) % poly.vertices.length];
+            into.sides[b].quad(at(p.x, p.y, -opts.groutRecess), at(r.x, r.y, -opts.groutRecess), at(r.x, r.y, SKIN), at(p.x, p.y, SKIN), tag);
+          });
+        });
+      }
+      // The joints: just behind, and into the corners so nothing shows through them.
+      const k = opts.groutRecess;
+      const ky = face.kind === 'shelf-front' ? 0 : k;
+      const front = face.kind === 'shelf-front' ? 0 : k;
+      into.backing.polygon(rectangle({ x: -k, y: -ky, width: face.width + 2 * k, height: face.height + 2 * ky }), (x, y) => at(x, y, -k, front), facing);
+    }
+    if (n.ownTile) {
+      const done = (s: Record<Bucket, Builder>) => Object.fromEntries(BUCKETS.map((b) => [b, s[b].bucket()])) as Record<Bucket, MeshBucket>;
+      niches.push({ panelId: n.panelId, featureId: n.featureId, tileConfig: n.tileConfig, faces: done(into.faces), sides: done(into.sides), backing: into.backing.solid() });
+    }
   }
 
   // ── Features ──
@@ -244,10 +333,12 @@ export function runMeshData(
       const b = new Builder();
       let role: FeatureRole;
       if (feat.kind === 'niche') {
+        // Tiled inside: drawn above.
+        if (tiledInside.has(feat.id)) continue;
         // A box into the wall: the back, then a return along every edge —
         // from the grout's surface, so no gap opens at the niche's edge.
         role = 'niche';
-        const d = -opts.nicheDepth;
+        const d = feat.interior ? t - feat.interior.depth : -opts.nicheDepth;
         b.polygon(poly, (x, y) => toWorld(f, x, y, d), f.normal);
         returns(b, poly, f, g, d);
       } else if (feat.kind === 'window') {
@@ -295,6 +386,7 @@ export function runMeshData(
     faces: Object.fromEntries(BUCKETS.map((k) => [k, faces[k].bucket()])) as Record<Bucket, MeshBucket>,
     sides: Object.fromEntries(BUCKETS.map((k) => [k, sides[k].bucket()])) as Record<Bucket, MeshBucket>,
     tiles,
+    niches,
     backing: backing.solid(),
     features,
     ledger,

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { Bucket, MeshBucket, PanelFrame, RunMesh, Solid, RunBase } from '@tileflow/geometry';
 import { BUCKETS, BASE_HEIGHT, CEILING, upperWall, baseFixture } from '@tileflow/geometry';
+import { finishKey } from '../utils/finish';
 import { easeEdges, paint, tileTone, QUALITY, ROUGHNESS, DEFAULT_FINISH_OPTS, type FinishOpts, type Sheen } from './look';
 
 // The flat view's palette (TileCanvas / WallRunView), so the two views match.
@@ -28,6 +29,8 @@ export interface Palette3D {
   /** 024 — glazed or honed; absent = the view's default (walls gloss, floors matte) */
   sheen?: Sheen;
 }
+/** 032 — the looks of niches in a tile of their own, by finish key; the wall's look stands in for one not given. */
+export type NichePalettes = Map<string, Palette3D>;
 /** 020's Finish palette, for callers with no look (and the default look, 019 AC-1.6). */
 export const DEFAULT_PALETTE: Palette3D = { light: { color: '#F2EFE9' }, dark: { color: '#5F6368' }, grout: '#8E8C88' };
 const isDark = (b: Bucket) => b === 'full-dark' || b === 'cut-dark';
@@ -179,9 +182,9 @@ export const WALL_PAINT = 0xe9e5de;
 export interface RunObject {
   group: THREE.Group;
   /** The tile face meshes, for picking (R7): mesh → its bucket and its wall's mesh data */
-  faceMeshes: Map<THREE.Mesh, { bucket: Bucket; mesh: RunMesh }>;
+  faceMeshes: Map<THREE.Mesh, { bucket: Bucket; mesh: RunMesh; faces: RunMesh['faces'] }>;
   /** Repaint the tiles for Cuts or Finish (and a new look) without rebuilding */
-  setLook: (look: 'cuts' | 'finish', palette: Palette3D, opts?: FinishOpts) => void;
+  setLook: (look: 'cuts' | 'finish', palette: Palette3D, opts?: FinishOpts, niches?: NichePalettes) => void;
   setLedger: (on: boolean) => void;
   /**
    * Hide every wall the camera is behind — tiles, edges, backing, features —
@@ -204,24 +207,24 @@ export function buildRunObject(
   look: 'cuts' | 'finish',
   palette: Palette3D,
   ledgerOn: boolean,
-  ctx: { env: THREE.Texture | null; opts?: FinishOpts } = { env: null }
+  ctx: { env: THREE.Texture | null; opts?: FinishOpts; niches?: NichePalettes } = { env: null }
 ): RunObject {
   const group = new THREE.Group();
   const textures = new Textures();
   const opts = ctx.opts ?? DEFAULT_FINISH_OPTS;
   const parts = walls.map((w) => {
-    const part = buildWallObject(w.mesh, look, palette, textures, ledgerOn, ctx.env, opts);
+    const part = buildWallObject(w.mesh, look, palette, textures, ledgerOn, ctx.env, opts, ctx.niches);
     part.group.name = `wall-${w.frame.panelId}`;
     group.add(part.group);
     return { part, frame: w.frame, mesh: w.mesh };
   });
-  const faceMeshes = new Map<THREE.Mesh, { bucket: Bucket; mesh: RunMesh }>();
-  for (const { part, mesh } of parts) for (const [m, bucket] of part.faceMeshes) faceMeshes.set(m, { bucket, mesh });
+  const faceMeshes = new Map<THREE.Mesh, { bucket: Bucket; mesh: RunMesh; faces: RunMesh['faces'] }>();
+  for (const { part, mesh } of parts) for (const [m, at] of part.faceMeshes) faceMeshes.set(m, { ...at, mesh });
   const eye = new THREE.Vector3();
   return {
     group,
     faceMeshes,
-    setLook: (l, pal, o = opts) => parts.forEach(({ part }) => part.setLook(l, pal, o)),
+    setLook: (l, pal, o = opts, niches) => parts.forEach(({ part }) => part.setLook(l, pal, o, niches)),
     setLedger: (on) => parts.forEach(({ part }) => part.setLedger(on)),
     cutaway(camera) {
       camera.getWorldPosition(eye);
@@ -274,7 +277,7 @@ class Plain {
 }
 
 /** One wall's triangles as a group (tiles, edges, backing, features, ledger). */
-function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palette3D, textures: Textures, ledgerOn: boolean, env: THREE.Texture | null, opts: FinishOpts) {
+function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palette3D, textures: Textures, ledgerOn: boolean, env: THREE.Texture | null, opts: FinishOpts, niches?: NichePalettes) {
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -285,25 +288,33 @@ function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palett
     return g;
   };
 
-  const buckets: TileBucket[] = [];
-  const faceMeshes = new Map<THREE.Mesh, Bucket>();
+  const faceMeshes = new Map<THREE.Mesh, { bucket: Bucket; faces: RunMesh['faces'] }>();
   const keyOf = (tag: number) => {
     const t = mesh.tiles[tag];
-    return `${t.panelId}:${t.tileId}`;
+    return `${t.panelId}:${t.interior ? `${t.interior.featureId}:${t.interior.faceId}:` : ''}${t.tileId}`;
   };
-  for (const b of BUCKETS) {
-    const face = mesh.faces[b];
-    const side = mesh.sides[b];
-    const fg = face.indices.length ? geo(face) : null;
-    if (fg) addTones(fg, face, keyOf);
-    const tb = new TileBucket(b, fg, side.indices.length ? geo(side) : null, 'tiles');
-    buckets.push(tb);
-    if (tb.face) {
-      faceMeshes.set(tb.face, b);
-      group.add(tb.face);
-    }
-    if (tb.side) group.add(tb.side);
-  }
+  /** A set of tiles in one look: the wall's, or a niche's own tile (032). */
+  const tilesOf = (set: Pick<RunMesh, 'faces' | 'sides'>, name: string) =>
+    BUCKETS.map((b) => {
+      const face = set.faces[b];
+      const side = set.sides[b];
+      const fg = face.indices.length ? geo(face) : null;
+      if (fg) addTones(fg, face, keyOf);
+      const tb = new TileBucket(b, fg, side.indices.length ? geo(side) : null, name);
+      if (tb.face) {
+        faceMeshes.set(tb.face, { bucket: b, faces: set.faces });
+        group.add(tb.face);
+      }
+      if (tb.side) group.add(tb.side);
+      return tb;
+    });
+  const buckets = tilesOf(mesh, 'tiles');
+  const nicheSets = mesh.niches.map((n) => {
+    const back = new Plain(geo(n.backing), GROUT);
+    back.mesh.name = `backing-${n.featureId}`;
+    group.add(back.mesh);
+    return { key: finishKey(n.tileConfig, 'wall'), buckets: tilesOf(n, `niche-${n.featureId}`), back };
+  });
 
   const plains: Plain[] = [];
   // The wall behind the tiles is what shows in the joints: the grout colour in Finish.
@@ -354,12 +365,17 @@ function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palett
   ledger.visible = ledgerOn;
   group.add(ledger);
 
-  const setLook = (l: 'cuts' | 'finish', pal: Palette3D, o: FinishOpts) => {
+  const setLook = (l: 'cuts' | 'finish', pal: Palette3D, o: FinishOpts, own?: NichePalettes) => {
     buckets.forEach((b) => b.setLook(l, pal, textures, o));
     backing?.setLook(l, pal.grout);
+    for (const n of nicheSets) {
+      const look = own?.get(n.key) ?? pal;
+      n.buckets.forEach((b) => b.setLook(l, look, textures, o));
+      n.back.setLook(l, look.grout);
+    }
     plains.forEach((p) => p.setLook(l, WALL_PAINT));
   };
-  setLook(look, palette, opts);
+  setLook(look, palette, opts, niches);
 
   return {
     group,
@@ -373,6 +389,10 @@ function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palett
       materials.forEach((m) => m.dispose());
       buckets.forEach((b) => b.dispose());
       backing?.dispose();
+      nicheSets.forEach((n) => {
+        n.buckets.forEach((b) => b.dispose());
+        n.back.dispose();
+      });
       plains.forEach((p) => p.dispose());
       group.clear();
     },

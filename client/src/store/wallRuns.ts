@@ -1,5 +1,5 @@
-import type { OptimizationWeights, TileConfig, WallFeature, WallFeatureKind, WallPanel, WallRun } from '@tileflow/geometry';
-import { MM_PER_INCH, newId } from '@tileflow/geometry';
+import type { NicheInterior, OptimizationWeights, TileConfig, WallFeature, WallFeatureKind, WallPanel, WallRun } from '@tileflow/geometry';
+import { DEFAULT_NICHE_DEPTH, MM_PER_INCH, newId } from '@tileflow/geometry';
 
 /**
  * Wall runs (014): presets and pure edits. The store calls these and owns
@@ -91,7 +91,20 @@ export function defaultFeature(kind: WallFeatureKind, p: WallPanel, system: Syst
     width: s.w,
     height: s.h,
     ...(s.round ? { round: true } : {}),
+    // 032 — a new niche is tiled inside, a 2×4 stud deep.
+    ...(kind === 'niche' ? { interior: { tiled: true, depth: m(3.5, 90) } } : {}),
   };
+}
+
+/** 032 — a niche's inside with a change made to it; one saved before 032 starts out not tiled. */
+export function withInterior(f: WallFeature, patch: Partial<NicheInterior>): NicheInterior {
+  const next: NicheInterior = { ...(f.interior ?? { tiled: false, depth: DEFAULT_NICHE_DEPTH }), ...patch };
+  if (!(next.depth > 0)) next.depth = f.interior?.depth ?? DEFAULT_NICHE_DEPTH;
+  // Absent, not undefined: what is saved is what is compared and laid.
+  if (!next.tile) delete next.tile;
+  if (!next.shelves?.length) delete next.shelves;
+  if (next.shelfThickness === undefined) delete next.shelfThickness;
+  return next;
 }
 
 export const mapRun = (runs: WallRun[], id: string, fn: (r: WallRun) => WallRun): WallRun[] =>

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { DerivedFloors, LayoutResult, Plan, Room, RoomTileSettings, RunLayout, TileConfig, Vec2, WallRun } from '@tileflow/geometry';
 import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid, footprintSolid, openingDirection, planFloorScene, singleRoomScene, DEFAULT_FLOOR_OPTIONS, CAMERA_FOV } from '@tileflow/geometry';
-import { buildRunObject, buildFloorObject, buildRoomObject, buildSolidObject, DEFAULT_PALETTE, WALL_PAINT, type Palette3D } from './scene';
+import { buildRunObject, buildFloorObject, buildRoomObject, buildSolidObject, DEFAULT_PALETTE, WALL_PAINT, type NichePalettes, type Palette3D } from './scene';
 import { runBase, sheenOf } from '../utils/prefs3d';
 import { finishKey } from '../utils/finish';
 import { createRenderer, Stage } from './look';
@@ -19,7 +19,7 @@ export function renderThumbnail(
   floor: { layout: LayoutResult; origin: Vec2 } | null,
   size = { width: 900, height: 600 },
   /** 019 AC-4.1 — drawn in the sheet's look: Cuts, or Finish with the run's and the floor's palettes */
-  look: { mode: 'cuts' | 'finish'; wall: Palette3D; floor: Palette3D } = { mode: 'cuts', wall: DEFAULT_PALETTE, floor: DEFAULT_PALETTE }
+  look: { mode: 'cuts' | 'finish'; wall: Palette3D; floor: Palette3D; niches?: NichePalettes } = { mode: 'cuts', wall: DEFAULT_PALETTE, floor: DEFAULT_PALETTE }
 ): string | null {
   const canvas = document.createElement('canvas');
   let renderer: THREE.WebGLRenderer | null = null;
@@ -47,7 +47,7 @@ export function renderThumbnail(
     // The sheet's look (cut colours unless it prints the finish); the ledger is printed beside it.
     // 024 — as the 3D view draws it: on its tub or counter, glazed or honed, the room round it.
     const opts = { sheen: sheenOf(finishKey(run.tileConfig, 'wall'), 'wall'), quality: 'nice' as const };
-    const obj = buildRunObject(walls, look.mode, look.wall, false, { env: stage.env, opts });
+    const obj = buildRunObject(walls, look.mode, look.wall, false, { env: stage.env, opts, niches: look.niches });
     const room = buildRoomObject(frames, runBase(run.id));
     obj.group.position.y = room.lift;
     room.setLook(look.mode);

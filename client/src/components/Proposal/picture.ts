@@ -10,7 +10,7 @@
  */
 import { resolveRun, toLayoutRoom, type AlignmentMode, type DerivedFloors, type LayoutResult, type OptimizationWeights, type Plan, type Polygon, type Room, type RunLayout, type TileConfig, type Vec2, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
-import { finishKey, resolveFinish, type FinishState, type ResolvedFinish } from '../../utils/finish';
+import { finishKey, nicheLooks, resolveFinish, type FinishState, type ResolvedFinish } from '../../utils/finish';
 import { hasWebGL } from '../../utils/webgl';
 import { loadImage } from '../../hooks/useTextureImages';
 import { MAX_PICTURE_CHARS } from './types';
@@ -197,6 +197,7 @@ export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name
       const planRoom = roomId && s.plan ? s.plan.rooms.find((x) => x.id === roomId) : undefined;
       const wall = await palette(resolveFinish(s.finishes, finishKey(run.tileConfig, 'wall')));
       const floor = planRoom && s.plan ? await palette(resolveFinish(s.finishes, finishKey(settingsOf(s.plan, planRoom).tileConfig, 'floor'))) : wall;
+      const niches = new Map(await Promise.all([...nicheLooks(s.runLayouts[r.id], s.finishes)].map(async ([k, f]) => [k, await palette(f)] as const)));
       const png = m.renderThumbnail(
         run,
         s.runLayouts[r.id],
@@ -204,7 +205,7 @@ export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name
         s.derived,
         roomLayout && roomOrigin ? { layout: roomLayout, origin: roomOrigin } : null,
         { width: 900, height: 600 },
-        { mode: 'finish', wall, floor }
+        { mode: 'finish', wall, floor, niches }
       );
       const url = png ? await toJpeg(png, 900) : null;
       if (url) out.push({ name: r.name, url });

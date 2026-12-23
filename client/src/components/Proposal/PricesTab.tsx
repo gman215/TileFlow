@@ -6,7 +6,7 @@ import { effectiveList, usePriceListStore } from '../../store/priceListStore';
 import { eachItem, fillOption, materialItem } from './fill';
 import { isEmptyList, LABOUR, type PriceList } from './priceList';
 import type { MeasurementSystem } from '../../utils/measurements';
-import { newId } from './capture';
+import { newId, REGION_SUFFIX } from './capture';
 import { AREA_LABEL, costOption, formatMoney, formatPrice, formatQty, round2 } from './math';
 import { tileSize } from './format';
 import { OPTION_LETTERS, type AreaUnit, type ExtraItem, type OptionItem, type ProposalOption, type TilePriceUnit } from './types';
@@ -60,7 +60,8 @@ function ItemsEditor({ o, letter }: { o: ProposalOption; letter: string }) {
   const list = usePriceListStore((s) => s.list);
   const items = o.prices.items ?? [];
   const where = (it: OptionItem) => (it.surfaceId === null ? 'whole job' : o.surfaces.find((s) => s.id === it.surfaceId)?.name ?? 'whole job');
-  const runs = o.surfaces.filter((s) => s.kind === 'wall');
+  // A niche's own tile (032) is part of its run.
+  const runs = o.surfaces.filter((s) => s.kind === 'wall' && !REGION_SUFFIX.test(s.id));
   // What "Add from my prices" offers: each-rates and priced materials.
   const offers = [
     ...LABOUR.filter((l) => l.per === 'each' && list.labour[l.key] !== undefined).map((l) => ({ id: `l:${l.key}`, label: `${l.label} — ${formatPrice(list.labour[l.key]!, currency)} each` })),
