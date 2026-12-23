@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import LengthKeypad from '../Keypad/LengthKeypad';
 import { useKeypadStore } from '../../store/keypadStore';
+import { ProjectMessage } from '../Projects/ProjectsHost';
 import TopBar from './TopBar';
 import BottomSheet from './BottomSheet';
 import Drawer from './Drawer';
@@ -77,6 +78,7 @@ export default function CompactShell({
           panelsOpen={drawerOpen}
           badge={badge}
         />
+        <ProjectMessage />
         <div className="relative flex-1 overflow-hidden">
           <main className="absolute inset-0 overflow-hidden bg-stage">
             <CanvasStage />

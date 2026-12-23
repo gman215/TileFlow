@@ -8,7 +8,7 @@ import { LogoMark, UnitToggle } from './components/Shell/TopBar';
 import ProposalButton, { ProposalHost } from './components/Proposal/ProposalButton';
 import { useTileFlowStore } from './store/tileFlowStore';
 import { saveProject, useProjects } from './offline/projects';
-import ProjectsHost, { openProjects } from './components/Projects/ProjectsHost';
+import ProjectsHost, { openProjects, ProjectMessage } from './components/Projects/ProjectsHost';
 import { useLayoutWorker } from './hooks/useLayoutWorker';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import LengthKeypad from './components/Keypad/LengthKeypad';
@@ -67,8 +67,9 @@ function AppShell() {
   return (
     <>
       {/* A touch laptop or a landscape iPad is "desktop": its keypad shortens the app too (018). */}
-      <div className="flex flex-col h-screen bg-shell" style={{ height: 'calc(100vh - var(--keypad-h, 0px))' }}>
+      <div className="relative flex flex-col h-screen bg-shell" style={{ height: 'calc(100vh - var(--keypad-h, 0px))' }}>
         <LengthKeypad />
+        <ProjectMessage />
         {/* App bar */}
         <header className="flex items-center justify-between h-14 px-4 bg-white border-b border-hairline shrink-0">
           <div className="flex items-center gap-2.5">

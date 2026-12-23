@@ -380,7 +380,7 @@ export function forgetPage(): void {
 // ─── Save, and sending what waited ───────────────────────────────────────────
 
 const GONE = 'This project was deleted on the server. It is still kept on this device; press Save to put it back.';
-const serverError = (err: unknown) => (err instanceof Error ? err.message : 'something went wrong');
+const serverError = (err: unknown) => `${(err instanceof Error ? err.message : 'something went wrong').replace(/\.$/, '')}.`;
 
 export async function saveProject(): Promise<void> {
   if (useProjects.getState().saving) return;

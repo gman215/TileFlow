@@ -18,7 +18,16 @@ function Modal({ label, onClose, children, testId }: { label: string; onClose: (
   useEffect(() => {
     const d = ref.current!;
     if (!d.open) d.showModal();
-    return () => d.close();
+    // Focus falls to the page when the button that had it is disabled or goes:
+    // a key pressed then belongs to the canvas no more than one pressed in here.
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.target as Element | null)?.closest?.('dialog')) e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      d.close();
+    };
   }, []);
   return (
     <dialog
@@ -67,7 +76,7 @@ function MessageLine({ inDialog = false }: { inDialog?: boolean }) {
         {body}
       </div>
     );
-  return body && <div className="fixed left-1/2 top-16 z-[70] w-[min(520px,calc(100vw-16px))] -translate-x-1/2 rounded-xl shadow-xl">{body}</div>;
+  return body && <div className="absolute left-1/2 top-16 z-[55] w-[min(520px,calc(100vw-16px))] -translate-x-1/2 rounded-xl shadow-xl">{body}</div>;
 }
 
 const when = (t: number | string) => {
@@ -340,7 +349,16 @@ function LeavingDialog({ answer }: { answer: (goOn: boolean) => void }) {
   );
 }
 
-/** The list, its messages and its one question, above whichever shell is showing (018). */
+/**
+ * The message outside the dialog. Each shell mounts it (one shows at a time), so
+ * that it is over the panels and under the settings menu, which it would cover.
+ */
+export function ProjectMessage() {
+  const covered = useProjects((s) => s.dialogOpen || s.leaving !== null);
+  return covered ? null : <MessageLine />;
+}
+
+/** The list and its one question, above whichever shell is showing (018). */
 export default function ProjectsHost() {
   const open = useProjects((s) => s.dialogOpen);
   const leaving = useProjects((s) => s.leaving);
@@ -348,7 +366,6 @@ export default function ProjectsHost() {
     <>
       {open && <ProjectsDialog />}
       {leaving && <LeavingDialog answer={leaving} />}
-      {!open && !leaving && <MessageLine />}
     </>
   );
 }

@@ -206,7 +206,7 @@ export function idbKV(): KV {
         return () => req.result as unknown[];
       }),
     write: (puts, dels = [], guard) =>
-      tx('readwrite', (s) => {
+      tx('readwrite', (s, t) => {
         let done = false;
         const go = () => {
           done = true;
@@ -216,7 +216,11 @@ export function idbKV(): KV {
         if (guard) {
           const req = s.get(guard.key);
           req.onsuccess = () => {
-            if (guard.ok(req.result)) go();
+            try {
+              if (guard.ok(req.result)) go();
+            } catch {
+              t.abort(); // all or nothing: reported as a failed write
+            }
           };
         } else go();
         return () => done;

@@ -73,7 +73,7 @@ back would let Save wipe them from the saved project.
   trap, Esc and top layer. Keys pressed in it do not reach the canvas shortcuts.
 - Everything outside a modal dialog is inert, the app's live region (028 R5) included, so the message inside the
   dialog is its own `role="status"`; outside it, `announce()` is used.
-- Messages have one store and one place. The header's Save used to drop its message, so an error there
+- Messages have one store and one place, mounted in each shell so they are under the settings menu. The header's Save used to drop its message, so an error there
   was invisible.
 - "Create" becomes "Save": the difference meant nothing to someone with no server.
 - Server projects can be opened, not deleted: deleting one also deletes proposals clients have been sent.
