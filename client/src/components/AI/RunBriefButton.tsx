@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAiAvailability } from '../../hooks/useAiAvailability';
 import { useTileFlowStore } from '../../store/tileFlowStore';
@@ -10,17 +10,19 @@ import BriefPanel from './BriefPanel';
  */
 export default function RunBriefButton({ runId, className }: { runId: string; className: string }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  /** The run it was opened for: opening another run closes it, rather than writing a brief nobody asked for. */
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  useEffect(() => setOpenFor(null), [runId]);
   const isComputing = useTileFlowStore((s) => s.isComputing);
   const { configured, loading, reason } = useAiAvailability();
   const blocked = isComputing ? 'Wait for the walls to finish computing.' : loading ? 'Checking whether AI is available…' : !configured ? reason : null;
   const stage = ref.current?.closest('[data-testid="run-stats"]')?.parentElement;
   return (
     <>
-      <button ref={ref} onClick={() => setOpen(true)} disabled={blocked !== null} className={className} title={blocked ?? 'A setting-out brief for these walls, from these figures'}>
+      <button ref={ref} onClick={() => setOpenFor(runId)} disabled={blocked !== null} className={className} title={blocked ?? 'A setting-out brief for these walls, from these figures'}>
         Brief
       </button>
-      {open && stage && createPortal(<BriefPanel key={runId} runId={runId} onClose={() => setOpen(false)} />, stage)}
+      {openFor === runId && stage && createPortal(<BriefPanel runId={runId} onClose={() => setOpenFor(null)} />, stage)}
     </>
   );
 }

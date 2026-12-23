@@ -4,6 +4,8 @@ import { ai, AiError, buildBriefRequest } from '../../api/ai';
 import { CARD_STYLE } from '../Controls/StatsPanel';
 import { useOrderStore } from '../../store/orderStore';
 import { usePriceListStore } from '../../store/priceListStore';
+import { useProposalStore } from '../../store/proposalStore';
+import { useJointPrefs } from '../../store/showerPrefs';
 import { unsourcedNumbers } from '../../ai/numbers';
 import { Markdown } from './markdown';
 
@@ -35,16 +37,27 @@ function briefSignature(runId?: string): string | null {
 /** Building it reads the whole job, so not on every step of a drag. */
 const SETTLE_MS = 400;
 
+/** Every store a brief's figures come from. */
+const onFigures = (f: () => void): (() => void) => {
+  const off = [
+    useTileFlowStore.subscribe(f),
+    useOrderStore.subscribe(f),
+    usePriceListStore.subscribe(f),
+    useJointPrefs.subscribe(f),
+    useProposalStore.subscribe((s, was) => { if (s.priceList !== was.priceList) f(); }),
+  ];
+  return () => off.forEach((o) => o());
+};
+
 // 037 — the printed sheet keeps a floor's brief while the layout object is the
 // same, but these change its figures without a new layout.
-const dropPrinted = () => {
+let was = useTileFlowStore.getState();
+onFigures(() => {
   const s = useTileFlowStore.getState();
-  if (s.lastBrief) s.setLastBrief(null);
-};
-useOrderStore.subscribe(dropPrinted);
-usePriceListStore.subscribe(dropPrinted);
-useTileFlowStore.subscribe((s, was) => {
-  if (s.boxSizes !== was.boxSizes || s.runLayouts !== was.runLayouts || s.wallRuns !== was.wallRuns || s.system !== was.system) dropPrinted();
+  // A change in another store leaves this one as it was; here, only some of it counts.
+  const counts = s === was || s.boxSizes !== was.boxSizes || s.roomLayouts !== was.roomLayouts || s.runLayouts !== was.runLayouts || s.wallRuns !== was.wallRuns || s.system !== was.system;
+  was = s;
+  if (counts && s.lastBrief) s.setLastBrief(null);
 });
 
 /** A failure before any text arrived, said plainly (design failure table). */
@@ -164,10 +177,10 @@ export default function BriefPanel({ runId, onClose }: { runId?: string; onClose
         if (sig) setStale(sig !== signatureRef.current);
       }, SETTLE_MS);
     };
-    const off = [useTileFlowStore, useOrderStore, usePriceListStore].map((s) => (s.subscribe as (f: () => void) => () => void)(check));
+    const off = onFigures(check);
     return () => {
       clearTimeout(timer);
-      off.forEach((f) => f());
+      off();
     };
   }, [runId]);
 

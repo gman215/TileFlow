@@ -9,7 +9,7 @@ import { usePriceListStore } from '../src/store/priceListStore';
 import { currentScreenBuffer } from '../src/hooks/useOrder';
 import { productLines } from '../src/utils/order';
 import { runLines } from '../src/utils/runOrder';
-import { appFigures, bufferOf, CASES, IN, reset, s, setUp, store } from './helpers037';
+import { layAll, appFigures, bufferOf, CASES, IN, reset, s, setUp, setUp as setUpImperial, store } from './helpers037';
 
 afterEach(reset);
 
@@ -19,7 +19,8 @@ const dto = (lineItems: EstimateLineDTO[], rates?: EstimateDTO['rates']): Estima
 const get = (facts: FactDTO[], label: string) => facts.find((f) => f.label === label)?.value;
 const openRun = () => (s().view === 'walls' ? s().wallRuns[0].id : undefined);
 
-describe.each(Object.keys(CASES))('%s', (name) => {
+describe.each(Object.keys(CASES).flatMap((n) => [[n, 'imperial'], [n, 'metric']] as const))('%s, %s', (name, system) => {
+  const setUp = (n: string) => (setUpImperial(n), s().setSystem(system));
   it('the estimate has every line of the supplier order and the Materials panel, and no other tile, thinset or grout (R1)', () => {
     setUp(name);
     const { order, materials } = appFigures();
@@ -77,14 +78,12 @@ describe('what each kind of job adds', () => {
     // Another tile in another niche: one more product in runLines, none of it named in ai/.
     const other = { width: 3 * IN, height: 6 * IN, grout: IN / 8, pattern: 'grid' as const };
     store.setState({ wallRuns: s().wallRuns.map((r) => ({ ...r, panels: r.panels.map((p, i) => (i === 0 ? { ...p, features: [{ id: 'n2', kind: 'niche' as const, x: 6 * IN, y: 48 * IN, width: 12 * IN, height: 12 * IN, interior: { tiled: true, depth: 3 * IN, tile: other } }] } : p)) })) });
-    return import('./helpers037').then(({ layAll }) => {
-      layAll();
-      const { order } = appFigures();
-      const lines = estimateJob()!.lines.filter((l) => l.counts === 'tile');
-      expect(lines.map((l) => l.quantity)).toEqual(order.tiles.map((t) => t.pieces));
-      expect(lines).toHaveLength(3);
-      expect(buildBriefRequest(openRun())!.stats.job!.products).toHaveLength(3);
-    });
+    layAll();
+    const { order } = appFigures();
+    const lines = estimateJob()!.lines.filter((l) => l.counts === 'tile');
+    expect(lines.map((l) => l.quantity)).toEqual(order.tiles.map((t) => t.pieces));
+    expect(lines).toHaveLength(3);
+    expect(buildBriefRequest(openRun())!.stats.job!.products).toHaveLength(3);
   });
 });
 
@@ -190,6 +189,39 @@ describe('prices (AC-1.4, AC-1.5)', () => {
     store.setState({ boxSizes: {} });
     const gap = buildEstimateView(dto([]), prices, estimateJob()!)!.lines[0];
     expect(gap).toMatchObject({ subtotal: null, gap: expect.stringContaining('box size') });
+  });
+});
+
+describe('prices and counts that are easy to get wrong', () => {
+  it('spare tile kept of each colour: the total, at the tile price', () => {
+    setUp('single room');
+    useOrderStore.getState().setAttic('304.8x609.6', { count: 5, unit: 'tiles' });
+    store.setState({ boxSizes: {}, tileConfig: { ...s().tileConfig, pattern: 'checkerboard' } });
+    layAll();
+    const { order } = appFigures();
+    expect(order.attic[0].tiles).toBe(10);
+    const spare = buildEstimateView(dto([]), prices, estimateJob()!)!.lines.find((l) => l.item.startsWith('Spare'))!;
+    expect(spare).toMatchObject({ quantity: 10, subtotal: 40 });
+  });
+
+  it('thinset and grout in My prices take the place of the computed bags, at their price', () => {
+    setUp('single room');
+    const { list } = usePriceListStore.getState();
+    usePriceListStore.setState({ list: { ...list, materials: [{ id: 't', name: 'Flex', kind: 'thinset', unit: 'bag', price: 31, coverage: 40, on: 'all' }, { id: 'g', name: 'Grey', kind: 'grout', unit: 'bag', price: 18, coverage: 100, on: 'all' }] as never } });
+    const view = buildEstimateView(dto([]), prices, estimateJob()!)!;
+    expect(view.lines.slice(2).map((l) => [l.category, l.quantity, l.priced, l.subtotal])).toEqual([['adhesive', 2, 'list', 62], ['grout', 1, 'list', 18]]);
+    expect(proposalLines(view)).toEqual([]);
+  });
+
+  it('a list in ft² prices a metric job by the m²; deck mud is 60 lb bags either way', () => {
+    setUp('shower floor');
+    s().setSystem('metric');
+    const { list } = usePriceListStore.getState();
+    usePriceListStore.setState({ list: { ...list, unit: 'ft2', products: [{ id: 'p', name: 'Mosaic', width: 2 * IN, height: 2 * IN, hex: false, price: 10, per: 'area', perBox: null, coverage: null }] as never } });
+    const { order } = appFigures();
+    const view = buildEstimateView(dto([]), prices, estimateJob()!)!;
+    expect(view.lines[0].rate).toEqual({ amount: 107.64, qty: order.tiles[0].area, unit: 'm²' });
+    expect(view.lines.find((l) => l.item === 'Deck mud')).toMatchObject({ quantity: 3, unit: 'bags (60 lb)', basis: expect.stringContaining('3 × 60 lb bags') });
   });
 });
 
