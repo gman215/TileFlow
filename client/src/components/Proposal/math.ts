@@ -103,11 +103,29 @@ export interface Terms {
 
 const tiles = (n: number) => (n === 1 ? 'tile' : 'tiles');
 
+/** 035 — on sheets, what is charged is what is bought: whole sheets, however they are priced. */
+function sheetTileLine(s: Pick<OptionSurface, 'id' | 'boxes'>, sheets: NonNullable<OptionSurface['sheets']>, price: OptionPrices['tile'][string] | undefined, unit: AreaUnit): CostLine {
+  const n = sheets.counts.reduce((a, x) => a + x, 0);
+  const key = `${s.id}:tile`;
+  const line = (qty: number, u: string): CostLine => ({ key, label: qty > 0 ? 'Tiles' : 'Tiles (from sheets already counted)', qty, unit: u, unitPrice: price!.amount, amount: lineCents(qty, price!.amount) });
+  const inSheets = n === 1 ? 'sheet' : 'sheets';
+  if (!price) return { key, label: 'Tiles', qty: n, unit: inSheets, unitPrice: 0, amount: null, gap: 'No tile price — not costed' };
+  if (price.per === 'sheet') return line(n, inSheets);
+  if (price.per === 'area') return line(areaQty(n * sheets.areaMm2, unit), AREA_LABEL[unit]);
+  if (price.per === 'tile') return line(n * sheets.pieces, tiles(n * sheets.pieces));
+  if (s.boxes === null) return { key, label: 'Tiles', qty: n, unit: inSheets, unitPrice: price.amount, amount: null, gap: 'Priced per box, but the sheets per box are not set — not costed' };
+  return line(s.boxes, s.boxes === 1 ? 'box' : 'boxes');
+}
+
 /** The tile line for one surface. */
-export function tileLine(s: Pick<OptionSurface, 'id' | 'tile' | 'product' | 'orders' | 'boxes' | 'perBox'>, prices: OptionPrices, unit: AreaUnit): CostLine {
+export function tileLine(s: Pick<OptionSurface, 'id' | 'tile' | 'product' | 'orders' | 'boxes' | 'perBox' | 'sheets'>, prices: OptionPrices, unit: AreaUnit): CostLine {
   const order = s.orders.reduce((a, n) => a + n, 0);
   const price = prices.tile[s.product];
+  if (s.sheets) return sheetTileLine(s, s.sheets, price, unit);
   const label = `Tiles`;
+  if (price?.per === 'sheet') {
+    return { key: `${s.id}:tile`, label, qty: order, unit: tiles(order), unitPrice: price.amount, amount: null, gap: 'Priced per sheet, but this tile was not on sheets when captured — not costed' };
+  }
   if (!price) return { key: `${s.id}:tile`, label, qty: order, unit: tiles(order), unitPrice: 0, amount: null, gap: 'No tile price — not costed' };
   if (price.per === 'box') {
     if (s.boxes === null) {
@@ -125,7 +143,7 @@ export function tileLine(s: Pick<OptionSurface, 'id' | 'tile' | 'product' | 'ord
 
 /** Cost an option: its surfaces' tile and labour lines, then the proposal's extras. */
 export function costOption(
-  option: { surfaces: Pick<OptionSurface, 'id' | 'kind' | 'name' | 'tile' | 'product' | 'orders' | 'boxes' | 'perBox' | 'areaMm2' | 'nicheMm2'>[]; prices: OptionPrices },
+  option: { surfaces: Pick<OptionSurface, 'id' | 'kind' | 'name' | 'tile' | 'product' | 'orders' | 'boxes' | 'perBox' | 'areaMm2' | 'nicheMm2' | 'sheets'>[]; prices: OptionPrices },
   extras: ExtraItem[],
   terms: Terms,
   /** Optional extras the client ticked; omitted = each one's default */
@@ -195,7 +213,7 @@ export const formatPrice = (x: number, currency: string) => formatMoney(toCents(
 export const formatQty = (x: number) => String(round2(x));
 
 /** Order totals for a card: tiles placed, ordered and boxes over every surface. */
-export function optionFigures(surfaces: Pick<OptionSurface, 'placed' | 'orders' | 'boxes' | 'areaMm2' | 'wastePct'>[]) {
+export function optionFigures(surfaces: Pick<OptionSurface, 'placed' | 'orders' | 'boxes' | 'areaMm2' | 'wastePct' | 'sheets'>[]) {
   const placed = surfaces.reduce((a, s) => a + s.placed, 0);
   const order = surfaces.reduce((a, s) => a + s.orders.reduce((b, n) => b + n, 0), 0);
   const known = surfaces.every((s) => s.boxes !== null);
@@ -203,5 +221,15 @@ export function optionFigures(surfaces: Pick<OptionSurface, 'placed' | 'orders' 
   const area = surfaces.reduce((a, s) => a + s.areaMm2, 0);
   // Waste across the option, weighted by area — each surface's % is the engine's.
   const waste = area > 0 ? surfaces.reduce((a, s) => a + s.wastePct * s.areaMm2, 0) / area : 0;
-  return { placed, order, boxes, areaMm2: area, wastePct: Math.round(waste * 10) / 10 };
+  // 035 — sheets over the option, and the pieces of what is not on them.
+  const sheets = surfaces.reduce((a, s) => a + (s.sheets?.counts.reduce((b, n) => b + n, 0) ?? 0), 0);
+  const loose = surfaces.reduce((a, s) => a + (s.sheets ? 0 : s.orders.reduce((b, n) => b + n, 0)), 0);
+  return { placed, order, sheets, loose, boxes, areaMm2: area, wastePct: Math.round(waste * 10) / 10 };
+}
+
+/** What an option buys: "594", "17 sheets (594 tiles)", "92 tiles + 17 sheets (594 tiles)". */
+export function orderWords(f: Pick<ReturnType<typeof optionFigures>, 'order' | 'sheets' | 'loose'>): string {
+  if (!f.sheets) return String(f.order);
+  const sheets = `${f.sheets} ${f.sheets === 1 ? 'sheet' : 'sheets'} (${f.order - f.loose} ${tiles(f.order - f.loose)})`;
+  return f.loose ? `${f.loose} ${tiles(f.loose)} + ${sheets}` : sheets;
 }

@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { PriceListSchema, type PriceList } from './priceList';
 
 export type AreaUnit = 'm2' | 'ft2';
-export type TilePriceUnit = 'tile' | 'area' | 'box';
+export type TilePriceUnit = 'tile' | 'area' | 'box' | 'sheet';
 export type ExtraKind = 'included' | 'optional-off' | 'optional-on';
 
 export const MAX_OPTIONS = 3;
@@ -43,6 +43,7 @@ export interface OptionSurface {
   orders: number[];
   /** Installer-only: the buffer the order includes. Never in a snapshot. */
   bufferPct?: number;
+  /** Pieces in a box */
   perBox: number | null;
   /** Boxes for the order, when the box size is known */
   boxes: number | null;
@@ -54,6 +55,22 @@ export interface OptionSurface {
   niches?: number;
   /** 032 — the part of `areaMm2` inside niches; absent when none is tiled inside, and before 032 */
   nicheMm2?: number;
+  /** 035 — absent when the product is sold by the piece, and before 035 */
+  sheets?: SurfaceSheets;
+}
+
+/** 035 — a surface's part of the job's whole sheets (`utils/sheets.ts`); one entry per colour, as `orders`. */
+export interface SurfaceSheets {
+  /** Pieces on a sheet */
+  pieces: number;
+  /** What a sheet covers, mm² */
+  areaMm2: number;
+  /** Sheets in a box */
+  perBox: number | null;
+  /** Sheets this surface uses, unrounded */
+  needs: number[];
+  /** Whole sheets: over every surface of the product they add up to the job's, so one can be 0 */
+  counts: number[];
 }
 
 export interface TilePrice {
@@ -254,12 +271,23 @@ export const SurfaceSchema = z
     placed: count,
     orders: z.array(count).min(1).max(4),
     bufferPct: z.number().int().min(0).max(50).optional(),
-    perBox: z.number().int().min(1).max(10_000).nullable(),
+    perBox: z.number().int().min(1).max(10_000_000).nullable(),
     boxes: count.nullable(),
     wastePct: z.number().finite().min(0).max(100),
     trimMm: z.number().finite().min(0).max(1e7).optional(),
     niches: z.number().int().min(0).max(100).optional(),
     nicheMm2: z.number().finite().min(0).max(1e12).optional(),
+    // 035 — sold on sheets: what was counted when captured; absent when sold by the piece
+    sheets: z
+      .object({
+        pieces: z.number().int().min(1).max(10_000),
+        areaMm2: z.number().positive().max(1e8),
+        perBox: z.number().int().min(1).max(1_000).nullable(),
+        needs: z.array(z.number().finite().min(0).max(1e7)).min(1).max(4),
+        counts: z.array(count).min(1).max(4),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -282,7 +310,7 @@ export const BeforeSchema = z.object({ photo: picture, after: z.enum(['plan', '3
 export const PricesSchema = z
   .object({
     tile: z
-      .record(z.string().regex(/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/), z.object({ amount: money, per: z.enum(['tile', 'area', 'box']) }).strict())
+      .record(z.string().regex(/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/), z.object({ amount: money, per: z.enum(['tile', 'area', 'box', 'sheet']) }).strict())
       .refine((r) => Object.keys(r).length <= 60, 'At most 60 tile prices'),
     labour: money.nullable(),
     labourWall: money.nullable().optional(),
