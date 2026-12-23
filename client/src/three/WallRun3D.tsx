@@ -11,16 +11,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { RunLayout, WallRun } from '@tileflow/geometry';
-import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid, footprintSolid, toWorld, openingDirection, DEFAULT_FLOOR_OPTIONS, BASE_HEIGHT, CAMERA_FOV } from '@tileflow/geometry';
+import { runSurfaces, foldRun, runMeshData, cameraPresets, flatSolid, footprintSolid, toWorld, openingDirection, DEFAULT_FLOOR_OPTIONS, BASE_HEIGHT, CAMERA_FOV } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { useGuideStore } from '../store/guideStore';
-import { buildRunObject, buildFloorObject, buildLabels, buildRoomObject, type RunObject, type FloorObject, type RoomObject, type Palette3D } from './scene';
+import { buildRunObject, buildRunFloor, buildLabels, buildRoomObject, type RunObject, type RoomObject, type Palette3D } from './scene';
 import { runBase, setRunBase, sheenOf, setSheen, type RunBase, type Sheen } from '../utils/prefs3d';
 import { createRenderer, download, QUALITY, saveView, Stage, type FinishOpts } from './look';
 import { driveControls } from './controls';
 import { useQuality } from './quality';
 import QualityPicker from './QualityPicker';
-import { finishKey, resolveFinish, type ResolvedFinish } from '../utils/finish';
+import { finishKey, nicheLooks, regionLooks, resolveFinish, type ResolvedFinish } from '../utils/finish';
 import { useTextureImages } from '../hooks/useTextureImages';
 import { settingsOf } from '../store/planHelpers';
 import { describeHit, highlightMesh, labelIndex, type TileHit } from './interact';
@@ -64,9 +64,11 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     return {
       wall: resolveFinish(finishes, finishKey(run.tileConfig, 'wall')),
       floor: room && plan ? resolveFinish(finishes, finishKey(settingsOf(plan, room).tileConfig, 'floor')) : null,
+      niches: nicheLooks(layout, finishes),
+      regions: regionLooks(roomLayout, finishes),
     };
-  }, [finishes, run.tileConfig, roomId, plan]);
-  const images = useTextureImages([looks.wall.light.image, looks.wall.dark.image, looks.floor?.light.image, looks.floor?.dark.image]);
+  }, [finishes, run.tileConfig, roomId, plan, layout, roomLayout]);
+  const images = useTextureImages([looks.wall.light.image, looks.wall.dark.image, looks.floor?.light.image, looks.floor?.dark.image, ...[...looks.niches.values(), ...looks.regions.values()].flatMap((l) => [l.light.image, l.dark.image])]);
   const palettes = useMemo(() => {
     const pal = (f: ResolvedFinish): Palette3D => ({
       light: { color: f.light.color, image: f.light.image ? images.get(f.light.image) : undefined },
@@ -74,7 +76,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
       grout: f.grout,
     });
     const wall = pal(looks.wall);
-    return { wall, floor: looks.floor ? pal(looks.floor) : wall };
+    return { wall, floor: looks.floor ? pal(looks.floor) : wall, niches: new Map([...looks.niches].map(([k, l]) => [k, pal(l)])), regions: new Map([...looks.regions].map(([k, l]) => [k, pal(l)])) };
   }, [looks, images]);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   // 028 R3 — a clicked piece whose wall row is not on screen: what it is, and a way there.
@@ -104,7 +106,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     render: () => void;
     stage: Stage;
     run?: RunObject;
-    floor?: FloorObject;
+    floor?: ReturnType<typeof buildRunFloor>;
     room?: RoomObject;
     labels?: { group: THREE.Group; dispose: () => void };
     framed?: string;
@@ -420,6 +422,7 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     const obj = buildRunObject(built.walls, useTileFlowStore.getState().look, live.current.palettes.wall, useTileFlowStore.getState().wall3d.ledger, {
       env: t.stage.env,
       opts: live.current.finishOpts,
+      niches: live.current.palettes.niches,
     });
     obj.group.position.y = live.current.lift;
     t.scene.add(obj.group);
@@ -448,9 +451,9 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     t.floor?.group.removeFromParent();
     t.floor?.dispose();
     // 024 — the linked room's floor with its joints: tiles with edges over the grout's surface.
-    const tiled = roomLayout && roomOrigin ? floorTiles(roomLayout, roomOrigin) : null;
+    const tiled = roomLayout && roomOrigin ? { layout: roomLayout, origin: roomOrigin } : null;
     const grout = tiled && derivedRoom?.tileBoundary ? flatSolid([derivedRoom.tileBoundary], DEFAULT_FLOOR_OPTIONS.tileThickness - DEFAULT_FLOOR_OPTIONS.groutRecess) : null;
-    const obj = buildFloorObject(tiled, tiled ? null : footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor, { ...live.current.finishOpts, sheen: 'matte' }, grout);
+    const obj = buildRunFloor(tiled, footprintSolid(built.frames), useTileFlowStore.getState().look, live.current.palettes.floor, { ...live.current.finishOpts, sheen: 'matte' }, grout, live.current.palettes.regions);
     obj.group.visible = useTileFlowStore.getState().wall3d.floor;
     t.scene.add(obj.group);
     t.floor = obj;
@@ -497,9 +500,9 @@ export default function WallRun3D({ run, layout }: { run: WallRun; layout: RunLa
     const t = three.current;
     if (!t?.run) return;
     t.stage.setLook(mode);
-    t.run.setLook(mode, palettes.wall, finishOpts);
+    t.run.setLook(mode, palettes.wall, finishOpts, palettes.niches);
     t.run.setLedger(ledgerOn);
-    t.floor?.setLook(mode, palettes.floor, { ...finishOpts, sheen: 'matte' });
+    t.floor?.setLook(mode, palettes.floor, { ...finishOpts, sheen: 'matte' }, palettes.regions);
     t.room?.setLook(mode);
     if (t.floor) t.floor.group.visible = floorOn;
     t.render();

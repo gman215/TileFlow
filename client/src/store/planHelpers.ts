@@ -13,7 +13,8 @@ import type {
   RunLayout,
 } from '@tileflow/geometry';
 import { boundingBoxOf } from '@tileflow/geometry';
-import { layoutUnits } from '../utils/order';
+import { layoutUnits, productLines } from '../utils/order';
+import { runLines } from '../utils/runOrder';
 import type { BufferOf } from './orderStore';
 
 /**
@@ -173,6 +174,8 @@ export interface TileTotal {
   rooms: string[];
   /** Two-colour patterns: tiles placed per colour, light then dark (013) */
   colours?: number[];
+  /** 031 — a room's border, rug or rug frame: a row of its own, at its own overage */
+  region?: string;
   /** 014 — a wall run's tile: its own row, never summed with a floor's (AC-6.4) */
   walls?: boolean;
   /**
@@ -192,7 +195,8 @@ function addOrder(row: TileTotal, layout: LayoutResult, pct: number) {
 }
 
 /**
- * Tile per product (size + pattern) across rooms, summed from engine layouts.
+ * Tile per product (size + pattern) across rooms, summed from engine layouts;
+ * a border, rug and frame are rows of their own (031), as they are products of their own.
  * Rooms in one pattern group share a product by construction.
  */
 export function tileTotals(
@@ -207,19 +211,23 @@ export function tileTotals(
     if (only && !only.has(r.id)) continue;
     const layout = roomLayouts[r.id];
     if (!layout || derived?.rooms.get(r.id)?.status !== 'ok') continue;
-    const { tileConfig } = settingsOf(plan, r);
-    const key = `${tileConfig.width.toFixed(3)}×${tileConfig.height.toFixed(3)}|${tileConfig.pattern}`;
-    const row = rows.get(key) ?? { key, tileConfig, tiles: 0, cuts: 0, area: 0, rooms: [], units: [], buffers: [] };
-    row.tiles += layout.fullTileCount + layout.cutTileCount;
-    addOrder(row, layout, bufferOf('room', r.id, tileConfig.pattern));
-    if (layout.variantCounts) {
-      const add = layout.variantCounts.map((c) => c.full + c.cut);
-      row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
+    const field = settingsOf(plan, r).tileConfig;
+    for (const line of productLines(layout, field, bufferOf('room', r.id, field.pattern))) {
+      const { tile: tileConfig, layout: l } = line;
+      const region = line.id === 'field' ? undefined : line.name;
+      const key = `${tileConfig.width.toFixed(3)}×${tileConfig.height.toFixed(3)}|${tileConfig.pattern}${region ? `|${line.id}` : ''}`;
+      const row = rows.get(key) ?? { key, tileConfig, tiles: 0, cuts: 0, area: 0, rooms: [], units: [], buffers: [], ...(region ? { region } : {}) };
+      row.tiles += l.fullTileCount + l.cutTileCount;
+      addOrder(row, l, line.pct);
+      if (l.variantCounts) {
+        const add = l.variantCounts.map((c) => c.full + c.cut);
+        row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
+      }
+      row.cuts += l.cutTileCount;
+      row.area += line.areaMm2;
+      row.rooms.push(r.name);
+      rows.set(key, row);
     }
-    row.cuts += layout.cutTileCount;
-    row.area += layout.roomArea;
-    row.rooms.push(r.name);
-    rows.set(key, row);
   }
   return [...rows.values()];
 }
@@ -232,21 +240,25 @@ export function tileTotals(
 export function wallTotals(runs: WallRun[], runLayouts: Record<string, RunLayout>, bufferOf: BufferOf): TileTotal[] {
   const rows = new Map<string, TileTotal>();
   for (const run of runs) {
-    const layout = runLayouts[run.id]?.total;
-    if (!layout) continue;
-    const t = run.tileConfig;
-    const key = `walls|${t.width.toFixed(3)}×${t.height.toFixed(3)}|${t.pattern}`;
-    const row = rows.get(key) ?? { key, tileConfig: t, tiles: 0, cuts: 0, area: 0, rooms: [], walls: true, units: [], buffers: [] };
-    row.tiles += layout.fullTileCount + layout.cutTileCount;
-    addOrder(row, layout, bufferOf('run', run.id, t.pattern));
-    if (layout.variantCounts) {
-      const add = layout.variantCounts.map((c) => c.full + c.cut);
-      row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
+    const laid = runLayouts[run.id];
+    if (!laid?.total) continue;
+    // 032 — the run's tile, then any other its niches have.
+    for (const line of runLines(run, laid, bufferOf('run', run.id, run.tileConfig.pattern))) {
+      const layout = line.counts;
+      const t = line.tile;
+      const key = `walls|${t.width.toFixed(3)}×${t.height.toFixed(3)}|${t.pattern}`;
+      const row = rows.get(key) ?? { key, tileConfig: t, tiles: 0, cuts: 0, area: 0, rooms: [], walls: true, units: [], buffers: [] };
+      row.tiles += layout.fullTileCount + layout.cutTileCount;
+      addOrder(row, layout, line.pct);
+      if (layout.variantCounts) {
+        const add = layout.variantCounts.map((c) => c.full + c.cut);
+        row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
+      }
+      row.cuts += layout.cutTileCount;
+      row.area += layout.roomArea;
+      if (!row.rooms.includes(run.name)) row.rooms.push(run.name);
+      rows.set(key, row);
     }
-    row.cuts += layout.cutTileCount;
-    row.area += layout.roomArea;
-    row.rooms.push(run.name);
-    rows.set(key, row);
   }
   return [...rows.values()];
 }

@@ -1,9 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hasWebGL } from '../../utils/webgl';
-import type { Polygon, RunLayout, WallRun } from '@tileflow/geometry';
+import type { NicheLayout, Polygon, RunLayout, WallRun } from '@tileflow/geometry';
 import { resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { colourOrders as colourOrdersOf, lineName } from '../../utils/order';
+import { lineName } from '../../utils/order';
+import { runLines } from '../../utils/runOrder';
 import { useMaterialLines } from '../../hooks/useMaterials';
 import { materialNeed } from '../../utils/materials';
 import { useRunBuffer } from '../../hooks/useOrder';
@@ -14,10 +15,11 @@ import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type Measurement
 import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { FEATURE_NAMES, wallDisplay } from '../Controls/WallRunPanel';
-import { buildRunCutList, panelNames } from '../Controls/RunStatsPanel';
+import { buildRunCutList, nicheOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
+import NichePage, { useNicheLook } from './NichePage';
 import { CutTable, Header, Row, th, td, mono, h3, PAD, SIDE, FIRST_PAGE_ROWS, MORE_ROWS } from './SetOutSheet';
 import { FinishRows, sheetTileFill, useSheetFinish } from './sheetLook';
-import { finishKey, resolveFinish, type ResolvedFinish } from '../../utils/finish';
+import { finishKey, nicheLooks, regionLooks, resolveFinish, type ResolvedFinish } from '../../utils/finish';
 import { settingsOf } from '../../store/planHelpers';
 import { loadImage } from '../../hooks/useTextureImages';
 
@@ -84,8 +86,10 @@ export default function WallRunPage({
       const img = async (u?: string) => (u ? await loadImage(u).catch(() => undefined) : undefined);
       return { light: { color: f.light.color, image: await img(f.light.image) }, dark: { color: f.dark.color, image: await img(f.dark.image) }, grout: f.grout };
     };
-    Promise.all([import('../../three/thumbnail'), look ? palette(look) : null, floorLook ? palette(floorLook) : null])
-      .then(([m, wall, floor]) => {
+    const own = async () => new Map(await Promise.all([...nicheLooks(layout, finishes)].map(async ([k, f]) => [k, await palette(f)] as const)));
+    const laid = async () => new Map(await Promise.all([...regionLooks(roomLayout, finishes)].map(async ([k, f]) => [k, await palette(f)] as const)));
+    Promise.all([import('../../three/thumbnail'), look ? palette(look) : null, floorLook ? palette(floorLook) : null, look ? own() : undefined, look ? laid() : undefined])
+      .then(([m, wall, floor, niches, regions]) => {
         const url = m.renderThumbnail(
           run,
           layout,
@@ -93,7 +97,7 @@ export default function WallRunPage({
           derived,
           roomLayout && roomOrigin ? { layout: roomLayout, origin: roomOrigin } : null,
           undefined,
-          wall ? { mode: 'finish', wall, floor: floor ?? wall } : undefined
+          wall ? { mode: 'finish', wall, floor: floor ?? wall, niches, regions } : undefined
         );
         if (live) setThumb(url);
       })
@@ -103,7 +107,7 @@ export default function WallRunPage({
     return () => {
       live = false;
     };
-  }, [run, layout, plan, derived, roomLayout, roomOrigin, look, floorLook]);
+  }, [run, layout, plan, derived, roomLayout, roomOrigin, look, floorLook, finishes]);
   const surfaces = useMemo(() => runSurfaces(run), [run]);
   const setOut = useMemo(() => runSetOut(run, layout, surfaces), [run, layout, surfaces]);
   const cuts = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
@@ -113,8 +117,9 @@ export default function WallRunPage({
   const total = layout.total;
   const { lines: materials, several } = useMaterialLines(run.id);
   const buffer = useRunBuffer(run.id, run.tileConfig.pattern);
-  const colourOrders = colourOrdersOf(total, buffer.pct);
-  const order = colourOrders.reduce((s, n) => s + n, 0);
+  // 032 — the run's tile, niche insides in it; then the niches' own tiles.
+  const [line, ...others] = runLines(run, layout, buffer.pct);
+  const { orders: colourOrders, order } = line;
   const perBox = boxSizes[productKey(run.tileConfig)];
   const box = boxesForOrders(colourOrders, perBox);
 
@@ -124,12 +129,49 @@ export default function WallRunPage({
   useLayoutEffect(() => setFirstRows(FIRST_PAGE_ROWS), [layout]);
   useLayoutEffect(() => {
     const el = sideRef.current;
-    if (el && firstRows > 0 && el.scrollHeight > el.clientHeight + 1) setFirstRows((n) => n - 1);
+    if (el && firstRows > (cuts.holes.length ? -1 : 0) && el.scrollHeight > el.clientHeight + 1) setFirstRows((n) => n - 1);
   });
-  const first = cuts.groups.slice(0, firstRows);
-  const rest = cuts.groups.slice(firstRows);
+  // Below no rows at all, the drilled holes move on too.
+  const holesOver = firstRows < 0;
+  const onFirst = Math.max(0, firstRows);
+  const first = cuts.groups.slice(0, onFirst);
+  const rest = cuts.groups.slice(onFirst);
   const more: (typeof cuts.groups)[] = [];
-  for (let i = 0; i < rest.length; i += MORE_ROWS * 2) more.push(rest.slice(i, i + MORE_ROWS * 2));
+  // The holes, when they move, stand over the first column of the first of those pages.
+  const leftRows = (page: number) => (holesOver && page === 0 ? Math.max(0, MORE_ROWS - cuts.holes.length - 4) : MORE_ROWS);
+  for (let i = 0; i < rest.length || (holesOver && more.length === 0); ) {
+    const n = leftRows(more.length) + MORE_ROWS;
+    more.push(rest.slice(i, i + n));
+    i += n;
+  }
+
+  const holes = cuts.holes.length > 0 && (
+    <>
+      <div style={h3}>Drilled holes</div>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr>
+            <th style={th}></th>
+            <th style={th}>Wall</th>
+            <th style={th}>Size</th>
+            <th style={th}>Centre on the tile</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cuts.holes.map((h) => (
+            <tr key={h.label}>
+              <td style={{ ...td, ...mono, fontWeight: 700, color: '#1d4ed8' }}>{h.label}</td>
+              <td style={td}>{panelNames(run, [h.panelId]).replace('Wall ', '')}</td>
+              <td style={{ ...td, ...mono }}>{h.round ? `⌀ ${cutLength(h.width, system)}` : `${cutLength(h.width, system)} × ${cutLength(h.height, system)}`}</td>
+              <td style={{ ...td, ...mono }}>
+                {cutLength(h.fromLeft, system)} ← · ↑ {cutLength(h.fromBottom, system)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
 
   const pattern = PATTERNS.find((p) => p.value === run.tileConfig.pattern)?.label ?? run.tileConfig.pattern;
   const alignment = ALIGNMENTS.find((a) => a.value === run.alignment)?.label ?? run.alignment;
@@ -182,6 +224,7 @@ export default function WallRunPage({
                 <Row k="Pattern" v={pattern} />
                 <Row k="Alignment" v={alignment} />
                 <Row k="Set out from" v={from} />
+                <Row k="Edge trim" v={trimText(run, layout, system)} />
               </tbody>
             </table>
 
@@ -219,52 +262,29 @@ export default function WallRunPage({
             <div style={h3}>Order</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
-                <Row k="Tiles placed" v={`${total.fullTileCount + total.cutTileCount} (${total.fullTileCount} full, ${total.cutTileCount} cut)`} />
+                <Row k="Tiles placed" v={`${line.placed} (${line.counts.fullTileCount} full, ${line.counts.cutTileCount} cut)${line.nicheMm2 ? ', niche included' : ''}`} />
                 <Row k="Order" v={<b>{order} tiles incl. {buffer.pct} %</b>} />
                 {colourOrders.length > 1 && <Row k="By colour" v={colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')} />}
                 {box && <Row k="Boxes" v={<b>{`${box.boxes} × ${perBox} = ${box.tiles} tiles`}</b>} />}
+                {others.map((l) => (
+                  <Row key={l.id} k="Niche tile" v={<b>{nicheOrderText(l, boxSizes[l.key], system)}</b>} />
+                ))}
                 {materials.map((m, i) => (
                   <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
                 ))}
                 {total.cutTileCount > 0 && (
-                  <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), total.fullTileCount + total.cutTileCount).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
+                  <Row k="Offcuts" v={`${reuseHeadline(runReuse(layout, run.tileConfig), line.placed).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
                 )}
               </tbody>
             </table>
 
-            {cuts.holes.length > 0 && (
-              <>
-                <div style={h3}>Drilled holes</div>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr>
-                      <th style={th}></th>
-                      <th style={th}>Wall</th>
-                      <th style={th}>Size</th>
-                      <th style={th}>Centre on the tile</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cuts.holes.map((h) => (
-                      <tr key={h.label}>
-                        <td style={{ ...td, ...mono, fontWeight: 700, color: '#1d4ed8' }}>{h.label}</td>
-                        <td style={td}>{panelNames(run, [h.panelId]).replace('Wall ', '')}</td>
-                        <td style={{ ...td, ...mono }}>{h.round ? `⌀ ${cutLength(h.width, system)}` : `${cutLength(h.width, system)} × ${cutLength(h.height, system)}`}</td>
-                        <td style={{ ...td, ...mono }}>
-                          {cutLength(h.fromLeft, system)} ← · ↑ {cutLength(h.fromBottom, system)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
+            {!holesOver && holes}
 
             <div style={h3}>
               Cut list <span style={{ fontWeight: 400, color: '#78716c' }}>· {cuts.pieces.length} pieces, to {system === 'metric' ? '1 mm' : '1/16 in'}</span>
             </div>
-            {cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : <CutTable groups={first} system={system} />}
-            {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
+            {cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} />}
+            {(rest.length > 0 || holesOver) && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>{holesOver ? 'Drilled holes and the cut list are on the next pages.' : `Continued on the next page (${rest.length} more sizes).`}</p>}
           </div>
         </div>
         <div style={{ fontSize: '6.8pt', color: '#78716c', marginTop: '2mm', display: 'flex', justifyContent: 'space-between' }}>
@@ -278,13 +298,43 @@ export default function WallRunPage({
           <Header title={`${title} — cut list (continued)`} projectName={projectName} page={`${run.name} (walls)`} />
           <div style={{ display: 'flex', gap: '8mm' }}>
             <div style={{ flex: 1 }}>
-              <CutTable groups={chunk.slice(0, MORE_ROWS)} system={system} />
+              {holesOver && i === 0 && <div style={{ fontSize: '8pt', marginBottom: '3mm' }}>{holes}</div>}
+              {leftRows(i) > 0 && chunk.length > 0 && <CutTable groups={chunk.slice(0, leftRows(i))} system={system} />}
             </div>
-            <div style={{ flex: 1 }}>{chunk.length > MORE_ROWS && <CutTable groups={chunk.slice(MORE_ROWS)} system={system} />}</div>
+            <div style={{ flex: 1 }}>{chunk.length > leftRows(i) && <CutTable groups={chunk.slice(leftRows(i))} system={system} />}</div>
           </div>
         </section>
       ))}
+
+      {layout.interiors?.map((n, i) => (
+        <NichePage key={n.featureId} run={run} niche={n} cuts={cuts.niches[i]} look={look} system={system} paper={paper} projectName={projectName} />
+      ))}
     </>
+  );
+}
+
+/** 032 — a niche's back in its opening, and its shelves' front edges, as you face it. */
+function NicheFront({ n, at, look: runLook, hair }: { n: NicheLayout; at: { x: number; y: number }; look: ResolvedFinish | null; hair: number }) {
+  const look = useNicheLook(n, runLook);
+  return (
+    <g data-testid="sheet-niche-back">
+      <rect x={at.x + n.box.x} y={at.y + n.box.y} width={n.box.width} height={n.box.height} fill={look ? look.grout : '#fafaf9'} />
+      {n.faces
+        .filter((x) => x.kind === 'back' || x.kind === 'shelf-front')
+        .flatMap((x) =>
+          x.result.tiles.flatMap((t) =>
+            (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
+              <polygon
+                key={`${x.id}:${t.id}:${j}`}
+                points={pts(poly, at.x + x.at.x, at.y + x.at.y)}
+                fill={look ? sheetTileFill(look, t.variant) : t.variant === 1 ? '#d6d3d1' : '#e7e5e4'}
+                stroke={look ? look.grout : '#a8a29e'}
+                strokeWidth={hair * (n.ownTile ? 1 : 2)}
+              />
+            ))
+          )
+        )}
+    </g>
   );
 }
 
@@ -317,6 +367,7 @@ function Elevation({
   const fs = Math.max(W, H) / 55;
   const hair = fs / 12;
   const origin = new Map(surfaces.panels.map((p) => [p.panelId, p.origin]));
+  const inside = new Set((layout.interiors ?? []).map((n) => n.featureId));
   const holeTiles = new Set(layout.holes.map((h) => `${h.panelId}:${h.tileId}`));
   // 019 R4 — the finish look, as on a floor's page.
   const look = useSheetFinish(run.tileConfig, 'wall');
@@ -344,13 +395,14 @@ function Elevation({
           ))
         );
       })}
+      {layout.interiors?.map((n) => <NicheFront key={n.featureId} n={n} at={origin.get(n.panelId)!} look={look} hair={hair} />)}
       {/* Features: hatched where there is no tile; drilled ones outlined only */}
       {surfaces.panels.flatMap((p) =>
         p.features.map((fe) => (
           <polygon
             key={`f${fe.id}`}
             points={pts(fe.polygon, p.origin.x, p.origin.y)}
-            fill={p.drilled.includes(fe.id) ? 'none' : `url(#whatch-${run.id})`}
+            fill={p.drilled.includes(fe.id) || inside.has(fe.id) ? 'none' : `url(#whatch-${run.id})`}
             stroke={p.drilled.includes(fe.id) ? '#1d4ed8' : '#57534e'}
             strokeWidth={hair * 4}
           />

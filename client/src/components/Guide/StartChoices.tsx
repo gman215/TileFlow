@@ -4,6 +4,8 @@ import { TEMPLATES, type TemplateId } from '../../store/templates';
 import { RUN_PRESETS, MAX_RUNS } from '../../store/wallRuns';
 import { useOrderStore } from '../../store/orderStore';
 import { useGuideStore } from '../../store/guideStore';
+import { startNew } from '../../offline/projects';
+import { openProjects } from '../Projects/ProjectsHost';
 
 /**
  * 023 — "What are you tiling?": the ways to start, shared by the Start card and
@@ -28,6 +30,10 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
     g.setStep(2);
     g.requestPanels();
     onPicked?.();
+  };
+  // 030 — a new project: the open one is kept first, and stays in Projects.
+  const pickNew = async (name: string, action: () => void) => {
+    if (await startNew(name, action)) pick(() => undefined);
   };
   // Nothing is replaced: the floor on screen is the room (010's "Tile one room").
   const oneRoom = () => {
@@ -71,7 +77,7 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
         {TEMPLATES.map((t) => (
           <button
             key={t.id}
-            onClick={() => pick(() => loadTemplate(t.id as TemplateId))}
+            onClick={() => void pickNew(t.name, () => loadTemplate(t.id as TemplateId))}
             className="rounded-lg border border-hairline px-3 py-2 text-left hover:bg-[#F7F6F3] coarse:min-h-12"
           >
             <div className="text-[13px] font-medium text-ink">{t.name}</div>
@@ -117,12 +123,12 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
             true,
             'start-room'
           )}
-        {/* Replaces what is on screen, and is not undoable — in step 1 it waits under "Start something new". */}
+        {/* A new project — in step 1 it waits under "Start something new". */}
         {inCard &&
           choice(
             'Draw a floor plan',
             'Several rooms with real walls — studs, drywall, doors — and a materials list.',
-            () => pick(startEmptyPlan),
+            () => void pickNew('Floor plan', startEmptyPlan),
             false,
             'start-plan'
           )}
@@ -157,24 +163,35 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
         </div>
       )}
 
+      <button
+        onClick={() => {
+          openProjects();
+          onPicked?.();
+        }}
+        className="btn-secondary w-full py-2 text-[13px] coarse:min-h-12"
+        data-testid="start-saved"
+      >
+        Open or import a project
+      </button>
+
       {inCard ? (
         examples
       ) : (
         <details data-testid="start-new">
           <summary className="cursor-pointer text-[12px] font-medium text-ink-secondary hover:text-ink coarse:min-h-12">
-            Start something new — replaces what is on screen
+            Start something new
           </summary>
           <div className="mt-2 space-y-3">
             {choice(
               'Draw a floor plan',
-              'Several rooms with real walls, doors and a materials list. Clears the current project.',
-              () => pick(startEmptyPlan),
+              'Several rooms with real walls, doors and a materials list.',
+              () => void pickNew('Floor plan', startEmptyPlan),
               false,
               'start-plan'
             )}
             {examples}
             <p className="text-[11px] text-ink-muted">
-              An example can be undone (Ctrl+Z); a new floor plan cannot — save first if you want to keep this one.
+              This starts a new project. The one you have open stays in Projects.
             </p>
           </div>
         </details>

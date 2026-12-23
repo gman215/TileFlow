@@ -1,8 +1,8 @@
 import React from 'react';
-import type { MovementJoints, Polygon } from '@tileflow/geometry';
+import type { MovementJoints, Polygon, Vec2 } from '@tileflow/geometry';
 import type { ShowerView } from '../../hooks/useShower';
 import type { MeasurementSystem } from '../../utils/measurements';
-import { flagText, jointsNote, mortarText, showerOrderText, riseText, slopeText, suitabilityText, wallName } from '../../utils/shower';
+import { flagText, jointsNote, mortarText, showerOrderText, riseText, slopeText, suitabilityText, wallName, type WallNames } from '../../utils/shower';
 import { setOutLength } from './SetOutSheet';
 
 /**
@@ -47,11 +47,13 @@ export function ShowerSvg({ shower, joints, fs, hair, system }: { shower?: Showe
   );
 }
 
-export function ShowerRows({ shower, joints, system, rect, Row, h3 }: {
+export function ShowerRows({ shower, joints, system, rect, from, Row, h3 }: {
   shower?: ShowerView;
   joints?: MovementJoints | null;
   system: MeasurementSystem;
-  rect: boolean;
+  rect: WallNames;
+  /** Where the left and top walls are: distances are taken from there */
+  from: Vec2;
   Row: (p: { k: string; v: React.ReactNode }) => React.ReactElement;
   h3: React.CSSProperties;
 }) {
@@ -67,7 +69,7 @@ export function ShowerRows({ shower, joints, system, rect, Row, h3 }: {
             <tbody>
               <Row
                 k="Drain"
-                v={d ? `Centre, ${setOutLength(d.x, system)} from the left wall · ${setOutLength(d.y, system)} from the top wall` : 'Linear — the channel as drawn'}
+                v={d ? `Centre, ${setOutLength(d.x - from.x, system)} from the left wall · ${setOutLength(d.y - from.y, system)} from the top wall` : 'Linear — the channel as drawn'}
               />
               {s.ok && <Row k="Slope" v={`${slopeText(s.minSlope, system)}${s.maxSlope > s.minSlope + 1e-9 ? ` – ${slopeText(s.maxSlope, system)}` : ''}; walls level at +${riseText(s.rise, system)}`} />}
               {s.curb && <Row k="Curb" v={`${wallName(s.curb.wall, rect).replace(/^the /, '')}, top ${riseText(s.curb.aboveDrain, system)} above the drain`} />}

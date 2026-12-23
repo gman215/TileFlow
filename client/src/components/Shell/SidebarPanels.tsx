@@ -1,7 +1,7 @@
 import React from 'react';
 import RoomPanel from '../Controls/RoomPanel';
 import ShapePanel from '../Controls/ShapePanel';
-import { ShowerSlot } from '../Controls/ShowerFloorPanel';
+import ShowerFloorPanel, { ShowerSlot } from '../Controls/ShowerFloorPanel';
 import PlanPanel from '../Controls/PlanPanel';
 import WallPanel from '../Controls/WallPanel';
 import { NodePanel } from '../Controls/WallFraming';
@@ -47,6 +47,7 @@ function AllPanels() {
           {wallSelected && <WallPanel />}
           {nodeSelected && <NodePanel />}
           <PlanPanel />
+          <ShowerFloorPanel />
         </>
       ) : (
         <>

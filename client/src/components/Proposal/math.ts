@@ -125,7 +125,7 @@ export function tileLine(s: Pick<OptionSurface, 'id' | 'tile' | 'product' | 'ord
 
 /** Cost an option: its surfaces' tile and labour lines, then the proposal's extras. */
 export function costOption(
-  option: { surfaces: Pick<OptionSurface, 'id' | 'kind' | 'name' | 'tile' | 'product' | 'orders' | 'boxes' | 'perBox' | 'areaMm2'>[]; prices: OptionPrices },
+  option: { surfaces: Pick<OptionSurface, 'id' | 'kind' | 'name' | 'tile' | 'product' | 'orders' | 'boxes' | 'perBox' | 'areaMm2' | 'nicheMm2'>[]; prices: OptionPrices },
   extras: ExtraItem[],
   terms: Terms,
   /** Optional extras the client ticked; omitted = each one's default */
@@ -142,8 +142,11 @@ export function costOption(
     const lines = [tileLine(s, option.prices, unit)];
     // 027 — walls take the wall rate when there is one; without it, 022's single rate.
     const rate = s.kind === 'wall' && option.prices.labourWall !== undefined ? option.prices.labourWall : option.prices.labour;
-    if (rate !== null) {
-      const qty = areaQty(s.areaMm2, unit);
+    // 032 — a niche priced each has the work inside it in that price.
+    const priced = s.nicheMm2 && items.some((it) => it.ref === 'niche' && it.qty > 0 && (it.surfaceId === null || it.surfaceId === s.id || s.id.startsWith(`${it.surfaceId}:`)));
+    const worked = s.areaMm2 - (priced ? s.nicheMm2! : 0);
+    if (rate !== null && worked > 0) {
+      const qty = areaQty(worked, unit);
       lines.push({ key: `${s.id}:labour`, label: 'Installation labour', qty, unit: AREA_LABEL[unit], unitPrice: rate, amount: lineCents(qty, rate) });
     }
     for (const it of items) if (it.surfaceId === s.id) lines.push(itemLine(it));

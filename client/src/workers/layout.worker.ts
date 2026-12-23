@@ -116,7 +116,8 @@ ctx.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
 
         const response: WorkerResponse = {
           type: 'group-result',
-          results: members.map((m, i) => ({ roomId: m.roomId, result: layouts[i] })),
+          // 031 — a grouped room's own border and rug go round and in the shared field.
+          results: members.map((m, i) => ({ roomId: m.roomId, result: withMix(layouts[i], m.room, tileConfig) })),
           offset,
           requestId: request.requestId,
           computeTimeMs: performance.now() - start,

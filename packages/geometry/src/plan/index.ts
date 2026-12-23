@@ -18,7 +18,9 @@ export {
 } from './walls';
 export { deriveFloors, regionAt, interiorPoint, enclosedRegions, type DerivedFloors } from './derive';
 export * from './edit';
-export { toLayoutRoom, planFromRoom, emptyPlan, type LayoutRoom, type RoomTileSettings } from './adapter';
+export { resolveWallRef, showerFor, planShower, edgeRef, lostShowerWalls, refreshShowerWalls } from './shower';
+export { isShowerRoom } from './derive';
+export { toLayoutRoom, moveMix, planFromRoom, emptyPlan, type LayoutRoom, type RoomTileSettings } from './adapter';
 export {
   groupFrame,
   localFrame,

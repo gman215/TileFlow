@@ -8,6 +8,7 @@ import type { FieldDisplay, MeasurementSystem } from '../../utils/measurements';
 import { formatWithUnit } from '../../utils/measurements';
 import DimensionField from './DimensionField';
 import InfoTip from './InfoTip';
+import NicheInside from './NicheInside';
 
 /** Walls are measured in inches (to 1/16″) or millimetres — how installers mark them. */
 export function wallDisplay(system: MeasurementSystem): FieldDisplay {
@@ -282,6 +283,7 @@ function FeatureRow({ run, feature: f, display }: { run: WallRun; feature: WallF
           {field('↑', f.y, (mm) => set({ y: mm }), 'Bottom above the wall bottom')}
         </div>
       )}
+      {f.kind === 'niche' && !f.round && <NicheInside run={run} feature={f} display={display} />}
     </div>
   );
 }

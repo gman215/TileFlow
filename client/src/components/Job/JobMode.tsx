@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocalStore } from '../../offline/localProject';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useJobData, type JobScope } from './useJobData';
 import { progress, ticksKey, useTicks } from './ticks';
@@ -28,10 +29,11 @@ export default function JobMode({ scope, onClose }: { scope: JobScope; onClose: 
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const isComputing = useTileFlowStore((s) => s.isComputing);
   const projectId = useTileFlowStore((s) => s.projectId);
+  const localId = useLocalStore((s) => s.localId);
   const projectName = useTileFlowStore((s) => s.projectName);
   const [tab, setTab] = useState<Tab>('cuts');
   const rows = useMemo(() => job?.rows ?? [], [job]);
-  const key = ticksKey({ id: projectId, name: projectName }, job?.scopeKey ?? scope, system);
+  const key = ticksKey({ id: projectId ?? localId, name: projectName }, job?.scopeKey ?? scope, system);
   const ticks = useTicks(key, rows);
   const { done, total } = progress(rows, ticks.ticks);
   const exitRef = useRef<HTMLButtonElement>(null);

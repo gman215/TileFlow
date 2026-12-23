@@ -1,53 +1,31 @@
 import React from 'react';
-import { useProjectActions } from '../../hooks/useProjectActions';
+import { saveProject, useProjects } from '../../offline/projects';
+import { useTileFlowStore } from '../../store/tileFlowStore';
+import { openProjects } from '../Projects/ProjectsHost';
 
+/** The project's name, Save, and the way to the others. What Save did is said by `ProjectsHost` (030). */
 export default function ProjectPanel() {
-  const {
-    projectId,
-    projectName,
-    setProjectName,
-    saving,
-    message,
-    handleSave,
-    handleLoad,
-  } = useProjectActions();
+  const projectName = useTileFlowStore((s) => s.projectName);
+  const setProjectName = useTileFlowStore((s) => s.setProjectName);
+  const saving = useProjects((s) => s.saving);
 
   return (
     <div className="px-4 py-4 space-y-3">
       <h3 className="section-header">Project</h3>
 
-      <div>
-        <label className="input-label">Name</label>
-        <input
-          type="text"
-          className="input-field"
-          value={projectName}
-          onChange={(e) => setProjectName(e.target.value)}
-        />
-      </div>
+      <label className="block">
+        <span className="input-label block">Name</span>
+        <input type="text" maxLength={200} className="input-field coarse:min-h-12" value={projectName} onChange={(e) => setProjectName(e.target.value)} />
+      </label>
 
       <div className="flex gap-2">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="btn-primary flex-1"
-        >
-          {saving ? 'Saving…' : projectId ? 'Save' : 'Create'}
+        <button onClick={() => void saveProject()} disabled={saving} className="btn-primary flex-1 coarse:min-h-12">
+          {saving ? 'Saving…' : 'Save'}
         </button>
-        <button onClick={handleLoad} className="btn-secondary flex-1">
-          Load
+        <button onClick={openProjects} className="btn-secondary flex-1 coarse:min-h-12" data-testid="panel-projects">
+          Projects
         </button>
       </div>
-
-      {message && (
-        <p
-          className={`text-xs ${
-            message.startsWith('Error') ? 'text-red-600' : 'text-green-600'
-          }`}
-        >
-          {message}
-        </p>
-      )}
     </div>
   );
 }

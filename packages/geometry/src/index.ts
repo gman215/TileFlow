@@ -106,6 +106,22 @@ export {
   type RunSurfaces,
 } from './walls/surface';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
+// Niche interiors (032)
+export {
+  layoutNiche,
+  nichePoint,
+  packStrips,
+  runProducts,
+  nicheCuts,
+  shelfHeights,
+  DEFAULT_NICHE_DEPTH,
+  DEFAULT_SHELF_THICKNESS,
+  MAX_SHELVES,
+  type RunProduct,
+  type NicheCutGroup,
+  type NicheCutList,
+  type NicheCutPiece,
+} from './walls/niche';
 export { nicheSnap, runWarnings, type RunWarning } from './walls/warnings';
 export {
   runQuality,
@@ -133,7 +149,7 @@ export { runCutList, runSetOut, type RunCutList, type RunCutPiece, type RunHoleR
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
 // Wall runs in 3D (020)
 export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';
-export { runMeshData, floorMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
+export { runMeshData, floorMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type NicheMesh, type MeshTile, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
 export { triangulate, bandsOf } from './walls/triangulate';
 export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPreset, type PresetId } from './walls/camera';
 // Tile photos on tiles (019)
@@ -152,6 +168,7 @@ export {
   floorPresets,
   singleRoomScene,
   planFloorScene,
+  type FloorSlope,
   DEFAULT_FLOOR_OPTIONS,
   GHOST_WALL_HEIGHT,
   ghostWallHeight,
@@ -181,7 +198,7 @@ export {
   DEFAULT_CHEVRON_ANGLE,
 } from './patterns/p017';
 // 017 — borders and rugs
-export { layoutMix, withMix, layBand, bandTile, mergeResults, insetPolygon, bandPieces, bandWidth, mixGeometry, fieldGeom, type BandPiece, type MixShapes } from './mix';
+export { layoutMix, withMix, mixIssues, layBand, bandTile, mergeResults, insetPolygon, bandPieces, bandWidth, mixGeometry, fieldGeom, type BandPiece, type MixShapes } from './mix';
 export { prepareClipRegion } from './clipping';
 export { layoutFromTiles } from './optimization';
 

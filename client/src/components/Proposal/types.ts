@@ -52,6 +52,8 @@ export interface OptionSurface {
   trimMm?: number;
   /** 027 — niches on a wall run; absent before 027 */
   niches?: number;
+  /** 032 — the part of `areaMm2` inside niches; absent when none is tiled inside, and before 032 */
+  nicheMm2?: number;
 }
 
 export interface TilePrice {
@@ -257,6 +259,7 @@ export const SurfaceSchema = z
     wastePct: z.number().finite().min(0).max(100),
     trimMm: z.number().finite().min(0).max(1e7).optional(),
     niches: z.number().int().min(0).max(100).optional(),
+    nicheMm2: z.number().finite().min(0).max(1e12).optional(),
   })
   .strict();
 

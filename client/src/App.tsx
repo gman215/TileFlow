@@ -7,7 +7,8 @@ import SettingsMenu from './components/Shell/SettingsMenu';
 import { LogoMark, UnitToggle } from './components/Shell/TopBar';
 import ProposalButton, { ProposalHost } from './components/Proposal/ProposalButton';
 import { useTileFlowStore } from './store/tileFlowStore';
-import { useProjectActions } from './hooks/useProjectActions';
+import { saveProject, useProjects } from './offline/projects';
+import ProjectsHost, { openProjects, ProjectMessage } from './components/Projects/ProjectsHost';
 import { useLayoutWorker } from './hooks/useLayoutWorker';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import LengthKeypad from './components/Keypad/LengthKeypad';
@@ -50,15 +51,15 @@ function AppShell() {
   useEffect(() => {
     if (selectionKey) asideRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [selectionKey]);
-  const { saving, projectId, handleSave } = useProjectActions();
-  const saveLabel = projectId ? 'Save' : 'Create';
+  const saving = useProjects((s) => s.saving);
 
   if (mode !== 'desktop') {
     return (
       <>
-        <CompactShell mode={mode} saveLabel={saveLabel} saving={saving} onSave={handleSave} badge={<SaveBadge compact />} />
+        <CompactShell mode={mode} saveLabel="Save" saving={saving} onSave={saveProject} badge={<SaveBadge compact />} />
         {/* 022 — the same place in both shells, so an open proposal keeps its tab across a shell swap (018). */}
         <ProposalHost />
+        <ProjectsHost />
       </>
     );
   }
@@ -66,8 +67,9 @@ function AppShell() {
   return (
     <>
       {/* A touch laptop or a landscape iPad is "desktop": its keypad shortens the app too (018). */}
-      <div className="flex flex-col h-screen bg-shell" style={{ height: 'calc(100vh - var(--keypad-h, 0px))' }}>
+      <div className="relative flex flex-col h-screen bg-shell" style={{ height: 'calc(100vh - var(--keypad-h, 0px))' }}>
         <LengthKeypad />
+        <ProjectMessage />
         {/* App bar */}
         <header className="flex items-center justify-between h-14 px-4 bg-white border-b border-hairline shrink-0">
           <div className="flex items-center gap-2.5">
@@ -92,14 +94,17 @@ function AppShell() {
               ?
             </button>
             <UnitToggle />
+            <button onClick={openProjects} title="Open, copy, import or export a project" className="btn-secondary py-1.5" data-testid="open-projects">
+              Projects
+            </button>
             <ProposalButton />
             <SettingsMenu desktop />
             <button
-              onClick={handleSave}
+              onClick={() => void saveProject()}
               disabled={saving}
               className="btn-primary py-1.5"
             >
-              {saving ? 'Saving…' : saveLabel}
+              {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
         </header>
@@ -134,6 +139,7 @@ function AppShell() {
         </div>
       </div>
       <ProposalHost />
+      <ProjectsHost />
     </>
   );
 }

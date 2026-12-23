@@ -165,7 +165,7 @@ export default function StatsPanel() {
   // A checkerboard's two colours are ordered separately, each with the buffer.
   const colourOrders = colourOrdersOf(layout, buffer.pct);
   // 017 — a border, rug or frame: products of their own, each at its own overage (AC-4.2).
-  const lines = !isPlan && layout.regions?.length ? productLines(layout, tileConfig, buffer.pct) : null;
+  const lines = layout.regions?.length ? productLines(layout, tileConfig, buffer.pct) : null;
   const names = lineNames(tileConfig, layout);
   const buyCount = lines ? lines.reduce((s, l) => s + l.order, 0) : colourOrders.reduce((s, n) => s + n, 0);
   // Windmill and Versailles are several sizes: no one box size counts them (017).

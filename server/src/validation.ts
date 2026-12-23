@@ -83,6 +83,17 @@ export const ShowerSchema = z
   })
   .strict();
 
+/**
+ * 031 — a plan room's shower: walls by id with the spot they were last at. The
+ * id is not checked against the plan: a deleted wall is flagged in the app, and
+ * must not make the project unsavable.
+ */
+const WallRefSchema = z.object({ id: z.string().min(1).max(40), near: PointSchema }).strict().nullable();
+export const PlanShowerSchema = ShowerSchema.extend({
+  drain: z.discriminatedUnion('kind', [ShowerSchema.shape.drain.options[0], ShowerSchema.shape.drain.options[1].extend({ wall: WallRefSchema })]),
+  curb: z.object({ wall: WallRefSchema, height: z.number().min(0).max(1000) }).strict().nullable(),
+});
+
 export const RoomSchema = z.object({
   width: z.number().positive().max(100000),
   height: z.number().positive().max(100000),
@@ -152,6 +163,11 @@ export const MixSchema = z
       })
       .optional(),
   })
+  .strict();
+
+/** 031 — a plan room's border and rug (its tile's angle and shuffle are in its tileConfig); the rug's x/y are plan space. */
+const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true })
+  .extend({ inlay: MixSchema.shape.inlay.unwrap().extend(PointSchema.shape).optional() })
   .strict();
 
 const AlignmentSchema = z.enum(['optimize', 'center-tile', 'center-grout']);
@@ -260,6 +276,8 @@ export const PlanSchema = z
           alignment: AlignmentSchema,
           weights: WeightsSchema,
           groupId: Id.optional(),
+          mix: PlanMixSchema.optional(),
+          shower: PlanShowerSchema.optional(),
         })
       )
       .max(100),
@@ -321,15 +339,29 @@ const Len = z.number().finite().min(1).max(20_000);
 /** Positions on a panel may be 0 (on its edge) */
 const Pos = z.number().finite().min(0).max(20_000);
 
-const WallFeatureSchema = z.object({
-  id: Id,
-  kind: z.enum(['window', 'niche', 'valve', 'outlet', 'cut-out']),
-  x: Pos,
-  y: Pos,
-  width: Len,
-  height: Len,
-  round: z.boolean().optional(),
-});
+/** 032 — how a niche is tiled inside; its own tile, or the run's when there is none. */
+const NicheInteriorSchema = z
+  .object({
+    tiled: z.boolean(),
+    depth: z.number().finite().min(10).max(1000),
+    tile: PlanTileSchema.strict().optional(),
+    shelves: z.array(Pos).max(3).optional(),
+    shelfThickness: z.number().finite().min(1).max(200).optional(),
+  })
+  .strict();
+
+const WallFeatureSchema = z
+  .object({
+    id: Id,
+    kind: z.enum(['window', 'niche', 'valve', 'outlet', 'cut-out']),
+    x: Pos,
+    y: Pos,
+    width: Len,
+    height: Len,
+    round: z.boolean().optional(),
+    interior: NicheInteriorSchema.optional(),
+  })
+  .refine((f) => !f.interior || f.kind === 'niche', { path: ['interior'], message: 'Only a niche has an inside' });
 
 const WallPanelSchema = z.object({
   id: Id,

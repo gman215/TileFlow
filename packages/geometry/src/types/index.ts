@@ -112,8 +112,14 @@ export interface Room {
   anchor?: Extract<LayoutAnchor, { kind: 'point' }>;
   /** 016 — this floor is a shower pan: its drain, slope and curb. Absent = a flat floor. */
   shower?: ShowerFloor;
-  /** 017 — a border and/or rug: the field is laid round them (single room) */
+  /** 017 — a border and/or rug: the field is laid round them */
   mix?: RoomMix;
+  /**
+   * 031 — the outline along the wall faces, without the doorway strips `shape`
+   * includes. A border follows this, straight across a doorway. Set only for a
+   * plan room with a mix and a tiled doorway; absent = the outline itself.
+   */
+  wallLine?: Polygon;
 }
 
 // ─── Tile Configuration ───────────────────────────────────────────────────────
@@ -269,6 +275,30 @@ export interface PlanRoom {
   weights: OptimizationWeights;
   /** When set, the group's tile settings apply instead of the room's own */
   groupId?: string;
+  /** 031 — a border and/or rug; the rug's x/y are in plan space */
+  mix?: RoomMix;
+  /** 031 — this room is a shower pan. Ignored while the room is in a pattern group. */
+  shower?: PlanShower;
+}
+
+/**
+ * 031 — a wall of a room, kept so it survives edits: edge indices change when
+ * walls are re-derived, and a split wall gives one half a new id. `near` is the
+ * middle of the room edge it was last seen on, plan space.
+ */
+export interface WallRef {
+  id: string;
+  near: Vec2;
+}
+
+/** A shower floor in a plan: `ShowerFloor` with plan-space points and wall references. A null wall is one that was lost. */
+export interface PlanShower {
+  drain:
+    | Extract<ShowerDrain, { kind: 'centre' }>
+    | (Omit<Extract<ShowerDrain, { kind: 'linear' }>, 'wall'> & { wall: WallRef | null });
+  slope: number;
+  curb: { wall: WallRef | null; height: number } | null;
+  maxRise?: number;
 }
 
 /**
@@ -422,6 +452,10 @@ export interface DerivedRoom {
   edgeWalls: (string | null)[];
   /** A comfortable point inside the floor, for the room's label */
   labelPoint?: Vec2;
+  /** 031 — `tileBoundary` before its doorway strips were added; absent when it has none */
+  wallLine?: Polygon;
+  /** 031 — for a shower room: every wall whose face each tile-boundary edge runs along */
+  edgeWallIds?: string[][];
 }
 
 // ─── Wall tiling (014) ────────────────────────────────────────────────────────
@@ -443,6 +477,21 @@ export interface WallFeature {
   height: number;
   /** A circle of diameter `width` centred in the box (a valve trim plate) */
   round?: boolean;
+  /** 032 — a niche's inside. Absent (every niche saved before 032): not tiled inside. */
+  interior?: NicheInterior;
+}
+
+/** 032 — how a niche is tiled inside. Turning `tiled` off keeps the rest. */
+export interface NicheInterior {
+  tiled: boolean;
+  /** From the wall's face to the back, mm */
+  depth: number;
+  /** Its own tile; absent = the run's */
+  tile?: TileConfig;
+  /** Undersides of the shelves, mm up from the niche's bottom */
+  shelves?: number[];
+  /** mm; absent = `DEFAULT_SHELF_THICKNESS` */
+  shelfThickness?: number;
 }
 
 export interface WallPanel {
@@ -512,6 +561,46 @@ export interface RunHole {
   fromBottom: number;
 }
 
+export type NicheFaceKind = 'back' | 'left' | 'right' | 'top' | 'sill' | 'shelf-top' | 'shelf-under' | 'shelf-front';
+
+/**
+ * 032 — one flat surface inside a niche, laid. Its own coordinates are the
+ * niche unfolded round its back, as you face each surface: x right, y down.
+ */
+export interface NicheFace {
+  /** Unique in the niche: 'back-0', 'shelf-top-1' */
+  id: string;
+  kind: NicheFaceKind;
+  /** The space between shelves (0 = the lowest), or the shelf (0 = the lowest) */
+  index: number;
+  /** Where the face meets the wall's plane, panel coordinates (y down): see `nichePoint` */
+  at: Vec2;
+  width: number;
+  height: number;
+  result: LayoutResult;
+}
+
+/** 032 — a niche's inside, laid. Derived, never stored. */
+export interface NicheLayout {
+  panelId: string;
+  featureId: string;
+  /** The opening in panel coordinates (y down) */
+  box: Rect;
+  depth: number;
+  tileConfig: TileConfig;
+  /** A different product from the run's tile */
+  ownTile: boolean;
+  /** Shelves laid: top edge in panel coordinates (y down) */
+  shelves: { y: number; thickness: number }[];
+  faces: NicheFace[];
+  /** Tiles used and area laid; `tiles` is empty — the faces hold them. Strips share tiles, so fewer than the pieces. */
+  total: LayoutResult;
+  /** Cut pieces in all */
+  pieces: number;
+  /** What was left out, and why */
+  issues: string[];
+}
+
 /** A laid run. Derived, never stored. */
 export interface RunLayout {
   runId: string;
@@ -526,6 +615,8 @@ export interface RunLayout {
   holes: RunHole[];
   /** Summed over the panels; `tiles` is empty — the panels hold them */
   total: LayoutResult;
+  /** 032 — niches tiled inside; absent when there are none. Not in `total`: `runProducts` adds them up. */
+  interiors?: NicheLayout[];
   /** With a start height: the ledger and the cut height of the course below it */
   ledger?: { height: number; bottomCourse: number };
   issues: RunIssue[];

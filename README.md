@@ -180,7 +180,8 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **Web Worker Computation** — Geometry engine runs off the main thread with debounced auto-recompute (150 ms) for a responsive UI
 - **Effort Scales to the Room** — The offset search is sized to a fixed clipping budget, and dragging a corner re-clips at the last offset instead of re-searching, so reshaping a busy floor stays live
 - **Live Statistics** — A floating stats card on the canvas leads with two hero figures — **Order to buy (incl. N %)**, where N is the room's overage and **Waste %** (green ≤ 10%, red > 10%) — backed by a quiet secondary row of full / cut / total tile counts, room area, and compute time
-- **Save and load** — Projects are stored in PostgreSQL. If TileFlow rejects a saved plan, the current project stays open and **Save** still targets it. Opening a project starts a fresh undo history. Reopening the same plan recalculates its floor and wall layouts.
+- **Projects** — every project you change is kept in this browser and listed under **Projects**: open, rename, save a copy, delete, export to a file, import on another device. With the Express API running, **Save** also stores it in PostgreSQL and the list shows the server's projects; without it, Save says the project is on this device only. If a project or file is rejected, the open project stays as it was. Opening a project starts a fresh undo history.
+- **Borders, rugs and showers in a floor plan** — give any room in a plan a border, a rug with a frame, or a sloped shower floor with a drain and curb. They are in the cuts, order, materials, set-out sheet, proposal and 3D view, and converting a single room to a floor plan keeps them. A room that shares its pattern through a doorway can have a border or rug; take it out of the shared pattern to make it a shower.
 
 ### Wall Tiling — showers, tub surrounds, backsplashes
 
@@ -197,6 +198,11 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   edge or overlaps is shown red and left untiled. A valve that fits inside one tile is a **drilled
   hole**, measured from the tile's edges, not a cut tile. A niche just off the grout lines gets
   *Line up with the joints*
+- **Niches tiled inside** — tick *Tile the inside* and set the depth and up to three shelves. The
+  wall's tile carries its joints through the niche; or give it a tile of its own, such as a mosaic,
+  with its own colour and box size. The pieces are in the order, cut list (nA, nB…), proposal,
+  supplier order, thinset and grout, Job mode and 3D, and the set-out sheet gets a page with the
+  niche folded out flat. Niches in older projects stay untiled until you tick it
 - **Linked to the plan** — walls picked from a plan room take their width from the room's finish
   face and their windows and doors from the plan, and follow every plan edit
 - **Counts and output** — the run's own card (order with its overage, boxes, waste), cut list with the
@@ -212,7 +218,7 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **The same layout, not a new one** — every tile, cut and feature in 3D is the run's own layout;
   *Cuts* shows full and cut tiles as the flat view does, *Finish* shows the tile's colour or photo
   and the grout colour (see *What it will look like*).
-  Niches are recessed, valves and outlets are plates, windows are panes
+  Niches are recessed, with their own tiles inside, valves and outlets are plates, windows are panes
 - **Look round** — orbit, zoom and pan; *Front*, *Wall 1…n*, *Corner* and *Overhead* views (keys 0–9,
   double-click for Front); walls you are behind are cut away, dollhouse-style
 - **Read the cuts** — hover a tile for its cut letter and size from the cut list (or its drilled
@@ -339,8 +345,9 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **Kept on this device** — the open project is saved to IndexedDB as you work and comes back on the
   next visit ("Restored from this device"). A badge says *Synced*, *Saved on this device* or
   *Waiting to sync*: a Save made offline is sent when the network is back or the app is shown again
-  (a project never saved to the server is only created there when you press Create). AI features
-  say "You're offline" instead of failing
+  (every waiting project, not only the open one; a project never saved to the server is only
+  created there when you press Save). If the browser's storage is full or blocked, the badge says
+  *Not saved*. AI features say "You're offline" instead of failing
 - **Sun mode** — in the ⚙ / ⋯ menu: near-black text, nothing under 13 px, opaque black canvas
   chrome, for a screen in daylight
 

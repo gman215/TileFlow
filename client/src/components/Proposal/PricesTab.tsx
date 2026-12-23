@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useProposalStore } from '../../store/proposalStore';
+import { showerCount } from '../../store/planFeatures';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { effectiveList, usePriceListStore } from '../../store/priceListStore';
 import { eachItem, fillOption, materialItem } from './fill';
 import { isEmptyList, LABOUR, type PriceList } from './priceList';
 import type { MeasurementSystem } from '../../utils/measurements';
-import { newId } from './capture';
+import { newId, REGION_SUFFIX } from './capture';
 import { AREA_LABEL, costOption, formatMoney, formatPrice, formatQty, round2 } from './math';
 import { tileSize } from './format';
 import { OPTION_LETTERS, type AreaUnit, type ExtraItem, type OptionItem, type ProposalOption, type TilePriceUnit } from './types';
@@ -37,9 +38,8 @@ export function MoneyInput({ value, onChange, label, className = '' }: { value: 
  * with.
  */
 export function fillFromList(o: ProposalOption, list: PriceList, unit: AreaUnit, system: MeasurementSystem): string[] {
-  // 016 — a shower floor on screen has a drain to price.
-  const { plan, room } = useTileFlowStore.getState();
-  const r = fillOption(o, list, unit, (s) => tileSize(s.tile, system), !plan && room.shower ? 1 : 0);
+  // 016 — each shower floor in the job has a drain to price.
+  const r = fillOption(o, list, unit, (s) => tileSize(s.tile, system), showerCount(useTileFlowStore.getState()));
   const { applyFill, patch } = useProposalStore.getState();
   applyFill(o.id, { surfaces: r.surfaces, prices: r.prices });
   patch({ priceList: list });
@@ -60,7 +60,8 @@ function ItemsEditor({ o, letter }: { o: ProposalOption; letter: string }) {
   const list = usePriceListStore((s) => s.list);
   const items = o.prices.items ?? [];
   const where = (it: OptionItem) => (it.surfaceId === null ? 'whole job' : o.surfaces.find((s) => s.id === it.surfaceId)?.name ?? 'whole job');
-  const runs = o.surfaces.filter((s) => s.kind === 'wall');
+  // A niche's own tile (032) is part of its run.
+  const runs = o.surfaces.filter((s) => s.kind === 'wall' && !REGION_SUFFIX.test(s.id));
   // What "Add from my prices" offers: each-rates and priced materials.
   const offers = [
     ...LABOUR.filter((l) => l.per === 'each' && list.labour[l.key] !== undefined).map((l) => ({ id: `l:${l.key}`, label: `${l.label} — ${formatPrice(list.labour[l.key]!, currency)} each` })),

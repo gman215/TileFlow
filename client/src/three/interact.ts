@@ -4,8 +4,9 @@
  * letter in 3D is the letter in the drawer, the CSV and on the sheet.
  */
 import * as THREE from 'three';
-import type { Bucket, RunCutList, RunLayout, RunMesh } from '@tileflow/geometry';
+import type { MeshTile, RunCutList, RunLayout } from '@tileflow/geometry';
 import { cutLength, cutKindText } from '../hooks/useCutList';
+import { FACE_NAMES, nicheFaces } from '../components/Controls/RunStatsPanel';
 import type { MeasurementSystem } from '../utils/measurements';
 import type { RunObject } from './scene';
 
@@ -16,14 +17,17 @@ export interface TileHit {
   /** The cut's letter, or null for a full tile */
   label: string | null;
   text: string;
+  interior?: MeshTile['interior'];
 }
 
-const key = (panelId: string, tileId: number, piece: number) => `${panelId}:${tileId}:${piece}`;
+/** A piece's key; inside a niche (032) its face is part of it, since tile ids start again on each. */
+const key = (t: MeshTile) => `${t.panelId}:${t.interior ? `${t.interior.featureId}:${t.interior.faceId}:` : ''}${t.tileId}:${t.piece}`;
 
 /** piece key → its cut group's letter, from the run's cut list. */
 export function labelIndex(cuts: RunCutList): Map<string, string> {
   const m = new Map<string, string>();
-  for (const g of cuts.groups) for (const p of g.pieces) m.set(key(p.panelId, p.tileId, p.piece), g.label);
+  for (const g of cuts.groups) for (const p of g.pieces) m.set(key(p), g.label);
+  for (const n of cuts.niches) for (const g of n.groups) for (const p of g.pieces) m.set(key({ ...p, panelId: n.panelId, interior: { featureId: n.featureId, faceId: p.faceId } }), g.label);
   return m;
 }
 
@@ -39,16 +43,25 @@ export function describeHit(
 ): TileHit | null {
   const info = run.faceMeshes.get(hit.object as THREE.Mesh);
   if (!info || hit.faceIndex == null) return null;
-  const ref = info.mesh.tiles[info.mesh.faces[info.bucket].triTile[hit.faceIndex]];
+  const ref = info.mesh.tiles[info.faces[info.bucket].triTile[hit.faceIndex]];
   if (!ref) return null;
   const unit = system === 'metric' ? 'mm' : 'in';
   const wall = `Wall ${wallNo(ref.panelId)}`;
+  if (ref.interior) {
+    const { featureId, faceId } = ref.interior;
+    const face = layout.interiors?.find((n) => n.featureId === featureId)?.faces.find((x) => x.id === faceId);
+    const where = `niche ${face ? FACE_NAMES[face.kind] : ''} · ${wall}`;
+    const label = labels.get(key(ref)) ?? null;
+    const g = cuts.niches.find((n) => n.featureId === featureId)?.groups.find((x) => x.label === label);
+    if (!g) return { ...ref, label: null, text: `Full tile · ${where}` };
+    return { ...ref, label, text: `${label} — ${cutLength(g.width, system)} × ${cutLength(g.height, system)} ${unit}, ${cutKindText(g, system).toLowerCase()} · ${g.count} ${g.count === 1 ? 'piece' : 'pieces'} (${nicheFaces(g)}) · niche · ${wall}` };
+  }
   const hole = cuts.holes.find((h) => h.panelId === ref.panelId && h.tileId === ref.tileId);
   if (hole) {
     const size = hole.round ? `⌀ ${cutLength(hole.width, system)} ${unit}` : `${cutLength(hole.width, system)} × ${cutLength(hole.height, system)} ${unit}`;
     return { ...ref, label: null, text: `${hole.label} — ${size}, centre ${cutLength(hole.fromLeft, system)} / ${cutLength(hole.fromBottom, system)} · ${wall}` };
   }
-  const label = labels.get(key(ref.panelId, ref.tileId, ref.piece)) ?? null;
+  const label = labels.get(key(ref)) ?? null;
   if (!label) {
     const tile = layout.panels.find((p) => p.panelId === ref.panelId)?.result.tiles.find((t) => t.id === ref.tileId);
     return { ...ref, label: null, text: tile?.isFull ? `Full tile · ${wall}` : `Cut · ${wall}` };
@@ -70,13 +83,12 @@ export function highlightMesh(run: RunObject, labels: Map<string, string>, label
   const pos: number[] = [];
   const seen = new Set<string>();
   for (const info of run.faceMeshes.values()) {
-    const b: Bucket = info.bucket;
-    const data: RunMesh = info.mesh;
-    const face = data.faces[b];
+    const data = info.mesh;
+    const face = info.faces[info.bucket];
     const P = face.positions;
     for (let t = 0; t < face.triTile.length; t++) {
       const ref = data.tiles[face.triTile[t]];
-      const k = key(ref.panelId, ref.tileId, ref.piece);
+      const k = key(ref);
       if (labels.get(k) !== label) continue;
       seen.add(k);
       for (let c = 0; c < 3; c++) {

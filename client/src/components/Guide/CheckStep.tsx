@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { layoutQuality } from '@tileflow/geometry';
-import { useTileFlowStore } from '../../store/tileFlowStore';
+import { activeMix, useTileFlowStore } from '../../store/tileFlowStore';
 import { useSetOutOptions } from '../../hooks/useSetOutOptions';
 import { checkHeadline, checkRows, cardVerdict, type CheckRow } from '../../utils/guide';
 import { formatWaste } from '../../utils/measurements';
@@ -29,7 +29,7 @@ export default function CheckStep({ kind }: { kind: SpaceKind }) {
   return (
     <>
       {kind !== 'walls' ? <QualityCheck /> : <RunCheck />}
-      {kind === 'room' && <ShowerCheck />}
+      {kind !== 'walls' && <ShowerCheck />}
       <JobActions walls={kind === 'walls'} />
       <MaterialsPanel />
       <EstimatePanel />
@@ -44,7 +44,7 @@ function QualityCheck() {
   const layout = useTileFlowStore((s) => s.layout);
   const baseRoom = useTileFlowStore((s) => s.room);
   // 017 — the field round a border or rug: its cuts are judged against the border's edge.
-  const mix = useTileFlowStore((s) => (s.plan ? null : s.mix));
+  const mix = useTileFlowStore(activeMix);
   const room = useMemo(() => (mix && (mix.border || mix.inlay) ? { ...baseRoom, mix } : baseRoom), [baseRoom, mix]);
   const tile = useTileFlowStore((s) => s.tileConfig);
   const alignment = useTileFlowStore((s) => s.alignment);

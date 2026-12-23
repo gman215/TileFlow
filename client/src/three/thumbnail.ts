@@ -5,8 +5,8 @@
  */
 import * as THREE from 'three';
 import type { DerivedFloors, LayoutResult, Plan, Room, RoomTileSettings, RunLayout, TileConfig, Vec2, WallRun } from '@tileflow/geometry';
-import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid, footprintSolid, openingDirection, planFloorScene, singleRoomScene, DEFAULT_FLOOR_OPTIONS, CAMERA_FOV } from '@tileflow/geometry';
-import { buildRunObject, buildFloorObject, buildRoomObject, buildSolidObject, DEFAULT_PALETTE, WALL_PAINT, type Palette3D } from './scene';
+import { runSurfaces, foldRun, runMeshData, cameraPresets, flatSolid, footprintSolid, openingDirection, planFloorScene, singleRoomScene, DEFAULT_FLOOR_OPTIONS, CAMERA_FOV } from '@tileflow/geometry';
+import { buildRunObject, buildFloorObject, buildRunFloor, buildRoomObject, buildSolidObject, DEFAULT_PALETTE, WALL_PAINT, type NichePalettes, type RegionPalettes, type Palette3D } from './scene';
 import { runBase, sheenOf } from '../utils/prefs3d';
 import { finishKey } from '../utils/finish';
 import { createRenderer, Stage } from './look';
@@ -19,7 +19,7 @@ export function renderThumbnail(
   floor: { layout: LayoutResult; origin: Vec2 } | null,
   size = { width: 900, height: 600 },
   /** 019 AC-4.1 — drawn in the sheet's look: Cuts, or Finish with the run's and the floor's palettes */
-  look: { mode: 'cuts' | 'finish'; wall: Palette3D; floor: Palette3D } = { mode: 'cuts', wall: DEFAULT_PALETTE, floor: DEFAULT_PALETTE }
+  look: { mode: 'cuts' | 'finish'; wall: Palette3D; floor: Palette3D; niches?: NichePalettes; regions?: RegionPalettes } = { mode: 'cuts', wall: DEFAULT_PALETTE, floor: DEFAULT_PALETTE }
 ): string | null {
   const canvas = document.createElement('canvas');
   let renderer: THREE.WebGLRenderer | null = null;
@@ -47,7 +47,7 @@ export function renderThumbnail(
     // The sheet's look (cut colours unless it prints the finish); the ledger is printed beside it.
     // 024 — as the 3D view draws it: on its tub or counter, glazed or honed, the room round it.
     const opts = { sheen: sheenOf(finishKey(run.tileConfig, 'wall'), 'wall'), quality: 'nice' as const };
-    const obj = buildRunObject(walls, look.mode, look.wall, false, { env: stage.env, opts });
+    const obj = buildRunObject(walls, look.mode, look.wall, false, { env: stage.env, opts, niches: look.niches });
     const room = buildRoomObject(frames, runBase(run.id));
     obj.group.position.y = room.lift;
     room.setLook(look.mode);
@@ -55,13 +55,14 @@ export function renderThumbnail(
     const roomId = run.panels.find((p) => p.source)?.source?.roomId;
     const outline = roomId ? derived?.rooms.get(roomId)?.tileBoundary : undefined;
     const g = DEFAULT_FLOOR_OPTIONS.tileThickness - DEFAULT_FLOOR_OPTIONS.groutRecess;
-    const fl = buildFloorObject(
-      floor ? floorTiles(floor.layout, floor.origin) : null,
-      floor ? null : footprintSolid(frames),
+    const fl = buildRunFloor(
+      floor,
+      footprintSolid(frames),
       look.mode,
       look.floor,
       { ...opts, sheen: 'matte' },
-      floor && outline ? flatSolid([outline], g) : null
+      floor && outline ? flatSolid([outline], g) : null,
+      look.regions
     );
     scene.add(fl.group);
     const o = openingDirection(frames);
@@ -103,7 +104,7 @@ export type FloorPictureInput =
  * (the whole floor standing in its walls), on white, off-screen. The same
  * scene the floor view builds; null when it cannot be drawn.
  */
-export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3D, size = { width: 900, height: 600 }): string | null {
+export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3D, size = { width: 900, height: 600 }, /** 017 — the border's, rug's and frame's own looks, by region */ regions: Record<string, Palette3D> = {}): string | null {
   const canvas = document.createElement('canvas');
   let renderer: THREE.WebGLRenderer | null = null;
   try {
@@ -125,12 +126,16 @@ export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3
     stage.setLook('finish');
     renderer.setClearColor(0xffffff);
     const fl = buildFloorObject(r0.tiles, null, 'finish', palette, { sheen: palette.sheen ?? 'matte', quality: 'nice' }, r0.grout);
+    const bands = fs.rooms.slice(1).map((r) => {
+      const p = regions[r.key.split(':').pop() ?? ''] ?? palette;
+      return buildFloorObject(r.tiles, null, 'finish', p, { sheen: p.sheen ?? 'matte', quality: 'nice' }, r.grout);
+    });
     const solids = [
       buildSolidObject(fs.shell, WALL_PAINT, WALL_PAINT, 'floor-walls'),
       buildSolidObject(fs.blocks, 0xdcd7ce, 0xdcd7ce, 'cutout-blocks', 0.6),
     ];
     solids.forEach((x) => (x.setLook('finish'), scene.add(x.mesh)));
-    scene.add(fl.group);
+    scene.add(fl.group, ...bands.map((x) => x.group));
     const view = fs.presets.find((p) => p.id === 'corner') ?? fs.presets[0];
     const box = new THREE.Box3().setFromObject(fl.group).expandByObject(solids[0].mesh);
     const radius = box.getSize(new THREE.Vector3()).length() / 2;
@@ -141,6 +146,7 @@ export function renderFloorThumbnail(input: FloorPictureInput, palette: Palette3
     renderer.render(scene, camera);
     const url = canvas.toDataURL('image/png');
     fl.dispose();
+    bands.forEach((x) => x.dispose());
     solids.forEach((x) => x.dispose());
     stage.dispose();
     return url;

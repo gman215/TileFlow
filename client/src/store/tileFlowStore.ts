@@ -63,6 +63,8 @@ import {
   emptyPlan,
   wallLength,
   MM_PER_INCH,
+  moveMix,
+  refreshShowerWalls,
   anchorAfterHoleDeleted,
   anchorAfterHoleVertexDeleted,
   resolveRun,
@@ -101,6 +103,7 @@ import {
   type RunPresetId,
 } from './wallRuns';
 import { applyShower, defaultShower, effectiveSetOut, showerSize } from './shower';
+import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
 
 // ─── State Shape ──────────────────────────────────────────────────────────────
 
@@ -532,11 +535,16 @@ const NO_RUNS = { wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as
 
 /**
  * 017 — the room as the layout sees it: with the border and rug attached on a
- * single room (a plan's rooms have none). The worker, the set-out cards and the
+ * single room (a plan's active room already carries its own, 031). The worker, the set-out cards and the
  * check all lay this, so they agree on the field.
  */
 export function layoutRoom(s: { room: Room; mix: RoomMix | null; plan: Plan | null }): Room {
   return !s.plan && s.mix && (s.mix.border || s.mix.inlay) ? { ...s.room, mix: s.mix } : s.room;
+}
+
+/** The border and rug of the floor being edited: the single room's, or the active plan room's (room coordinates). */
+export function activeMix(s: { room: Room; mix: RoomMix | null; plan: Plan | null }): RoomMix | null {
+  return s.plan ? s.room.mix ?? null : s.mix;
 }
 
 /** Undo depth for outline edits — plenty for a drawing session, cheap to keep. */
@@ -595,12 +603,15 @@ function activeView(
   fallback: { room: Room; tileConfig: TileConfig; alignment: AlignmentMode; optimizationConfig: OptimizationConfig }
 ) {
   const room = roomById(plan, activeRoomId);
-  if (!room) return { layout: null };
+  // With no floor to show, the last room's stays for its size — without its features,
+  // which would otherwise be drawn and edited as this room's (031).
+  const { mix: _m, shower: _s, wallLine: _w, ...plain } = fallback.room;
+  if (!room) return { layout: null, room: plain };
   const settings = settingsOf(plan, room);
   const d = derived.rooms.get(room.id);
   const lr = d ? toLayoutRoom(d, room) : null;
   return {
-    room: lr?.room ?? fallback.room,
+    room: lr?.room ?? plain,
     tileConfig: settings.tileConfig,
     alignment: settings.alignment,
     optimizationConfig: { ...fallback.optimizationConfig, weights: settings.weights },
@@ -636,16 +647,21 @@ export const useTileFlowStore = create<TileFlowState>()(
       // where one mouse move can carry a wall well past a point, so rooms are
       // kept centred on their floors until the drag ends.
       const dragging = get().interacting;
-      const plan: Plan = {
-        ...next,
-        rooms: next.rooms.map((r) => {
-          const d = derived.rooms.get(r.id);
-          const seed = dragging && d?.status === 'ok' ? d.labelPoint : derived.seeds.get(r.id);
-          return seed ? { ...r, seed } : r;
-        }),
-      };
+      const plan: Plan = refreshShowerWalls(
+        {
+          ...next,
+          rooms: next.rooms.map((r) => {
+            const d = derived.rooms.get(r.id);
+            const seed = dragging && d?.status === 'ok' ? d.labelPoint : derived.seeds.get(r.id);
+            return seed ? { ...r, seed } : r;
+          }),
+        },
+        derived.rooms
+      );
 
       const s = get();
+      // 031 — a curb or drain whose wall this edit took away is said once here, and stays marked on its room.
+      const lostNow = dragging || opts.project ? null : newlyLost(plan, derived, s.plan, s.derived);
       const activeRoomId =
         !opts.project && s.activeRoomId && plan.rooms.some((r) => r.id === s.activeRoomId)
           ? s.activeRoomId
@@ -680,7 +696,7 @@ export const useTileFlowStore = create<TileFlowState>()(
         derived,
         activeRoomId,
         roomOrigins,
-        planNotice: null,
+        planNotice: lostNow,
         ...view,
         ...runs,
       });
@@ -1225,7 +1241,25 @@ export const useTileFlowStore = create<TileFlowState>()(
     },
 
     mix: null,
-    setMix: (mix) => set({ mix: mix && (mix.border || mix.inlay) ? mix : null }),
+    setMix: (raw) => {
+      const mix = raw && (raw.border || raw.inlay) ? raw : null;
+      const { plan, activeRoomId, roomOrigins } = get();
+      if (!plan) {
+        set({ mix });
+        return;
+      }
+      // 031 — a plan room keeps its own, the rug in plan space. One undo step.
+      const o = activeRoomId ? roomOrigins[activeRoomId] : undefined;
+      if (!o) return;
+      commitPlan({
+        ...plan,
+        rooms: plan.rooms.map((r) => {
+          if (r.id !== activeRoomId) return r;
+          const { mix: _old, ...rest } = r;
+          return mix ? { ...rest, mix: moveMix(mix, o.x, o.y) } : rest;
+        }),
+      });
+    },
 
     setTileOrientation: (orientation: 'horizontal' | 'vertical') => {
       const { width, height } = targetTile();
@@ -1416,7 +1450,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       if (s.plan) return;
       const assemblyId = s.system === 'metric' ? 'interior-89' : 'interior-2x4';
       const plan = planFromRoom(
-        s.room,
+        layoutRoom(s), // with its border, rug and shower (031)
         { tileConfig: s.tileConfig, alignment: s.alignment, weights: s.optimizationConfig.weights },
         assemblyId,
         s.system
@@ -1443,7 +1477,7 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     loadPlan: (plan, project) => {
       const loaded = upgradePlan(plan, project.system);
-      return loaded !== null && commitPlan(loaded, { project, history: false });
+      return loaded !== null && commitPlan(cleanFeatures(loaded), { project, history: false });
     },
 
     setPlanTool: (tool) =>
@@ -1710,7 +1744,13 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     continuePattern: (intoRoomId) => {
       const { plan, activeRoomId } = get();
-      if (plan && activeRoomId) commitPlan(joinGroupIn(plan, activeRoomId, intoRoomId, newId('g')));
+      if (!plan || !activeRoomId) return;
+      const pan = [activeRoomId, intoRoomId].map((id) => roomById(plan, id)).find((r) => r?.shower);
+      if (pan) {
+        set({ planNotice: `${pan.name} is a shower: its tile is set out from its own drain, so it cannot share a pattern with another room.` });
+        return;
+      }
+      commitPlan(joinGroupIn(plan, activeRoomId, intoRoomId, newId('g')));
     },
 
     leavePatternGroup: (roomId) => {
@@ -1994,10 +2034,22 @@ export const useTileFlowStore = create<TileFlowState>()(
     setProjectId: (id) => set({ projectId: id }),
     setProjectName: (name) => set({ projectName: name }),
 
-    // ── 016: shower floor (single room) ──
+    // ── 016: shower floor (031: the active room's, in a plan) ──
     setShower: (shower) => {
       const s = get();
-      if (s.plan) return;
+      if (s.plan) {
+        const r = roomById(s.plan, s.activeRoomId);
+        const d = r && s.derived?.rooms.get(r.id);
+        const origin = r && s.roomOrigins[r.id];
+        if (!r || !d || !origin) return;
+        if (r.groupId && shower) {
+          set({ planNotice: SHOWER_IN_GROUP });
+          return;
+        }
+        const next = planRoomWithShower(r, d, s.room, origin, s.alignment, shower);
+        commitPlan({ ...s.plan, rooms: s.plan.rooms.map((x) => (x.id === r.id ? next : x)) });
+        return;
+      }
       pushHistory(s.room);
       set(applyShower(s.room, s.alignment, shower));
     },
