@@ -28,6 +28,7 @@ import RoomShapeLayer, { ProposalGhost } from './RoomShapeLayer';
 import DrawLayer from './DrawLayer';
 import PlanLayer from './PlanLayer';
 import HintBar, { useHint } from './HintBar';
+import { canRedo, canUndo } from '../../store/history';
 import ToolIcon from './ToolIcon';
 import WallLengthEditor from './WallLengthEditor';
 import AnchorLayer from './AnchorLayer';
@@ -275,8 +276,8 @@ export default function TileCanvas() {
   const planNotice = useTileFlowStore((s) => s.planNotice);
   const undoShape = useTileFlowStore((s) => s.undoShape);
   const redoShape = useTileFlowStore((s) => s.redoShape);
-  const canUndo = useTileFlowStore((s) => s.shapePast.length > 0);
-  const canRedo = useTileFlowStore((s) => s.shapeFuture.length > 0);
+  const undoable = useTileFlowStore(canUndo);
+  const redoable = useTileFlowStore(canRedo);
   const convertToPlan = useTileFlowStore((s) => s.convertToPlan);
   const startDraw = useTileFlowStore((s) => s.startDraw);
   const addRoomRect = useTileFlowStore((s) => s.addRoomRect);
@@ -844,17 +845,7 @@ export default function TileCanvas() {
       if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
-      if (mod && key === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redoShape();
-        else undoShape();
-        return;
-      }
-      if (mod && key === 'y') {
-        e.preventDefault();
-        redoShape();
-        return;
-      }
+      // Undo and redo are the stage's (`useUndoKeys`, 033).
       if (mod || e.altKey) return;
       if (e.key === '?') {
         setHelpOpen(true);
@@ -887,7 +878,7 @@ export default function TileCanvas() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [plan, drawing, activeRoomId, undoShape, redoShape, setHelpOpen, selectWall, setPlanTool, cancelDraft, startDraw, fitToScreen, toggleEditMode]);
+  }, [plan, drawing, activeRoomId, setHelpOpen, selectWall, setPlanTool, cancelDraft, startDraw, fitToScreen, toggleEditMode]);
 
   const handleStageClick = useCallback(
     (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
@@ -1272,7 +1263,7 @@ export default function TileCanvas() {
         <span className="mx-1 h-4 w-px bg-white/15" />
         <button
           onClick={undoShape}
-          disabled={!canUndo}
+          disabled={!undoable}
           title="Undo (Ctrl+Z)"
           aria-label="Undo"
           className="rounded-full p-1.5 text-white/75 hover:bg-white/10 hover:text-white disabled:opacity-30 coarse:flex coarse:min-h-12 coarse:min-w-12 coarse:items-center coarse:justify-center"
@@ -1281,7 +1272,7 @@ export default function TileCanvas() {
         </button>
         <button
           onClick={redoShape}
-          disabled={!canRedo}
+          disabled={!redoable}
           title="Redo (Ctrl+Shift+Z)"
           aria-label="Redo"
           className="rounded-full p-1.5 text-white/75 hover:bg-white/10 hover:text-white disabled:opacity-30 coarse:flex coarse:min-h-12 coarse:min-w-12 coarse:items-center coarse:justify-center"
@@ -1343,11 +1334,11 @@ export default function TileCanvas() {
                 <span className="whitespace-nowrap">{t.label}</span>
               </button>
             ))}
-            <button onClick={undoShape} disabled={!canUndo} aria-label="Undo" className="flex min-h-14 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-white/85 disabled:opacity-30">
+            <button onClick={undoShape} disabled={!undoable} aria-label="Undo" className="flex min-h-14 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-white/85 disabled:opacity-30">
               <ToolIcon name="undo" />
               Undo
             </button>
-            <button onClick={redoShape} disabled={!canRedo} aria-label="Redo" className="flex min-h-14 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-white/85 disabled:opacity-30">
+            <button onClick={redoShape} disabled={!redoable} aria-label="Redo" className="flex min-h-14 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-white/85 disabled:opacity-30">
               <ToolIcon name="redo" />
               Redo
             </button>
@@ -1439,6 +1430,7 @@ export default function TileCanvas() {
               Length
               <input
                 ref={lengthInputRef}
+                data-draw-length=""
                 value={lengthText}
                 onChange={(e) => setLengthText(e.target.value)}
                 placeholder={roomUnit.unit === 'feet' ? '12 ft 6 in' : '4.2'}

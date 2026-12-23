@@ -5,6 +5,8 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileTotals, wallTotals } from '../../store/planHelpers';
 import { roomFeatureNotes } from '../../store/planFeatures';
 import { productBoxes } from '../../utils/boxes';
+import { useSheets } from '../../hooks/useSheets';
+import { buyText } from '../../utils/sheets';
 import { formatDisplayFromMM, groutDisplay, roomDisplay, tileDisplay } from '../../utils/measurements';
 import { bufferLabel, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
@@ -363,13 +365,14 @@ export default function PlanPanel() {
             <div key={t.label} className="rounded-md bg-[#F0EFEB] px-2 py-1 text-[11px]">
               <div className="flex justify-between text-ink">
                 <span className="truncate">{t.label}</span>
-                <span className="font-mono font-medium">{rowOrders(t).reduce((a, b) => a + b, 0)}</span>
+                <span className="font-mono font-medium">{rowOrders(t).reduce((a, b) => a + b, 0)} tiles</span>
               </div>
               <div className="text-[10px] text-ink-muted">
                 {t.rooms.join(', ')} · {t.tiles} tiles · {t.cuts} cut · {area(t.area)} · incl. {bufferLabel(t.buffers)}
               </div>
             </div>
           ))}
+          <ProjectSheets fmt={(mm) => formatDisplayFromMM(mm, tileDims.unit, tileDims.imperialFormat)} />
           <ProjectBoxes rows={totals.filter((t) => !t.walls)} fmt={(mm) => formatDisplayFromMM(mm, tileDims.unit, tileDims.imperialFormat)} />
           {totals.some((t) => t.walls) && (
             <ProjectBoxes rows={totals.filter((t) => t.walls)} fmt={(mm) => formatDisplayFromMM(mm, tileDims.unit, tileDims.imperialFormat)} />
@@ -387,11 +390,31 @@ export default function PlanPanel() {
   );
 }
 
+/** 035 — whole sheets per product, over every room and run. */
+function ProjectSheets({ fmt }: { fmt: (mm: number) => string }) {
+  const { lines } = useSheets();
+  if (lines.length === 0) return null;
+  return (
+    <div className="space-y-0.5" data-testid="project-sheets">
+      {lines.map((l) => (
+        <div key={l.id} className="flex justify-between gap-2 rounded-md bg-[#E8F0EC] px-2 py-1 text-[11px] text-ink">
+          <span className="truncate">
+            {fmt(l.tile.width)} × {fmt(l.tile.height)}
+            {l.colour && ` ${l.colour.toLowerCase()}`}
+            {l.on !== 'floor' && (l.on === 'wall' ? ' (walls)' : ' (floor and walls)')}
+          </span>
+          <span className="shrink-0 font-medium">{buyText(l)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** 015 AC-2.3 — attic stock once per product, after the order. */
 function ProjectAttic({ rows, fmt }: { rows: { tileConfig: TileConfig }[]; fmt: (mm: number) => string }) {
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const { boxes, settings } = useSheets();
   const attic = useOrderStore((s) => s.attic);
-  const lines = projectAttic(rows, boxSizes, attic);
+  const lines = projectAttic(rows, boxes.attic, attic, settings);
   if (lines.length === 0) return null;
   return (
     <div className="space-y-0.5" data-testid="project-attic">
@@ -415,7 +438,7 @@ function ProjectBoxes({
   rows: { tileConfig: TileConfig; units: number[] }[];
   fmt: (mm: number) => string;
 }) {
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const boxSizes = useSheets().boxes.order;
   const products = productBoxes(
     rows.map((r) => ({ tileConfig: r.tileConfig, orders: rowOrders(r) })),
     boxSizes

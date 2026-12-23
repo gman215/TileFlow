@@ -14,6 +14,8 @@ import BufferControl from './BufferControl';
 import { runReuse, reuseHeadline, reuseRule } from '../../utils/reuse';
 import { formatArea, formatWaste, formatWithUnit, type MeasurementSystem } from '../../utils/measurements';
 import { boxesForOrders, productKey } from '../../utils/boxes';
+import { useSheets } from '../../hooks/useSheets';
+import { buyLabel, rowText, type SheetLine } from '../../utils/sheets';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
@@ -65,7 +67,9 @@ export function insideText(layout: RunLayout, system: MeasurementSystem): string
 }
 
 /** "Niche: 176 of 2 in × 2 in, incl. 10 % · 2 boxes" — a niche's own tile, bought apart. */
-export function nicheOrderText(l: RunLine, perBox: number | undefined, system: MeasurementSystem): string {
+export function nicheOrderText(l: RunLine, perBox: number | undefined, system: MeasurementSystem, sheets: SheetLine[] = []): string {
+  // 035 — on sheets: the job's, with what this niche uses of them.
+  if (sheets.length) return `${sheets.map((x) => `${x.colour && `${x.colour} `}${rowText(x).buy}`).join(', ')}, ${tileSize(l.tile, system)} (${sheets.map((x) => rowText(x).more).join('; ')})`;
   const box = l.orders.length > 1 && l.tile.pattern !== 'checkerboard' ? null : boxesForOrders(l.orders, perBox);
   return `${l.order} of ${tileSize(l.tile, system)}, incl. ${l.pct} %${box ? ` · ${box.boxes} ${box.boxes === 1 ? 'box' : 'boxes'}` : ''}`;
 }
@@ -81,7 +85,8 @@ export default function RunStatsPanel() {
   const layout = useTileFlowStore((s) => (run ? s.runLayouts[run.id] : undefined));
   const system = useTileFlowStore((s) => s.system);
   const isComputing = useTileFlowStore((s) => s.isComputing);
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
+  const sheets = useSheets(run?.id ?? '');
+  const boxSizes = sheets.boxes.order;
   const perBox = run ? boxSizes[productKey(run.tileConfig)] : undefined;
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -117,6 +122,7 @@ export default function RunStatsPanel() {
   const { orders: colourOrders, order } = line;
   const box = boxesForOrders(colourOrders, perBox);
   const waste = total.wastePercentage;
+  const wallSheets = sheets.of(run.id);
 
   return (
     <>
@@ -124,13 +130,19 @@ export default function RunStatsPanel() {
         <div className="flex gap-8">
           <div>
             <div className="font-mono text-[32px] leading-none font-medium" data-testid="run-order">
-              {order}
+              {wallSheets.length ? wallSheets.reduce((a, l) => a + l.sheets, 0) : order}
             </div>
             <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/55">
-              Order to buy, incl.
+              {wallSheets.length ? buyLabel(wallSheets) : 'Order to buy, incl.'}
               <BufferControl pct={buffer.pct} override={buffer.override} auto={buffer.auto} onChange={(pct) => setRunBuffer(run.id, pct)} />
             </div>
-            {colourOrders.length > 1 && (
+            {wallSheets.map((l) => (
+              <div key={l.id} className="mt-0.5 max-w-[240px] text-[11px] text-white/80" data-testid="run-sheets">
+                {l.colour && `${l.colour} `}
+                {rowText(l).buy} <span className="text-white/50">({rowText(l).more})</span>
+              </div>
+            ))}
+            {!wallSheets.length && colourOrders.length > 1 && (
               <div className="mt-0.5 text-[11px] text-white/80">{colourOrders.map((n, i) => `${lineName(run.tileConfig, i)} ${n}`).join(' · ')}</div>
             )}
             {box && (
@@ -139,8 +151,10 @@ export default function RunStatsPanel() {
               </div>
             )}
             {others.map((l) => (
-              <div key={l.id} className="mt-0.5 text-[11px] text-white/80" data-testid="run-niche-order">
-                + {nicheOrderText(l, boxSizes[l.key], system)} (niche)
+              <div key={l.id} className="mt-0.5 max-w-[260px] text-[11px] text-white/80" data-testid="run-niche-order">
+                {sheets.of(`${run.id}:${l.id}`).length ? '+ Niche: ' : '+ '}
+                {nicheOrderText(l, boxSizes[l.key], system, sheets.of(`${run.id}:${l.id}`))}
+                {!sheets.of(`${run.id}:${l.id}`).length && ' (niche)'}
               </div>
             ))}
           </div>

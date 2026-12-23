@@ -4,6 +4,7 @@ import { selectTile } from '../../store/tileTarget';
 import {
   generateTiles,
   basketweaveBlock,
+  sheetsFit,
   toMM,
   type PatternType,
   type TilePolygon,
@@ -12,6 +13,7 @@ import { groutDisplay, tileDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
 import FinishPanel from './FinishPanel';
 import MixPanel from './MixPanel';
+import SheetField from './SheetField';
 import { CHEVRON_ANGLES, DEFAULT_CHEVRON_ANGLE, patternParts, plankStagger } from '@tileflow/geometry';
 import { selectWallsView } from '../../store/tileTarget';
 import { productKey, parseBoxSize, boxArea } from '../../utils/boxes';
@@ -267,6 +269,7 @@ export default function TilePanel() {
       )}
 
       <BoxField />
+      <SheetField tile={tileConfig} />
       <AtticField />
 
       {/* Tile orientation — swaps W/H (e.g. 12×24 ↔ 24×12) */}
@@ -477,10 +480,12 @@ function BoxField() {
   const key = productKey(tileConfig);
   const perBox = useTileFlowStore((s) => s.boxSizes[key]);
   const setBoxSize = useTileFlowStore((s) => s.setBoxSize);
+  const onSheets = useOrderStore((s) => !!s.sheets?.[key]); // 035 — then a box holds sheets
   const shown = perBox ? String(perBox) : '';
   const [text, setText] = React.useState(shown);
   const [note, setNote] = React.useState<string | null>(null);
   React.useEffect(() => setText(shown), [shown]);
+  if (onSheets && sheetsFit(tileConfig)) return null;
 
   const commit = () => {
     if (text.trim() === '') {
@@ -542,24 +547,27 @@ function BoxField() {
 function AtticField() {
   const tileConfig = useTileFlowStore(selectTile);
   const key = productKey(tileConfig);
-  const perBox = useTileFlowStore((s) => s.boxSizes[key]);
+  const pieces = useTileFlowStore((s) => s.boxSizes[key]);
+  const sheet = useOrderStore((s) => s.sheets?.[key]);
+  // 035 — on sheets, a box is so many sheets of pieces.
+  const perBox = sheet ? (sheet.perBox ? sheet.perBox * sheet.pieces : undefined) : pieces;
   const stock = useOrderStore((s) => s.attic[key]);
   const setAttic = useOrderStore((s) => s.setAttic);
-  const shown = atticInput(stock);
+  const shown = atticInput(stock, sheet?.pieces);
   const [text, setText] = React.useState(shown);
   const [note, setNote] = React.useState<string | null>(null);
   React.useEffect(() => setText(shown), [shown]);
   const checker = tileConfig.pattern === 'checkerboard';
 
   const commit = () => {
-    const parsed = parseAttic(text);
+    const parsed = parseAttic(text, sheet?.pieces);
     if (parsed === 'invalid') {
-      setNote('Whole tiles (10) or boxes (1 box)');
+      setNote(sheet ? 'Sheets (2 sheets), whole tiles (10) or boxes (1 box)' : 'Whole tiles (10) or boxes (1 box)');
       setText(shown);
       return;
     }
     setAttic(key, parsed);
-    setText(atticInput(parsed ?? undefined));
+    setText(atticInput(parsed ?? undefined, sheet?.pieces));
     setNote(null);
   };
 
@@ -590,7 +598,7 @@ function AtticField() {
           className="w-full min-w-0 bg-transparent py-1.5 font-mono text-sm text-ink outline-none placeholder:font-sans placeholder:text-[11px] placeholder:text-ink-muted/70"
         />
         <span className="pr-2.5 pl-1 text-[10px] text-ink-muted select-none shrink-0">
-          {stock ? atticText(stock, perBox).replace(/^\d+ (tiles?|box(es)?)\s*/, '') || (stock.unit === 'boxes' ? 'boxes' : 'tiles') : 'tiles or boxes'}
+          {sheet ? (stock ? atticText(stock, perBox, sheet.pieces) : 'tiles or sheets') : stock ? atticText(stock, perBox).replace(/^\d+ (tiles?|box(es)?)\s*/, '') || (stock.unit === 'boxes' ? 'boxes' : 'tiles') : 'tiles or boxes'}
           {checker && stock ? ' · each colour' : ''}
         </span>
       </div>

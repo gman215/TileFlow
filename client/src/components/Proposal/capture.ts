@@ -14,6 +14,7 @@ import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStor
 import { colourOrders, productLines } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
 import { boxesForOrders, productKey } from '../../utils/boxes';
+import { withSheets } from '../../utils/sheets';
 import { finishKey, resolveFinish, type FinishState, type Surface } from '../../utils/finish';
 import { OPTION_LETTERS, type Business, type OptionSurface, type ProposalDraft, type ProposalSnapshot } from './types';
 
@@ -136,7 +137,8 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
       });
     });
   }
-  return { surfaces, skipped };
+  // 035 — whole sheets once per product over all of them.
+  return { surfaces: withSheets(surfaces, order.sheets), skipped };
 }
 
 /**

@@ -47,12 +47,13 @@ export function useCurrentCapture() {
   const rooms = useOrderStore((s) => s.rooms);
   const runs = useOrderStore((s) => s.runs);
   const fallback = useOrderStore((s) => s.fallback);
+  const sheets = useOrderStore((s) => s.sheets);
   const floorOff = useFloorLeftOut();
   return useMemo(() => {
     const { surfaces, skipped } = captureSurfaces(
       { plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes, floorOff },
-      { rooms, runs, attic: {}, fallback }
+      { rooms, runs, attic: {}, sheets, fallback }
     );
     return { surfaces, skipped, isComputing, geometry: isComputing ? null : geometrySig(surfaces) };
-  }, [plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes, floorOff, isComputing, rooms, runs, fallback]);
+  }, [plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes, floorOff, isComputing, rooms, runs, sheets, fallback]);
 }

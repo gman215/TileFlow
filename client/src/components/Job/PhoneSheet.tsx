@@ -1,10 +1,11 @@
 import React from 'react';
-import type { JobData } from './useJobData';
+import { jobSections, type JobData } from './useJobData';
 import { setOutLength, sideWord } from '../Print/SetOutSheet';
 import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { wallDisplay } from '../Controls/WallRunPanel';
-import { rowKind, rowSize } from './CutRows';
+import { rowFrom, rowKind, rowSize } from './CutRows';
+import { tileSize } from '../Proposal/format';
 import { COLOUR_NAMES } from '../../utils/order';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 
@@ -38,6 +39,8 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
   const pattern = PATTERNS.find((p) => p.value === t.pattern)?.label ?? t.pattern;
   const o = job.order;
   const wd = wallDisplay(system);
+
+  const sections = jobSections(job);
 
   const room = job.floor?.room;
   const run = job.run;
@@ -120,17 +123,28 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
       )}
 
       <Section title="Order">
-        <Item k="Order">
-          {/* The buffer from its one source, so a choosable buffer (015) cannot leave a stale label here. */}
-          <b className="font-mono text-[22px]">{o.order}</b> tiles incl. {o.bufferPct} %
-        </Item>
-        {o.regions.length > 0 && <Item k={job.scope === 'run' ? 'Walls' : 'Field'}>{o.colourOrders.reduce((a, n) => a + n, 0)} incl. {o.bufferPct} %</Item>}
-        {o.regions.map((g) => (
-          <Item key={g.name} k={g.name}>
-            {g.order} incl. {g.pct} %
+        {o.sheets?.map((s) => (
+          <Item key={s.id} k={s.k}>
+            <b className="font-mono text-[22px]" data-testid="phone-sheets">{s.buy}</b> ({s.more})
           </Item>
         ))}
-        {o.colourOrders.length > 1 && <Item k="By piece">{o.colourOrders.map((n, i) => `${o.names[i] ?? COLOUR_NAMES[i] ?? i + 1} ${n}`).join(' · ')}</Item>}
+        <Item k={o.sheets ? 'In tiles' : 'Order'}>
+          {/* The buffer from its one source, so a choosable buffer (015) cannot leave a stale label here. */}
+          <b className="font-mono text-[22px]">{o.order}</b> tiles incl. {o.regions.length ? 'overage' : `${o.bufferPct} %`}
+        </Item>
+        {/* 034 — placed and ordered both count every product, and each product has the two. */}
+        {o.regions.length > 0 && <Item k="Tiles placed">{o.placed.all} in all</Item>}
+        {o.regions.length > 0 && (
+          <Item k={job.scope === 'run' ? 'Walls' : 'Field'}>
+            {o.colourOrders.reduce((a, n) => a + n, 0)} tiles, {tileSize(t, system)}, incl. {o.bufferPct} % ({o.placed.field} placed)
+          </Item>
+        )}
+        {o.regions.map((g) => (
+          <Item key={g.name} k={g.name}>
+            {g.order} tiles, {tileSize(g.tile, system)}, incl. {g.pct} % ({g.placed} placed)
+          </Item>
+        ))}
+        {o.colourOrders.length > 1 && <Item k={o.regions.length && job.scope === 'floor' ? 'Field by piece' : 'By piece'}>{o.colourOrders.map((n, i) => `${o.names[i] ?? COLOUR_NAMES[i] ?? i + 1} ${n}`).join(' · ')}</Item>}
         {o.box && (
           <Item k="Boxes">
             <b className="font-mono">{o.box.boxes}</b> × {o.perBox} = {o.box.tiles} tiles
@@ -139,25 +153,34 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
       </Section>
 
       <Section title="Cut list">
-        {job.rows.length === 0 ? (
+        {sections.every((x) => x.rows.length === 0) ? (
           <p className="text-[17px]">No cuts — every tile is full.</p>
         ) : (
-          <ol data-testid="sheet-cuts">
-            {job.rows.map((r) => (
-              <li key={r.id} className="flex items-baseline gap-3 border-b border-neutral-300 py-2" data-letter={r.id}>
-                <b className="w-14 shrink-0 font-mono text-[18px]">{r.kind === 'hole' ? r.id.replace('Hole ', 'H') : r.id}</b>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-[17px] font-bold">{rowSize(r, system)}</span>
-                  <span className="block text-[14px] text-neutral-700">
-                    {rowKind(r, system)}
-                    {r.variant !== undefined && ` · ${COLOUR_NAMES[r.variant]}`}
-                    {r.walls && ` · ${r.walls}`}
-                  </span>
-                </span>
-                <b className="shrink-0 font-mono text-[18px]">× {r.count}</b>
-              </li>
-            ))}
-          </ol>
+          sections.map((x) => (
+            <div key={x.id}>
+              {x.name && <h4 className="pt-3 text-[16px] font-bold">{x.name}</h4>}
+              {x.rows.length === 0 ? (
+                <p className="text-[16px]">No cuts.</p>
+              ) : (
+                <ol data-testid={`sheet-cuts${x.id === 'field' ? '' : `-${x.id}`}`}>
+                  {x.rows.map((r) => (
+                    <li key={r.id} className="flex items-baseline gap-3 border-b border-neutral-300 py-2" data-letter={r.id}>
+                      <b className="w-14 shrink-0 font-mono text-[18px]">{r.kind === 'hole' ? r.id.replace('Hole ', 'H') : r.id}</b>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-mono text-[17px] font-bold">{rowSize(r, system)}</span>
+                        <span className="block text-[14px] text-neutral-700">
+                          {rowKind(r, system)}
+                          {rowFrom(r) && ` · ${rowFrom(r)}`}
+                          {r.walls && ` · ${r.walls}`}
+                        </span>
+                      </span>
+                      <b className="shrink-0 font-mono text-[18px]">× {r.count}</b>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          ))
         )}
         <p className="mt-2 text-[14px] text-neutral-700">Sizes along the tile’s width × height, to the nearest {job.precision}. Each cut uses a whole tile.</p>
       </Section>

@@ -6,6 +6,7 @@ import { ai, AiError, buildEstimateRequest } from '../../api/ai';
 import { atticLine, layoutOrder, orderFaceArea } from '../../utils/order';
 import { useOrderStore } from '../../store/orderStore';
 import { productKey } from '../../utils/boxes';
+import { sheetBoxSizes } from '../../utils/sheets';
 import { currentScreenBuffer, useScreenBuffer } from '../../hooks/useOrder';
 import { useProposalStore } from '../../store/proposalStore';
 import {
@@ -53,7 +54,8 @@ function singleRoomAtticTiles(): number {
   const { plan, tileConfig, boxSizes, layout } = useTileFlowStore.getState();
   if (plan || !layout) return 0;
   const key = productKey(tileConfig);
-  const line = atticLine(useOrderStore.getState().attic[key], boxSizes[key], layout.variantCounts ? layout.variantCounts.length : 1);
+  const { attic, sheets } = useOrderStore.getState();
+  const line = atticLine(attic[key], sheetBoxSizes(boxSizes, sheets).attic[key], layout.variantCounts ? layout.variantCounts.length : 1);
   return line?.tiles ?? 0;
 }
 

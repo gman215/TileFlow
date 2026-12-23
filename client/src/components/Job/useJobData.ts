@@ -1,15 +1,18 @@
 import { useMemo } from 'react';
 import {
+  boundingBox,
   jointMarks,
   runJointMarks,
   runSetOut,
   runSurfaces,
   polygonCentroid,
+  type CutGroup,
   type CutKind,
   type LayoutResult,
   type LineMarks,
   type PanelMarks,
   type Polygon,
+  type RegionId,
   type RunLayout,
   type RunSetOut,
   type RunSurfaces,
@@ -25,8 +28,11 @@ import { buildRunCutList, nicheFaces, nicheTitle, panelNames } from '../Controls
 import { colourOrders as colourOrdersOf, layoutOrder, lineNames, productLines } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
 import { useBufferOf } from '../../store/orderStore';
+import { useSheets } from '../../hooks/useSheets';
+import { sheetRows } from '../../utils/sheets';
 import { boxesForOrders, productKey, type BoxOrder } from '../../utils/boxes';
-import type { MeasurementSystem } from '../../utils/measurements';
+import { formatWithUnit, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
+import { cutTileName, regionCutList } from '../../hooks/useCutList';
 
 /**
  * 021 — one shape for the job view, whatever is being tiled: the floor on
@@ -42,6 +48,8 @@ export interface JobPiece {
   /** In drawing coordinates (the room's layout space, or the run's engine space) */
   poly: Polygon;
   labelAt: Vec2;
+  /** 034 — the largest letter that fits there, mm; on a region's pieces, often too thin for one */
+  labelSize?: number;
 }
 
 export interface JobRow {
@@ -49,6 +57,8 @@ export interface JobRow {
   id: string;
   kind: CutKind | 'hole';
   variant?: TileVariant;
+  /** Which tile it is cut from where the product has several: "Dark", "Left", a size (034) */
+  from?: string;
   width: number;
   height: number;
   notch?: { width: number; height: number };
@@ -60,6 +70,17 @@ export interface JobRow {
   /** Wall runs: "Wall 1, Wall 3"; inside a niche, "Niche on wall 2 — sill, top" */
   walls?: string;
   pieces: JobPiece[];
+}
+
+/** 034 — a border's, rug's or frame's cuts: a product of its own, ticked apart from the field. */
+export interface JobRegion {
+  id: RegionId;
+  /** "Border", "Rug", "Rug frame" */
+  name: string;
+  tileConfig: TileConfig;
+  rows: JobRow[];
+  /** Where it lies: a letter that does not fit a piece stands beside it, toward the middle */
+  box: { minX: number; minY: number; maxX: number; maxY: number };
 }
 
 export interface JobDrawing {
@@ -79,9 +100,13 @@ export interface JobOrder {
   /** 017 — what each of colourOrders is (Light/Dark, Left/Right, sizes) */
   names: string[];
   /** 017 — the border, rug and frame: products of their own, in `order` too */
-  regions: { name: string; order: number; pct: number }[];
+  regions: { name: string; order: number; pct: number; placed: number; tile: TileConfig }[];
+  /** 034 — tiles placed: the field's (a run's walls'), and with every region */
+  placed: { field: number; all: number };
   box: BoxOrder | null;
   perBox: number | undefined;
+  /** 035 — products on sheets, in the job's whole sheets */
+  sheets?: ReturnType<typeof sheetRows>;
 }
 
 export interface JobData {
@@ -90,7 +115,10 @@ export interface JobData {
   scopeKey: string;
   title: string;
   tileConfig: TileConfig;
+  /** The field's cuts, or the run's */
   rows: JobRow[];
+  /** 034 — then each region's; none on a run */
+  regions: JobRegion[];
   drawing: JobDrawing;
   order: JobOrder;
   /** Total pieces / tiles cut, for the footers */
@@ -98,6 +126,12 @@ export interface JobData {
   floor?: { room: SheetRoom; isPlan: boolean; marks: [LineMarks, LineMarks] };
   run?: { run: WallRun; layout: RunLayout; setOut: RunSetOut; surfaces: RunSurfaces; marks: PanelMarks[] };
 }
+
+/** Every product with cuts to make, in order. The field is named only beside others. */
+export const jobSections = (job: JobData): { id: 'field' | RegionId; name: string; tileConfig: TileConfig; rows: JobRow[] }[] => [
+  { id: 'field', name: job.regions.length ? 'Field' : '', tileConfig: job.tileConfig, rows: job.rows },
+  ...job.regions,
+];
 
 const pieceOf = (layout: LayoutResult) => {
   const byId = new Map(layout.tiles.map((t) => [t.id, t]));
@@ -121,10 +155,13 @@ const rect = (x: number, y: number, w: number, h: number): Polygon => ({
   ],
 });
 
+const sum = (n: number[]) => n.reduce((a, x) => a + x, 0);
+
 // 015 — the same buffer the stats card and the sheet read for this room or run.
 function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number, tile: TileConfig): JobOrder {
   const colourOrders = colourOrdersOf(l, bufferPct);
-  const regions = productLines(l, tile, bufferPct).slice(1).map((p) => ({ name: p.name, order: p.order, pct: p.pct }));
+  const regions = productLines(l, tile, bufferPct).slice(1).map((p) => ({ name: p.name, order: p.order, pct: p.pct, placed: sum(p.placed), tile: p.tile }));
+  const field = l.fullTileCount + l.cutTileCount;
   const multiSize = colourOrders.length > 1 && tile.pattern !== 'checkerboard' && tile.pattern !== 'chevron';
   return {
     order: layoutOrder(l, bufferPct),
@@ -132,6 +169,7 @@ function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number,
     colourOrders,
     names: lineNames(tile, l),
     regions,
+    placed: { field, all: field + sum(regions.map((g) => g.placed)) },
     box: multiSize || regions.length ? null : boxesForOrders(colourOrders, perBox),
     perBox,
   };
@@ -142,32 +180,48 @@ function runOrderOf(run: WallRun, layout: RunLayout, boxSizes: Record<string, nu
   const [wall, ...rest] = runLines(run, layout, bufferPct);
   const o = orderOf(wall.counts, boxSizes[wall.key], bufferPct, run.tileConfig);
   if (!rest.length) return o;
-  return { ...o, order: o.order + rest.reduce((a, l) => a + l.order, 0), regions: rest.map((l) => ({ name: l.name, order: l.order, pct: l.pct })), box: null };
+  return {
+    ...o,
+    order: o.order + sum(rest.map((l) => l.order)),
+    regions: rest.map((l) => ({ name: l.name, order: l.order, pct: l.pct, placed: l.placed, tile: l.tile })),
+    placed: { field: o.placed.field, all: o.placed.field + sum(rest.map((l) => l.placed)) },
+    box: null,
+  };
 }
 
-export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string, number>, bufferPct: number): JobData {
-  // 016 — a shower floor's cuts are read from its split layout (slope lines, drain).
-  const piece = pieceOf(r.cutLayout ?? r.layout);
-  const rows: JobRow[] = r.cuts.groups.map((g) => ({
+function rowsOf(groups: CutGroup[], layout: LayoutResult, tile: TileConfig): JobRow[] {
+  const piece = pieceOf(layout);
+  return groups.map((g) => ({
     id: g.label,
     kind: g.kind,
     ...(g.variant !== undefined ? { variant: g.variant } : {}),
+    ...(cutTileName(g, tile) ? { from: cutTileName(g, tile) } : {}),
     width: g.width,
     height: g.height,
     ...(g.notch ? { notch: g.notch } : {}),
     count: g.count,
     pieces: g.pieces.flatMap((p) => {
       const poly = piece(p.tileId, p.piece);
-      return poly ? [{ poly, labelAt: p.labelAt }] : [];
+      return poly ? [{ poly, labelAt: p.labelAt, labelSize: p.labelSize }] : [];
     }),
   }));
+}
+
+export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string, number>, bufferPct: number, system: MeasurementSystem): JobData {
+  // 016 — a shower floor's cuts are read from its split layout (slope lines, drain).
+  const field = r.cutLayout ?? r.layout;
+  const regions = r.layout.regions ?? [];
   return {
     scope: 'floor',
     scopeKey: isPlan ? `room:${r.id}` : 'floor',
     title: isPlan ? r.name : 'Floor',
     tileConfig: r.tileConfig,
-    rows,
-    drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: allPieces(r.cutLayout ?? r.layout) },
+    rows: rowsOf(r.cuts.groups, field, r.tileConfig),
+    regions: regions.map((x) => {
+      const list = regionCutList(x, system);
+      return { id: x.id, name: list.name, tileConfig: x.tileConfig, rows: rowsOf(list.groups, x.result, x.tileConfig), box: boundingBox(x.outline[0]) };
+    }),
+    drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: [...allPieces(field), ...regions.flatMap((x) => allPieces(x.result))] },
     order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct, r.tileConfig),
     precision: r.cuts.precision,
     floor: { room: r, isPlan, marks: jointMarks(r.setOut, r.layout, r.tileConfig) },
@@ -245,6 +299,7 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
     title: run.name,
     tileConfig: run.tileConfig,
     rows,
+    regions: [],
     drawing: {
       outlines: surfaces.panels.map((p) => rect(p.origin.x, p.origin.y, p.width, p.height)),
       holes: surfaces.panels.flatMap((p) => (p.room.shape?.holes ?? []).map((h) => shift(h, p.origin))),
@@ -262,16 +317,22 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
 /** The job for a scope, or null while there is no layout. */
 export function useJobData(scope: JobScope): JobData | null {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
-  const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
   const { rooms, isPlan } = useSheetRooms();
   const resolved = useResolvedActiveRun();
   const run = resolved?.run;
   const runLayout = useTileFlowStore((s) => (run ? s.runLayouts[run.id] : undefined));
   const bufferOf = useBufferOf();
-  return useMemo(() => {
+  const sheets = useSheets(scope === 'run' ? run?.id ?? '' : isPlan ? activeRoomId ?? '' : rooms[0]?.id);
+  const job = useMemo(() => {
+    const boxSizes = sheets.boxes.order;
     if (scope === 'run') return run && runLayout ? runJob(run, runLayout, system, boxSizes, bufferOf('run', run.id, run.tileConfig.pattern)) : null;
     const r = isPlan ? rooms.find((x) => x.id === activeRoomId) : rooms[0];
-    return r ? floorJob(r, isPlan, boxSizes, bufferOf('room', r.id, r.tileConfig.pattern)) : null;
-  }, [scope, run, runLayout, system, boxSizes, rooms, isPlan, activeRoomId, bufferOf]);
+    return r ? floorJob(r, isPlan, boxSizes, bufferOf('room', r.id, r.tileConfig.pattern), system) : null;
+  }, [scope, run, runLayout, system, sheets, rooms, isPlan, activeRoomId, bufferOf]);
+  return useMemo(() => {
+    if (!job || !sheets.lines.length) return job;
+    const name = (tile: { width: number; height: number }) => (sheets.lines.length > 1 || !sheets.all ? `Sheets, ${formatWithUnit(tile.width, tileDisplay(system))} × ${formatWithUnit(tile.height, tileDisplay(system))}` : '');
+    return { ...job, order: { ...job.order, sheets: sheetRows(sheets.lines, (l) => name(l.tile)) } };
+  }, [job, sheets, system]);
 }

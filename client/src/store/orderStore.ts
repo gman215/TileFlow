@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { create } from 'zustand';
-import { isNotch, type MaterialSetting, type PatternType } from '@tileflow/geometry';
+import { isNotch, MAX_SHEET_PIECES, MAX_SHEETS_PER_BOX, SHEET_SIDE_MM, type MaterialSetting, type PatternType, type SheetSetting } from '@tileflow/geometry';
 import { bufferFor, validAttic, validBuffer, LEGACY_BUFFER, type AtticStock } from '../utils/order';
 
 /**
@@ -25,6 +25,8 @@ export interface OrderSettings {
   attic: Record<string, AtticStock>;
   /** 029 — tile thickness and trowel notch by product key; absent is the default for its size */
   materials?: Record<string, MaterialSetting>;
+  /** 035 — products sold on mesh-backed sheets, by product key; absent is by the piece */
+  sheets?: Record<string, SheetSetting>;
   /** 029 — count the floor of a job with wall runs; absent: only once it is changed (`floorLeftOut`) */
   floor?: boolean;
   /** A pre-015 project: rooms and runs without an override use this, not the pattern's default */
@@ -41,11 +43,13 @@ interface OrderState extends OrderSettings {
   setAttic: (key: string, stock: AtticStock | null) => void;
   /** 029 — an undefined field goes back to the default */
   setMaterial: (key: string, patch: MaterialSetting) => void;
+  /** 035 — null: sold by the piece */
+  setSheet: (key: string, sheet: SheetSetting | null) => void;
   setFloor: (count: boolean) => void;
   load: (s: OrderSettings) => void;
   /**
    * A new project (an example, an empty plan): overrides and an old project's
-   * 10 % pin are that project's and go. Attic stock and materials stay, like box sizes, as
+   * 10 % pin are that project's and go. Attic stock, materials and sheets stay, like box sizes, as
    * a fact about the product.
    */
   newProject: () => void;
@@ -63,6 +67,16 @@ const validMaterial = (raw: unknown): MaterialSetting | null => {
   return Object.keys(out).length ? out : null;
 };
 
+/** 035 — well formed or nothing; a size needs both sides. */
+export const validSheet = (raw: unknown): SheetSetting | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const { pieces, width, height, perBox } = raw as Record<string, unknown>;
+  const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= max;
+  const side = (n: unknown): n is number => typeof n === 'number' && n >= SHEET_SIDE_MM.min && n <= SHEET_SIDE_MM.max;
+  if (!whole(pieces, MAX_SHEET_PIECES)) return null;
+  return { pieces, ...(side(width) && side(height) ? { width, height } : {}), ...(whole(perBox, MAX_SHEETS_PER_BOX) ? { perBox } : {}) };
+};
+
 const put = <T,>(rec: Record<string, T>, key: string, v: T | null): Record<string, T> => {
   const next = { ...rec };
   if (v === null) delete next[key];
@@ -76,8 +90,9 @@ export const useOrderStore = create<OrderState>()((set) => ({
   setRunBuffer: (id, pct) => set((s) => ({ runs: put(s.runs, id, pct !== null && validBuffer(pct) ? pct : null) })),
   setAttic: (key, stock) => set((s) => ({ attic: put(s.attic, key, stock && validAttic(stock) ? stock : null) })),
   setMaterial: (key, patch) => set((s) => ({ materials: put(s.materials ?? {}, key, validMaterial({ ...s.materials?.[key], ...patch })) })),
+  setSheet: (key, sheet) => set((s) => ({ sheets: put(s.sheets ?? {}, key, validSheet(sheet)) })),
   setFloor: (floor) => set({ floor }),
-  load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, materials: { ...o.materials }, floor: o.floor, fallback: o.fallback }),
+  load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, materials: { ...o.materials }, sheets: { ...o.sheets }, floor: o.floor, fallback: o.fallback }),
   newProject: () => set({ rooms: {}, runs: {}, floor: undefined, fallback: undefined }),
 }));
 
@@ -91,7 +106,8 @@ export function bufferOf(s: OrderSettings, kind: 'room' | 'run', id: string, pat
 /** Only the settings — what is saved. */
 export function orderSettingsOf(s: OrderSettings): OrderSettings {
   const materials = s.materials && Object.keys(s.materials).length ? { materials: s.materials } : {};
-  return { rooms: s.rooms, runs: s.runs, attic: s.attic, ...materials, ...(s.floor !== undefined ? { floor: s.floor } : {}), ...(s.fallback !== undefined ? { fallback: s.fallback } : {}) };
+  const sheets = s.sheets && Object.keys(s.sheets).length ? { sheets: s.sheets } : {};
+  return { rooms: s.rooms, runs: s.runs, attic: s.attic, ...materials, ...sheets, ...(s.floor !== undefined ? { floor: s.floor } : {}), ...(s.fallback !== undefined ? { fallback: s.fallback } : {}) };
 }
 
 /** `bufferOf` bound to the current settings; changes identity when they do, so memos recompute. */
@@ -130,5 +146,12 @@ export function parseOrderSettings(raw: unknown): OrderSettings {
       if (/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/.test(k) && v) materials[k] = v;
     }
   }
-  return { rooms: pcts(o.rooms), runs: pcts(o.runs), attic, ...(Object.keys(materials).length ? { materials } : {}), ...(typeof o.floor === 'boolean' ? { floor: o.floor } : {}), ...(validBuffer(o.fallback) ? { fallback: o.fallback } : {}) };
+  const sheets: Record<string, SheetSetting> = {};
+  if (o.sheets && typeof o.sheets === 'object') {
+    for (const [k, v] of Object.entries(o.sheets)) {
+      const sheet = validSheet(v);
+      if (/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/.test(k) && sheet) sheets[k] = sheet;
+    }
+  }
+  return { rooms: pcts(o.rooms), runs: pcts(o.runs), attic, ...(Object.keys(sheets).length ? { sheets } : {}), ...(Object.keys(materials).length ? { materials } : {}), ...(typeof o.floor === 'boolean' ? { floor: o.floor } : {}), ...(validBuffer(o.fallback) ? { fallback: o.fallback } : {}) };
 }

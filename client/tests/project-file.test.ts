@@ -97,6 +97,29 @@ it('brings plan-room borders and showers, and a tiled niche, back exactly', asyn
   expect(back.walls).toEqual(payload.walls);
 });
 
+it('brings a mosaic on sheets, and an option counted in them, back exactly (035)', async () => {
+  waveSix();
+  const sheets = { '50x50': { pieces: 36, width: 300, height: 300, perBox: 11 }, '100x100': { pieces: 9 } };
+  for (const [k, v] of Object.entries(sheets)) useOrderStore.getState().setSheet(k, v);
+  useProposalStore.getState().addOption({
+    id: 'o1', name: 'Mosaic', note: '', capturedAt: '2026-12-22T10:00:00.000Z', geometrySig: 'f:room:1000000',
+    surfaces: [{ id: 'room', kind: 'floor', name: 'Floor', areaMm2: 1_000_000, tile: { width: 50, height: 50, grout: 2, pattern: 'grid' }, product: '50x50', look: { color: '#F2EFE9', grout: '#8E8C88' }, placed: 380, orders: [418], bufferPct: 10, perBox: 396, boxes: 2, wastePct: 3, sheets: { pieces: 36, areaMm2: 90_000, perBox: 11, needs: [12.2222], counts: [13] } }],
+    pictures: { plan: null, walls: [] }, prices: { tile: { '50x50': { amount: 9, per: 'sheet' } }, labour: null },
+  });
+  const payload = JSON.parse(JSON.stringify(projectPayload()));
+  useProposalStore.getState().reset();
+  useOrderStore.getState().load(EMPTY_ORDER);
+  expect(payload.ordering.sheets).toEqual(sheets);
+  expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+  expect(await importFile(file(toFile(payload)))).toBe(true);
+  expect(useOrderStore.getState().sheets).toEqual(sheets);
+  expect(JSON.parse(JSON.stringify(projectPayload())).proposal.options).toEqual(payload.proposal.options);
+  // One side only, or no pieces: refused, not guessed.
+  for (const bad of [{ pieces: 36, width: 300 }, { width: 300, height: 300 }]) {
+    expect((await parseFile(toFile({ ...payload, ordering: { ...payload.ordering, sheets: { '50x50': bad } } }))).ok).toBe(false);
+  }
+});
+
 it('counts the tiles of plan-room rugs, borders and niches towards the limit', async () => {
   const good = waveSix();
   const tiny = (f: (p: any) => void) => {
