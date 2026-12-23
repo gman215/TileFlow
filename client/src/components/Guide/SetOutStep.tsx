@@ -17,8 +17,10 @@ const FLOOR = '#26241F';
 
 export const TONE_TEXT: Record<Tone, string> = { good: 'text-green-700', warn: 'text-amber-700', bad: 'text-red-700' };
 
-/** Apply a card through the store's own actions (design D5): alignment first, then the anchor. */
-export function applyVariant(v: SetOutVariant) {
+/** Apply a card through the store's own actions (design D5): alignment first, then the anchor. One undo step (033). */
+export const applyVariant = (v: SetOutVariant) => useTileFlowStore.getState().asOneStep(() => apply(v));
+
+function apply(v: SetOutVariant) {
   const st = useTileFlowStore.getState();
   if (v.turned) {
     st.setTileOrientation(st.tileConfig.width >= st.tileConfig.height ? 'vertical' : 'horizontal');

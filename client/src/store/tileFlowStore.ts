@@ -103,6 +103,7 @@ import {
   type RunPresetId,
 } from './wallRuns';
 import { applyShower, defaultShower, effectiveSetOut, showerSize } from './shower';
+import { createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
 import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
 
 // ─── State Shape ──────────────────────────────────────────────────────────────
@@ -117,10 +118,8 @@ export interface ShapeDraft {
 }
 
 /**
- * What `undoAiChange` puts back. Tile settings, alignment and weights have no
- * history of their own — only outline edits do — so the assistant takes one
- * snapshot per turn instead of growing a general undo system for a chat panel
- * (003 AC-5.2).
+ * What `undoAiChange` puts back: the state before the assistant's latest turn,
+ * whatever the user did since (003 AC-5.2).
  *
  * `plan` is carried because in plan mode the tile setters write into the plan
  * (`patchActive`), and the top-level fields are only a view of its active room:
@@ -194,14 +193,6 @@ export interface AiSnapshot {
   alignment: AlignmentMode;
   optimizationConfig: OptimizationConfig;
   plan: Plan | null;
-}
-
-/** What undo restores: the single room, or the whole plan when there is one. */
-export interface HistoryEntry {
-  room: Room;
-  plan: Plan | null;
-  /** 014 — wall runs are project content, so their edits undo like outline edits */
-  wallRuns: WallRun[];
 }
 
 export type PlanTool = 'select' | 'wall' | 'room';
@@ -282,9 +273,11 @@ export interface TileFlowState {
   setReferenceWall: (index: number | null) => void;
   /** Drop the outline and go back to a plain W × H rectangle */
   resetToRect: () => void;
-  /** Outline undo stacks — kept in state so the buttons can reflect them */
-  shapePast: HistoryEntry[];
-  shapeFuture: HistoryEntry[];
+  /** Undo stacks (033, `history.ts`) — kept in state so the buttons can reflect them */
+  shapePast: Design[];
+  shapeFuture: Design[];
+  /** 033 — everything `fn` changes is one undo step; with a key, so are later calls with it */
+  asOneStep: <T>(fn: () => T, key?: string) => T;
   undoShape: () => void;
   redoShape: () => void;
 
@@ -530,8 +523,11 @@ export interface TileFlowState {
 
 // ─── Default Values ───────────────────────────────────────────────────────────
 
-/** A project with no wall runs (a new example, an empty plan). */
-const NO_RUNS = { wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {} };
+/** A new project (an example, an empty plan): no wall runs, and nothing of the last one to go back to (033). */
+const NEW_PROJECT = {
+  wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {},
+  mix: null, shapePast: [] as Design[], shapeFuture: [] as Design[], aiSnapshot: null, shapeProposal: null, manualOffsets: {}, interacting: false,
+};
 
 /**
  * 017 — the room as the layout sees it: with the border and rug attached on a
@@ -546,9 +542,6 @@ export function layoutRoom(s: { room: Room; mix: RoomMix | null; plan: Plan | nu
 export function activeMix(s: { room: Room; mix: RoomMix | null; plan: Plan | null }): RoomMix | null {
   return s.plan ? s.room.mix ?? null : s.mix;
 }
-
-/** Undo depth for outline edits — plenty for a drawing session, cheap to keep. */
-const HISTORY_LIMIT = 50;
 
 /** Smallest outline we accept: below this it is a stray click, not a room. */
 const MIN_SHAPE_AREA_MM2 = 10_000; // 100 mm × 100 mm
@@ -623,19 +616,14 @@ function activeView(
 
 export const useTileFlowStore = create<TileFlowState>()(
   subscribeWithSelector((set, get) => {
-    /** Snapshot the room (and plan) before an edit, and drop the redo trail. */
-    const pushHistory = (room: Room) =>
-      set((s) => ({
-        shapePast: [...s.shapePast.slice(-(HISTORY_LIMIT - 1)), { room, plan: s.plan, wallRuns: s.wallRuns }],
-        shapeFuture: [],
-      }));
+    const { asOneStep, withHistory, beginDrag, endDrag } = createHistory(get, set);
 
     /**
      * Adopt a new plan: derive its rooms, re-centre room seeds so they follow
      * their walls, and refresh the active-room view. Refuses (returning false,
      * with a notice) a plan the derivation could not make sense of.
      */
-    const commitPlan = (next: Plan, opts: { history?: boolean; project?: SavedPlanProject } = {}): boolean => {
+    const commitPlan = (next: Plan, opts: { project?: SavedPlanProject } = {}): boolean => {
       const issues = validatePlan(next);
       if (issues.length > 0) {
         set({ planNotice: issues[0].message });
@@ -675,7 +663,6 @@ export const useTileFlowStore = create<TileFlowState>()(
       const roomLayouts = opts.project ? {} : s.roomLayouts;
       const view = activeView(plan, derived, activeRoomId, roomLayouts, s);
       const runs = syncRuns(plan, derived, opts.project?.wallRuns ?? s.wallRuns);
-      if (opts.history !== false && !s.interacting) pushHistory(s.room);
       set({
         ...(opts.project && {
           ...opts.project,
@@ -684,6 +671,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           aiSnapshot: null,
           shapeProposal: null,
           manualOffsets: {},
+          interacting: false,
           activeRunId: opts.project.wallRuns[0]?.id ?? null,
           view: 'floor' as const,
           runLayouts: {},
@@ -794,30 +782,64 @@ export const useTileFlowStore = create<TileFlowState>()(
       return { plan: next, added };
     };
 
-    /** Put an undo entry back: re-derive a plan, or return to the single room. */
-    const restore = (entry: HistoryEntry) => {
-      // Runs first: commitPlan below does not touch them.
+    /** Put a step back: re-derive a plan, or return to the single room. */
+    const restore = (entry: Design) => {
+      const was = get();
       const runs = entry.wallRuns;
-      const activeRunId = runs.some((r) => r.id === get().activeRunId) ? get().activeRunId : runs[0]?.id ?? null;
-      set({ wallRuns: runs, activeRunId, ...(activeRunId ? {} : { view: 'floor' as const }) });
+      const activeRunId = runs.some((r) => r.id === was.activeRunId) ? was.activeRunId : runs[0]?.id ?? null;
+      // A wall that is no longer there cannot stay selected.
+      const gone = (id: string | null, list?: { id: string }[]) => Boolean(id && !list?.some((x) => x.id === id));
+      set({
+        ...entry,
+        plan: was.plan,
+        activeRunId,
+        // The Wall tool stays ready for the next wall.
+        draft: entry.plan && was.planTool === 'wall' ? { kind: 'walls' as const, points: [] } : null,
+        ...(activeRunId ? {} : { view: 'floor' as const }),
+        ...(gone(was.selectedWallId, entry.plan?.walls) ? { selectedWallId: null } : {}),
+        ...(gone(was.elevationWallId, entry.plan?.walls) ? { elevationWallId: null } : {}),
+        ...(gone(was.selectedNodeId, entry.plan?.nodes) ? { selectedNodeId: null } : {}),
+      });
       if (entry.plan) {
-        commitPlan(entry.plan, { history: false });
+        commitPlan(entry.plan);
       } else {
         set({
           plan: null,
           derived: null,
           activeRoomId: null,
-          selectedWallId: null,
           roomLayouts: {},
           roomOrigins: {},
           planTool: 'select',
-          room: entry.room,
           // Only a changed room invalidates the floor's layout. Undoing a wall
           // run edit (014) leaves the room as it was, and the worker — which
           // re-lays on a room change — would never put a cleared layout back.
-          ...(JSON.stringify(entry.room) === JSON.stringify(get().room) && !get().plan ? {} : { layout: null }),
+          ...(same(entry.room, was.room) && !was.plan ? {} : { layout: null }),
         });
       }
+      show(was);
+    };
+
+    /**
+     * 033 AC-1.4 — the floor and the walls share one history. When undo changed
+     * only the one that is not on screen, go there: otherwise it looks as if
+     * nothing happened.
+     */
+    const show = (was: TileFlowState) => {
+      const s = get();
+      const floor = !sameFloor(was, s);
+      const runs = !same(was.wallRuns, s.wallRuns);
+      const looks = Object.keys({ ...was.finishes.tiles, ...s.finishes.tiles }).filter((k) => !same(was.finishes.tiles[k], s.finishes.tiles[k]));
+      if (looks.length > 0) s.setLook('finish');
+      const onFloor = floor || looks.some((k) => !k.startsWith('w:'));
+      const onWalls = runs || looks.some((k) => k.startsWith('w:'));
+      if (onFloor === onWalls) return;
+      if (onFloor) {
+        if (s.view === 'walls') s.setView('floor');
+        return;
+      }
+      // The run that changed; a run that went away leaves the view where it is.
+      const run = runs ? s.wallRuns.find((r) => !same(r, was.wallRuns.find((x) => x.id === r.id))) : s.wallRuns.find((r) => r.id === s.activeRunId);
+      if (run && (s.view !== 'walls' || run.id !== s.activeRunId)) s.setActiveRun(run.id);
     };
 
     /** The run the tile setters write to: the active one, while the walls view shows. */
@@ -828,11 +850,7 @@ export const useTileFlowStore = create<TileFlowState>()(
     /** The tile the setters are editing — a run's, or the floor's. */
     const targetTile = (): TileConfig => targetRun()?.tileConfig ?? get().tileConfig;
 
-    /** Every run edit: one undo step (none mid-drag), then the new runs. */
-    const editRuns = (fn: (runs: WallRun[]) => WallRun[]) => {
-      if (!get().interacting) pushHistory(get().room);
-      set({ wallRuns: fn(get().wallRuns) });
-    };
+    const editRuns = (fn: (runs: WallRun[]) => WallRun[]) => set({ wallRuns: fn(get().wallRuns) });
     const editRun = (runId: string, fn: (r: WallRun) => WallRun) =>
       editRuns((runs) => mapRun(runs, runId, (r) => pruneAnchor(tidyCorners(fn(r)))));
 
@@ -858,11 +876,12 @@ export const useTileFlowStore = create<TileFlowState>()(
       if (patchRun(patch)) return true;
       const { plan, activeRoomId } = get();
       if (!plan) return false;
-      if (activeRoomId) commitPlan(patchSettings(plan, activeRoomId, patch), { history: false });
+      if (activeRoomId) commitPlan(patchSettings(plan, activeRoomId, patch));
       return true;
     };
 
-    return {
+    return withHistory({
+    asOneStep,
     // Room
     room: DEFAULT_ROOM,
     system: 'imperial' as MeasurementSystem,
@@ -921,7 +940,6 @@ export const useTileFlowStore = create<TileFlowState>()(
         }
         return;
       }
-      pushHistory(room);
       // A point on a plain rectangle stays on the room, so the rectangle stays a
       // rectangle; anything on a cut-out lives on the outline that holds it.
       if (!room.shape) {
@@ -947,16 +965,12 @@ export const useTileFlowStore = create<TileFlowState>()(
       }
       const a = room.shape?.anchor;
       if (!room.shape || a?.kind !== 'hole-edge') return;
-      pushHistory(room);
       set({ room: { ...room, shape: { ...room.shape, anchor: { ...a, fullTilesFromEdge: on } } } });
     },
 
-    // Width/height above stay history-free for the sidebar's live nudging; a
-    // typed length on the wall is a deliberate edit, so it is one undo step.
     resizeRoomRect: (wMM: number, hMM: number) => {
       const { room } = get();
       if (room.shape) return;
-      pushHistory(room);
       set({ room: { ...room, width: wMM, height: hMM } });
     },
 
@@ -966,12 +980,8 @@ export const useTileFlowStore = create<TileFlowState>()(
     interacting: false,
     setInteracting: (v) => set({ interacting: v }),
 
-    beginVertexDrag: () => {
-      pushHistory(get().room);
-      set({ interacting: true });
-    },
-
-    endVertexDrag: () => set({ interacting: false }),
+    beginVertexDrag: beginDrag,
+    endVertexDrag: endDrag,
 
     startDraw: (kind) => set({ draft: { kind, points: [] }, editMode: false, planNotice: null }),
 
@@ -1019,7 +1029,6 @@ export const useTileFlowStore = create<TileFlowState>()(
         return ok;
       }
 
-      pushHistory(room);
 
       if (draft.kind === 'boundary') {
         set({ room: roomFromShape({ boundary: ring, holes: [] }, room), draft: null });
@@ -1035,7 +1044,6 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     setRoomShape: (shape) => {
       const { room } = get();
-      pushHistory(room);
       set({
         room: shape ? roomFromShape(shape, room) : keepShower({ width: room.width, height: room.height }, room),
       });
@@ -1065,12 +1073,8 @@ export const useTileFlowStore = create<TileFlowState>()(
     },
 
     moveShapeVertex: (ring, index, to) => {
-      const { room, interacting } = get();
+      const { room } = get();
       const current = shapeOf(room);
-      // A drag fires this on every mouse-move; beginVertexDrag already took
-      // the one snapshot the whole gesture should undo to.
-      if (!interacting) pushHistory(room);
-
       const next: RoomShape =
         ring === 0
           ? { ...current, boundary: moveVertex(current.boundary, index, to) }
@@ -1087,7 +1091,6 @@ export const useTileFlowStore = create<TileFlowState>()(
     setShapeWallLength: (wallIndex, lengthMM) => {
       const { room } = get();
       const current = shapeOf(room);
-      pushHistory(room);
       set({
         room: roomFromShape({
           ...current,
@@ -1099,7 +1102,6 @@ export const useTileFlowStore = create<TileFlowState>()(
     deleteShapeVertex: (ring, index) => {
       const { room } = get();
       const current = shapeOf(room);
-      pushHistory(room);
 
       const next: RoomShape =
         ring === 0
@@ -1141,7 +1143,6 @@ export const useTileFlowStore = create<TileFlowState>()(
         return;
       }
       const current = shapeOf(room);
-      pushHistory(room);
       const { anchor, cleared } = anchorAfterHoleDeleted(current.anchor, holeIndex);
       const { anchor: _a, ...rest } = current;
       set({
@@ -1159,7 +1160,6 @@ export const useTileFlowStore = create<TileFlowState>()(
     setReferenceWall: (index) => {
       const { room } = get();
       if (!room.shape) return;
-      pushHistory(room);
       set({
         room: {
           ...room,
@@ -1172,7 +1172,6 @@ export const useTileFlowStore = create<TileFlowState>()(
     resetToRect: () => {
       const { room } = get();
       if (!room.shape) return;
-      pushHistory(room);
       set({
         room: keepShower({ width: room.width, height: room.height }, room),
         draft: null,
@@ -1185,24 +1184,23 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     undoShape: () => {
       const s = get();
-      if (s.shapePast.length === 0) return;
+      // Mid-drag the design is between two steps: wait for the drag to end.
+      if (s.shapePast.length === 0 || s.interacting) return;
       const entry = s.shapePast[s.shapePast.length - 1];
       set({
         shapePast: s.shapePast.slice(0, -1),
-        shapeFuture: [{ room: s.room, plan: s.plan, wallRuns: s.wallRuns }, ...s.shapeFuture].slice(0, HISTORY_LIMIT),
-        draft: null,
+        shapeFuture: [designOf(s), ...s.shapeFuture].slice(0, HISTORY_LIMIT),
       });
       restore(entry);
     },
 
     redoShape: () => {
       const s = get();
-      if (s.shapeFuture.length === 0) return;
+      if (s.shapeFuture.length === 0 || s.interacting) return;
       const entry = s.shapeFuture[0];
       set({
         shapeFuture: s.shapeFuture.slice(1),
-        shapePast: [...s.shapePast, { room: s.room, plan: s.plan, wallRuns: s.wallRuns }].slice(-HISTORY_LIMIT),
-        draft: null,
+        shapePast: [...s.shapePast, designOf(s)].slice(-HISTORY_LIMIT),
       });
       restore(entry);
     },
@@ -1383,16 +1381,11 @@ export const useTileFlowStore = create<TileFlowState>()(
       if (snap.plan) {
         // The plan holds every room's settings, so this restores whatever the
         // tools changed; `commitPlan` refreshes the active-room view from it.
-        commitPlan(snap.plan, { history: false });
+        commitPlan(snap.plan);
         return;
       }
 
-      // Geometry changes join the outline history, so Ctrl+Z after an AI undo
-      // still steps through the room coherently.
-      if (JSON.stringify(room) !== JSON.stringify(snap.room)) {
-        pushHistory(room);
-        set({ draft: null, selectedWall: null });
-      }
+      if (!same(room, snap.room)) set({ draft: null, selectedWall: null });
       set({
         room: snap.room,
         tileConfig: snap.tileConfig,
@@ -1462,7 +1455,6 @@ export const useTileFlowStore = create<TileFlowState>()(
       ]) {
         if (!plan.assemblies.some((a) => a.id === id)) plan.assemblies.push(presetAssembly(id)!);
       }
-      pushHistory(s.room);
       set({
         activeRoomId: plan.rooms[0].id,
         wallStyle: { assemblyId, locationLine: 'centerline' },
@@ -1472,12 +1464,12 @@ export const useTileFlowStore = create<TileFlowState>()(
         // the worker replaces it within one debounce.
         roomLayouts: s.layout ? { [plan.rooms[0].id]: s.layout } : {},
       });
-      commitPlan(plan, { history: false });
+      commitPlan(plan);
     },
 
     loadPlan: (plan, project) => {
       const loaded = upgradePlan(plan, project.system);
-      return loaded !== null && commitPlan(cleanFeatures(loaded), { project, history: false });
+      return loaded !== null && commitPlan(cleanFeatures(loaded), { project });
     },
 
     setPlanTool: (tool) =>
@@ -1522,7 +1514,6 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     startEmptyPlan: () => {
       const s = get();
-      pushHistory(s.room);
       set({
         activeRoomId: null,
         roomLayouts: {},
@@ -1533,12 +1524,11 @@ export const useTileFlowStore = create<TileFlowState>()(
         planTool: 'room',
         wallStyle: { assemblyId: s.system === 'metric' ? 'interior-89' : 'interior-2x4', locationLine: 'centerline' },
         viewEpoch: s.viewEpoch + 1,
-        ...NO_RUNS,
-        mix: null,
+        ...NEW_PROJECT,
       });
       useOrderStore.getState().newProject(); // 015 — its overages are its own
       useProposalStore.getState().reset(); // 022 — and its proposal
-      commitPlan(emptyPlan(s.system), { history: false });
+      commitPlan(emptyPlan(s.system));
     },
 
     loadTemplate: (id) => {
@@ -1548,9 +1538,8 @@ export const useTileFlowStore = create<TileFlowState>()(
         alignment: s.alignment,
         weights: s.optimizationConfig.weights,
       });
-      pushHistory(s.room);
-      // A new example is a new project: its walls are its own (undo brings these back).
-      set({ ...NO_RUNS, mix: null });
+      // A new example is a new project (030): the last one is in Projects.
+      set(NEW_PROJECT);
       useOrderStore.getState().newProject(); // 015 — and its overages
       useProposalStore.getState().reset(); // 022 — and its proposal
       if (result.kind === 'plan') {
@@ -1564,7 +1553,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           wallStyle: { assemblyId: s.system === 'metric' ? 'interior-89' : 'interior-2x4', locationLine: 'centerline' },
           viewEpoch: s.viewEpoch + 1,
         });
-        commitPlan(result.plan, { history: false });
+        commitPlan(result.plan);
         return;
       }
       // A single room: leave any plan, then size it (and shape it, for the L).
@@ -1584,7 +1573,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           : { width: result.width, height: result.height },
         viewEpoch: s.viewEpoch + 1,
       });
-      // 014 — a wall example opens on its run. Part of the same undo step as the example.
+      // 014 — a wall example opens on its run.
       if (result.walls) {
         const run = buildRun(result.walls, s.system, s.optimizationConfig.weights, RUN_PRESETS.find((p) => p.id === result.walls)!.name);
         if (result.walls === 'shower') {
@@ -1715,7 +1704,7 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     renameRoom: (id, name) => {
       const { plan } = get();
-      if (plan) commitPlan({ ...plan, rooms: plan.rooms.map((r) => (r.id === id ? { ...r, name } : r)) }, { history: false });
+      if (plan) commitPlan({ ...plan, rooms: plan.rooms.map((r) => (r.id === id ? { ...r, name } : r)) });
     },
 
     deletePlanRoom: (id) => {
@@ -1888,12 +1877,10 @@ export const useTileFlowStore = create<TileFlowState>()(
       const s = get();
       if (!s.wallRuns.some((r) => r.id === id)) return;
       editRuns((runs) => runs.filter((r) => r.id !== id));
-      const { [id]: _gone, ...runLayouts } = get().runLayouts;
+      // Its layout goes when the worker next looks (`dispatchRuns`): taken away here, a
+      // run brought back at once by undo would never be laid again.
       const next = get().wallRuns[0]?.id ?? null;
-      set({
-        runLayouts,
-        ...(s.activeRunId === id ? { activeRunId: next, view: next && s.view === 'walls' ? 'walls' : 'floor' } : {}),
-      });
+      if (s.activeRunId === id) set({ activeRunId: next, view: next && s.view === 'walls' ? 'walls' : 'floor' });
     },
     renameRun: (id, name) => {
       const n = name.trim().slice(0, 100);
@@ -2050,7 +2037,6 @@ export const useTileFlowStore = create<TileFlowState>()(
         commitPlan({ ...s.plan, rooms: s.plan.rooms.map((x) => (x.id === r.id ? next : x)) });
         return;
       }
-      pushHistory(s.room);
       set(applyShower(s.room, s.alignment, shower));
     },
     moveDrain: (at) => {
@@ -2062,10 +2048,9 @@ export const useTileFlowStore = create<TileFlowState>()(
     makeShowerFloor: () => {
       const s = get();
       if (s.plan) return;
-      pushHistory(s.room);
       const room = s.room.shape ? s.room : { ...s.room, ...showerSize(s.system) };
       set({ ...applyShower(room, s.alignment, defaultShower(room, s.system)), viewEpoch: s.viewEpoch + 1 });
     },
-    };
+    });
   })
 );
