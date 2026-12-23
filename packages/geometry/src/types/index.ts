@@ -277,6 +277,28 @@ export interface PlanRoom {
   groupId?: string;
   /** 031 — a border and/or rug; the rug's x/y are in plan space */
   mix?: RoomMix;
+  /** 031 — this room is a shower pan. Ignored while the room is in a pattern group. */
+  shower?: PlanShower;
+}
+
+/**
+ * 031 — a wall of a room, kept so it survives edits: edge indices change when
+ * walls are re-derived, and a split wall gives one half a new id. `near` is the
+ * middle of the room edge it was last seen on, plan space.
+ */
+export interface WallRef {
+  id: string;
+  near: Vec2;
+}
+
+/** A shower floor in a plan: `ShowerFloor` with plan-space points and wall references. A null wall is one that was lost. */
+export interface PlanShower {
+  drain:
+    | Extract<ShowerDrain, { kind: 'centre' }>
+    | (Omit<Extract<ShowerDrain, { kind: 'linear' }>, 'wall'> & { wall: WallRef | null });
+  slope: number;
+  curb: { wall: WallRef | null; height: number } | null;
+  maxRise?: number;
 }
 
 /**
@@ -432,6 +454,8 @@ export interface DerivedRoom {
   labelPoint?: Vec2;
   /** 031 — `tileBoundary` before its doorway strips were added; absent when it has none */
   wallLine?: Polygon;
+  /** 031 — for a shower room: every wall whose face each tile-boundary edge runs along */
+  edgeWallIds?: string[][];
 }
 
 // ─── Wall tiling (014) ────────────────────────────────────────────────────────

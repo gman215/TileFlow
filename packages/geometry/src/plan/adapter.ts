@@ -22,7 +22,8 @@ import {
 } from '../types';
 import { boundingBoxOf, normalizeShape, pointInPolygon, rectShape } from '../utils/math';
 import { presetAssembly, ASSEMBLY_PRESETS, cloneAssembly } from './assemblies';
-import { interiorPoint } from './derive';
+import { interiorPoint, isShowerRoom } from './derive';
+import { edgeMiddle, planShower, showerFor } from './shower';
 import { newId } from './edit';
 import { DEFAULT_HEADER_RULES, IMPERIAL_FRAMING, METRIC_FRAMING } from '../framing/defaults';
 
@@ -65,6 +66,7 @@ export function toLayoutRoom(derived: DerivedRoom, room: PlanRoom): LayoutRoom |
       out.wallLine = { vertices: derived.wallLine.vertices.map((v) => ({ x: v.x - origin.x, y: v.y - origin.y })) };
     }
   }
+  if (room.shower && isShowerRoom(room)) out.shower = showerFor(derived, room.shower, origin);
   return { room: out, origin };
 }
 
@@ -134,6 +136,9 @@ export function planFromRoom(
     // The new plan's space is the room's own, so these carry over as they are (031).
     ...(anchor ? { anchor } : {}),
     ...(room.mix ? { mix: room.mix } : {}),
+    ...(room.shower
+      ? { shower: planShower(room.shower, { x: 0, y: 0 }, (i) => (walls[i] ? { id: walls[i].id, near: edgeMiddle(boundary, i) } : null)) }
+      : {}),
   };
 
   return {
