@@ -375,6 +375,24 @@ const MM = z.number().finite().min(0).max(1e9);
 const COUNT = z.number().int().min(0).max(1e7);
 const DISPLAY = z.string().max(48).regex(/^[^\r\n]*$/);
 
+/** 037 — one printable line: names are the user's own text, and reach the model as data. */
+const LINE = (max: number) => z.string().max(max).regex(/^[^\p{Cc}\u2028\u2029]*$/u);
+const FACTS = z.array(z.object({ label: LINE(60), value: LINE(600) })).max(24);
+
+const JobIn = z.object({
+  scope: z.enum(['room', 'run', 'job']),
+  name: LINE(120),
+  covers: z.array(LINE(120)).max(40),
+  note: LINE(500).nullable(),
+  facts: FACTS,
+  products: z.array(z.object({ name: LINE(120), facts: FACTS })).max(24),
+  checks: z.array(LINE(500)).max(20),
+  lines: z
+    .array(z.object({ id: z.string().regex(/^[a-z0-9:_-]{1,40}$/i), item: LINE(160), quantity: z.number().finite().min(0).max(1e9), unit: LINE(24), needsPrice: z.boolean() }))
+    .max(60)
+    .optional(),
+});
+
 export const LayoutStatsIn = z.object({
   system: z.enum(['metric', 'imperial']),
   room: z.object({
@@ -419,7 +437,10 @@ export const LayoutStatsIn = z.object({
     fullTiles: DISPLAY,
     cutTiles: DISPLAY,
     totalTiles: DISPLAY,
+    toBuy: LINE(300).optional(),
+    products: z.array(LINE(300)).max(12).optional(),
   }),
+  job: JobIn.optional(),
 });
 
 type SnapshotMatchesDto =
@@ -609,6 +630,54 @@ export const EstimateOut = z.object({
 
 export const ESTIMATE = schemaPair('estimate', ESTIMATE_JSON_SCHEMA, EstimateOut);
 
+/**
+ * 037 — the response when the app sent its own lines: labour, sundries, and
+ * unit prices for app lines without one. No tile, thinset or grout to ask for.
+ */
+export const ESTIMATE_JOB_JSON_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    lineItems: {
+      type: 'array',
+      description: 'At most 8 lines: labour, and sundries that are not in the input "lines".',
+      items: {
+        type: 'object',
+        properties: {
+          item: { type: 'string' },
+          category: { type: 'string', enum: ['labour', 'other'] },
+          quantity: { type: 'number' },
+          unit: { type: 'string' },
+          unitCost: { type: 'number' },
+          basis: { type: 'string', description: 'The rule of thumb used.' },
+          source: { type: 'string', enum: ['estimated'] },
+        },
+        required: ['item', 'category', 'quantity', 'unit', 'unitCost', 'basis', 'source'],
+      },
+    },
+    rates: {
+      type: 'array',
+      description: 'A unit price for each input line whose "needsPrice" is true, and for no other.',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, unitCost: { type: 'number' } },
+        required: ['id', 'unitCost'],
+      },
+    },
+    assumptions: { type: 'array', items: { type: 'string' } },
+    confidence: { type: 'number', description: '0 to 1.' },
+    notes: { type: 'string' },
+  },
+  required: ['lineItems', 'rates', 'assumptions', 'confidence', 'notes'],
+};
+
+/** As loose as `EstimateOut`: one bad line or price is the client's to drop, not a reason to fail. */
+export const EstimateJobOut = EstimateOut.extend({
+  lineItems: z.array(EstimateOut.shape.lineItems.element).max(20),
+  rates: z.array(z.object({ id: z.string().max(40), unitCost: z.number() })).max(60).default([]),
+});
+
+export const ESTIMATE_JOB = schemaPair('estimate-job', ESTIMATE_JOB_JSON_SCHEMA, EstimateJobOut);
+
 const PRICE = z.number().finite().min(0).max(1e6).nullable();
 
 export const EstimateIn = z
@@ -649,8 +718,8 @@ const ESTIMATE_REQUEST_MATCHES_DTO: EstimateRequestMatchesDto = true;
 void ESTIMATE_REQUEST_MATCHES_DTO;
 
 type EstimateMirrorMatchesDto =
-  z.infer<typeof EstimateOut> extends Omit<EstimateDTO, 'demoMode'>
-    ? Omit<EstimateDTO, 'demoMode'> extends z.infer<typeof EstimateOut>
+  z.infer<typeof EstimateOut> extends Omit<EstimateDTO, 'demoMode' | 'rates'>
+    ? Omit<EstimateDTO, 'demoMode' | 'rates'> extends z.infer<typeof EstimateOut>
       ? true
       : never
     : never;

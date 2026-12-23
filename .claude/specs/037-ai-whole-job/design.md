@@ -40,7 +40,7 @@ the assistant's strings inside `stats.display`.
 - `ai/estimate.ts` costs the app's lines and adds the model's. A tile price per area is charged on the area
   the supplier order states, not on a per-piece price rounded to the cent (a 2 × 2 at $4/ft² is 11.1¢).
   Thinset and grout keep their price per lb or kg; a bag costs that times its weight.
-- `leftOut()` decides what counts as a second line: category tile, adhesive or grout, or a name that is one of
+- `appCounts()` decides what counts as a second line: category tile, adhesive or grout, or a name that is one of
   these and not an accessory (spacers, grout sealer, backer board stay).
 - `ai/numbers.ts` compares the numbers in a brief with those in its input. A net, not a proof: it cannot see a
   right number used for the wrong thing.

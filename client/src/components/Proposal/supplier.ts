@@ -15,6 +15,9 @@ import type { AreaUnit, OptionSurface } from './types';
 
 export interface SupplierTileLine {
   name: string;
+  /** 037 — 012's product key, and where it is laid */
+  product: string;
+  on: 'floor' | 'wall' | 'both';
   size: string;
   /** "Light" / "Dark" for a checkerboard's colours */
   colour: string;
@@ -32,7 +35,7 @@ export interface SupplierOrder {
   unit: AreaUnit;
   tiles: SupplierTileLine[];
   /** Spare kept for repairs (015): its own lines, never folded into the order */
-  attic: { name: string; tiles: number | null; boxes: number | null; /** 035 */ sheets?: number }[];
+  attic: { name: string; /** 037 */ product: string; tiles: number | null; boxes: number | null; /** 035 */ sheets?: number }[];
   materials: { name: string; qty: number; unit: string }[];
   /** Plain sentences: a size without a box size, and so on */
   notes: string[];
@@ -74,6 +77,8 @@ export function supplierOrder(
     if (sheet) {
       tiles.push({
         name: (p?.name || `${opts.sizeName(s)} tile`) + { floor: '', wall: ' (walls)', both: ' (floor and walls)' }[sheet.on],
+        product: s.product,
+        on: sheet.on,
         size: opts.sizeName(s),
         colour: sheet.colour,
         pieces,
@@ -95,6 +100,8 @@ export function supplierOrder(
     if (boxes === null) notes.push(`${p?.name || opts.sizeName(s)}: no box size — order by the piece, or set Per box.`);
     tiles.push({
       name: (p?.name || `${opts.sizeName(s)} tile`) + (s.kind === 'wall' ? ' (walls)' : ''),
+      product: s.product,
+      on: s.kind,
       size: opts.sizeName(s),
       colour: colour === null ? '' : lineNames({ ...s.tile, pattern: s.tile.pattern as PatternType })[colour] ?? '',
       pieces,
@@ -112,7 +119,7 @@ export function supplierOrder(
     Object.fromEntries(surfaces.flatMap((s) => (s.sheets ? [[s.product, s.sheets]] : [])))
   ).map((a) => {
     const s = surfaces.find((x) => x.product === a.key)!;
-    return { name: `Spare for repairs — ${products.get(a.key)?.name || opts.sizeName(s)}${a.colours > 1 ? ', each colour' : ''}`, tiles: a.tiles, boxes: a.boxes, ...(a.sheets !== null ? { sheets: a.sheets } : {}) };
+    return { name: `Spare for repairs — ${products.get(a.key)?.name || opts.sizeName(s)}${a.colours > 1 ? ', each colour' : ''}`, product: a.key, tiles: a.tiles, boxes: a.boxes, ...(a.sheets !== null ? { sheets: a.sheets } : {}) };
   });
   const materials = opts.materials?.map(({ name, qty, unit: u }) => ({ name, qty, unit: u })) ?? (list?.materials ?? [])
     .map((m) => materialItem(m, surfaces, list!))

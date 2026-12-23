@@ -105,7 +105,52 @@ export interface LayoutStatsDTO {
     fullTiles: string;
     cutTiles: string;
     totalTiles: string;
+    /** 037 — what is bought, when it is sold on sheets: "17 sheets of 36 (594 tiles)" */
+    toBuy?: string;
+    /** 037 — each product of a floor with a border or rug, with its own order and overage */
+    products?: string[];
   };
+
+  /**
+   * 037 — the room, run or whole job a brief or estimate is for. In here, not
+   * beside `stats`: the request schemas are strict, this one strips what it
+   * does not know, so an old route still takes a new request.
+   */
+  job?: JobDTO;
+}
+
+// ─── 037 · what a brief or estimate covers ────────────────────────────────────
+
+/** A figure as the app words it: "Order", "61 tiles, incl. 10 %". */
+export interface FactDTO {
+  label: string;
+  value: string;
+}
+
+/** An app line of the estimate, for the model to read. Its quantity is never the model's. */
+export interface JobLineDTO {
+  id: string;
+  item: string;
+  quantity: number;
+  unit: string;
+  /** True when neither the user nor My prices has a price: the model may give one, by `id` */
+  needsPrice: boolean;
+}
+
+export interface JobDTO {
+  scope: 'room' | 'run' | 'job';
+  /** "Kitchen", "Shower walls", "the whole job" */
+  name: string;
+  /** The rooms and runs in it */
+  covers: string[];
+  /** What is not in it, in a sentence; null when nothing is left out */
+  note: string | null;
+  facts: FactDTO[];
+  products: { name: string; facts: FactDTO[] }[];
+  /** The app's own check, in sentences */
+  checks: string[];
+  /** Estimate only */
+  lines?: JobLineDTO[];
 }
 
 // ─── 002 · room-from-image ────────────────────────────────────────────────────
@@ -245,6 +290,8 @@ export interface EstimateDTO extends DemoFlagged {
   assumptions: string[];
   confidence: number;
   notes: string;
+  /** 037 — unit prices for app lines sent with `needsPrice` */
+  rates?: { id: string; unitCost: number }[];
 }
 
 // ─── 004 · installation brief ─────────────────────────────────────────────────

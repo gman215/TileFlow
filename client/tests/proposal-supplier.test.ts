@@ -46,7 +46,7 @@ describe('supplierOrder', () => {
     expect(o.notes.join(' ')).toMatch(/3 × 12 in: no box size/);
   });
   it('attic stock on its own line (015), and materials from the list', () => {
-    expect(o.attic).toEqual([{ name: 'Spare for repairs — Porcelain "Stone", 12x24', tiles: 8, boxes: 1 }]);
+    expect(o.attic).toEqual([{ name: 'Spare for repairs — Porcelain "Stone", 12x24', product: '304.8x609.6', tiles: 8, boxes: 1 }]);
     // 150 ft² at 45 a bag → 4 bags
     expect(o.materials).toEqual([{ name: 'Tile adhesive (thinset)', qty: 4, unit: 'bags' }]);
   });
