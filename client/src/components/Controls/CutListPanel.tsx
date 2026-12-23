@@ -161,6 +161,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
       <footer className="border-t border-white/10 px-4 py-2 text-[10px] leading-relaxed text-white/45">
         {list && list.groups.length > 0 && (
           <div className="text-white/70">
+            {regions.length > 0 && 'Field: '}
             {list.pieces} pieces from {list.tiles} cut tiles · {list.groups.length} sizes
           </div>
         )}

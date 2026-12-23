@@ -44,7 +44,7 @@ function everything() {
   const l = st.layout!;
   const surfaces = captureSurfaces(st, EMPTY_ORDER).surfaces;
   const r = sheet()[0];
-  const job = floorJob(r, Boolean(st.plan), {}, 10);
+  const job = floorJob(r, Boolean(st.plan), {}, 10, 'imperial');
   const size = (g: { width: number; height: number; count: number }) => `${g.count}× ${g.width.toFixed(1)}×${g.height.toFixed(1)}`;
   return {
     products: productLines(l, st.tileConfig, 10).map((p) => [p.id, p.placed, p.orders, p.pct, Math.round(p.areaMm2)]),

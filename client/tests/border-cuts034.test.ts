@@ -3,8 +3,9 @@ import { DEFAULT_OPTIMIZATION_CONFIG, cutPieces, groupFrame, optimize, optimizeG
 import { layoutRoom, useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { cutTileName, regionCutLists } from '../src/hooks/useCutList';
 import { sheetRooms, type SheetRoom } from '../src/components/Print/SetOutSheet';
+import { sheetLetters } from '../src/components/Print/cutLetters';
 import { floorJob } from '../src/components/Job/useJobData';
-import { cutListSignature } from '../src/components/Job/ticks';
+import { cutListSignature, moveTicks, readTicks, removeTicks, resolveTicks, tally, ticksKey, writeTicks } from '../src/components/Job/ticks';
 
 // 034 — the cuts of a border, rug and frame: lettered, ticked and located like the field's, which stays as it was.
 const IN = 25.4;
@@ -93,7 +94,7 @@ describe('one letter per cut (R1)', () => {
 
   it('the field keeps its letters and its signature', () => {
     for (const [, make] of scenes.slice(0, 2)) {
-      const rows = floorJob(make(), Boolean(s().plan), {}, 10).rows;
+      const rows = floorJob(make(), Boolean(s().plan), {}, 10, s().system).rows;
       expect(rows.map((x) => x.id + x.count).join(' ')).toBe(BEFORE.letters);
       expect(cutListSignature(rows)).toBe(BEFORE.sig);
       store.setState(initial, true);
@@ -105,5 +106,90 @@ describe('one letter per cut (R1)', () => {
     expect([0, 1].map((part) => cutTileName({ part }, chevron))).toEqual(['Left', 'Right']);
     expect(cutTileName({ variant: 1 }, { ...chevron, pattern: 'checkerboard' })).toBe('Dark');
     expect(cutTileName({}, { ...chevron, pattern: 'grid' })).toBe('');
+  });
+});
+
+describe('Job mode (R3)', () => {
+  const make = (i: number) => floorJob(scenes[i][1](), Boolean(s().plan), {}, 10, s().system);
+
+  for (const [i, [name]] of scenes.entries()) {
+    it(`${name}: a row per letter, lighting exactly its pieces`, () => {
+      const job = make(i);
+      expect(job.regions.map((g) => g.name)).toEqual(['Border', 'Rug', 'Rug frame']);
+      for (const row of [...job.rows, ...job.regions.flatMap((g) => g.rows)]) {
+        expect(row.pieces).toHaveLength(row.count);
+        for (const p of row.pieces) expect(job.drawing.tiles).toContain(p.poly);
+      }
+      const { layout } = job.floor!.room;
+      const all = [layout, ...layout.regions!.map((x) => x.result)].reduce((n, l) => n + l.fullTileCount + l.cutTileCount, 0);
+      expect(job.order.placed.all).toBe(all);
+      expect(job.order.placed.field + job.order.regions.reduce((n, g) => n + g.placed, 0)).toBe(all);
+    });
+  }
+
+  it('ticks saved before 034 still apply; a new rug tile refuses the rug’s only', () => {
+    const before = make(0);
+    const saved = { sig: BEFORE.sig, ticks: { A: 5, C: 1 } };
+    expect(resolveTicks(saved, cutListSignature(before.rows))).toEqual({ stale: false, ticks: saved.ticks });
+    const sigs = new Map(before.regions.map((g) => [g.id, cutListSignature(g.rows)]));
+    s().setMix({ ...mix, inlay: { ...mix.inlay!, tile: { width: 5 * IN, height: 5 * IN, pattern: 'grid' } } });
+    finish();
+    const after = floorJob(sheet()[0], false, {}, 10, s().system);
+    expect(resolveTicks(saved, cutListSignature(after.rows)).stale).toBe(false);
+    const stale = after.regions.filter((g) => resolveTicks({ sig: sigs.get(g.id)!, ticks: { x: 1 } }, cutListSignature(g.rows)).stale);
+    expect(stale.map((g) => g.id)).toEqual(['inlay']);
+  });
+
+  it('progress adds the products up; a refused one counts none of its own', () => {
+    const rows = [{ id: 'A', count: 5 }];
+    expect(tally([{ rows, ticks: { A: 2 }, stale: false }, { rows, ticks: {}, stale: true }])).toEqual({ done: 2, total: 10, stale: false });
+    expect(tally([{ rows, ticks: {}, stale: true }, { rows: [], ticks: {}, stale: false }]).stale).toBe(true);
+    expect(tally([{ rows: [], ticks: {}, stale: false }]).stale).toBe(false);
+  });
+
+  it('a region’s ticks go with the project, and with it when it is deleted (030)', () => {
+    const data = new Map<string, string>();
+    const store = {
+      get length() { return data.size; },
+      key: (i: number) => [...data.keys()][i] ?? null,
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    } as unknown as Storage;
+    const at = (id: string, scope: string) => ticksKey({ id, name: '' }, scope, 'imperial');
+    writeTicks(at('local-1', 'floor'), { sig: 'f', ticks: { A: 1 } }, store);
+    writeTicks(at('local-1', 'floor:border'), { sig: 'b', ticks: { b1: 2 } }, store);
+    writeTicks(at('local-1', 'room:r1:frame'), { sig: 'r', ticks: { f1: 3 } }, store);
+    moveTicks('local-1', 'srv', store);
+    expect(readTicks(at('srv', 'floor'), store)?.ticks).toEqual({ A: 1 });
+    expect(readTicks(at('srv', 'floor:border'), store)?.ticks).toEqual({ b1: 2 });
+    expect(readTicks(at('srv', 'room:r1:frame'), store)?.ticks).toEqual({ f1: 3 });
+    expect(data.size).toBe(3);
+    removeTicks('srv', store);
+    expect(data.size).toBe(0);
+  });
+});
+
+describe('letters on the sheet’s drawing (R2)', () => {
+  const at = (min: number) => {
+    const r = scenes[0][1]();
+    return { r, ...sheetLetters(r.cuts.groups, lists(r), r.layout.regions, min, 100) };
+  };
+
+  it('letters every piece, a mitred corner’s slivers beside the band', () => {
+    const { r, letters, left } = at(30);
+    expect(left).toEqual([]);
+    expect(letters).toHaveLength([r.cuts, ...lists(r)].reduce((n, x) => n + x.pieces, 0));
+    expect(letters.every((l) => l.size >= 30)).toBe(true);
+    const off = letters.filter((l) => l.from);
+    expect(off.length).toBeGreaterThan(0);
+    const { width: w, height: h } = r.room;
+    for (const l of off.filter((x) => x.label.startsWith('b'))) expect(l.at.x < 0 || l.at.y < 0 || l.at.x > w || l.at.y > h).toBe(true);
+  });
+
+  it('too small to stand apart: some are left out and it says where; the field’s never are', () => {
+    const { r, letters, left } = at(90);
+    expect(left).toContain('Rug');
+    expect(letters.filter((l) => /^[A-Z]/.test(l.label))).toHaveLength(r.cuts.pieces);
   });
 });
