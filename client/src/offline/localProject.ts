@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { ApiError, NoBackendError } from '../api/client';
 import type { ProjectPayload } from '../hooks/useProjectActions';
 
 /**
@@ -180,5 +181,8 @@ export async function markPending(payload: ProjectPayload, projectId: string | n
 
 /** A failure that means "no network", as opposed to the server saying no. */
 export function isNetworkFailure(err: unknown): boolean {
+  // The server answered: offline or not by now, that answer is what happened.
+  if (err instanceof ApiError || err instanceof NoBackendError) return false;
+  if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) return true;
   return (typeof navigator !== 'undefined' && navigator.onLine === false) || err instanceof TypeError;
 }

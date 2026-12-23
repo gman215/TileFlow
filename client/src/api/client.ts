@@ -1,17 +1,60 @@
 const BASE = '/api';
 
+/** The server answered, and the answer is no (or makes no sense): always shown. `gone`: no project with that id. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly gone = false) {
+    super(message);
+  }
+}
+
+/** 030 — nothing behind `/api/projects`: a static host's 404, or a page where data should be. */
+export class NoBackendError extends Error {
+  constructor() {
+    super('This site has no server to save to.');
+  }
+}
+
+/** Long enough for a project with photos on a slow uplink; a read is small. */
+const SEND_TIMEOUT_MS = 120_000;
+const READ_TIMEOUT_MS = 20_000;
+
+/** The first thing a validation refusal names, so it can be acted on. */
+function detail(details: unknown): string {
+  const d = Array.isArray(details) ? (details[0] as { path?: unknown; message?: unknown } | undefined) : undefined;
+  if (!d || typeof d.message !== 'string') return '';
+  return ` (${Array.isArray(d.path) && d.path.length ? `${d.path.join('.')}: ` : ''}${d.message})`;
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(options?.body ? SEND_TIMEOUT_MS : READ_TIMEOUT_MS),
     ...options,
   });
+  const isJson = /\bjson\b/i.test(res.headers.get('content-type') ?? '');
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(err.error || 'Request failed');
+    const body = isJson ? ((await res.json().catch(() => null)) as { error?: unknown; details?: unknown } | null) : null;
+    // Our API always words its error; a host's own 404 page (even a JSON one) does not.
+    const ours = typeof body?.error === 'string' ? body.error : null;
+    if ((res.status === 404 || res.status === 405) && ours === null) throw new NoBackendError();
+    throw new ApiError(ours !== null ? ours + detail(body?.details) : `The server could not do that (${res.status}).`, res.status, res.status === 404);
   }
   if (res.status === 204) return undefined as unknown as T;
-  return res.json();
+  if (!isJson) throw new NoBackendError();
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ApiError('The server sent an answer that could not be read.', res.status);
+  }
 }
+
+const unreadable = () => new ApiError('The server sent an answer that could not be read.', 200);
+/** A project answer must at least name itself: adopting a missing id would lose track of the project. */
+const asProject = <T extends { id?: unknown }>(p: T): T => {
+  if (!p || typeof p !== 'object' || typeof p.id !== 'string') throw unreadable();
+  return p;
+};
 
 import type { MixPayload } from '../utils/mix';
 import type { Plan, RoomShape, ShowerFloor, WallRun } from '@tileflow/geometry';
@@ -79,9 +122,12 @@ export const api = {
   listProjects: () => request<ProjectDTO[]>('/projects'),
 
   /** Most recently changed first; open one with `getProject`. */
-  listProjectSummaries: () => request<ProjectSummaryDTO[]>('/projects?view=summary'),
+  listProjectSummaries: () => request<ProjectSummaryDTO[]>('/projects?view=summary').then((list) => {
+      if (!Array.isArray(list)) throw unreadable();
+      return list.map(asProject);
+    }),
 
-  getProject: (id: string) => request<ProjectDTO>(`/projects/${id}`),
+  getProject: (id: string) => request<ProjectDTO>(`/projects/${encodeURIComponent(id)}`).then(asProject),
 
   createProject: (data: {
     name: string;
@@ -116,7 +162,7 @@ export const api = {
     request<ProjectDTO>('/projects', {
       method: 'POST',
       body: JSON.stringify(data),
-    }),
+    }).then(asProject),
 
   updateProject: (
     id: string,
@@ -151,10 +197,10 @@ export const api = {
       mix: MixPayload | null;
     }>
   ) =>
-    request<ProjectDTO>(`/projects/${id}`, {
+    request<ProjectDTO>(`/projects/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(data),
-    }),
+    }).then(asProject),
 
   deleteProject: (id: string) =>
     request<void>(`/projects/${id}`, { method: 'DELETE' }),
