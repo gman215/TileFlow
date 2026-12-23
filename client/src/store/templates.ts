@@ -2,6 +2,7 @@ import type { Plan, PlanRoom, RoomShape, TileConfig, Vec2, OpeningKind } from '@
 import { addWallChain, emptyPlan, newId, MM_PER_FOOT, MM_PER_INCH, wallLength } from '@tileflow/geometry';
 import type { RoomTileSettings } from '@tileflow/geometry';
 import { joinGroup } from './planHelpers';
+import { DEFAULT_ROOM, DEFAULT_TILE } from './defaults';
 
 /**
  * Example projects for the Start card (010 R1). Each is built from the same
@@ -54,12 +55,13 @@ export function buildTemplate(
     return { kind: 'room', width: L(5, 1.5), height: L(8, 2.4), tile: { ...tile(12, 24, 30, 60), pattern: 'offset-1/3' } };
   }
 
-  // 014: a shower stall's floor with its three walls; a kitchen with its backsplash.
+  // 014: a shower stall's floor with its three walls; a backsplash.
   if (id === 'shower') {
     return { kind: 'room', width: L(5, 1.5), height: L(3, 0.9), tile: { ...tile(2, 2, 5, 5), pattern: 'grid' }, walls: 'shower' };
   }
   if (id === 'backsplash') {
-    return { kind: 'room', width: L(10, 3), height: L(8, 2.4), tile: { ...tile(24, 24, 60, 60), pattern: 'grid' }, walls: 'backsplash' };
+    // Walls only: the floor is the one the app opens with, so it is not counted (029 R4).
+    return { kind: 'room', width: DEFAULT_ROOM.width, height: DEFAULT_ROOM.height, tile: DEFAULT_TILE, walls: 'backsplash' };
   }
 
   if (id === 'l-kitchen') {

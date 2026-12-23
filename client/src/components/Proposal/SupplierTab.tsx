@@ -9,6 +9,8 @@ import { AREA_LABEL, formatQty } from './math';
 import { tileSize } from './format';
 import { EMAIL, mailtoHref, orderCsv, orderText, supplierOrder } from './supplier';
 import { OPTION_LETTERS } from './types';
+import CountFloor from '../Controls/CountFloor';
+import { materialLines } from '../../utils/materials';
 
 /**
  * 027 R3 — "Order from supplier": what to buy for an option, or for the design
@@ -22,6 +24,7 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
   const projectName = useTileFlowStore((s) => s.projectName);
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const attic = useOrderStore((s) => s.attic);
+  const tileMaterials = useOrderStore((s) => s.materials);
   usePriceListStore((s) => s.list); // re-render when the list changes
   const current = useCurrentCapture();
   const [source, setSource] = useState<string>(() => recommended ?? options[0]?.id ?? 'current');
@@ -33,8 +36,8 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
   const letter = opt ? OPTION_LETTERS[options.indexOf(opt)] : null;
   const unit = list?.unit ?? (options.length ? areaUnit : system === 'imperial' ? 'ft2' : 'm2');
   const order = useMemo(
-    () => supplierOrder(surfaces, { list, attic, boxSizes, unit, sizeName: (s) => tileSize(s.tile, system) }),
-    [surfaces, list, attic, boxSizes, unit, system]
+    () => supplierOrder(surfaces, { list, attic, boxSizes, unit, sizeName: (s) => tileSize(s.tile, system), materials: materialLines(surfaces, tileMaterials ?? {}, list, system) }),
+    [surfaces, tileMaterials, list, attic, boxSizes, unit, system]
   );
   const heading = `Tile order — ${projectName || 'Project'}${opt ? ` — option ${letter}: ${opt.name}` : ''}`;
   const text = orderText(order, heading);
@@ -95,6 +98,7 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
             <span className="text-[11px] text-ink-muted">{email && !EMAIL.test(email) ? 'The supplier email in My prices does not look right.' : 'Add your supplier’s email in My prices.'}</span>
           </span>
         )}
+        {!opt && <CountFloor />}
         {said && <span className="text-[11px] text-ink-secondary" role="status">{said}</span>}
       </div>
 
@@ -147,7 +151,7 @@ export default function SupplierTab({ system }: { system: MeasurementSystem }) {
           {order.notes.map((n, i) => (
             <p key={i} className="text-[11px] text-amber-800">{n}</p>
           ))}
-          {!list && <p className="mt-1 text-[11px] text-ink-muted">Add products and materials in My prices to name the tiles and add thinset, grout and membrane.</p>}
+          {!list && <p className="mt-1 text-[11px] text-ink-muted">Thinset and grout are worked out from the layout (step 5, Materials). Add your own products in My prices to name the tiles, use your coverages and add membrane.</p>}
           <textarea readOnly value={text} aria-label="Order as text" rows={Math.min(14, text.split('\n').length + 1)} className="mt-3 w-full rounded border border-hairline bg-[#F7F6F3] p-2 font-mono text-[11px]" data-testid="supplier-text" />
         </div>
       )}

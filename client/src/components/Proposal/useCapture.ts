@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useOrderStore } from '../../store/orderStore';
+import { floorLeftOut, useFloorLeftOut } from '../../store/floorCount';
 import { captureSurfaces, geometrySig, type CaptureState } from './capture';
 import type { PictureState } from './picture';
 
@@ -23,6 +24,7 @@ export function captureStateNow(): CaptureState & PictureState {
     activeRoomId: s.activeRoomId,
     alignment: s.alignment,
     weights: s.optimizationConfig.weights,
+    floorOff: floorLeftOut(s, useOrderStore.getState().floor),
   };
 }
 
@@ -45,11 +47,12 @@ export function useCurrentCapture() {
   const rooms = useOrderStore((s) => s.rooms);
   const runs = useOrderStore((s) => s.runs);
   const fallback = useOrderStore((s) => s.fallback);
+  const floorOff = useFloorLeftOut();
   return useMemo(() => {
     const { surfaces, skipped } = captureSurfaces(
-      { plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes },
+      { plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes, floorOff },
       { rooms, runs, attic: {}, fallback }
     );
     return { surfaces, skipped, isComputing, geometry: isComputing ? null : geometrySig(surfaces) };
-  }, [plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes, isComputing, rooms, runs, fallback]);
+  }, [plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes, floorOff, isComputing, rooms, runs, fallback]);
 }

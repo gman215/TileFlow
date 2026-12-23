@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { TEMPLATES, type TemplateId } from '../../store/templates';
 import { RUN_PRESETS, MAX_RUNS } from '../../store/wallRuns';
+import { useOrderStore } from '../../store/orderStore';
 import { useGuideStore } from '../../store/guideStore';
 
 /**
@@ -31,6 +32,8 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
   // Nothing is replaced: the floor on screen is the room (010's "Tile one room").
   const oneRoom = () => {
     if (useTileFlowStore.getState().view === 'walls') setView('floor');
+    // 029 R4 — asked for by name, so it counts even at the size the app opened with.
+    useOrderStore.getState().setFloor(true);
     // The size fields are the first thing step 2 shows: put the cursor in the
     // width — on a phone or tablet that opens the keypad on it, so the first
     // size is the next tap (026 AC-4.3). The sheet or drawer mounts the panel a
@@ -135,7 +138,7 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
             false,
             'start-shower'
           )}
-        {choice('Tile walls', 'A shower, a tub surround or a backsplash: the walls laid out flat. Adds to the floor.', () => setWallsOpen((v) => !v), false, 'start-walls')}
+        {choice('Tile walls', 'A shower, a tub surround or a backsplash: the walls laid out flat, on their own or with the floor.', () => setWallsOpen((v) => !v), false, 'start-walls')}
       </div>
 
       {wallsOpen && (

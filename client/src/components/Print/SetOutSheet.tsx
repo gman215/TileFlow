@@ -28,6 +28,10 @@ import { buildCutList, cutLength, cutKindText, pieceKey, regionCutLists, type Cu
 import { showerView, type ShowerView } from '../../hooks/useShower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
+import CountFloor from '../Controls/CountFloor';
+import { useFloorLeftOut } from '../../store/floorCount';
+import { useMaterialLines } from '../../hooks/useMaterials';
+import { materialNeed } from '../../utils/materials';
 import { boxesForOrders, productBoxes, productKey } from '../../utils/boxes';
 import {
   formatArea,
@@ -493,6 +497,8 @@ function RoomPage({
   const box = multiSize || regionLines.length ? null : boxesForOrders(colourOrders, perBox);
   const sizeOf = (t: TileConfig) => (t.pattern === 'hexagon' ? `${formatWithUnit(t.width, tile)} hex` : `${formatWithUnit(Math.min(t.width, t.height), tile)} × ${formatWithUnit(Math.max(t.width, t.height), tile)}`);
   // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
+  // 029 — this room's thinset and grout; with other rooms or runs, the bags are on the last page.
+  const { lines: materials, several } = useMaterialLines(r.id);
   const attic = atticLine(useOrderStore((s) => s.attic[productKey(r.tileConfig)]), perBox, colourOrders.length, r.tileConfig.pattern);
   const atticRow = isPlan ? null : attic;
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
@@ -610,6 +616,9 @@ function RoomPage({
                 {atticRow && atticRow.tiles !== null && (
                   <Row k="To buy" v={<b>{`${order + atticRow.tiles} tiles${box && atticRow.boxes !== null ? ` · ${box.boxes + atticRow.boxes} boxes` : ''}`}</b>} />
                 )}
+                {materials.map((m, i) => (
+                  <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
+                ))}
                 {reuse && (
                   <Row k="Offcuts" v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
                 )}
@@ -669,6 +678,37 @@ function RoomPage({
         </section>
       )}
     </>
+  );
+}
+
+/** 029 — the bags to buy, added up over every room and run and rounded once. */
+function JobMaterials() {
+  const { lines, surfaces } = useMaterialLines();
+  if (lines.length === 0) return null;
+  return (
+    <>
+      <div style={h3}>Thinset, grout and materials — for the whole job</div>
+      <table style={{ width: '80%', borderCollapse: 'collapse' }} data-testid="sheet-job-materials">
+        <tbody>
+          {lines.map((m, i) => (
+            <Row key={i} k={m.name} v={<><b>{`${m.qty} ${m.unit}`}</b>{` · needs ${m.need}, ${m.how}`}</>} />
+          ))}
+        </tbody>
+      </table>
+      <p style={{ fontSize: '7pt', color: '#78716c' }}>For {[...new Set(surfaces.map((s) => s.name))].join(', ')}.</p>
+    </>
+  );
+}
+
+/** A floor with wall runs has no project page: its bags are added up here. */
+function JobMaterialsPage({ paper, projectName }: { paper: { w: number; h: number }; projectName: string }) {
+  const { several } = useMaterialLines();
+  if (!several) return null;
+  return (
+    <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
+      <Header title="Job materials" projectName={projectName} page="Floor and walls" />
+      <JobMaterials />
+    </section>
   );
 }
 
@@ -754,6 +794,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
           </table>
         </>
       )}
+      <JobMaterials />
       <p style={{ fontSize: '7pt', color: '#78716c', marginTop: '4mm' }}>
         {boxes.length > 0
           ? 'Boxes are counted on the combined order of every room using that tile.'
@@ -767,7 +808,10 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
 export default function SetOutSheet({ onClose }: { onClose: () => void }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
-  const { rooms, projectName, isPlan } = useSheetRooms();
+  const { rooms: allRooms, projectName, isPlan } = useSheetRooms();
+  // 029 R4 — a walls-only job prints no page for the floor nobody is tiling.
+  const floorOff = useFloorLeftOut();
+  const rooms = floorOff ? [] : allRooms;
   // 014 AC-6.3 — a page per wall run, after the floor's pages.
   const runs = useSheetRuns();
   const paper = PAPER[system];
@@ -798,7 +842,9 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
           {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
           {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
         </span>
-        <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-[12px] text-white/80" title="Tiles in their colour and the grout colour between them; cut letters and start lines stay on">
+        <span className="ml-auto" />
+        <CountFloor className="text-[12px] text-white/80" />
+        <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-white/80" title="Tiles in their colour and the grout colour between them; cut letters and start lines stay on">
           <input type="checkbox" checked={finishLook} onChange={(e) => setFinishLook(e.target.checked)} data-testid="sheet-finish-look" />
           Finish look
         </label>
@@ -825,7 +871,7 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
             {runs.map(({ run, layout }) => (
               <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />
             ))}
-            {isPlan && <ProjectOrderPage paper={paper} projectName={projectName} system={system} />}
+            {isPlan ? <ProjectOrderPage paper={paper} projectName={projectName} system={system} /> : <JobMaterialsPage paper={paper} projectName={projectName} />}
           </>
         )}
       </div>

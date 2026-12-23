@@ -425,6 +425,18 @@ export const OrderingSchema = z
       )
       .refine(most(50), 'At most 50 attic stock entries')
       .default({}),
+    /** 029 — tile thickness (mm) and trowel notch, by product */
+    materials: z
+      .record(
+        z.string().regex(/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/),
+        z
+          .object({ thickness: z.number().min(2).max(50).optional(), notch: z.enum(['v3-16', 'sq1-4', 'sq1-4x3-8', 'sq1-2', 'sq1-2x3-4']).optional() })
+          .strict()
+      )
+      .refine(most(50), 'At most 50 tile material settings')
+      .optional(),
+    /** 029 — count the floor of a job with wall runs */
+    floor: z.boolean().optional(),
     /** A project first saved before 015, pinned at its old buffer */
     fallback: Pct.optional(),
   })

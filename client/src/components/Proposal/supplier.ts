@@ -43,7 +43,7 @@ type Sized = Pick<OptionSurface, 'kind' | 'product' | 'tile' | 'orders' | 'perBo
  */
 export function supplierOrder(
   surfaces: Sized[],
-  opts: { list: PriceList | null; attic: Record<string, AtticStock>; boxSizes: Record<string, number>; unit: AreaUnit; sizeName: (s: Sized) => string }
+  opts: { list: PriceList | null; attic: Record<string, AtticStock>; boxSizes: Record<string, number>; unit: AreaUnit; sizeName: (s: Sized) => string; /** 029 — `materialLines`; without it, My prices' materials only */ materials?: SupplierOrder['materials'] }
 ): SupplierOrder {
   const { list, unit } = opts;
   const products = new Map((list?.products ?? []).map((p) => [listProductKey(p), p]));
@@ -86,7 +86,7 @@ export function supplierOrder(
     const s = surfaces.find((x) => x.product === a.key)!;
     return { name: `Spare for repairs — ${products.get(a.key)?.name || opts.sizeName(s)}${a.colours > 1 ? ', each colour' : ''}`, tiles: a.tiles, boxes: a.boxes };
   });
-  const materials = (list?.materials ?? [])
+  const materials = opts.materials?.map(({ name, qty, unit: u }) => ({ name, qty, unit: u })) ?? (list?.materials ?? [])
     .map((m) => materialItem(m, surfaces, list!))
     .filter((it): it is NonNullable<typeof it> => it !== null)
     .map((it) => ({ name: it.label, qty: it.qty, unit: it.unit }));

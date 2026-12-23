@@ -184,6 +184,10 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
     useTileFlowStore.setState({ boxSizes: project.boxSizes, finishes: project.finishes });
     useOrderStore.getState().load(parseOrderSettings(latest.ordering));
     useProposalStore.getState().load(parseDraft(latest.proposal));
+    // 029 R4 — an offer already made with the floor in it keeps it: leaving it out now
+    // would call that option out of date.
+    const quotedFloor = useProposalStore.getState().options.some((o) => o.surfaces.some((x) => x.kind === 'floor'));
+    if (quotedFloor && useOrderStore.getState().floor === undefined) useOrderStore.getState().setFloor(true);
     store0.loadWallRuns(project.wallRuns);
 
     // A single-room project: leave any open plan first.

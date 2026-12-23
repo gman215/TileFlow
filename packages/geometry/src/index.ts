@@ -184,3 +184,6 @@ export {
 export { layoutMix, withMix, layBand, bandTile, mergeResults, insetPolygon, bandPieces, bandWidth, mixGeometry, fieldGeom, type BandPiece, type MixShapes } from './mix';
 export { prepareClipRegion } from './clipping';
 export { layoutFromTiles } from './optimization';
+
+// 029 — thinset and grout
+export * from './materials';

@@ -15,6 +15,16 @@ const ordering = {
   attic: { '300x600': { count: 1, unit: 'boxes' }, '300x300|1': { count: 6, unit: 'tiles' }, hex200: { count: 2, unit: 'tiles' } },
 };
 
+test('keeps whether the floor is counted (029)', () => {
+  assert.equal(UpdateProjectSchema.parse({ ordering: { ...ordering, floor: false } }).ordering!.floor, false);
+  assert.equal(UpdateProjectSchema.safeParse({ ordering: { floor: 'no' } }).success, false);
+});
+
+test('keeps tile thickness and notch (029)', () => {
+  const materials = { '300x600': { thickness: 9.5, notch: 'sq1-2' }, hex200: { notch: 'v3-16' } };
+  assert.deepEqual(UpdateProjectSchema.parse({ ordering: { ...ordering, materials } }).ordering, { ...ordering, materials });
+});
+
 test('accepts well-formed ordering, and none at all', () => {
   assert.deepEqual(CreateProjectSchema.parse({ ...base, ordering }).ordering, ordering);
   assert.equal(CreateProjectSchema.parse(base).ordering, undefined);
@@ -31,6 +41,8 @@ const bad: [string, unknown][] = [
   ['a third colour', { attic: { '300x300|2': { count: 1, unit: 'tiles' } } }],
   ['an attic unit', { attic: { '300x600': { count: 1, unit: 'pallets' } } }],
   ['zero attic stock', { attic: { '300x600': { count: 0, unit: 'tiles' } } }],
+  ['an unknown notch', { materials: { '300x600': { notch: 'rake' } } }],
+  ['a tile a metre thick', { materials: { '300x600': { thickness: 1000 } } }],
   ['an unknown field', { rooms: {}, discount: 5 }],
   ['too many room buffers', { rooms: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`r${i}`, 10])) }],
 ];
