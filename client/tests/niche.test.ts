@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIMIZATION_CONFIG as C, layoutRun, shelfHeights, type NicheInterior, type TileConfig, type WallRun } from '@tileflow/geometry';
-import { captureSurfaces, fingerprint, geometrySig, isStale, type CaptureState } from '../src/components/Proposal/capture';
+import { ProposalSnapshotSchema } from '../../server/src/proposalSchemas';
+import { EMPTY_BUSINESS, SnapshotSchema } from '../src/components/Proposal/types';
+import { buildSnapshot, captureSurfaces, fingerprint, geometrySig, isStale, type CaptureState } from '../src/components/Proposal/capture';
 import { fillOption } from '../src/components/Proposal/fill';
 import { areaQty, costOption } from '../src/components/Proposal/math';
 import { supplierOrder } from '../src/components/Proposal/supplier';
@@ -63,6 +65,13 @@ describe('a project from before 032', () => {
     const draft = (surfaces: OptionSurface[]) => ({ ...EMPTY_DRAFT, options: [{ id: 'o1', name: 'A', note: '', capturedAt: '', geometrySig: 'w:run-1:7989661', surfaces, pictures: { plan: null, walls: [] }, prices: { tile: {}, labour: null } }] });
     expect(fingerprint(draft(now), geometrySig(now))).toBe(fingerprint(draft([before]), 'w:run-1:7989661'));
   });
+});
+
+it('…and the same at the least-waste position (written down the same way)', () => {
+  const [s, ...rest] = capture({ ...shower(), alignment: 'optimize' });
+  expect(rest).toEqual([]);
+  expect([s.areaMm2, s.placed, s.orders, s.boxes, s.wastePct, s.nicheMm2]).toEqual([7964992, 68, [75], 10, 37.4, undefined]);
+  expect(geometrySig([s])).toBe('w:run-1:7964992');
 });
 
 describe('the order', () => {
@@ -129,6 +138,19 @@ describe('prices (027)', () => {
       expect(r.notes.join(' ')).not.toContain('captured before');
     }
     expect(labour(shower(), list).notes.join(' ')).not.toContain('The niche price');
+  });
+
+  it.each([['the run’s tile', same], ['its own', own]])('the client’s copy costs what the installer’s does: %s', (_n, run) => {
+    const r = fillOption({ surfaces: capture(run), prices: { tile: {}, labour: null } }, list, 'ft2');
+    const option = { id: 'o1', name: 'A', note: '', capturedAt: '', geometrySig: '', surfaces: r.surfaces, pictures: { plan: null, walls: [] }, prices: r.prices };
+    const snap = buildSnapshot({ ...EMPTY_DRAFT, options: [option] }, EMPTY_BUSINESS, { projectName: 'x', system: 'imperial', geometry: 'g' });
+    const terms = { areaUnit: 'ft2' as const, taxPct: 8, depositPct: 0 };
+    const mine = costOption(option, [], terms);
+    expect(mine.total).toBeGreaterThan(0);
+    for (const schema of [ProposalSnapshotSchema, SnapshotSchema]) {
+      const sent = schema.parse(JSON.parse(JSON.stringify(snap)));
+      expect(costOption(sent.options[0] as unknown as typeof option, [], terms)).toEqual(mine);
+    }
   });
 
   it('with no niche price, the inside is labour by the area', () => {

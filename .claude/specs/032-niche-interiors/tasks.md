@@ -14,9 +14,13 @@
 
 ## Results
 
-- Geometry 671 passed, client 225, server 94; client and server builds, `typecheck:api` and the leak grep clean.
-- Browser, no key: shower example at 1280 (off/undo, depth 4 in, 2 shelves, own mosaic, hexagon, reload from the
-  device copy, 3D Finish and Cuts with tips, cut list, sheet, two options, supplier order), 820 and 360 (controls,
-  Job mode, phone sheet); no sheet page overflows and no page scrolls sideways. The production build opens it too.
+- Geometry 672 passed, client 228, server 94; client and server builds, `typecheck:api` and the leak grep clean.
+- Browser, no key, shower example. At 1280, 820 and 360: inside off and on, depth, own tile and pattern, Ctrl+Z,
+  reload from the device copy, sheet, 3D, an option and its supplier order with the niche's tile. At 1280 also
+  shelves, hexagon, cut list and 3D tips; at 820 and 360 also Job mode and the phone sheet. No sheet page
+  overflows and no page scrolls sideways. The production build opens the example.
+- The wall view has no undo button on a touch screen (as before 032): undo there was checked with the keyboard.
+  A tile's colour and box size are not in the undo history anywhere in the app, so a niche's are not either.
+- The client's copy of a proposal costs what the installer's does, through both schemas.
 - Found on the way: Ctrl+Z did nothing while a tick box or list kept the focus (`WallRunView`); a wall page whose
   side column was already full would have clipped its drilled holes once rows were added, so they move on.

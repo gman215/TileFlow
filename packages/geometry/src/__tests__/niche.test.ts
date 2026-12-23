@@ -162,6 +162,12 @@ describe('set-out', () => {
   });
 });
 
+it('a niche the wall refuses (off its edge) is not tiled inside either', () => {
+  const l = layoutRun(shower({ tiled: true, depth: D }, big, { x: 55 * IN, y: 48 * IN, width: 12 * IN, height: 24 * IN }), C);
+  expect(l.issues.map((i) => i.featureId)).toEqual(['n1']);
+  expect(l.interiors).toBeUndefined();
+});
+
 describe('shelves', () => {
   it('are spaced evenly, and one that does not fit is left out and said so', () => {
     expect(shelfHeights(1, 620, 20)).toEqual([300]);

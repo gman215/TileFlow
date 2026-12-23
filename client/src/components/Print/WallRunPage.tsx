@@ -136,7 +136,13 @@ export default function WallRunPage({
   const first = cuts.groups.slice(0, onFirst);
   const rest = cuts.groups.slice(onFirst);
   const more: (typeof cuts.groups)[] = [];
-  for (let i = 0; i < rest.length; i += MORE_ROWS * 2) more.push(rest.slice(i, i + MORE_ROWS * 2));
+  // The holes, when they move, stand over the first column of the first of those pages.
+  const leftRows = (page: number) => (holesOver && page === 0 ? Math.max(0, MORE_ROWS - cuts.holes.length - 4) : MORE_ROWS);
+  for (let i = 0; i < rest.length || (holesOver && more.length === 0); ) {
+    const n = leftRows(more.length) + MORE_ROWS;
+    more.push(rest.slice(i, i + n));
+    i += n;
+  }
 
   const holes = cuts.holes.length > 0 && (
     <>
@@ -286,20 +292,15 @@ export default function WallRunPage({
         </div>
       </section>
 
-      {holesOver && (
-        <section className="sheet-page" style={pageStyle}>
-          <Header title={`${title} — drilled holes`} projectName={projectName} page={`${run.name} (walls)`} />
-          <div style={{ width: `${SIDE}mm`, fontSize: '8pt' }}>{holes}</div>
-        </section>
-      )}
       {more.map((chunk, i) => (
         <section key={i} className="sheet-page" style={pageStyle}>
           <Header title={`${title} — cut list (continued)`} projectName={projectName} page={`${run.name} (walls)`} />
           <div style={{ display: 'flex', gap: '8mm' }}>
             <div style={{ flex: 1 }}>
-              <CutTable groups={chunk.slice(0, MORE_ROWS)} system={system} />
+              {holesOver && i === 0 && <div style={{ fontSize: '8pt', marginBottom: '3mm' }}>{holes}</div>}
+              {leftRows(i) > 0 && chunk.length > 0 && <CutTable groups={chunk.slice(0, leftRows(i))} system={system} />}
             </div>
-            <div style={{ flex: 1 }}>{chunk.length > MORE_ROWS && <CutTable groups={chunk.slice(MORE_ROWS)} system={system} />}</div>
+            <div style={{ flex: 1 }}>{chunk.length > leftRows(i) && <CutTable groups={chunk.slice(leftRows(i))} system={system} />}</div>
           </div>
         </section>
       ))}
