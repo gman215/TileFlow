@@ -132,11 +132,12 @@ export default function SketchUpload({ onTypeInstead }: { onTypeInstead: () => v
     const plan = review?.apply;
     if (!plan) return;
     if (plan.kind === 'rect') {
-      // One undo step back to the room as it was, then the two sizes.
-      setRoomShape(undefined);
       const s = useTileFlowStore.getState();
-      s.setRoomWidthMM(plan.width);
-      s.setRoomHeightMM(plan.height);
+      s.asOneStep(() => {
+        setRoomShape(undefined);
+        s.setRoomWidthMM(plan.width);
+        s.setRoomHeightMM(plan.height);
+      });
       setApplied(`Room set to ${fmt(plan.width)} × ${fmt(plan.height)}.`);
     } else {
       setRoomShape(plan.shape);

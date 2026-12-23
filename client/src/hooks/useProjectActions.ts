@@ -165,6 +165,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
       aiSnapshot: null,
       shapeProposal: null,
       manualOffsets: {},
+      interacting: false,
       layout: null,
       viewEpoch: store0.viewEpoch + 1,
     });

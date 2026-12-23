@@ -2,6 +2,7 @@ import React from 'react';
 import TileCanvas from '../Canvas/TileCanvas';
 import ElevationView from '../Canvas/ElevationView';
 import WallRunView from '../Canvas/WallRunView';
+import { useUndoKeys } from '../Canvas/UndoRedo';
 import FloorView3D from '../Canvas/FloorView3D';
 import { hasWebGL } from '../../utils/webgl';
 import StartCard from '../StartCard';
@@ -14,6 +15,7 @@ import InstallHint from './InstallHint';
 
 /** What sits on the stage, the same on every viewport (018 D2). */
 export default function CanvasStage() {
+  useUndoKeys();
   const inPlan = useTileFlowStore((s) => s.plan !== null);
   const elevationOpen = useTileFlowStore((s) => s.elevationWallId !== null);
   const walls = useTileFlowStore(selectWallsView);

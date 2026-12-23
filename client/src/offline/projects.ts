@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { newId } from '@tileflow/geometry';
 import { api, ApiError, NoBackendError, type ProjectDTO } from '../api/client';
 import { applyProject, projectPayload, type LoadableProject, type ProjectPayload } from '../hooks/useProjectActions';
+import { openView, rememberView } from './lastView';
 import { moveTicks, removeTicks } from '../components/Job/ticks';
 import { useGuideStore } from '../store/guideStore';
 import { useOrderStore } from '../store/orderStore';
@@ -202,6 +203,8 @@ export function keep(list = false): Promise<boolean> {
     moveTicks(from, tickId(session));
     useLocalStore.setState({ localId: session.localId });
   }
+  // Before the way out below: looking somewhere else is no change to write (033).
+  rememberView(session?.localId ?? null);
   const want = `${epoch}|${session?.localId ?? ''}|${key}`;
   if (last?.want === want) return last.done;
   const prev = session ?? newRecord(payload, Date.now());
@@ -286,8 +289,9 @@ function becomeFresh(given?: string | null): void {
 /**
  * Open a project through the one loader (018 D12). It sets a single room step
  * by step, so if it refuses or throws, everything goes back as it was (AC-4.2).
+ * `localId`: whose last view to show (033); without it, the one its work is in.
  */
-export function swapIn(project: LoadableProject): { ok: true } | { ok: false; message: string } {
+export function swapIn(project: LoadableProject, localId?: string | null): { ok: true } | { ok: false; message: string } {
   const before = [useTileFlowStore.getState(), useOrderStore.getState(), useProposalStore.getState()] as const;
   let result: ReturnType<typeof applyProject>;
   try {
@@ -299,6 +303,7 @@ export function swapIn(project: LoadableProject): { ok: true } | { ok: false; me
     // What belonged to the project that was open.
     useTileFlowStore.setState({ selectedWallId: null, selectedNodeId: null, selectedWall: null, draft: null, editMode: false, anchorPicking: false, lastBrief: null });
     useProposalStore.getState().setEstimateLines(null);
+    openView(localId);
     return result;
   }
   useTileFlowStore.setState(before[0], true);
@@ -345,7 +350,7 @@ async function start(): Promise<void> {
   const entry = id ? parseRecord(await storage().get(projectKey(id)).catch(() => undefined)) : null;
   const known = entry && (stored.localId || payloadKey(entry.payload) === payloadKey(stored.payload));
   const rec: LocalRecord = known ? { ...entry, localId: id } : { ...stored, localId: stored.localId ?? (entry && id ? newId('local') : id) };
-  if (!swapIn({ ...rec.payload, id: rec.projectId }).ok) {
+  if (!swapIn({ ...rec.payload, id: rec.projectId }, rec.localId).ok) {
     // A newer version's project: it stays in the list for that version to open.
     if (!known) await adopt(stored).catch(() => (unread = true));
     return;
@@ -499,7 +504,7 @@ async function openDevice(localId: string, note = ''): Promise<boolean> {
   }
   if (!(await mayLeave())) return false;
   void keep();
-  const r = swapIn({ ...rec.payload, id: rec.projectId });
+  const r = swapIn({ ...rec.payload, id: rec.projectId }, localId);
   if (!r.ok) {
     say('error', r.message);
     return false;
@@ -516,7 +521,7 @@ async function openFromServer(projectId: string): Promise<boolean> {
   useProjects.setState({ server: 'yes' });
   if (!(await mayLeave())) return false;
   void keep();
-  const r = swapIn(p);
+  const r = swapIn(p, useProjects.getState().devices.find((d) => d.projectId === projectId)?.id);
   if (!r.ok) {
     say('error', r.message);
     return false;

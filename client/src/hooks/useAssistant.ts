@@ -19,6 +19,7 @@ import type {
   AssistantResponseDTO,
   LayoutStatsDTO,
 } from '@api/_lib/types';
+import { newId } from '@tileflow/geometry';
 import { ai, AiError, statsDto } from '../api/ai';
 import { runToolCall, type ToolOutcome } from '../ai/tools';
 import { useTileFlowStore } from '../store/tileFlowStore';
@@ -253,6 +254,9 @@ export interface AssistantTurn {
   error?: unknown;
 }
 
+/** The message being answered (one at a time). */
+let turnKey = '';
+
 const LIVE_DEPS: ConversationDeps = {
   // The caller's signal still aborts (unmount); the timeout is added to it. A
   // timeout surfaces as a network failure from `api/ai.ts`, which is how the
@@ -261,13 +265,15 @@ const LIVE_DEPS: ConversationDeps = {
     const timeout = AbortSignal.timeout(TRIP_TIMEOUT_MS);
     return ai.assistant(body, signal ? AbortSignal.any([signal, timeout]) : timeout);
   },
-  execute: runToolCall,
+  // 033 — everything one message changes is one undo step, over all its round trips.
+  execute: (call) => useTileFlowStore.getState().asOneStep(() => runToolCall(call), turnKey),
   snapshot: statsDto,
   inputs: layoutInputs,
   settle: waitForLayout,
   capture: () => {
     const previous = useTileFlowStore.getState().aiSnapshot;
     useTileFlowStore.getState().captureAiSnapshot();
+    turnKey = newId('ai');
     return () => useTileFlowStore.setState({ aiSnapshot: previous });
   },
 };

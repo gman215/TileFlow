@@ -27,6 +27,7 @@ import { buildFloorObject, buildSolidObject, WALL_PAINT, type FloorObject, type 
 import { createRenderer, download, QUALITY, saveView, Stage, type FinishOpts } from './look';
 import { driveControls } from './controls';
 import { useQuality } from './quality';
+import UndoRedo from '../components/Canvas/UndoRedo';
 import QualityPicker from './QualityPicker';
 
 declare global {
@@ -525,6 +526,7 @@ export default function Floor3D() {
           <button className={chip(false)} onClick={() => setFloorView('flat')} title="Back to the flat floor, where dimensions are exact" data-testid="floor-3d-flat">
             Flat
           </button>
+          <UndoRedo />
           <span className="mx-1 h-4 w-px bg-white/15" />
           <button className={chip(mode === 'cuts')} onClick={() => setLook('cuts')} title="Full and cut tiles in the installer's colours">
             Cuts

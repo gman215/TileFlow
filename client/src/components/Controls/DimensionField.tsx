@@ -92,6 +92,8 @@ export default function DimensionField({
   );
 
   const commit = React.useCallback(() => {
+    // 033 — nothing typed: leaving the field must not write its rounded text back.
+    if (text === formatted) return;
     const parsed = parse(text);
     if (parsed !== null) {
       commitMM(parsed);
@@ -188,6 +190,7 @@ export default function DimensionField({
         }}
         inputMode={TOUCH ? 'none' : undefined}
         data-length-field=""
+        data-typed={text !== formatted || undefined}
         placeholder={placeholder}
         spellCheck={false}
         className="w-full min-w-0 bg-transparent py-1.5 font-mono text-sm text-ink outline-none"
