@@ -133,6 +133,11 @@ export const STEPS: { [K in keyof Actions]?: true | Key<Actions[K]> } = {
   applyRunChange: true,
 };
 
+const drawing = (s: TileFlowState): boolean => (s.draft?.points.length ?? 0) > 0;
+/** For every Undo and Redo button. While drawing, undo takes back corners and there is nothing to redo. */
+export const canUndo = (s: TileFlowState): boolean => drawing(s) || s.shapePast.length > 0;
+export const canRedo = (s: TileFlowState): boolean => !drawing(s) && s.shapeFuture.length > 0;
+
 // ─── Recording ───────────────────────────────────────────────────────────────
 
 type Get = () => TileFlowState;

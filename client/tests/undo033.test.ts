@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MM_PER_INCH as IN } from '@tileflow/geometry';
-import { designOf, HISTORY_LIMIT, nextGesture, STEPS } from '../src/store/history';
+import { canRedo, canUndo, designOf, HISTORY_LIMIT, nextGesture, STEPS } from '../src/store/history';
 import { useTileFlowStore as store, type TileFlowState } from '../src/store/tileFlowStore';
 import { applyVariant } from '../src/components/Guide/SetOutStep';
 
@@ -148,6 +148,24 @@ const cases: Record<keyof typeof STEPS & string, [() => void, () => void] | null
 };
 
 it('has a case for every step', () => expect(Object.keys(cases).sort()).toEqual(Object.keys(STEPS).sort()));
+
+it('every action of the store is a step, or known not to be one', () => {
+  const notSteps = [
+    // History itself, and what a gesture is made of
+    'asOneStep', 'undoShape', 'redoShape', 'beginVertexDrag', 'endVertexDrag', 'setInteracting', 'captureAiSnapshot',
+    'startDraw', 'addDraftPoint', 'removeLastDraftPoint', 'cancelDraft', 'setShapeProposal',
+    // Another project
+    'loadPlan', 'loadWallRuns', 'loadTemplate', 'startEmptyPlan', 'setProjectId', 'setProjectName',
+    // Views, tools and selections
+    'setSystem', 'setView', 'setActiveRun', 'setActiveRoom', 'setWallView', 'setWall3d', 'setFloorView', 'setFloor3d', 'setLook', 'setShowCutLabels', 'setSidebarWidth', 'toggleSidebar', 'setHelpOpen',
+    'setPlanTool', 'setWallStyle', 'setDimensionMode', 'selectWall', 'selectNode', 'setSelectedWall', 'setElevationWall', 'setAnchorPicking', 'setAnchorNotice', 'clearPlanNotice', 'toggleEditMode',
+    // Buying and prices; hand nudges; what the worker and the brief write
+    'setBoxSize', 'setEstimatePrice', 'setEstimateTileUnit', 'setEstimateCurrency', 'setManualOffset', 'clearManualOffsets', 'setLayout', 'setRoomLayouts', 'setRunLayout', 'setIsComputing', 'setLastBrief',
+  ];
+  const actions = Object.entries(initial).filter(([, v]) => typeof v === 'function').map(([k]) => k);
+  // A new action that edits the design goes in STEPS: without it, undoing an earlier step takes it back unseen.
+  expect(actions.filter((a) => !(a in STEPS) && !notSteps.includes(a))).toEqual([]);
+});
 
 describe.each(Object.keys(cases))('%s', (name) => {
   it('is one step; undo restores exactly the design before, redo the one after', () => {
@@ -390,6 +408,27 @@ it('while drawing, undo takes back the last corner, not an earlier step', () => 
   expect(s().tileConfig.grout).toBe(5);
   s().undoShape();
   expect(s().tileConfig.grout).not.toBe(5);
+});
+
+it('while drawing: undo works with no history, redo waits and keeps the drawing', () => {
+  s().startDraw('boundary');
+  expect(canUndo(s())).toBe(false);
+  s().addDraftPoint({ x: 0, y: 0 });
+  expect(canUndo(s())).toBe(true);
+  s().cancelDraft();
+  s().setGroutMM(5);
+  s().undoShape();
+  s().startDraw('boundary');
+  s().addDraftPoint({ x: 0, y: 0 });
+  s().addDraftPoint({ x: 100, y: 0 });
+  s().undoShape();
+  expect(canRedo(s())).toBe(false);
+  s().redoShape();
+  expect(s().draft!.points).toHaveLength(1);
+  expect(s().shapeFuture).toHaveLength(1);
+  s().setFloorView('3d'); // nothing half drawn where it cannot be seen
+  expect(s().draft).toBeNull();
+  expect(canRedo(s())).toBe(true);
 });
 
 it('the Wall tool stays ready after undo', () => {

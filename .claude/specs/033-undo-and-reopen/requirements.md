@@ -33,7 +33,7 @@ since, without saying so. Leaving a size field, even with nothing typed, made an
 - **AC-1.5** History never crosses from one project into another: opening, importing, a new project, an example. That
   includes "Undo AI change".
 - **AC-1.6** At most 50 steps, as before.
-- **AC-1.7** While an outline or a wall is being drawn, undo takes back its last corner.
+- **AC-1.7** While an outline or a wall is being drawn, undo takes back its last corner and redo waits.
 - **AC-1.8** Not in the history: view changes, units, project name, box sizes, order settings, prices, proposal, nudged tiles.
 
 ## R2 — Undo where the walls are

@@ -7,11 +7,11 @@
 - [x] **T4 — Buttons and keys** in the wall view and 3D. *Verify:* browser, 1280 / 820 / 360 px.
 - [x] **T5 — Reopen on the work.** `offline/lastView.ts`. *Verify:* tests, browser reload.
 - [x] **T6 — Gate.** Tests, builds, `typecheck:api`, leak grep, browser with no key.
-      *Verified 2026-12-22: 696 geometry, 386 client, 101 server tests; builds and `typecheck:api` clean; leak grep empty.
+      *Verified 2026-12-22: 696 geometry, 388 client, 101 server tests; builds and `typecheck:api` clean; leak grep empty.
       Headless Chromium, no key, dev server at 1280 / 820 / 360 px (clicks, taps, keys): border, rug, tile size, pattern, slider, a
       rectangle's edge, a niche moved and changed, undo and redo flat and in 3D, a switch between two projects, reloads of
       a walls-only job and a floor job. At 1280 px also a plan corner, a drawn outline, a colour, Ctrl+Z in Job mode.
-      Touch buttons measure 48 px (56 on the phone). Production build: a walls example reopens on its walls.*
+      Touch buttons measure 48 px (56 on the phone). Drawing an outline by tap from an empty history: Undo takes back a corner. Production build: a walls example reopens on its walls, also on slow 3G (ready in 10 s).*
       *Not run: a live assistant message (no key), Safari, the Postgres round trip (nothing saved changed).*
 
 ## Found on the way

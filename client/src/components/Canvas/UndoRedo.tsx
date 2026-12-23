@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { canRedo, canUndo } from '../../store/history';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useShell } from '../Shell/ShellContext';
 import ToolIcon from './ToolIcon';
@@ -10,8 +11,8 @@ import ToolIcon from './ToolIcon';
  */
 export default function UndoRedo() {
   const { toolsSlot } = useShell();
-  const canUndo = useTileFlowStore((s) => s.shapePast.length > 0);
-  const canRedo = useTileFlowStore((s) => s.shapeFuture.length > 0);
+  const undoable = useTileFlowStore(canUndo);
+  const redoable = useTileFlowStore(canRedo);
   const undo = useTileFlowStore((s) => s.undoShape);
   const redo = useTileFlowStore((s) => s.redoShape);
   const button = (name: 'undo' | 'redo', act: () => void, can: boolean) => {
@@ -35,8 +36,8 @@ export default function UndoRedo() {
   };
   const pair = (
     <div role="toolbar" aria-label="History" className={toolsSlot ? 'flex items-stretch gap-1' : 'flex items-center'} data-testid="undo-redo">
-      {button('undo', undo, canUndo)}
-      {button('redo', redo, canRedo)}
+      {button('undo', undo, undoable)}
+      {button('redo', redo, redoable)}
     </div>
   );
   return toolsSlot ? createPortal(pair, toolsSlot) : pair;

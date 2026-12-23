@@ -8,7 +8,7 @@ A step holds what the design is: `room, plan, wallRuns, mix, tileConfig, alignme
 wraps them once. The outermost call takes the design before, runs, and records it if the design differs after.
 - Nested actions (an anchor that also sets the alignment) are one step with no bookkeeping.
 - An action that changed nothing, or was refused, leaves no step and keeps the redo trail.
-- The setters themselves lose their `pushHistory` calls, so a new one needs one line in the list.
+- The setters themselves lose their `pushHistory` calls, so a new one needs one line in the list; a test fails for an action in no list.
 
 Comparison is by reference, then by JSON for a part that differs by reference. It runs once per action, not per frame.
 

@@ -103,7 +103,7 @@ import {
   type RunPresetId,
 } from './wallRuns';
 import { applyShower, defaultShower, effectiveSetOut, showerSize } from './shower';
-import { createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
+import { canRedo, createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
 import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
 
 // ─── State Shape ──────────────────────────────────────────────────────────────
@@ -1198,7 +1198,7 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     redoShape: () => {
       const s = get();
-      if (s.shapeFuture.length === 0 || s.interacting) return;
+      if (!canRedo(s) || s.interacting) return;
       const entry = s.shapeFuture[0];
       set({
         shapeFuture: s.shapeFuture.slice(1),
@@ -2010,7 +2010,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       } catch {
         /* preference only */
       }
-      set({ floorView: v });
+      set({ floorView: v, ...(v === '3d' ? { draft: null } : {}) });
     },
     floor3d: { scope: 'room' },
     setFloor3d: (patch) => set({ floor3d: { ...get().floor3d, ...patch } }),
