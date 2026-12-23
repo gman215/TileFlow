@@ -5,8 +5,8 @@
  */
 import * as THREE from 'three';
 import type { DerivedFloors, LayoutResult, Plan, Room, RoomTileSettings, RunLayout, TileConfig, Vec2, WallRun } from '@tileflow/geometry';
-import { runSurfaces, foldRun, runMeshData, cameraPresets, floorTiles, flatSolid, footprintSolid, openingDirection, planFloorScene, singleRoomScene, DEFAULT_FLOOR_OPTIONS, CAMERA_FOV } from '@tileflow/geometry';
-import { buildRunObject, buildFloorObject, buildRoomObject, buildSolidObject, DEFAULT_PALETTE, WALL_PAINT, type NichePalettes, type Palette3D } from './scene';
+import { runSurfaces, foldRun, runMeshData, cameraPresets, flatSolid, footprintSolid, openingDirection, planFloorScene, singleRoomScene, DEFAULT_FLOOR_OPTIONS, CAMERA_FOV } from '@tileflow/geometry';
+import { buildRunObject, buildFloorObject, buildRunFloor, buildRoomObject, buildSolidObject, DEFAULT_PALETTE, WALL_PAINT, type NichePalettes, type RegionPalettes, type Palette3D } from './scene';
 import { runBase, sheenOf } from '../utils/prefs3d';
 import { finishKey } from '../utils/finish';
 import { createRenderer, Stage } from './look';
@@ -19,7 +19,7 @@ export function renderThumbnail(
   floor: { layout: LayoutResult; origin: Vec2 } | null,
   size = { width: 900, height: 600 },
   /** 019 AC-4.1 — drawn in the sheet's look: Cuts, or Finish with the run's and the floor's palettes */
-  look: { mode: 'cuts' | 'finish'; wall: Palette3D; floor: Palette3D; niches?: NichePalettes } = { mode: 'cuts', wall: DEFAULT_PALETTE, floor: DEFAULT_PALETTE }
+  look: { mode: 'cuts' | 'finish'; wall: Palette3D; floor: Palette3D; niches?: NichePalettes; regions?: RegionPalettes } = { mode: 'cuts', wall: DEFAULT_PALETTE, floor: DEFAULT_PALETTE }
 ): string | null {
   const canvas = document.createElement('canvas');
   let renderer: THREE.WebGLRenderer | null = null;
@@ -55,13 +55,14 @@ export function renderThumbnail(
     const roomId = run.panels.find((p) => p.source)?.source?.roomId;
     const outline = roomId ? derived?.rooms.get(roomId)?.tileBoundary : undefined;
     const g = DEFAULT_FLOOR_OPTIONS.tileThickness - DEFAULT_FLOOR_OPTIONS.groutRecess;
-    const fl = buildFloorObject(
-      floor ? floorTiles(floor.layout, floor.origin) : null,
-      floor ? null : footprintSolid(frames),
+    const fl = buildRunFloor(
+      floor,
+      footprintSolid(frames),
       look.mode,
       look.floor,
       { ...opts, sheen: 'matte' },
-      floor && outline ? flatSolid([outline], g) : null
+      floor && outline ? flatSolid([outline], g) : null,
+      look.regions
     );
     scene.add(fl.group);
     const o = openingDirection(frames);

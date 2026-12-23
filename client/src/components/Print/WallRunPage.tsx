@@ -19,7 +19,7 @@ import { buildRunCutList, nicheOrderText, panelNames, trimText } from '../Contro
 import NichePage, { useNicheLook } from './NichePage';
 import { CutTable, Header, Row, th, td, mono, h3, PAD, SIDE, FIRST_PAGE_ROWS, MORE_ROWS } from './SetOutSheet';
 import { FinishRows, sheetTileFill, useSheetFinish } from './sheetLook';
-import { finishKey, nicheLooks, resolveFinish, type ResolvedFinish } from '../../utils/finish';
+import { finishKey, nicheLooks, regionLooks, resolveFinish, type ResolvedFinish } from '../../utils/finish';
 import { settingsOf } from '../../store/planHelpers';
 import { loadImage } from '../../hooks/useTextureImages';
 
@@ -87,8 +87,9 @@ export default function WallRunPage({
       return { light: { color: f.light.color, image: await img(f.light.image) }, dark: { color: f.dark.color, image: await img(f.dark.image) }, grout: f.grout };
     };
     const own = async () => new Map(await Promise.all([...nicheLooks(layout, finishes)].map(async ([k, f]) => [k, await palette(f)] as const)));
-    Promise.all([import('../../three/thumbnail'), look ? palette(look) : null, floorLook ? palette(floorLook) : null, look ? own() : undefined])
-      .then(([m, wall, floor, niches]) => {
+    const laid = async () => new Map(await Promise.all([...regionLooks(roomLayout, finishes)].map(async ([k, f]) => [k, await palette(f)] as const)));
+    Promise.all([import('../../three/thumbnail'), look ? palette(look) : null, floorLook ? palette(floorLook) : null, look ? own() : undefined, look ? laid() : undefined])
+      .then(([m, wall, floor, niches, regions]) => {
         const url = m.renderThumbnail(
           run,
           layout,
@@ -96,7 +97,7 @@ export default function WallRunPage({
           derived,
           roomLayout && roomOrigin ? { layout: roomLayout, origin: roomOrigin } : null,
           undefined,
-          wall ? { mode: 'finish', wall, floor: floor ?? wall, niches } : undefined
+          wall ? { mode: 'finish', wall, floor: floor ?? wall, niches, regions } : undefined
         );
         if (live) setThumb(url);
       })

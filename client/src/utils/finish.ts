@@ -9,7 +9,7 @@
  * photo handling is in `finishImage.ts`.
  */
 
-import type { PatternType, RunLayout } from '@tileflow/geometry';
+import type { LayoutResult, PatternType, RunLayout } from '@tileflow/geometry';
 import { productKey } from './boxes';
 
 /** One product's look. Colours are '#rrggbb'; textures are ids into `FinishState.textures`. */
@@ -240,6 +240,11 @@ export function validFinishes(raw: unknown): FinishState {
 /** What to save: null when nothing is chosen, so an untouched project stores nothing. */
 export function finishesPayload(state: FinishState): FinishState | null {
   return Object.keys(state.tiles).length ? prune(state) : null;
+}
+
+/** 031 — the looks of a floor's border, rug and frame, by region. */
+export function regionLooks(layout: Pick<LayoutResult, 'regions'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
+  return new Map((layout?.regions ?? []).map((r) => [r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor'))]));
 }
 
 /** 032 — the looks of a run's niches that have a tile of their own, by finish key. */

@@ -4,8 +4,8 @@
  * materials and copies arrays into buffers.
  */
 import * as THREE from 'three';
-import type { Bucket, MeshBucket, PanelFrame, RunMesh, Solid, RunBase } from '@tileflow/geometry';
-import { BUCKETS, BASE_HEIGHT, CEILING, upperWall, baseFixture } from '@tileflow/geometry';
+import type { Bucket, LayoutResult, Vec2, MeshBucket, PanelFrame, RunMesh, Solid, RunBase } from '@tileflow/geometry';
+import { BUCKETS, floorTiles, BASE_HEIGHT, CEILING, upperWall, baseFixture } from '@tileflow/geometry';
 import { finishKey } from '../utils/finish';
 import { easeEdges, paint, tileTone, QUALITY, ROUGHNESS, DEFAULT_FINISH_OPTS, type FinishOpts, type Sheen } from './look';
 
@@ -31,6 +31,8 @@ export interface Palette3D {
 }
 /** 032 — the looks of niches in a tile of their own, by finish key; the wall's look stands in for one not given. */
 export type NichePalettes = Map<string, Palette3D>;
+/** 031 — by region: border, inlay, frame */
+export type RegionPalettes = Map<string, Palette3D>;
 /** 020's Finish palette, for callers with no look (and the default look, 019 AC-1.6). */
 export const DEFAULT_PALETTE: Palette3D = { light: { color: '#F2EFE9' }, dark: { color: '#5F6368' }, grout: '#8E8C88' };
 const isDark = (b: Bucket) => b === 'full-dark' || b === 'cut-dark';
@@ -485,6 +487,38 @@ export function buildFloorObject(
       groutPlane?.dispose();
       textures.dispose();
       group.clear();
+    },
+  };
+}
+
+/**
+ * The floor under a run: the linked room's field with its border, rug and frame
+ * (031), each in its own look, or the plain plane when there is no room.
+ */
+export function buildRunFloor(
+  room: { layout: LayoutResult; origin: Vec2 } | null,
+  plain: Solid,
+  look: 'cuts' | 'finish',
+  palette: Palette3D,
+  opts: FinishOpts,
+  grout: Solid | null,
+  regions?: RegionPalettes
+): { group: THREE.Group; setLook: (look: 'cuts' | 'finish', palette: Palette3D, opts: FinishOpts, regions?: RegionPalettes) => void; dispose: () => void } {
+  const field = buildFloorObject(room ? floorTiles(room.layout, room.origin) : null, room ? null : plain, look, palette, opts, room ? grout : null);
+  const parts = (room?.layout.regions ?? []).map((r) => ({ id: r.id, obj: buildFloorObject(floorTiles(r.result, room!.origin), null, look, regions?.get(r.id) ?? palette, opts) }));
+  for (const { id, obj } of parts) {
+    obj.group.name = `floor-${id}`;
+    field.group.add(obj.group);
+  }
+  return {
+    group: field.group,
+    setLook(l, pal, o, own) {
+      field.setLook(l, pal, o);
+      parts.forEach(({ id, obj }) => obj.setLook(l, own?.get(id) ?? pal, o));
+    },
+    dispose() {
+      parts.forEach(({ obj }) => obj.dispose());
+      field.dispose();
     },
   };
 }
