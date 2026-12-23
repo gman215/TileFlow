@@ -31,7 +31,7 @@ export function panelNames(run: WallRun, ids: string[]): string {
   return n.map((i) => `Wall ${i}`).join(', ');
 }
 
-const FACE_NAMES: Record<NicheFaceKind, string> = {
+export const FACE_NAMES: Record<NicheFaceKind, string> = {
   back: 'back',
   left: 'left side',
   right: 'right side',
@@ -348,7 +348,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
           const reuse = runReuse(layout, run.tileConfig);
           return (
             <div className="text-white/70" data-testid="reuse-line">
-              {reuseHeadline(reuse, layout.total.fullTileCount + layout.total.cutTileCount)}
+              {reuseHeadline(reuse, runLines(run, layout, 0)[0].placed)}
               <span className="text-white/45"> — {reuseRule(reuse)}</span>
             </div>
           );

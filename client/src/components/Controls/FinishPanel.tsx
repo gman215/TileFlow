@@ -193,7 +193,7 @@ function LookRow({
 }
 
 /** A swatch that opens the browser's own colour picker. */
-function ColourInput({ value, onChange, label, testid }: { value: string; onChange: (hex: string) => void; label: string; testid: string }) {
+export function ColourInput({ value, onChange, label, testid }: { value: string; onChange: (hex: string) => void; label: string; testid: string }) {
   return (
     <label className="relative inline-flex h-6 w-8 cursor-pointer items-center justify-center rounded border border-hairline" style={{ background: value }} title={label}>
       <input

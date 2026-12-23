@@ -124,7 +124,7 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
           {/* The buffer from its one source, so a choosable buffer (015) cannot leave a stale label here. */}
           <b className="font-mono text-[22px]">{o.order}</b> tiles incl. {o.bufferPct} %
         </Item>
-        {o.regions.length > 0 && <Item k="Field">{o.colourOrders.reduce((a, n) => a + n, 0)} incl. {o.bufferPct} %</Item>}
+        {o.regions.length > 0 && <Item k={job.scope === 'run' ? 'Walls' : 'Field'}>{o.colourOrders.reduce((a, n) => a + n, 0)} incl. {o.bufferPct} %</Item>}
         {o.regions.map((g) => (
           <Item key={g.name} k={g.name}>
             {g.order} incl. {g.pct} %
