@@ -5,5 +5,5 @@
 - [x] **T2 — Settings saved.** *Verify:* round trips, bad values, old projects, a new project.
 - [x] **T3 — One resolver**, supplier order, fill, My prices. *Verify:* nothing on is 029's list exactly; each overlap.
 - [x] **T4 — AI estimate and brief.** *Verify:* each item on drops the model's line, off keeps it.
-- [ ] **T5 — Panel, supplier tab, sheet.**
-- [ ] **T6 — Gate.**
+- [x] **T5 — Panel, supplier tab, sheet.**
+- [x] **T6 — Gate.**

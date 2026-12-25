@@ -868,19 +868,21 @@ function JobMaterials() {
 }
 
 /** A floor with wall runs has no project page: its bags are added up here. */
-function JobMaterialsPage({ paper, projectName }: { paper: { w: number; h: number }; projectName: string }) {
+function JobMaterialsPage({ paper, projectName, isPlan }: { paper: { w: number; h: number }; projectName: string; isPlan: boolean }) {
   const { several, lines } = useMaterialLines();
-  // 040 — a room's or run's own page has thinset and grout only.
-  if (!several && !lines.some((l) => l.item)) return null;
+  // 040 — a room's or run's own page has thinset and grout only; a plan's project page has the room for those alone.
+  if (!lines.some((l) => l.item) && (isPlan || !several)) return null;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
-      <Header title="Job materials" projectName={projectName} page={several ? 'Floor and walls' : 'Whole job'} />
+      <Header title="Job materials" projectName={projectName} page={several && !isPlan ? 'Floor and walls' : 'Whole job'} />
       <JobMaterials />
     </section>
   );
 }
 
 function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; h: number }; projectName: string; system: MeasurementSystem }) {
+  // 040 — with the job's other items the list has a page of its own (`JobMaterialsPage`).
+  const ownPage = useMaterialLines().lines.some((l) => l.item);
   const plan = useTileFlowStore((s) => s.plan);
   const derived = useTileFlowStore((s) => s.derived);
   const roomLayouts = useTileFlowStore((s) => s.roomLayouts);
@@ -980,7 +982,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
           </table>
         </>
       )}
-      <JobMaterials />
+      {!ownPage && <JobMaterials />}
       <p style={{ fontSize: '7pt', color: '#78716c', marginTop: '4mm' }}>
         {boxes.length > 0
           ? 'Boxes are counted on the combined order of every room using that tile.'
@@ -1058,7 +1060,8 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
             {runs.map(({ run, layout }) => (
               <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />
             ))}
-            {isPlan ? <ProjectOrderPage paper={paper} projectName={projectName} system={system} /> : <JobMaterialsPage paper={paper} projectName={projectName} />}
+            {isPlan && <ProjectOrderPage paper={paper} projectName={projectName} system={system} />}
+            <JobMaterialsPage paper={paper} projectName={projectName} isPlan={isPlan} />
           </>
         )}
       </div>

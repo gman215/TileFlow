@@ -96,7 +96,7 @@ describe('needs', () => {
     const [n] = settingNeeds([floor, walls], places, { membrane: { places: ['w'], kind: 'liquid' } }, 'imperial');
     expect(n).toMatchObject({ item: 'membrane', qty: 1, size: 3.5, places: ['w'] });
     expect(n.need).toBeCloseTo(2.3375, 6);
-    expect(settingNeeds([floor, walls], places, { membrane: { places: ['w'], kind: 'liquid' } }, 'metric')[0]).toMatchObject({ qty: 1, size: 13.25 });
+    expect(settingNeeds([floor, walls], places, { membrane: { places: ['w'], kind: 'liquid' } }, 'metric')[0]).toMatchObject({ qty: 1, size: 13.2 });
     expect(need([floor, walls], places, { membrane: { places: [], kind: 'liquid' } })).toEqual([]);
   });
   it('sheet membrane: the lap and cuts, tape on the corners, and its mortar', () => {

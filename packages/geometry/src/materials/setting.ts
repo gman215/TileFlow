@@ -52,7 +52,7 @@ export const TRIM_STOCK: Record<System, Record<'short' | 'long', number>> = {
   imperial: { short: 8 * MM_PER_FOOT, long: 10 * MM_PER_FOOT },
   metric: { short: 2500, long: 3000 },
 };
-const PAILS: Record<System, [number, number]> = { imperial: [1, 3.5], metric: [3.78, 13.25] };
+const PAILS: Record<System, [number, number]> = { imperial: [1, 3.5], metric: [3.78, 13.2] };
 const L_PER_GAL = 3.785411784;
 /** mm² */
 const ROLLS: Record<System, [number, number]> = { imperial: [108 * FT2, 323 * FT2], metric: [10 * M2, 30 * M2] };

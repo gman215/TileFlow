@@ -98,6 +98,8 @@ export default function SettingItems({ surfaces, lines }: { surfaces: OptionSurf
   const choices = settingChoices(surfaces, { plan, room, wallRuns });
   const listed = effectiveList()?.materials ?? [];
   const several = choices.length > 1;
+  const sheetNames: [string, string][] = imperial ? [['small', '3 × 5 ft'], ['large', '4 × 8 ft']] : [['small', '900 × 1500 mm'], ['large', '1200 × 2400 mm']];
+  const stockNames: [string, string][] = imperial ? [['short', '8 ft'], ['long', '10 ft']] : [['short', '2.5 m'], ['long', '3 m']];
 
   const options = (key: SettingKey): React.ReactNode => {
     const places = (label: string, always = false) => {
@@ -113,7 +115,7 @@ export default function SettingItems({ surfaces, lines }: { surfaces: OptionSurf
             <Choose
               label="Sheet"
               value={v.sheet}
-              options={imperial ? [['small', '3 × 5 ft'], ['large', '4 × 8 ft']] : [['small', '900 × 1500 mm'], ['large', '1200 × 2400 mm']]}
+              options={sheetNames}
               onChange={(sheet) => set('board', { ...v, sheet: sheet as 'small' | 'large' })}
             />
             <Pack label="Screws in a box" value={v.pack} usual={DEFAULT_PACK.board} onChange={(pack) => set('board', { ...v, pack })} />
@@ -149,10 +151,30 @@ export default function SettingItems({ surfaces, lines }: { surfaces: OptionSurf
           <Choose
             label="Sold in lengths of"
             value={setting.trim!.stock}
-            options={imperial ? [['short', '8 ft'], ['long', '10 ft']] : [['short', '2.5 m'], ['long', '3 m']]}
+            options={stockNames}
             onChange={(stock) => set('trim', { stock: stock as 'short' | 'long' })}
           />
         );
+    }
+  };
+  /** The choices an item rests on, in a line; they open to change. Waterproofing's are always open. */
+  const summary = (key: SettingKey): string => {
+    const at = (v: { places: string[] }) => choices.filter((c) => v.places.includes(c.id)).map((c) => c.name).join(', ') || 'Nowhere yet';
+    switch (key) {
+      case 'board':
+        return `${at(setting.board!)} · ${sheetNames.find(([v]) => v === setting.board!.sheet)![1]}`;
+      case 'membrane':
+        return at(setting.membrane!);
+      case 'primer':
+        return at(setting.primer!);
+      case 'spacers':
+        return `${setting.spacers!.pack ?? DEFAULT_PACK.spacers} in a bag`;
+      case 'clips':
+        return `${setting.clips!.pack ?? DEFAULT_PACK.clips} in a bag`;
+      case 'sealant':
+        return at(setting.sealant!);
+      case 'trim':
+        return `${stockNames.find(([v]) => v === setting.trim!.stock)![1]} lengths`;
     }
   };
   const empty = (key: SettingKey): string | null => {
@@ -182,7 +204,16 @@ export default function SettingItems({ surfaces, lines }: { surfaces: OptionSurf
               {on && (
                 <div className="mb-2 ml-5 space-y-1.5 border-l border-hairline pl-3">
                   {none && <p className="text-[11px] text-amber-800">{none}</p>}
-                  {options(key)}
+                  {key === 'membrane' ? (
+                    options(key)
+                  ) : several || !['primer', 'sealant'].includes(key) ? (
+                    <details>
+                      <summary className="cursor-pointer text-[11px] text-ink-secondary hover:text-ink coarse:min-h-12 coarse:py-3">{summary(key)}</summary>
+                      <div className="space-y-1.5 pb-1">{options(key)}</div>
+                    </details>
+                  ) : (
+                    options(key)
+                  )}
                 </div>
               )}
             </li>

@@ -4,7 +4,7 @@
 
 | Figure used | Source |
 |---|---|
-| Liquid membrane: 40 ft² per gallon and 140 ft² per 3.5 gal, both coats (pan-liner rate; the general rate is 55). Pails of 1 and 3.5 gal (3.78, 13.25 L) | Custom RedGard, SS178 8/26 — https://www.custombuildingproducts.com/wp-content/uploads/RedGard_Family_SellSheet_SS178.pdf |
+| Liquid membrane: 40 ft² per gallon and 140 ft² per 3.5 gal, both coats (pan-liner rate; the general rate is 55). Pails of 1 and 3.5 gal (3.78, 13.2 L) | Custom RedGard, SS178 8/26 — https://www.custombuildingproducts.com/wp-content/uploads/RedGard_Family_SellSheet_SS178.pdf |
 | Corners and floor-to-wall precoated 6 in either side; 80 ft² per gallon a coat | RedGard TDS-104 (2018 copy) — https://cdn.shopify.com/s/files/1/0049/0995/7154/files/TDS-104.pdf |
 | Sheet membrane: rolls 3 ft 3 in wide, 108 and 323 ft² (10, 30 m²) | Laticrete Hydro Ban Sheet Membrane — https://cdnmdm.laticrete.com/Datasheet/NA/57/Datasheet_NA_en_57.pdf |
 | 2 in overlap; tape along every change of plane, lapped 2 in; set in thinset with a 1/4 × 3/16 V-notch | Its instructions, DS-043.5 — https://cdnmdm.laticrete.com/ProductAssets/Objects%20Assets/DS-043.5-0114_HB%20sheet%20membrane%20instruction%20sheet_Digital.pdf |
@@ -70,4 +70,5 @@ opening one from the device drops it, and the next save there loses it.
 
 `materialLines(surfaces, settings, list, system, extras?)`: without `extras`, or with nothing on, 029's result.
 `utils/setting.ts` reads the geometry and the suggestions from the store. The panel's one-run list and the room
-and run pages stay thinset and grout; the new lines are the job's, on the sheet's job page.
+and run pages stay thinset and grout; the new lines are the job's, on the sheet's own
+"Job materials" page (in a plan too, where the project order page has no room for them).
