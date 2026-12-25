@@ -13,4 +13,4 @@
 - [x] **T5 — Controls and flat view.**
 - [x] **T6 — Sheet and Job mode.**
 - [x] **T7 — 3D and pictures.**
-- [ ] **T8 — Gate.**
+- [x] **T8 — Gate.**
