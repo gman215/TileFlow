@@ -13,6 +13,7 @@ import type { Geom, MultiPolygon } from 'polygon-clipping';
 import { DerivedRoom, Plan, PlanRoom, Polygon, Vec2 } from '../types';
 import { polygonArea, pointInPolygon, boundingBox, polygonCentroid } from '../utils/math';
 import { polygonToRing, ringToPolygon } from '../clipping';
+import { planBase } from '../baseboard/room';
 import { FaceLevel, wallGeometry, WallGeometry, clean, faceOffsets, nodeMap, assemblyMap } from './walls';
 
 /** A closed region of floor, bounded by wall faces at one level. */
@@ -359,6 +360,9 @@ export function deriveFloors(plan: Plan): DerivedFloors {
         : [];
       const tileRing = tileRegion ? withDoorways(tileRegion.ring, strips, probe) : undefined;
 
+      // 041 — a shower's walls are tiled as a wall run: no baseboard there.
+      const base = shower ? null : planBase(plan, room, region.ring, region.islands, (ring) => edgeWallIdsFor(ring, finish.geometry));
+
       rooms.set(room.id, {
         roomId: room.id,
         status,
@@ -369,6 +373,7 @@ export function deriveFloors(plan: Plan): DerivedFloors {
         edgeWalls: tileRing ? (strips.length > 0 ? edgeWallsFor(tileRing, tile.geometry) : bounding) : [],
         labelPoint: probe,
         ...(tileRegion && strips.length > 0 ? { wallLine: tileRegion.ring } : {}),
+        ...(base ? { base } : {}),
         ...(shower && tileRing ? { edgeWallIds: edgeWallIdsFor(tileRing, tile.geometry) } : {}),
       });
       // The placement point stays where the user put it, as in Revit. It

@@ -120,6 +120,8 @@ export interface Room {
    * plan room with a mix and a tiled doorway; absent = the outline itself.
    */
   wallLine?: Polygon;
+  /** 041 — a tile baseboard, resolved to the walls it runs along */
+  base?: RoomBase;
 }
 
 // ─── Tile Configuration ───────────────────────────────────────────────────────
@@ -279,6 +281,8 @@ export interface PlanRoom {
   mix?: RoomMix;
   /** 031 — this room is a shower pan. Ignored while the room is in a pattern group. */
   shower?: PlanShower;
+  /** 041 — a tile baseboard */
+  baseboard?: Baseboard<WallRef>;
 }
 
 /**
@@ -456,6 +460,8 @@ export interface DerivedRoom {
   wallLine?: Polygon;
   /** 031 — for a shower room: every wall whose face each tile-boundary edge runs along */
   edgeWallIds?: string[][];
+  /** 041 — its tile baseboard, plan space, when it is on */
+  base?: RoomBase;
 }
 
 // ─── Wall tiling (014) ────────────────────────────────────────────────────────
@@ -735,6 +741,112 @@ export interface LayoutResult {
   regions?: RegionLayout[];
   /** 017 — with regions: the whole floor's area (the field's `roomArea` excludes them) */
   floorArea?: number;
+  /** 041 — the tile baseboard; not part of the floor's counts or area above */
+  base?: BaseLayout;
+}
+
+// ─── Tile baseboards (041) ────────────────────────────────────────────────────
+
+/**
+ * A row of tile along the bottom of a room's walls, as saved. `W` names a wall:
+ * an edge of the single room's outline, or a `WallRef` in a floor plan.
+ */
+export interface Baseboard<W = number> {
+  on: boolean;
+  /** Of the strips cut from the floor tile, mm (its own tile has its own) */
+  height: number;
+  source: 'floor' | 'own';
+  /** Its own tile: `width` along the wall, `height` up it, mm */
+  tile?: { width: number; height: number };
+  /** Outside corners; inside corners are always butted */
+  corner: 'mitre' | 'butt';
+  /** Cut from the floor tile: use the strips from its middle too, a cut edge up */
+  cutEdges?: boolean;
+  /** Round cut-outs and free-standing walls too */
+  islands?: boolean;
+  /** Walls without one */
+  skip?: W[];
+  openings?: BaseGap<W>[];
+}
+
+/** A stretch of wall without a baseboard: a door, a vanity. */
+export interface BaseGap<W = number> {
+  wall: W;
+  width: number;
+  /** From the wall's left end as you face it, mm; absent = in its middle */
+  at?: number;
+}
+
+/** One edge of the outline, from its left end to its right as you face the wall. */
+export interface BaseEdge {
+  a: Vec2;
+  b: Vec2;
+  /** Index of the edge in its outline */
+  wall: number;
+  /** In a plan: the wall it lies along */
+  ref?: WallRef;
+  skip?: true;
+  /** From `a`, mm */
+  gaps: [number, number][];
+}
+
+/** A baseboard resolved to lines: what the engine lays. */
+export interface RoomBase extends Omit<Baseboard, 'on' | 'skip' | 'openings' | 'islands'> {
+  /** The room's walls, then (when asked for) each cut-out's and free-standing wall's sides */
+  rings: { island?: true; edges: BaseEdge[] }[];
+}
+
+export interface BasePiece {
+  /** Along the wall from its left end, mm: past the ends where an outside corner is mitred or lapped */
+  from: number;
+  to: number;
+  /** Mitred at that end; the length is to the long point */
+  mitre?: 'left' | 'right' | 'both';
+  /** Laid as it comes out of the box */
+  full: boolean;
+}
+
+/** An unbroken stretch of baseboard on one wall. */
+export interface BaseRun {
+  from: number;
+  to: number;
+  /** Joints on the floor's; full pieces from one end; one piece */
+  setOut: 'floor' | 'own' | 'single';
+  /** With 'own': the floor's joints could be met, but only by leaving a sliver */
+  sliver?: true;
+  pieces: BasePiece[];
+}
+
+export interface BaseWall {
+  /** The edges it is made of (more than one where they lie in one line) */
+  walls: number[];
+  island?: number;
+  a: Vec2;
+  b: Vec2;
+  /** Finish face to finish face, mm */
+  length: number;
+  runs: BaseRun[];
+}
+
+/** Why a floor tile cannot give the strips. */
+export type BaseIssue = 'pattern' | 'height';
+
+export interface BaseLayout {
+  source: 'floor' | 'own';
+  issue?: BaseIssue;
+  /** The tile it is bought as: the floor's, or its own */
+  tileConfig: TileConfig;
+  /** Piece length and height, mm */
+  piece: { width: number; height: number };
+  /** Off the wall, mm */
+  thickness: number;
+  /** Strips out of one tile; 1 for its own tile */
+  perTile: number;
+  /** Total laid, mm */
+  length: number;
+  walls: BaseWall[];
+  /** Counts in tiles bought, areas of the baseboard; `tiles` are its pieces, laid down on the floor at their wall */
+  result: LayoutResult;
 }
 
 // ─── Borders and rugs (017) ───────────────────────────────────────────────────
