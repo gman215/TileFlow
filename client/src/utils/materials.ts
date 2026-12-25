@@ -4,19 +4,29 @@
  * wins for the surfaces it is used on; the engine works out the rest. Pure.
  */
 import {
+  BOARD_SHEETS,
   groutBags,
   groutNeeds,
   NOTCHES,
+  placeId,
+  settingBeds,
+  settingNeeds,
   thinsetNeeds,
   wholeBags,
+  type Covered,
+  type JobSetting,
   type MaterialSetting,
   type MaterialSurface,
   type NotchId,
   type PatternType,
+  type SettingItem,
+  type SettingNeed,
+  type SettingPlace,
+  type SettingSurface,
 } from '@tileflow/geometry';
 import { materialItem } from '../components/Proposal/fill';
-import { areaQty } from '../components/Proposal/math';
-import type { PriceList } from '../components/Proposal/priceList';
+import { AREA_LABEL, areaQty, LENGTH_UNIT, lenQty } from '../components/Proposal/math';
+import type { ListMaterial, PriceList } from '../components/Proposal/priceList';
 import type { OptionSurface } from '../components/Proposal/types';
 import type { MeasurementSystem } from './measurements';
 
@@ -37,9 +47,37 @@ export interface MaterialLine {
   bag?: number;
   /** 037 — My prices' price for one, 0 when it has none */
   price?: number;
+  /** 040 — which of the job's other items it is; absent for thinset, grout and My prices' own */
+  item?: SettingItem;
+  /** 040 — trim: the length to do, which a price per length is for, mm */
+  lengthMm?: number;
 }
 
-type Surface = Pick<OptionSurface, 'kind' | 'name' | 'areaMm2' | 'tile' | 'product' | 'look'>;
+type Surface = Pick<OptionSurface, 'id' | 'kind' | 'name' | 'areaMm2' | 'tile' | 'product' | 'look' | 'placed' | 'sheets' | 'trimMm'>;
+
+/** 040 — what the job has on, and its geometry; `places` null when that is not the surfaces' any more. */
+export interface JobExtras {
+  setting: JobSetting;
+  places: SettingPlace[] | null;
+}
+
+/** 040 — an item by its usual names, the more particular first: in My prices, and in an AI estimate. */
+const ITEM_NAMES: [SettingItem, RegExp][] = [
+  ['screws', /\b(screws?|fasteners?)\b/i],
+  ['corner-tape', /\b(seal(ing)?|corner|waterproof\w*|membrane)[\w -]*(tape|band)\b/i],
+  ['board-tape', /\b(mesh|joint|seam|fib(er|re)glass|alkali|board)[\w -]*tape\b/i],
+  ['clips', /\b(clips?|wedges?|level+ing (system|kit|spacers?|caps?))\b/i],
+  ['spacers', /\bspacers?\b/i],
+  ['membrane', /\b(membrane|waterproof\w*|redgard|hydro ?ban|kerdi)\b/i],
+  ['board', /\b(backer ?-?boards?|cement ?boards?|(tile|cement) backer\w*|backer units?|cbu|hardie ?backer|durock|wonder ?board)\b/i],
+  ['primer', /\bprimer\b/i],
+  ['sealant', /\b(sealants?|silicone|caulk\w*)\b/i],
+  ['trim', /\b(trims?|edging|edge profiles?|bullnose|jolly|schluter)\b/i],
+];
+export const itemNamed = (name: string): SettingItem | null => ITEM_NAMES.find(([, re]) => re.test(name))?.[0] ?? null;
+/** What a My prices material is; a membrane by its kind. */
+export const listItem = (m: Pick<ListMaterial, 'kind' | 'name'>): SettingItem | null =>
+  m.kind === 'membrane' ? 'membrane' : m.kind === 'other' ? itemNamed(m.name) : null;
 
 export const notchName = (id: NotchId, system: MeasurementSystem) => NOTCHES.find((n) => n.id === id)![system];
 
@@ -48,15 +86,20 @@ const bags = (n: number, size: number, system: MeasurementSystem) => `${n === 1 
 const about = (n: number) => (n < 0.1 ? 'under 0.1' : n.toFixed(1));
 const where = (names: string[]) => [...new Set(names)].join(', ');
 
-export function materialLines(surfaces: Surface[], settings: Record<string, MaterialSetting>, list: PriceList | null, system: MeasurementSystem): MaterialLine[] {
+export function materialLines(surfaces: Surface[], settings: Record<string, MaterialSetting>, list: PriceList | null, system: MeasurementSystem, extras?: JobExtras | null): MaterialLine[] {
   const typed = list?.materials ?? [];
+  const has = (kind: ListMaterial['kind'], on: 'floor' | 'wall') => typed.some((m) => m.kind === kind && (m.on === 'all' || m.on === on));
+  const covered: Covered = (item, on) => typed.some((m) => (m.on === 'all' || m.on === on) && listItem(m) === item);
+  const parts: SettingSurface[] = extras ? surfaces.map((s) => ({ id: s.id, kind: s.kind, name: s.name, areaMm2: s.areaMm2, tile: { ...s.tile, pattern: s.tile.pattern as PatternType }, placed: s.placed, onSheets: Boolean(s.sheets), trimMm: s.trimMm ?? 0 })) : [];
+  // 040 — board on a floor and a sheet membrane are set in mortar: one more bed for the same bags.
+  const beds = extras ? settingBeds(parts, extras.places, extras.setting, covered) : [];
   // Counted once: where My prices has one, that is the one bought.
   const left = (kind: 'thinset' | 'grout'): MaterialSurface[] =>
     surfaces
-      .filter((s) => !typed.some((m) => m.kind === kind && (m.on === 'all' || m.on === s.kind)))
+      .filter((s) => !has(kind, s.kind))
       .map((s) => ({ name: s.name, areaMm2: s.areaMm2, product: s.product, groutColour: s.look.grout, tile: { ...s.tile, pattern: s.tile.pattern as PatternType } }));
 
-  const thinset = thinsetNeeds(left('thinset'), settings).map((n): MaterialLine => {
+  const thinset = thinsetNeeds([...left('thinset'), ...beds.filter((b) => !has('thinset', b.kind))], settings).map((n): MaterialLine => {
     const qty = wholeBags(n.bags);
     const size = system === 'imperial' ? 50 : 20;
     return {
@@ -100,7 +143,64 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       kind: m.kind,
       price: m.price,
     }));
-  return [...own, ...thinset, ...grout];
+  const more = extras ? settingNeeds(parts, extras.places, extras.setting, system, covered) : [];
+  const nameOf = (id: string) => surfaces.find((s) => s.id === id)?.name.replace(/ — field$/, '') ?? surfaces.find((s) => placeId(s.id) === id)?.name ?? '';
+  const both = more.filter((n) => n.item === 'board').length > 1;
+  return [...own, ...thinset, ...grout, ...more.map((n) => settingLine(n, { system, nameOf, both, setting: extras!.setting, ownMortar: (name) => beds.some((b) => b.name === name && has('thinset', b.kind)) }))];
+}
+
+/** One of the job's other items, in words. */
+function settingLine(n: SettingNeed, c: { system: MeasurementSystem; nameOf: (id: string) => string; both: boolean; setting: JobSetting; /** My prices has the thinset for a bed of this name */ ownMortar: (bed: string) => boolean }): MaterialLine {
+  const imperial = c.system === 'imperial';
+  const unit = imperial ? 'ft2' : 'm2';
+  const pack = (one: string, many: string, holds: string) => `${n.qty === 1 ? one : many} (${holds})`;
+  const area = (mm2: number) => `${areaQty(mm2, unit).toFixed(1)} ${AREA_LABEL[unit]}`;
+  const length = (mm: number) => `${about(lenQty(mm, unit))} ${LENGTH_UNIT[unit]}`;
+  const liquid = (q: number) => `${about(q)} ${imperial ? 'gal' : 'L'}`;
+  const pail = pack('pail', 'pails', `${imperial ? n.size : n.size.toFixed(1)} ${imperial ? 'gal' : 'L'}`);
+  const at = n.places.length ? `for ${where(n.places.map(c.nameOf))}` : '';
+  const line = (name: string, unit: string, need: string, ...how: (string | false | undefined)[]): MaterialLine => ({
+    short: name, name, qty: n.qty, unit, need, how: how.filter(Boolean).join('; '), source: 'computed', kind: n.item === 'membrane' ? 'membrane' : 'other', item: n.item,
+  });
+  const waste = 'incl. 10 % for cuts';
+  const mortar = (bed: string) => (c.ownMortar(bed) ? 'your thinset coverage may not include the mortar under it' : 'the mortar under it is in the thinset');
+  switch (n.item) {
+    case 'board': {
+      const s = BOARD_SHEETS[c.system][c.setting.board!.sheet];
+      const size = imperial ? `${s.width / 304.8} × ${s.height / 304.8} ft` : `${s.width} × ${s.height} mm`;
+      return line(c.both ? `Backer board — ${n.on === 'floor' ? 'floors' : 'walls'}` : 'Backer board', pack('sheet', 'sheets', size), `${about(n.need / n.size)} sheets`, at, waste, n.on === 'floor' && mortar('under the backer board'), n.boarded !== undefined && `${area(n.boarded)} more has cement board in the framing list`);
+    }
+    case 'screws':
+      return line('Backer board screws', pack('box', 'boxes', `${n.size}`), `${Math.ceil(n.need)} screws`, `${imperial ? '8 in' : '200 mm'} apart`);
+    case 'board-tape':
+      return line('Backer board tape', pack('roll', 'rolls', imperial ? '2 in × 50 ft' : '50 mm × 15 m'), length(n.need), 'for the joints between sheets', waste);
+    case 'membrane':
+      return c.setting.membrane!.kind === 'liquid'
+        ? line('Waterproofing — liquid membrane', pail, liquid(n.need), at, 'two coats, and one more in the corners')
+        : line('Waterproofing — sheet membrane', pack('roll', 'rolls', imperial ? `${Math.round(areaQty(n.size, unit))} ft²` : `${n.size / 1e6} m²`), area(n.need), at, `incl. ${imperial ? '2 in' : '50 mm'} laps and 10 % for cuts`, mortar('under the membrane'));
+    case 'corner-tape':
+      return line('Waterproofing — corner tape', pack('roll', 'rolls', imperial ? '16 ft 5 in' : '5 m'), length(n.need), 'corners and floor-to-wall joints', waste);
+    case 'primer':
+      return line('Primer', pail, liquid(n.need), at, 'one coat');
+    case 'spacers':
+      return line('Tile spacers', pack('bag', 'bags', `${n.size}`), `${Math.ceil(n.need)} spacers`, 'one at each joint crossing, and 10 % spare');
+    case 'clips':
+      return line('Levelling clips', pack('bag', 'bags', `${n.size}`), `${Math.ceil(n.need)} clips`, at, 'incl. 10 % spare; wedges are used again');
+    case 'sealant':
+      return line('Sealant', pack('tube', 'tubes', imperial ? '10.1 oz' : '300 mL'), `${length(n.length!)} of joint`, at, `corners, edges and movement joints, ${imperial ? '1/4 in' : '6 mm'} bead, 10 % spare`);
+    case 'trim':
+      return { ...line('Edge trim', pack('length', 'lengths', imperial ? `${n.size / 304.8} ft` : `${n.size / 1000} m`), length(n.length!), '10 % added for cuts and mitres'), lengthMm: n.length };
+  }
+}
+
+/** 040 AC-3.3 */
+export const WATERPROOF_NOTE = 'Waterproofing is a quantity to buy for the places ticked as wet, not a guarantee: follow the product’s instructions.';
+
+const ITEM_WORDS: Record<string, string> = { board: 'backer board', membrane: 'waterproofing', sealant: 'sealant', trim: 'edge trim' };
+/** 040 AC-4.3 — for an option whose rooms have changed since: what its order leaves out. */
+export function leftOutNote(x: JobExtras | null | undefined): string | null {
+  const out = !x || x.places ? [] : Object.keys(ITEM_WORDS).filter((k) => x.setting[k as keyof JobSetting]).map((k) => ITEM_WORDS[k]);
+  return out.length ? `Not counted: ${out.join(', ')}. The rooms or walls have changed since this option was captured; capture it again to count them.` : null;
 }
 
 /**

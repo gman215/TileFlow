@@ -32,8 +32,8 @@ import type { WallNames } from '../../utils/shower';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
 import CountFloor from '../Controls/CountFloor';
 import { useFloorLeftOut } from '../../store/floorCount';
-import { useMaterialLines } from '../../hooks/useMaterials';
-import { materialNeed } from '../../utils/materials';
+import { useMaterialLines, useSealantCounted } from '../../hooks/useMaterials';
+import { materialNeed, WATERPROOF_NOTE } from '../../utils/materials';
 import { boxesForOrders, productBoxes, productKey } from '../../utils/boxes';
 import { useSheets } from '../../hooks/useSheets';
 import { buyText, sheetRows, toBuyText } from '../../utils/sheets';
@@ -596,6 +596,7 @@ function RoomPage({
   // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
   // 029 — this room's thinset and grout; with other rooms or runs, the bags are on the last page.
   const { lines: materials, several } = useMaterialLines(r.id);
+  const inTubes = useSealantCounted(r.id);
   const attic = atticLine(useOrderStore((s) => s.attic[tileKey]), sheets.boxes.attic[tileKey], colourOrders.length, r.tileConfig.pattern, sheets.settings[tileKey]?.pieces);
   const atticRow = isPlan ? null : attic;
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
@@ -650,7 +651,7 @@ function RoomPage({
   const herring = r.setOut.lines.every((l) => !l.onJoint);
   const title = isPlan ? `Set-out sheet — ${r.name}` : 'Set-out sheet';
   const showerRows = (
-    <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
+    <ShowerRows shower={r.shower} joints={r.joints} inTubes={inTubes} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
   );
   const orderRows = (
     <>
@@ -859,18 +860,21 @@ function JobMaterials() {
           ))}
         </tbody>
       </table>
-      <p style={{ fontSize: '7pt', color: '#78716c' }}>For {[...new Set(surfaces.map((s) => s.name))].join(', ')}.</p>
+      <p style={{ fontSize: '7pt', color: '#78716c' }}>
+        For {[...new Set(surfaces.map((s) => s.name))].join(', ')}.{lines.some((m) => m.item === 'membrane') && ` ${WATERPROOF_NOTE}`}
+      </p>
     </>
   );
 }
 
 /** A floor with wall runs has no project page: its bags are added up here. */
 function JobMaterialsPage({ paper, projectName }: { paper: { w: number; h: number }; projectName: string }) {
-  const { several } = useMaterialLines();
-  if (!several) return null;
+  const { several, lines } = useMaterialLines();
+  // 040 — a room's or run's own page has thinset and grout only.
+  if (!several && !lines.some((l) => l.item)) return null;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
-      <Header title="Job materials" projectName={projectName} page="Floor and walls" />
+      <Header title="Job materials" projectName={projectName} page={several ? 'Floor and walls' : 'Whole job'} />
       <JobMaterials />
     </section>
   );

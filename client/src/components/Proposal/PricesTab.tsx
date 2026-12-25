@@ -9,6 +9,9 @@ import type { MeasurementSystem } from '../../utils/measurements';
 import { newId, REGION_SUFFIX } from './capture';
 import { AREA_LABEL, costOption, formatMoney, formatPrice, formatQty, round2 } from './math';
 import { tileSize } from './format';
+import { useOrderStore } from '../../store/orderStore';
+import { materialLines } from '../../utils/materials';
+import { jobExtras } from '../../hooks/useMaterials';
 import { OPTION_LETTERS, type AreaUnit, type ExtraItem, type OptionItem, type ProposalOption, type TilePriceUnit } from './types';
 
 const CURRENCIES = ['$', '€', '£', '¥', '₹', 'R', 'C$', 'A$'];
@@ -39,7 +42,7 @@ export function MoneyInput({ value, onChange, label, className = '' }: { value: 
  */
 export function fillFromList(o: ProposalOption, list: PriceList, unit: AreaUnit, system: MeasurementSystem): string[] {
   // 016 — each shower floor in the job has a drain to price.
-  const r = fillOption(o, list, unit, (s) => tileSize(s.tile, system), showerCount(useTileFlowStore.getState()));
+  const r = fillOption(o, list, unit, (s) => tileSize(s.tile, system), showerCount(useTileFlowStore.getState()), materialLines(o.surfaces, useOrderStore.getState().materials ?? {}, list, system, jobExtras(o.surfaces)));
   const { applyFill, patch } = useProposalStore.getState();
   applyFill(o.id, { surfaces: r.surfaces, prices: r.prices });
   patch({ priceList: list });
