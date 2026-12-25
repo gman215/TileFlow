@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   boardedToward, changesOfPlane, clipsPerTile, computeLayout, floorPlace, isLargeTile, packFor, presetAssembly, screwsPerSheet, settingBeds, settingNeeds,
   spacersPerTile, thinsetNeeds, BOARD_SHEETS, type JobSetting, type MaterialTile, type PatternType, type Plan, type SettingPlace, type SettingSurface, type TileConfig,
+  benchEdges, curbEdges, layoutRun, runPlace, type LayoutResult, type Room, type WallBench, type WallRun,
 } from '../index';
 
 const IN = 25.4;
@@ -179,5 +180,44 @@ describe('a tile baseboard in a ticked room', () => {
   it('adds no floor board, mortar under it, primer or clips', () => {
     expect(settingNeeds([floor, base], places, on, 'metric')).toEqual(settingNeeds([floor], places, on, 'metric'));
     expect(settingBeds([floor, base], places, on)).toEqual(settingBeds([floor], places, on));
+  });
+});
+
+// 039 — by hand: a 700 wide, 380 deep, 450 high bench on a 1500 × 2000 wall.
+describe('a bench and a curb in the joints and edges', () => {
+  const W = { alpha: 1, beta: 0.5 };
+  const tile: TileConfig = { width: 300, height: 100, grout: 3, pattern: 'grid' };
+  const place = (bench?: Partial<WallBench>) => {
+    const run = { id: 'w', name: 'Shower', tileConfig: tile, weights: W, alignment: 'center-grout', panels: [{ id: 'b', width: 1500, height: 2000, features: [], ...(bench ? { bench: { on: true, side: 'left', offset: 0, width: 700, height: 450, depth: 380, ...bench } } : {}) }] } as unknown as WallRun;
+    const layout = layoutRun(run, { weights: W } as never);
+    return { layout, place: runPlace(run, layout, null, null) };
+  };
+  const joints = (p: SettingPlace) => changesOfPlane([p], ['w']);
+
+  it('adds nothing without a bench', () => {
+    expect(joints(place().place)).toBe(1500);
+    expect(place().place.nicheEdge).toBe(0);
+  });
+
+  it('counts a bench with both ends showing', () => {
+    const { layout, place: p } = place({ offset: 200 });
+    expect(layout.benches![0].faces.map((f) => f.id)).toEqual(['top', 'front', 'left', 'right']);
+    // Foot 1500 + two ends 380; top to wall 700; two ends up the wall 450.
+    expect(joints(p)).toBe(1500 + 760 + 700 + 900);
+    expect(p.nicheEdge).toBe(700 + 760 + 900);
+    expect(benchEdges(layout)).toBe(p.nicheEdge);
+  });
+
+  it('counts a tiled curb on its floor, and leaves it out with the floor', () => {
+    const room: Room = { width: 1000, height: 1200, shower: { drain: { kind: 'point', x: 500, y: 600, width: 100, length: 100 }, slope: 1 / 48, curb: { wall: 2, height: 100 } } } as unknown as Room;
+    const curb = { length: 1000, height: 100, width: 125 };
+    const plain = computeLayout(room, tile, 0, 0, W);
+    const at = (l: LayoutResult) => floorPlace('w', room, l, tile, 'interior' as never);
+    const [without, tiled] = [at(plain), at({ ...plain, curb } as unknown as LayoutResult)];
+    // Its outside foot 1000, and at each end up, over and down: 100 + 125 + 100.
+    expect(joints(tiled) - joints(without)).toBe(1000 + 2 * 325);
+    expect(tiled.nicheEdge).toBe(2000);
+    expect(curbEdges(plain)).toBe(0);
+    expect(changesOfPlane([tiled], ['w'], (k) => k === 'floor')).toBe(0);
   });
 });

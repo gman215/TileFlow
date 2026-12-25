@@ -75,7 +75,12 @@ interface Counts {
   regions?: RegionLayout[];
   /** 041 — the tile baseboard */
   base?: BaseLayout;
+  /** 039 — the shower's curb: a product of its own, not on the floor */
+  curb?: RegionLayout;
 }
+
+/** 039 — everything laid with a floor's field: its border, rug and frame, then its curb. */
+export const laidWith = (l: Pick<Counts, 'regions' | 'curb'>): RegionLayout[] => [...(l.regions ?? []), ...(l.curb ? [l.curb] : [])];
 
 /**
  * Tiles placed per product of the field: [light, dark] for a checkerboard;
@@ -98,7 +103,7 @@ export function colourOrders(l: Counts, pct: number): number[] {
 export function layoutOrder(l: Counts, pct: number): number {
   const total = (n: number[]) => n.reduce((a, x) => a + x, 0);
   const field = total(colourOrders(l, pct)) + (l.base ? total(baseOrders(l, l.base, pct)) : 0);
-  return (l.regions ?? []).reduce((s, r) => s + total(colourOrders(r.result, regionBuffer(r))), field);
+  return laidWith(l).reduce((s, r) => s + total(colourOrders(r.result, regionBuffer(r))), field);
 }
 
 /** 041 — a baseboard tile of its own: plain rows and end cuts, as a butt-jointed border (017). */
@@ -144,12 +149,12 @@ export function lineName(tile: Pick<TileConfig, 'width' | 'height' | 'pattern'> 
   return lineNames(tile)[i] ?? COLOUR_NAMES[i] ?? `#${i + 1}`;
 }
 
-export const REGION_NAMES: Record<'field' | RegionId | 'base', string> = { field: 'Field', border: 'Border', inlay: 'Rug', frame: 'Rug frame', base: 'Baseboard' };
+export const REGION_NAMES: Record<'field' | RegionId | 'base', string> = { field: 'Field', border: 'Border', inlay: 'Rug', frame: 'Rug frame', curb: 'Curb', base: 'Baseboard' };
 
 export interface ProductLine {
   /** 'field', or the region, or the tile baseboard (041) */
   id: 'field' | RegionId | 'base';
-  /** "Field", "Border", "Rug", "Rug frame", "Baseboard" */
+  /** "Field", "Border", "Rug", "Rug frame", "Curb", "Baseboard" */
   name: string;
   tile: TileConfig;
   /** 012's product key — box size and attic are per size */
@@ -163,7 +168,7 @@ export interface ProductLine {
   pct: number;
   /** Σ orders */
   order: number;
-  /** Area this product covers (mm²): the field's is the floor less the regions'; a baseboard's is on the walls */
+  /** Area this product covers (mm²): the field's is the floor less the regions'; a curb's is beside the floor's, a baseboard's on the walls */
   areaMm2: number;
   /** 041 — cut from the field's tile and bought with it: `orders` are what it adds to the field's */
   joined?: true;
@@ -180,18 +185,18 @@ export function productLines(layout: LayoutResult, tile: TileConfig, pct: number
     const orders = placed.map((n) => orderQuantity(n, p));
     return { id, name: REGION_NAMES[id], tile: t, key: productKey(t), layout: l, placed, orders, names: lineNames(t, l), pct: p, order: orders.reduce((s, n) => s + n, 0), areaMm2: area };
   };
-  const regions = (layout.regions ?? []).map((r) => line(r.id, r.tileConfig, r.result, regionBuffer(r), r.result.roomArea));
+  const others = laidWith(layout).map((r) => line(r.id, r.tileConfig, r.result, regionBuffer(r), r.result.roomArea));
   const floor = layout.floorArea ?? layout.roomArea;
-  const fieldArea = regions.length ? Math.max(0, floor - regions.reduce((s, r) => s + r.areaMm2, 0)) : layout.roomArea;
+  const fieldArea = layout.regions?.length ? Math.max(0, floor - layout.regions.reduce((s, r) => s + r.result.roomArea, 0)) : layout.roomArea;
   const field = line('field', tile, layout, pct, fieldArea);
   const base = layout.base;
-  if (!base?.result.tiles.length) return [field, ...regions];
+  if (!base?.result.tiles.length) return [field, ...others];
   const joined = base.source === 'floor';
   const b = line('base', base.tileConfig, base.result, joined ? pct : BASE_BUFFER, base.result.roomArea);
   const orders = baseOrders(layout, base, pct);
   // Two lines read "Floor" and "Baseboard"; with a border or rug the floor is its field.
-  if (!regions.length) field.name = 'Floor';
-  return [field, ...regions, { ...b, orders, order: orders.reduce((s, n) => s + n, 0), ...(joined ? { names: field.names, joined: true as const } : {}) }];
+  if (!others.length) field.name = 'Floor';
+  return [field, ...others, { ...b, orders, order: orders.reduce((s, n) => s + n, 0), ...(joined ? { names: field.names, joined: true as const } : {}) }];
 }
 
 /** Boxes for one product; 041 — a baseboard cut from the floor tile, what it adds to the floor's. Null without a box size. */

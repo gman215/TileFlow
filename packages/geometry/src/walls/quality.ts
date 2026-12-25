@@ -12,6 +12,7 @@ import type { AlignmentMode, LayoutResult, OptimizationConfig, Polygon, RunAncho
 import { tileFaceArea } from '../types';
 import { cutPieces } from '../cuts';
 import { measureCut, SLIVER_FRACTION, PREVIEW_TILE_CAP } from '../cuts/quality';
+import { rectToPolygon } from '../utils/math';
 import { coursesOf, layoutRun } from './layout';
 import { runSurfaces, type PanelSurface, type RunSurfaces } from './surface';
 import { runWarnings, type RunWarning } from './warnings';
@@ -28,7 +29,8 @@ export type RunSpot =
   | { kind: 'corner'; panel: number; corner: number; type: 'inside' | 'outside' }
   /** At the open left end of the first wall or right end of the last */
   | { kind: 'end'; panel: number; side: 'left' | 'right' }
-  | { kind: 'feature'; panel: number; featureId: string; feature: WallFeatureKind }
+  /** 039 — a bench is cut round like a feature; its id is `bench:` and the panel it is on */
+  | { kind: 'feature'; panel: number; featureId: string; feature: WallFeatureKind | 'bench' }
   /** 038 — along the accent band */
   | { kind: 'band'; panel: number }
   /** Inside the wall, not at an edge (a pattern's own cut) */
@@ -81,7 +83,7 @@ export type WasteCause =
   | {
       kind: 'features';
       share: number;
-      features: { id: string; kind: WallFeatureKind; panel: number }[];
+      features: { id: string; kind: WallFeatureKind | 'bench'; panel: number }[];
     }
   | {
       /** 038 — the courses cut to meet the accent band */
@@ -182,7 +184,10 @@ function sideSpot(ctx: Ctx, panel: number, side: 'left' | 'right'): RunSpot {
   return { kind: 'corner', panel, corner, type: p?.corner ?? 'inside' };
 }
 
+const BENCH = 'bench:';
+
 function featureSpot(ctx: Ctx, panel: number, id: string): RunSpot {
+  if (id.startsWith(BENCH)) return { kind: 'feature', panel, featureId: id, feature: 'bench' };
   const stored = ctx.run.panels[ctx.surfaces.panels[panel].index];
   const f = stored?.features.find((q) => q.id === id);
   return { kind: 'feature', panel, featureId: id, feature: f?.kind ?? 'cut-out' };
@@ -226,7 +231,10 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
   const drilled = new Set(layout.holes.map((h) => h.featureId));
   const ctx: Ctx = { run, surfaces, cutFeatures: new Map(), bandEdges: new Map() };
   for (const b of layout.band?.panels ?? []) ctx.bandEdges.set(surfaces.panels.findIndex((s) => s.panelId === b.panelId), { above: b.top - layout.band!.gap, below: b.bottom + layout.band!.gap });
-  surfaces.panels.forEach((s, i) => ctx.cutFeatures.set(i, s.features.filter((f) => !drilled.has(f.id))));
+  surfaces.panels.forEach((s, i) => ctx.cutFeatures.set(i, [
+    ...s.features.filter((f) => !drilled.has(f.id)),
+    ...(s.covered ?? []).map((r) => ({ id: `${BENCH}${r.bench}`, polygon: rectToPolygon(r.x, r.y, r.width, r.height) })),
+  ]));
   const courses = coursesOf(tile);
   const rowTile = 'reason' in courses ? 0 : courses.bottom;
 

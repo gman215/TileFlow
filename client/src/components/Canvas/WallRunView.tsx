@@ -32,6 +32,7 @@ const FEATURE = '#F59E0B';
 const BAD = '#F87171';
 const LEDGER = '#34D399';
 const BAND = '#E9D5FF';
+const BENCH = '#5EEAD4';
 const PAD = 64;
 
 /**
@@ -101,6 +102,11 @@ export default function WallRunView() {
   );
   const bandLook = useMemo(() => (layout?.band && look === 'finish' ? resolveFinish(finishes, finishKey(layout.band.tileConfig, 'wall')) : null), [layout, look, finishes]);
   const bandImages = useTextureImages(bandLook ? [bandLook.light.image, bandLook.dark.image] : []);
+  // 039 — benches in a tile of their own, as niches.
+  const benchLooks = useMemo(
+    () => new Map(look === 'finish' ? (layout?.benches ?? []).filter((b) => b.ownTile).map((b) => [b.panelId, resolveFinish(finishes, finishKey(b.tileConfig, 'wall'))]) : []),
+    [layout, look, finishes]
+  );
   if (!run || !surfaces) return null;
 
   const d = wallDisplay(system);
@@ -268,6 +274,61 @@ export default function WallRunView() {
                       )}
                     {/* Set back from the wall's face: a shade darker */}
                     <Rect x={X(s.origin.x + n.box.x)} y={Y(s.origin.y + n.box.y)} width={n.box.width * scale} height={n.box.height * scale} fill="rgba(0,0,0,0.18)" />
+                  </Group>
+                );
+              })}
+
+              {/* 039 — a bench's front where it stands, as you face it; hatched where its end hides the next wall */}
+              {layout?.benches?.map((b) => {
+                const s = surfaces.panels.find((q) => q.panelId === b.panelId);
+                const front = b.faces.find((x) => x.id === 'front');
+                if (!s || !front) return null;
+                const own = benchLooks.get(b.panelId);
+                const [x, y] = [s.origin.x + b.box.x, s.origin.y + b.box.y];
+                const top = y + (b.slab ?? 0);
+                return (
+                  <Group key={`bench-${b.panelId}`} listening={false} name="bench">
+                    <Rect x={X(x)} y={Y(y)} width={b.box.width * scale} height={b.box.height * scale} fill={own ? own.grout : paint ? paint.grout : PANEL_FILL} />
+                    {front.result.tiles.flatMap((t) =>
+                      (t.pieces.length ? t.pieces : [t.clipped]).map((piece, k) => {
+                        const set = own ?? paint;
+                        const p = set ? (t.variant === 1 ? set.dark : set.light) : null;
+                        const image = own ? undefined : (t.variant === 1 ? paint?.dark : paint?.light)?.image;
+                        return (
+                          <Line
+                            key={`${t.id}-${k}`}
+                            points={pts(piece, x, top)}
+                            closed
+                            fill={p ? p.color : t.isFull ? (t.variant === 1 ? FULL_DARK : FULL) : t.variant === 1 ? CUT_DARK : CUT}
+                            {...(image ? patternProps(t.original, image, scale, X(x), Y(top)) : {})}
+                            stroke={p ? undefined : TILE_EDGE}
+                            strokeWidth={0.5}
+                            strokeEnabled={!p}
+                            perfectDrawEnabled={false}
+                          />
+                        );
+                      })
+                    )}
+                    {b.slab !== undefined && <Rect x={X(x)} y={Y(y)} width={b.box.width * scale} height={b.slab * scale} fill="#D6D3D1" />}
+                    <Rect x={X(x)} y={Y(y)} width={b.box.width * scale} height={b.box.height * scale} stroke={BENCH} strokeWidth={2} />
+                    {/* Under the wall: over the tiles it could not be read */}
+                    <Text x={X(x) - 60} y={Y(H) + font + 18} width={b.box.width * scale + 120} align="center" text={`Bench · ↑ ${fmt(b.box.height)} · ${fmt(b.depth)} deep`} fontSize={font} fill={BENCH} />
+                    {surfaces.panels.flatMap((q) =>
+                      (q.covered ?? [])
+                        .filter((r) => r.bench === b.panelId && q.panelId !== b.panelId)
+                        .map((r) => {
+                          const [rx, ry, rw, rh] = [X(q.origin.x + r.x), Y(q.origin.y + r.y), r.width * scale, r.height * scale];
+                          return (
+                            <Group key={`cov-${q.panelId}`} clipX={rx} clipY={ry} clipWidth={rw} clipHeight={rh}>
+                              <Rect x={rx} y={ry} width={rw} height={rh} fill={BG} opacity={0.85} />
+                              {Array.from({ length: Math.ceil((rw + rh) / 9) }, (_, i) => (
+                                <Line key={i} points={[rx + i * 9, ry, rx + i * 9 - rh, ry + rh]} stroke={BENCH} strokeWidth={1} opacity={0.55} />
+                              ))}
+                              <Rect x={rx} y={ry} width={rw} height={rh} stroke={BENCH} strokeWidth={2} dash={[5, 4]} />
+                            </Group>
+                          );
+                        })
+                    )}
                   </Group>
                 );
               })}

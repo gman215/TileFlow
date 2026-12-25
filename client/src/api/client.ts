@@ -57,7 +57,7 @@ const asProject = <T extends { id?: unknown }>(p: T): T => {
 };
 
 import type { MixPayload } from '../utils/mix';
-import type { Plan, RoomShape, ShowerFloor, WallRun } from '@tileflow/geometry';
+import type { Plan, RoomShape, CurbTile, ShowerFloor, WallRun } from '@tileflow/geometry';
 import type { OrderSettings } from '../store/orderStore';
 import type { FinishState } from '../utils/finish';
 import type { ProposalDraft } from '../components/Proposal/types';
@@ -77,6 +77,8 @@ export interface ProjectDTO {
     anchor?: { kind: 'point'; at: { x: number; y: number } } | null;
     /** 016 — the floor is a shower pan; null or absent for a flat floor */
     shower?: ShowerFloor | null;
+    /** 039 — its curb's tile */
+    curbTile?: CurbTile | null;
   } | null;
   tileConfig: {
     width: number;
@@ -140,6 +142,8 @@ export const api = {
     anchor?: { kind: 'point'; at: { x: number; y: number } } | null;
     /** 016 — the floor is a shower pan; null or absent for a flat floor */
     shower?: ShowerFloor | null;
+    /** 039 — its curb's tile */
+    curbTile?: CurbTile | null;
     };
     tileConfig: {
       width: number;
@@ -177,6 +181,8 @@ export const api = {
     anchor?: { kind: 'point'; at: { x: number; y: number } } | null;
     /** 016 — the floor is a shower pan; null or absent for a flat floor */
     shower?: ShowerFloor | null;
+    /** 039 — its curb's tile */
+    curbTile?: CurbTile | null;
     };
       tileConfig: {
         width: number;

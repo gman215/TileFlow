@@ -6,7 +6,7 @@
  * `LayoutResult` (Constitution I) — the same layout, not a new one.
  */
 
-import type { BaseLayout, LayoutResult, Plan, Polygon, Room, TileConfig, Vec2 } from '../types';
+import type { BaseLayout, CurbLayout, LayoutResult, Plan, Polygon, Room, TileConfig, Vec2 } from '../types';
 import type { DerivedFloors } from '../plan/derive';
 import type { RoomTileSettings } from '../plan/adapter';
 import { planFromRoom } from '../plan/adapter';
@@ -17,6 +17,7 @@ import type { CameraPreset } from '../walls/camera';
 import { CAMERA_FOV, EYE_HEIGHT } from '../walls/camera';
 import { textureFrame, textureUV } from '../finish/texture';
 import { extrude } from './solid';
+import { curbPoint } from '../shower/curb';
 import { pointInPolygon, signedArea } from '../utils/math';
 
 export interface FloorMeshOptions {
@@ -52,6 +53,14 @@ export function ghostWallHeight(outlines: Polygon[]): number {
 }
 /** Cut-outs (island, tub, column — a polygon has no kind) as blocks this high, mm */
 export const BLOCK_HEIGHT = 900;
+
+/** 039 — a bench on the floor's own 3D view, whatever its height: a block this high, mm */
+export const BENCH_BLOCK = 450;
+
+const both = (a: Solid, b: Solid): Solid => {
+  const n = a.positions.length / 3;
+  return { positions: Float32Array.from([...a.positions, ...b.positions]), indices: Uint32Array.from([...a.indices, ...b.indices].map((i, k) => (k < a.indices.length ? i : i + n))) };
+};
 
 const UP: Vec3 = { x: 0, y: 1, z: 0 };
 
@@ -138,6 +147,75 @@ export function baseTiles(base: BaseLayout, origin: Vec2, opts: FloorMeshOptions
   }
   const pack = (m: Record<Bucket, Builder>) => Object.fromEntries(BUCKETS.map((k) => [k, m[k].bucket()])) as Record<Bucket, MeshBucket>;
   return { faces: pack(faces), sides: pack(sides), tiles };
+}
+
+/**
+ * 039 — a tiled curb where it stands: its tiles as the floor's are, and what
+ * shows in their joints. `base` is the floor's height next to it, both sides alike.
+ */
+export function curbTiles(curb: CurbLayout, origin: Vec2, opts: FloorMeshOptions = DEFAULT_FLOOR_OPTIONS, base = 0): { tiles: FloorTiles; grout: Solid } {
+  const { height: h, width: w, at: { along, out } } = curb;
+  const faces = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
+  const sides = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
+  const grout = new Builder();
+  const tiles: FloorTiles['tiles'] = [];
+  const outward: Record<CurbLayout['faces'][number]['id'], Vec3> = {
+    outside: { x: out.x, y: 0, z: out.y },
+    top: UP,
+    inside: { x: -out.x, y: 0, z: -out.y },
+  };
+  // Its finished size: the tile's face is on it, the grout a little inside.
+  const place = (id: keyof typeof outward, x: number, y: number, off: number): Vec3 => {
+    const n = outward[id];
+    // On an arris the net's point belongs to either face: the same place.
+    const p = curbPoint(curb, x, y);
+    return { x: p.x + origin.x + n.x * off, y: p.z + base + opts.tileThickness + n.y * off, z: p.y + origin.y + n.z * off };
+  };
+  const g = -opts.groutRecess;
+  for (const t of curb.result.tiles) {
+    const b = bucketOf(t.isFull, t.variant);
+    const tf = textureFrame(t.original);
+    (t.pieces?.length ? t.pieces : [t.clipped]).forEach((poly, piece) => {
+      if (poly.vertices.length < 3) return;
+      const mid = poly.vertices.reduce((a, v) => a + v.y, 0) / poly.vertices.length;
+      const id = mid <= h ? 'outside' : mid <= h + w ? 'top' : 'inside';
+      const tag = tiles.length;
+      if (!faces[b].polygon(poly, (x, y) => place(id, x, y, 0), outward[id], tag, (x, y) => textureUV(tf, { x, y }), easeSize(t.original, tf))) return;
+      tiles.push({ tileId: t.id, piece });
+      poly.vertices.forEach((p, i) => {
+        const q = poly.vertices[(i + 1) % poly.vertices.length];
+        sides[b].quad(place(id, p.x, p.y, g), place(id, q.x, q.y, g), place(id, q.x, q.y, 0), place(id, p.x, p.y, 0), tag);
+      });
+    });
+  }
+  for (const f of curb.faces) grout.polygon({ vertices: [{ x: 0, y: f.y }, { x: curb.length, y: f.y }, { x: curb.length, y: f.y + f.height }, { x: 0, y: f.y + f.height }] }, (x, y) => place(f.id, x, y, g), outward[f.id]);
+  // Its two ends, plain.
+  for (const x of [0, curb.length]) {
+    const end = { x: along.x * (x ? 1 : -1), y: 0, z: along.y * (x ? 1 : -1) };
+    grout.polygon({ vertices: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }] }, (o, z) => ({ x: curb.at.a.x + along.x * x + out.x * o + origin.x, y: base + opts.tileThickness + g + z, z: curb.at.a.y + along.y * x + out.y * o + origin.y }), end);
+  }
+  const pack = (m: Record<Bucket, Builder>) => Object.fromEntries(BUCKETS.map((k) => [k, m[k].bucket()])) as Record<Bucket, MeshBucket>;
+  return { tiles: { faces: pack(faces), sides: pack(sides), tiles }, grout: grout.solid() };
+}
+
+/** The floor's height next to a curb: its lowest, as the drain rules take it (016). */
+const curbBase = (curb: CurbLayout, slope?: FloorSlope): number => {
+  if (!slope) return 0;
+  const { a, along } = curb.at;
+  return Math.min(slope.heightAt(a), slope.heightAt({ x: a.x + along.x * curb.length, y: a.y + along.y * curb.length }));
+};
+
+/** The plan with the wall over a tiled curb open: it is the shower's entry, and the curb would stand inside the wall. Drawing only. */
+function openAt(plan: Plan, wallId: string | undefined, curb: CurbLayout, origin: Vec2): Plan {
+  const wall = plan.walls.find((w) => w.id === wallId);
+  const nodes = nodeMap(plan);
+  const A = wall && nodes.get(wall.a)?.position;
+  const B = wall && nodes.get(wall.b)?.position;
+  if (!wall || !A || !B || plan.openings.some((o) => o.wallId === wall.id && o.kind !== 'window')) return plan;
+  const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+  const mid = { x: curb.at.a.x + (curb.at.along.x * curb.length) / 2 + origin.x, y: curb.at.a.y + (curb.at.along.y * curb.length) / 2 + origin.y };
+  const center = ((mid.x - A.x) * (B.x - A.x) + (mid.y - A.y) * (B.y - A.y)) / len;
+  return { ...plan, openings: [...plan.openings, { id: 'curb', wallId: wall.id, kind: 'cased-opening', center, roughWidth: curb.length, roughHeight: 1e6 }] };
 }
 
 /** A flat plan polygon at height `y`, facing up (the grout surface, the subfloor). */
@@ -404,7 +482,8 @@ export function singleRoomScene(
     slope?: FloorSlope;
   } = {}
 ): FloorScene {
-  const plan = planFromRoom(room, { ...settings, tileConfig });
+  const walls = planFromRoom(room, { ...settings, tileConfig });
+  const plan = layout.curb ? openAt(walls, walls.walls[room.shower?.curb?.wall ?? -1]?.id, layout.curb, { x: 0, y: 0 }) : walls;
   const outline = room.shape?.boundary ?? { vertices: [{ x: 0, y: 0 }, { x: room.width, y: 0 }, { x: room.width, y: room.height }, { x: 0, y: room.height }] };
   const holes = room.shape?.holes ?? [];
   const g = (opts.mesh ?? DEFAULT_FLOOR_OPTIONS).tileThickness - (opts.mesh ?? DEFAULT_FLOOR_OPTIONS).groutRecess;
@@ -421,6 +500,7 @@ export function singleRoomScene(
       ...(layout.regions ?? []).map((r) => ({ key: `room:${r.id}`, tiles: floorTiles(r.result, { x: 0, y: 0 }, opts.mesh, opts.slope?.heightAt), grout: flatSolid([], g), outline })),
       // 041 — the tile baseboard on the walls
       ...(layout.base ? [{ key: 'room:base', tiles: baseTiles(layout.base, { x: 0, y: 0 }, opts.mesh), grout: flatSolid([], g), outline }] : []),
+      ...(layout.curb ? [{ key: 'room:curb', ...curbTiles(layout.curb, { x: 0, y: 0 }, opts.mesh, curbBase(layout.curb, opts.slope)), outline }] : []),
     ],
     shell: planShell(plan, wallHeight),
     subfloor: flatSolid([outline], 0),
@@ -447,6 +527,9 @@ export function planFloorScene(
   const rooms: FloorRoomScene[] = [];
   const clear: Polygon[] = [];
   const holes: Polygon[] = [];
+  // 039 — benches of linked walls, as low blocks: their tile is in the walls' own view.
+  const benches: Polygon[] = [];
+  let shell = plan;
   for (const id of roomIds) {
     const d = derived.rooms.get(id);
     const r = plan.rooms.find((x) => x.id === id);
@@ -466,17 +549,22 @@ export function planFloorScene(
       rooms.push({ key: `${id}:${x.id}`, tiles: floorTiles(x.result, origin, m, slope?.heightAt), grout: flatSolid([], g), outline });
     }
     if (layout.base) rooms.push({ key: `${id}:base`, tiles: baseTiles(layout.base, origin, m), grout: flatSolid([], g), outline });
+    if (layout.curb) {
+      rooms.push({ key: `${id}:curb`, ...curbTiles(layout.curb, origin, m, curbBase(layout.curb, slope)), outline });
+      shell = openAt(shell, r.shower?.curb?.wall?.id, layout.curb, origin);
+    }
     clear.push(d.finishBoundary ?? d.tileBoundary);
     holes.push(...r.holes);
+    benches.push(...(d.benches ?? []));
   }
   // `clear` is one outline per room; `rooms` repeats it for each region.
   const doors = clear.flatMap((o) => doorwaysInto(plan, o));
   const wallHeight = opts.wallHeight ?? ghostWallHeight(clear);
   return {
     rooms,
-    shell: planShell(plan, wallHeight),
+    shell: planShell(shell, wallHeight),
     subfloor: flatSolid(clear, 0),
-    blocks: cutoutBlocks(holes),
+    blocks: benches.length ? both(cutoutBlocks(holes), cutoutBlocks(benches, BENCH_BLOCK)) : cutoutBlocks(holes),
     presets: floorPresets(clear, doors, wallHeight),
   };
 }

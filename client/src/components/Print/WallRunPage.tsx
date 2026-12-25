@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hasWebGL } from '../../utils/webgl';
-import type { BandLayout, NicheLayout, Polygon, RunLayout, WallRun } from '@tileflow/geometry';
+import type { BandLayout, BenchLayout, NicheLayout, Polygon, RunLayout, WallRun } from '@tileflow/geometry';
 import { bandOpenings, resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { lineName } from '../../utils/order';
@@ -17,7 +17,8 @@ import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type Measurement
 import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { FEATURE_NAMES, wallDisplay } from '../Controls/WallRunPanel';
-import { bandText, buildRunCutList, otherOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
+import { bandText, benchTexts, buildRunCutList, otherOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
+import { BenchPage } from './FacesPage';
 import NichePage, { useNicheLook } from './NichePage';
 import { CutTable, Header, Row, th, td, mono, h3, PAD, SIDE, FIRST_PAGE_ROWS, MORE_ROWS } from './SetOutSheet';
 import { sheetLetters } from './cutLetters';
@@ -145,7 +146,7 @@ export default function WallRunPage({
     if (!el || el.scrollHeight <= el.clientHeight + 1) return;
     if (cuts.band.length && bandBeside) setBandBeside(false);
     else if (firstRows > (cuts.holes.length ? -1 : 0)) setFirstRows((n) => n - 1);
-    else if (layout.band && !orderOver) {
+    else if ((layout.band || layout.benches) && !orderOver) {
       // It leaves room for the cuts again.
       setOrderOver(true);
       setFirstRows(FIRST_PAGE_ROWS);
@@ -283,7 +284,7 @@ export default function WallRunPage({
               </tbody>
             </table>
 
-            <div style={h3}>{layout.band ? 'Ledger, band and plumb lines' : 'Ledger and plumb lines'}</div>
+            <div style={h3}>{layout.band || layout.benches ? `Ledger, ${[layout.benches ? 'bench' : '', layout.band ? 'band' : ''].filter(Boolean).join(', ')} and plumb lines` : 'Ledger and plumb lines'}</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row
@@ -299,6 +300,7 @@ export default function WallRunPage({
                     )
                   }
                 />
+                {benchTexts(run, layout, system).map((t) => <Row key={t} k="Bench" v={<span data-testid="sheet-bench">{t}</span>} />)}
                 {layout.band && <Row k="Band" v={<span data-testid="sheet-band">{bandText(layout, system)}</span>} />}
                 {setOut.plumbs.map((p, i) => (
                   <Row
@@ -389,6 +391,9 @@ export default function WallRunPage({
       {layout.interiors?.map((n, i) => (
         <NichePage key={n.featureId} run={run} niche={n} cuts={cuts.niches[i]} look={look} system={system} paper={paper} projectName={projectName} />
       ))}
+      {layout.benches?.map((b) => (
+        <BenchPage key={b.panelId} run={run} bench={b} cuts={cuts.bench.find((x) => x.panelIds.includes(b.panelId))!} look={look} system={system} paper={paper} projectName={projectName} />
+      ))}
     </>
   );
 }
@@ -414,6 +419,34 @@ function NicheFront({ n, at, look: runLook, hair }: { n: NicheLayout; at: { x: n
             ))
           )
         )}
+    </g>
+  );
+}
+
+/** 039 — a bench's front where it stands; hatched where its end hides the next wall. Its cuts are on its own page. */
+function BenchFront({ b, surfaces, look: runLook, hatch, hair, fs, fmt }: { b: BenchLayout; surfaces: ReturnType<typeof runSurfaces>; look: ResolvedFinish | null; hatch: string; hair: number; fs: number; fmt: (mm: number) => string }) {
+  const look = useNicheLook(b, runLook);
+  const s = surfaces.panels.find((p) => p.panelId === b.panelId)!;
+  const [x, y] = [s.origin.x + b.box.x, s.origin.y + b.box.y];
+  const front = b.faces.find((f) => f.id === 'front')!;
+  return (
+    <g data-testid="sheet-bench-front">
+      <rect x={x} y={y} width={b.box.width} height={b.box.height} fill={look ? look.grout : '#fafaf9'} />
+      {front.result.tiles.flatMap((t) =>
+        (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
+          <polygon key={`${t.id}:${j}`} points={pts(poly, x, y + (b.slab ?? 0))} fill={look ? sheetTileFill(look, t.variant) : t.variant === 1 ? '#d6d3d1' : '#e7e5e4'} stroke={look ? look.grout : '#a8a29e'} strokeWidth={hair * 2} />
+        ))
+      )}
+      {b.slab !== undefined && <rect x={x} y={y} width={b.box.width} height={b.slab} fill="#d6d3d1" stroke="#57534e" strokeWidth={hair * 2} />}
+      {surfaces.panels.flatMap((p) =>
+        (p.covered ?? [])
+          .filter((r) => r.bench === b.panelId && p.panelId !== b.panelId)
+          .map((r) => <rect key={p.panelId} x={p.origin.x + r.x} y={p.origin.y + r.y} width={r.width} height={r.height} fill={hatch} stroke="#0f766e" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} />)
+      )}
+      <rect x={x} y={y} width={b.box.width} height={b.box.height} fill="none" stroke="#0f766e" strokeWidth={hair * 6} />
+      <text x={x + b.box.width / 2} y={y + b.box.height / 2} fontSize={fs * 0.9} textAnchor="middle" dominantBaseline="central" fill="#115e59" fontWeight={700} stroke="#fff" strokeWidth={fs * 0.3} paintOrder="stroke">
+        Bench · ↑ {fmt(b.box.height)}
+      </text>
     </g>
   );
 }
@@ -529,6 +562,7 @@ function Elevation({
       })}
       {band && <BandFront b={band} look={look} surfaces={surfaces} holes={new Set(layout.holes.filter((h) => h.band).map((h) => h.tileId))} hair={hair} />}
       {layout.interiors?.map((n) => <NicheFront key={n.featureId} n={n} at={origin.get(n.panelId)!} look={look} hair={hair} />)}
+      {layout.benches?.map((b) => <BenchFront key={b.panelId} b={b} surfaces={surfaces} look={look} hatch={`url(#whatch-${run.id})`} hair={hair} fs={fs} fmt={fmt} />)}
       {/* Features: hatched where there is no tile; drilled ones outlined only */}
       {surfaces.panels.flatMap((p) =>
         p.features.map((fe) => (

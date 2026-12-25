@@ -121,7 +121,7 @@ export interface SettingPlace {
   edge: number;
   /** A run's bottom edge along each plan room it stands in */
   onRooms: { id: string; mm: number }[];
-  /** Inside corners, and those of the niches tiled inside */
+  /** Inside corners, and those of the niches tiled inside, the benches and the curb */
   corners: number;
   /** 016's movement joints across the floor */
   field: number;
@@ -129,13 +129,26 @@ export interface SettingPlace {
   sloped: boolean;
   /** Tiled on board the plan's wall already has */
   boarded: number;
-  /** The niches' openings */
+  /** Edges that stand out: the niches' openings, the benches' and the curb's */
   nicheEdge: number;
 }
 
+/** 039 — a tiled curb's two long edges, mm. */
+export const curbEdges = (layout: Pick<LayoutResult, 'curb'> | null): number => (layout?.curb ? 2 * layout.curb.length : 0);
+
+/** 039 — the edges of the benches that stand out, mm: along the front and the ends that show, and down their corners. A slab has its own edge. */
+export const benchEdges = (layout: Pick<RunLayout, 'benches'>): number =>
+  (layout.benches ?? []).reduce((a, b) => {
+    const ends = b.faces.filter((f) => f.id === 'left' || f.id === 'right');
+    return a + (b.slab ? 0 : b.box.width + ends.length * b.depth) + ends.reduce((s, f) => s + f.height, 0);
+  }, 0);
+
 export function floorPlace(id: string, room: Room, layout: LayoutResult | null, tile: TileConfig, exposure: Exposure): SettingPlace {
   const { length } = movementJoints(room, layout, tile, exposure);
-  return { id, kind: 'floor', edge: length.perimeter, onRooms: [], corners: 0, field: length.field, sloped: Boolean(room.shower), boarded: 0, nicheEdge: 0 };
+  // 039 — a tiled curb meets the floor outside it and, at each end, a wall; its inside foot is on the pan's edge.
+  const c = layout?.curb;
+  const corners = c ? c.length + 2 * (2 * c.height + c.width) : 0;
+  return { id, kind: 'floor', edge: length.perimeter, onRooms: [], corners, field: length.field, sloped: Boolean(room.shower), boarded: 0, nicheEdge: curbEdges(layout) };
 }
 
 /** The plan wall has board to tile on, by its layer's name, on the side this room sees. */
@@ -160,12 +173,18 @@ export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, der
   run.panels.forEach((p, i) => {
     const next = run.panels[i + 1];
     if (next && p.corner !== 'outside') out.corners += Math.min(p.height, next.height);
+    // 039 — a bench's front stands where the wall's foot was; an end that shows adds its own foot.
+    const bench = layout.benches?.find((b) => b.panelId === p.id);
+    const ends = bench?.faces.filter((f) => f.id === 'left' || f.id === 'right') ?? [];
+    const foot = p.width + (bench ? ends.length * bench.depth : 0);
+    // Its top meets the wall behind and, at an end that does not show, the wall beside; an end that shows meets the wall behind.
+    if (bench) out.corners += bench.box.width + (2 - ends.length) * bench.depth + ends.reduce((a, f) => a + f.height, 0);
     const room = p.source && derived?.rooms.get(p.source.roomId)?.status === 'ok' ? p.source : null;
     if (!room) {
-      out.edge += p.width;
+      out.edge += foot;
       return;
     }
-    out.onRooms.push({ id: room.roomId, mm: p.width });
+    out.onRooms.push({ id: room.roomId, mm: foot });
     if (plan && derived && boardedToward(plan, derived, room.wallId, room.roomId)) {
       const of = (list: { panelId: string; result: LayoutResult }[] | undefined) => list?.find((x) => x.panelId === p.id)?.result.roomArea ?? 0;
       out.boarded += of(layout.panels) + of(layout.band?.panels);
@@ -176,6 +195,7 @@ export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, der
     out.nicheEdge += round;
     out.corners += round + 4 * n.depth;
   }
+  out.nicheEdge += benchEdges(layout);
   return out;
 }
 
@@ -189,11 +209,11 @@ export function changesOfPlane(places: SettingPlace[], ticked: string[], skip: (
   const on = places.filter((p) => ticked.includes(p.id));
   const floors = new Set(on.filter((p) => p.kind === 'floor').map((p) => p.id));
   const sum = (of: (p: SettingPlace) => number) => on.reduce((a, p) => a + of(p), 0);
-  const floorEdge = sum((p) => (p.kind === 'floor' ? p.edge : 0));
+  const floorEdge = sum((p) => (p.kind === 'floor' ? p.edge + p.corners : 0));
   const showers = sum((p) => (p.sloped ? p.edge : 0));
   const loose = sum((p) => (p.kind === 'wall' ? p.edge : 0));
   const linked = sum((p) => p.onRooms.reduce((a, r) => a + (floors.has(r.id) ? 0 : r.mm), 0));
-  return (skip('floor') ? 0 : floorEdge) + (skip('wall') ? 0 : sum((p) => p.corners) + Math.max(0, loose - showers) + linked);
+  return (skip('floor') ? 0 : floorEdge) + (skip('wall') ? 0 : sum((p) => (p.kind === 'wall' ? p.corners : 0)) + Math.max(0, loose - showers) + linked);
 }
 
 // ─── Needs ────────────────────────────────────────────────────────────────────

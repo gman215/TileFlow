@@ -47,6 +47,8 @@ export interface SetOutOptionsState {
   computing: boolean;
   /** In a floor plan, free-standing walls listed first among the layout room's holes */
   islands: number;
+  /** 039 — cut-outs from this number on are benches */
+  until: number;
   /** The room shares one layout with a pattern group: no cards (AC-3.6) */
   grouped: boolean;
   failed: boolean;
@@ -66,9 +68,11 @@ export function useSetOutOptions(enabled: boolean): SetOutOptionsState {
     const d = s.derived?.rooms.get(s.activeRoomId);
     return pr && d ? d.holes.length - pr.holes.length : 0;
   });
+  // 039 — after the room's own cut-outs come its benches, which are the walls'.
+  const until = useTileFlowStore((s) => (s.plan && s.activeRoomId ? s.derived?.rooms.get(s.activeRoomId)?.holes.length ?? 0 : Infinity));
   const grouped = useTileFlowStore((s) => Boolean(s.plan && s.plan.rooms.find((r) => r.id === s.activeRoomId)?.groupId));
 
-  const variants = useMemo(() => allVariants(room, tile, alignment, islands), [room, tile, alignment, islands]);
+  const variants = useMemo(() => allVariants(room, tile, alignment, islands, until), [room, tile, alignment, islands, until]);
   const [options, setOptions] = useState<Map<string, SetOutOption>>(new Map());
   const [computing, setComputing] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -124,5 +128,5 @@ export function useSetOutOptions(enabled: boolean): SetOutOptionsState {
     return () => clearTimeout(timer);
   }, [enabled, grouped, variants, room, tile, config]);
 
-  return { variants, options, computing, islands, grouped, failed };
+  return { variants, options, computing, islands, until, grouped, failed };
 }

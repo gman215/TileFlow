@@ -12,6 +12,7 @@ import { prepareClipRegion } from '../clipping';
 import { layoutBaseboard } from '../baseboard/layout';
 import { computeAlignmentOffset } from '../patterns';
 import { computeLayout, layoutFromTiles } from '../optimization';
+import { layoutCurb } from '../shower/curb';
 import { boundingBox, shapeArea, rectShape } from '../utils/math';
 import { bandPieces, bandWidth, mixGeometry, polygonClipping, ring, roomGeom, type BandPiece, type MixGeometry } from './geometry';
 
@@ -163,9 +164,11 @@ function moveResult(l: LayoutResult, dx: number, dy: number): LayoutResult {
   };
 }
 
-/** The field's layout with the room's border, rug and frame, and its tile baseboard (041), attached (the worker's last step). */
+/** The field's layout with the room's border, rug and frame, its curb's tile (039) and its tile baseboard (041) attached (the worker's last step). */
 export function withMix(result: LayoutResult, room: Room, field: TileConfig): LayoutResult {
-  const floor = room.mix && (room.mix.border || room.mix.inlay) ? { ...result, ...pick(layoutMix(room, field)) } : result;
+  const curb = layoutCurb(room, field);
+  const laid = curb ? { ...result, curb } : result;
+  const floor = room.mix && (room.mix.border || room.mix.inlay) ? { ...laid, ...pick(layoutMix(room, field)) } : laid;
   return room.base ? { ...floor, base: layoutBaseboard(room.base, floor, field) } : floor;
 }
 const pick = ({ regions, floorArea }: ReturnType<typeof layoutMix>) => ({ regions, floorArea });

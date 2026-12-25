@@ -51,7 +51,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
     for (const x of sections)
       for (const g of x.list.groups) {
         const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
-        const cells: (string | number)[] = [g.label, cutLength(g.width, system), cutLength(g.height, system), x.base ? cutKindText(g, system) : CUT_KIND_LABEL[g.kind], notch, g.count, x.base && x.base.base.perTile > 1 ? '' : g.tiles];
+        const cells: (string | number)[] = [g.label, cutLength(g.width, system), cutLength(g.height, system), x.base ? cutKindText(g, system) : CUT_KIND_LABEL[g.kind], notch, g.count, x.id === 'curb' || (x.base && x.base.base.perTile > 1) ? '' : g.tiles]; // a curb's strips share tiles
         if (coloured) cells.splice(1, 0, cutTileName(g, x.tile));
         if (withProduct) cells.unshift(x.name);
         // Several strips come from one tile, so a size has no count of tiles of its own.

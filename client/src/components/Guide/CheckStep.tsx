@@ -62,8 +62,8 @@ function QualityCheck() {
   if (!quality) {
     return <p className="px-4 py-4 text-[12px] text-ink-muted">{isComputing ? 'Working out the layout…' : 'No layout yet — set the space and the tile first.'}</p>;
   }
-  const rows = checkRows(quality, system, set.islands);
-  const headline = checkHeadline(quality, set.islands);
+  const rows = checkRows(quality, system, set.islands, set.until);
+  const headline = checkHeadline(quality, set.islands, set.until);
   const currentId = matchVariant(set.variants, alignment, anchorOf(room))?.id ?? 'current';
   const fixes = set.computing ? [] : chooseFixes(currentId, set.variants, set.options);
   const fixFor = (row: CheckRow['id']): Fix | undefined =>
@@ -84,7 +84,7 @@ function QualityCheck() {
                 <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${DOT[row.tone]}`} aria-hidden />
                 <span>{row.text}</span>
               </div>
-              {fix && <FixButton fix={fix} system={system} islands={set.islands} />}
+              {fix && <FixButton fix={fix} system={system} islands={set.islands} until={set.until} />}
               {!fix && row.id === 'thin' && row.tone !== 'good' && !set.computing && (
                 <p className="ml-4 mt-1 text-[11px] text-ink-muted">
                   No start point avoids them in this room. Put them where they hide: under a vanity or toe-kick, behind the
@@ -100,9 +100,9 @@ function QualityCheck() {
   );
 }
 
-function FixButton({ fix, system, islands }: { fix: Fix; system: 'imperial' | 'metric'; islands: number }) {
+function FixButton({ fix, system, islands, until }: { fix: Fix; system: 'imperial' | 'metric'; islands: number; until: number }) {
   const { label } = cardText(fix.variant, { islands });
-  const verdict = cardVerdict(fix.option.quality, system, islands);
+  const verdict = cardVerdict(fix.option.quality, system, islands, until);
   return (
     <button
       onClick={() => applyVariant(fix.variant)}

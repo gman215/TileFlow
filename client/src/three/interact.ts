@@ -4,9 +4,9 @@
  * letter in 3D is the letter in the drawer, the CSV and on the sheet.
  */
 import * as THREE from 'three';
-import type { MeshTile, RunCutList, RunLayout } from '@tileflow/geometry';
+import { BENCH_MESH, type MeshTile, type RunCutList, type RunLayout } from '@tileflow/geometry';
 import { cutLength, cutKindText } from '../hooks/useCutList';
-import { FACE_NAMES, nicheFaces } from '../components/Controls/RunStatsPanel';
+import { BENCH_FACES, FACE_NAMES, nicheFaces } from '../components/Controls/RunStatsPanel';
 import type { MeasurementSystem } from '../utils/measurements';
 import type { RunObject } from './scene';
 
@@ -30,6 +30,7 @@ export function labelIndex(cuts: RunCutList): Map<string, string> {
   for (const g of cuts.groups) for (const p of g.pieces) m.set(key(p), g.label);
   for (const g of cuts.band) for (const p of g.pieces) m.set(key({ ...p, band: true }), g.label);
   for (const n of cuts.niches) for (const g of n.groups) for (const p of g.pieces) m.set(key({ ...p, panelId: n.panelId, interior: { featureId: n.featureId, faceId: p.faceId } }), g.label);
+  for (const n of cuts.bench) for (const g of n.groups) for (const p of g.pieces) m.set(key({ ...p, interior: { featureId: BENCH_MESH, faceId: p.faceId } }), g.label);
   return m;
 }
 
@@ -49,6 +50,16 @@ export function describeHit(
   if (!ref) return null;
   const unit = system === 'metric' ? 'mm' : 'in';
   const wall = `Wall ${wallNo(ref.panelId)}`;
+  if (ref.interior?.featureId === BENCH_MESH) {
+    // 039 — on a bench: its own letters, on the face under the pointer.
+    const { faceId } = ref.interior;
+    const face = layout.benches?.find((b) => b.panelId === ref.panelId)?.faces.find((x) => x.id === faceId);
+    const where = `bench ${face ? BENCH_FACES[face.id] : ''} · ${wall}`;
+    const label = labels.get(key(ref)) ?? null;
+    const g = cuts.bench.flatMap((n) => n.groups).find((x) => x.label === label);
+    if (!g) return { ...ref, label: null, text: `${face?.result.tiles.find((t) => t.id === ref.tileId)?.isFull ? 'Full tile' : 'Cut'} · ${where}` };
+    return { ...ref, label, text: `${label} — ${cutLength(g.width, system)} × ${cutLength(g.height, system)} ${unit}, ${cutKindText(g, system).toLowerCase()} · ${g.count} ${g.count === 1 ? 'piece' : 'pieces'} · ${where}` };
+  }
   if (ref.interior) {
     const { featureId, faceId } = ref.interior;
     const face = layout.interiors?.find((n) => n.featureId === featureId)?.faces.find((x) => x.id === faceId);

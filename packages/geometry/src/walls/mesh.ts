@@ -11,6 +11,7 @@ import { featureOutline } from './surface';
 import { toWorld, type PanelFrame, type Vec3 } from './fold';
 import { bandsOf, triangulate } from './triangulate';
 import { nichePoint } from './niche';
+import { benchPoint } from './bench';
 import { textureFrame, textureUV } from '../finish/texture';
 
 export type Bucket = 'full' | 'cut' | 'full-dark' | 'cut-dark';
@@ -60,7 +61,7 @@ export interface FeatureSolid {
   outline: Vec3[];
 }
 
-/** A drawn piece; `interior` when it is inside a niche, where tile ids start again on every face (032). */
+/** A drawn piece; `interior` when it is inside a niche, or on a bench (039; `featureId` is `BENCH_MESH`), where tile ids start again on every face (032). */
 export interface MeshTile {
   panelId: string;
   tileId: number;
@@ -70,10 +71,13 @@ export interface MeshTile {
   band?: true;
 }
 
-/** A set of tiles in a look of its own: a niche's inside (032), or one wall's band (038). */
+/** 039 — the `featureId` of a bench's tiles: a wall has one bench at most */
+export const BENCH_MESH = 'bench';
+
+/** A set of tiles in a look of its own: a niche's inside (032), one wall's band (038), or a bench (039). */
 export interface NicheMesh {
   panelId: string;
-  /** The niche; `band` for the band */
+  /** The niche; `band` for the band, `bench` for a bench */
   featureId: string;
   tileConfig: TileConfig;
   faces: Record<Bucket, MeshBucket>;
@@ -94,6 +98,8 @@ export interface RunMesh {
   /** The wall behind the tiles (the grout colour), with windows, doors and niches open */
   backing: Solid;
   features: FeatureSolid[];
+  /** 039 — the solid slab tops of benches; absent without one */
+  slabs?: Solid;
   /** The ledger across each wall tall enough for it, as segments */
   ledger: [Vec3, Vec3][];
   bounds: { min: Vec3; max: Vec3 };
@@ -330,6 +336,48 @@ export function runMeshData(
     }
   }
 
+  // ── Benches (039): standing off the wall, each with its own wall so it is cut away with it ──
+  const slabs = new Builder();
+  for (const n of layout.benches ?? []) {
+    const f = frameOf.get(n.panelId);
+    if (!f) continue;
+    const into = n.ownTile ? { faces: newSet(), sides: newSet(), backing: new Builder() } : { faces, sides, backing };
+    const outward = { top: { x: 0, y: -1, out: 0 }, front: { x: 0, y: 0, out: 1 }, left: { x: -1, y: 0, out: 0 }, right: { x: 1, y: 0, out: 0 } };
+    for (const face of n.faces) {
+      const q = outward[face.id];
+      const at = (x: number, y: number, off: number): Vec3 => {
+        const p = benchPoint(n, face.id, x, y);
+        return toWorld(f, p.x + q.x * off, p.y + q.y * off, t + p.out + q.out * off);
+      };
+      const facing = sub(at(0, 0, 1), at(0, 0, 0));
+      for (const tile of face.result.tiles) {
+        const b = bucketOf(tile.isFull, tile.variant);
+        const tf = textureFrame(tile.original);
+        (tile.pieces?.length ? tile.pieces : [tile.clipped]).forEach((poly, piece) => {
+          if (poly.vertices.length < 3) return;
+          const tag = tiles.length;
+          if (!into.faces[b].polygon(poly, (x, y) => at(x, y, 0), facing, tag, (x, y) => textureUV(tf, { x, y }), easeSize(tile.original, tf))) return;
+          tiles.push({ panelId: n.panelId, tileId: tile.id, piece, interior: { featureId: BENCH_MESH, faceId: face.id } });
+          poly.vertices.forEach((p, i) => {
+            const r = poly.vertices[(i + 1) % poly.vertices.length];
+            into.sides[b].quad(at(p.x, p.y, -opts.groutRecess), at(r.x, r.y, -opts.groutRecess), at(r.x, r.y, 0), at(p.x, p.y, 0), tag);
+          });
+        });
+      }
+      into.backing.polygon(rectangle({ x: 0, y: 0, width: face.width, height: face.height }), (x, y) => at(x, y, -opts.groutRecess), facing);
+    }
+    if (n.slab) {
+      const { x, y, width: w } = n.box;
+      const p = (px: number, py: number, out: number) => toWorld(f, x + px, y + py, t + out);
+      const [s, d] = [n.slab, n.depth];
+      slabs.quad(p(0, 0, 0), p(w, 0, 0), p(w, 0, d), p(0, 0, d));
+      slabs.quad(p(0, 0, d), p(w, 0, d), p(w, s, d), p(0, s, d));
+      slabs.quad(p(0, 0, 0), p(0, 0, d), p(0, s, d), p(0, s, 0));
+      slabs.quad(p(w, 0, 0), p(w, 0, d), p(w, s, d), p(w, s, 0));
+    }
+    if (n.ownTile) niches.push({ panelId: n.panelId, featureId: BENCH_MESH, tileConfig: n.tileConfig, faces: done(into.faces), sides: done(into.sides), backing: into.backing.solid() });
+  }
+
   // ── Features ──
   const features: FeatureSolid[] = [];
   const refused = new Set((layout.issues ?? []).map((i) => i.featureId).filter(Boolean) as string[]);
@@ -407,6 +455,7 @@ export function runMeshData(
     niches,
     backing: backing.solid(),
     features,
+    ...(slabs.idx.length ? { slabs: slabs.solid() } : {}),
     ledger,
     bounds: { min, max },
   };

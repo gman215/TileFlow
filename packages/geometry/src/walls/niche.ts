@@ -7,7 +7,7 @@
  * front. Why, and the sources: `.claude/specs/032-niche-interiors/design.md`.
  */
 
-import type { LayoutResult, NicheFace, NicheFaceKind, NicheLayout, OptimizationWeights, PatternType, RunLayout, TileConfig, Vec2, WallFeature, WallRun } from '../types';
+import type { BenchLayout, LayoutResult, NicheFace, NicheFaceKind, NicheLayout, OptimizationWeights, PatternType, RunLayout, TileConfig, Vec2, WallFeature, WallRun } from '../types';
 import { tileFaceArea } from '../types';
 import { cutLabel, cutPieces, groupCuts, type CutGroup, type CutPiece } from '../cuts';
 import { DEFAULT_KERF_MM } from '../cuts/reuse';
@@ -23,7 +23,7 @@ export const MAX_SHELVES = 3;
 const MIN_GAP = 10;
 
 /** Laid in rows: its joints can be carried onto the returns. */
-const ROWS = new Set<PatternType>(['grid', 'checkerboard', 'offset-1/2', 'offset-1/3', 'offset-1/4', 'random-plank']);
+export const ROWS = new Set<PatternType>(['grid', 'checkerboard', 'offset-1/2', 'offset-1/3', 'offset-1/4', 'random-plank']);
 /** Not one plain rectangle: no straight strip to rip, so the pattern itself goes round. */
 const SHAPED = new Set<PatternType>(['hexagon', 'chevron', 'windmill', 'versailles']);
 
@@ -84,7 +84,7 @@ export function packStrips(pieces: { width: number; height: number }[], W: numbe
 }
 
 const countOf = (r: LayoutResult) => r.fullTileCount + r.cutTileCount;
-const sameTile = (a: TileConfig, b: TileConfig) =>
+export const sameTile = (a: TileConfig, b: TileConfig) =>
   a.width === b.width && a.height === b.height && a.grout === b.grout && a.pattern === b.pattern && a.angle === b.angle && a.seed === b.seed;
 
 type Tally = { full: number; cut: number };
@@ -125,7 +125,7 @@ export function addUp(parts: LayoutResult[], tile: TileConfig): LayoutResult {
 }
 
 /** Of a tile or a joint on the middle of `length`, where the tile starts for the wider cut at the ends. */
-function centred(length: number, size: number, g: number): number {
+export function centred(length: number, size: number, g: number): number {
   const pitch = size + g;
   const end = (start: number) => {
     const p = ((start % pitch) + pitch) % pitch;
@@ -134,6 +134,48 @@ function centred(length: number, size: number, g: number): number {
   const onTile = (length - size) / 2;
   const onJoint = (length + g) / 2;
   return end(onJoint) > end(onTile) + 1e-6 ? onJoint : onTile;
+}
+
+/** Whether straight strips can be ripped from the tile; else the pattern itself goes round. */
+export const ripped = (tile: Pick<TileConfig, 'pattern'>): boolean => !SHAPED.has(tile.pattern);
+
+/**
+ * A narrow face as straight strips. `deep`: which way it runs away from the
+ * edge that shows; `front`: which end that edge is. `joints` is where a tile
+ * starts along the edge, or null for centred.
+ */
+export function strip(width: number, height: number, deep: 'x' | 'y', front: 'start' | 'end', joints: number | null, tile: TileConfig, weights: OptimizationWeights): LayoutResult {
+  const reach = deep === 'x' ? width : height;
+  const along = deep === 'x' ? height : width;
+  const [into, other] = deep === 'x' ? [tile.width, tile.height] : [tile.height, tile.width];
+  // One piece deep when either side of the tile reaches the back.
+  const turn = into < reach && other >= reach;
+  const t: TileConfig = {
+    width: turn ? tile.height : tile.width,
+    height: turn ? tile.width : tile.height,
+    grout: tile.grout,
+    pattern: tile.pattern === 'checkerboard' ? 'checkerboard' : 'grid',
+  };
+  const depthSide = turn ? other : into;
+  const a = joints !== null && !turn ? joints : centred(along, turn ? into : other, tile.grout);
+  const d = front === 'start' ? 0 : reach - depthSide;
+  return layoutGroup([{ room: { width, height }, origin: { x: 0, y: 0 } }], t, weights, { origin: { x: 0, y: 0 }, angle: 0 }, deep === 'x' ? { x: d, y: a } : { x: a, y: d })[0];
+}
+
+/** Take off `total` the tiles saved by cutting these strips several from one. */
+export function shareTiles(total: LayoutResult, strips: CutPiece[], tile: TileConfig): void {
+  const saved = (list: CutPiece[]) => list.length - (list.length ? Math.max(...packStrips(list, tile.width, tile.height).map((p) => p.tile)) + 1 : 0);
+  let less = 0;
+  if (total.variantCounts) {
+    total.variantCounts.forEach((c, v) => {
+      const n = saved(strips.filter((p) => p.variant === v));
+      c.cut -= n;
+      less += n;
+    });
+  } else less = saved(strips);
+  total.cutTileCount -= less;
+  const used = countOf(total) * tileFaceArea(tile);
+  total.wastePercentage = total.cutTileCount > 0 && used > 0 ? Math.max(0, 1 - total.totalTileArea / used) * 100 : 0;
 }
 
 /**
@@ -219,23 +261,8 @@ export function layoutNiche(
    */
   const add = (kind: NicheFaceKind, index: number, at: Vec2, width: number, height: number, deep: 'x' | 'y', front: 'start' | 'end', joints: number | null) => {
     let result: LayoutResult;
-    if (straight) {
-      const reach = deep === 'x' ? width : height;
-      const along = deep === 'x' ? height : width;
-      const [into, other] = deep === 'x' ? [tile.width, tile.height] : [tile.height, tile.width];
-      // One piece deep when either side of the tile reaches the back.
-      const turn = into < reach && other >= reach;
-      const t: TileConfig = {
-        width: turn ? tile.height : tile.width,
-        height: turn ? tile.width : tile.height,
-        grout: tile.grout,
-        pattern: tile.pattern === 'checkerboard' ? 'checkerboard' : 'grid',
-      };
-      const depthSide = turn ? other : into;
-      const a = joints !== null && !turn ? joints : centred(along, turn ? into : other, tile.grout);
-      const d = front === 'start' ? 0 : reach - depthSide;
-      result = layoutGroup([{ room: { width, height }, origin: { x: 0, y: 0 } }], t, weights, { origin: { x: 0, y: 0 }, angle: 0 }, deep === 'x' ? { x: d, y: a } : { x: a, y: d })[0];
-    } else {
+    if (straight) result = strip(width, height, deep, front, joints, tile, weights);
+    else {
       // Folded out flat beside the back, in the same lattice.
       const origin = kind === 'left' ? { x: at.x - D, y: at.y } : kind === 'top' || kind === 'shelf-under' ? { x: at.x, y: at.y - D } : at;
       result = layoutGroup([{ room: { width, height }, origin }], tile, weights, frame, offset)[0];
@@ -261,43 +288,44 @@ export function layoutNiche(
   // ── Tiles used: strips share them ──
   const total = addUp(faces.map((x) => x.result), tile);
   const pieces = total.cutTileCount;
-  if (straight) {
-    const strips = faces.filter((x) => x.kind !== 'back').flatMap((x) => cutPieces(x.result, tile));
-    const saved = (list: CutPiece[]) => list.length - (list.length ? Math.max(...packStrips(list, tile.width, tile.height).map((p) => p.tile)) + 1 : 0);
-    let less = 0;
-    if (total.variantCounts) {
-      total.variantCounts.forEach((c, v) => {
-        const n = saved(strips.filter((p) => p.variant === v));
-        c.cut -= n;
-        less += n;
-      });
-    } else less = saved(strips);
-    total.cutTileCount -= less;
-    const used = countOf(total) * tileFaceArea(tile);
-    total.wastePercentage = total.cutTileCount > 0 && used > 0 ? Math.max(0, 1 - total.totalTileArea / used) * 100 : 0;
-  }
+  if (straight) shareTiles(total, faces.filter((x) => x.kind !== 'back').flatMap((x) => cutPieces(x.result, tile)), tile);
   return { panelId: panel.panelId, featureId: f.id, box, depth: D, tileConfig: tile, ownTile: own !== null, shelves, faces, total, pieces, issues };
 }
 
 /** One tile product of a run: what is laid in it, on the walls and inside the niches. */
 export interface RunProduct {
-  /** 'wall': the run's tile, with the insides laid in it. 'niche': another tile, inside niches only. 'band': 038's. */
-  kind: 'wall' | 'niche' | 'band';
+  /** 'wall': the run's tile, with the insides laid in it. 'niche': another tile, inside niches only. 'band': 038's. 'bench': another tile, on benches only (039); a bench in a niche's or the band's tile is in that one. */
+  kind: 'wall' | 'niche' | 'band' | 'bench';
   tileConfig: TileConfig;
   /** Counts and areas, insides included; `tiles` is empty. The run's tile keeps the walls' waste. */
   result: LayoutResult;
   /** The insides in it, with each one's area, mm² */
   niches: { panelId: string; featureId: string; area: number }[];
+  /** 039 — the benches in it, likewise; absent without */
+  benches?: { panelId: string; area: number }[];
+}
+
+/** Benches by the tile they are in, the run's own first. */
+export function benchesByTile(benches: BenchLayout[] = []): BenchLayout[][] {
+  const out: BenchLayout[][] = [];
+  for (const b of [...benches].sort((p, q) => Number(p.ownTile) - Number(q.ownTile))) {
+    const g = out.find((o) => sameTile(o[0].tileConfig, b.tileConfig));
+    if (g) g.push(b);
+    else out.push([b]);
+  }
+  return out;
 }
 
 /** A run's tile products (032): each is ordered once, however many niches it is in. */
-export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLayout, 'total' | 'interiors' | 'band'>): RunProduct[] {
+export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLayout, 'total' | 'interiors' | 'band' | 'benches'>): RunProduct[] {
   const inside = layout.interiors ?? [];
   const refs = (list: NicheLayout[]) => list.map((n) => ({ panelId: n.panelId, featureId: n.featureId, area: n.total.roomArea }));
   const mine = inside.filter((n) => !n.ownTile);
+  const seats = (layout.benches ?? []).filter((b) => !b.ownTile);
+  const benchRefs = (list: BenchLayout[]) => (list.length ? { benches: list.map((b) => ({ panelId: b.panelId, area: b.total.roomArea })) } : {});
   let result = layout.total;
-  if (mine.length) {
-    const all = addUp([layout.total, ...mine.map((n) => n.total)], run.tileConfig);
+  if (mine.length || seats.length) {
+    const all = addUp([layout.total, ...mine.map((n) => n.total), ...seats.map((b) => b.total)], run.tileConfig);
     // A run's total has no counts by part (014), and half a count would order short.
     const { partCounts: _p, ...sum } = all;
     result = {
@@ -310,7 +338,7 @@ export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLa
       offsetY: layout.total.offsetY,
     };
   }
-  const out: RunProduct[] = [{ kind: 'wall', tileConfig: run.tileConfig, result, niches: refs(mine) }];
+  const out: RunProduct[] = [{ kind: 'wall', tileConfig: run.tileConfig, result, niches: refs(mine), ...benchRefs(seats) }];
   const others: NicheLayout[][] = [];
   for (const n of inside.filter((x) => x.ownTile)) {
     const g = others.find((o) => sameTile(o[0].tileConfig, n.tileConfig));
@@ -320,6 +348,12 @@ export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLa
   for (const g of others) out.push({ kind: 'niche', tileConfig: g[0].tileConfig, result: addUp(g.map((n) => n.total), g[0].tileConfig), niches: refs(g) });
   // Last, so the niches' own lines stay where they were.
   if (layout.band) out.push({ kind: 'band', tileConfig: layout.band.tileConfig, result: layout.band.total, niches: [] });
+  for (const g of benchesByTile(layout.benches?.filter((b) => b.ownTile))) {
+    // In a niche's or the band's tile it is more of that product, rounded up with it once.
+    const same = out.find((p, i) => i > 0 && sameTile(p.tileConfig, g[0].tileConfig));
+    if (same) Object.assign(same, { result: addUp([same.result, ...g.map((b) => b.total)], same.tileConfig), ...benchRefs(g) });
+    else out.push({ kind: 'bench', tileConfig: g[0].tileConfig, result: addUp(g.map((b) => b.total), g[0].tileConfig), niches: [], ...benchRefs(g) });
+  }
   return out;
 }
 

@@ -6,7 +6,8 @@ import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { wallDisplay } from '../Controls/WallRunPanel';
 import { rowFrom, rowKind, rowSize } from './CutRows';
 import { tileSize } from '../Proposal/format';
-import { bandText } from '../Controls/RunStatsPanel';
+import { bandText, benchTexts } from '../Controls/RunStatsPanel';
+import { curbText } from '../../utils/shower';
 import { COLOUR_NAMES } from '../../utils/order';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 
@@ -60,11 +61,13 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
         {room && (
           <>
             <Item k="Floor area">{formatArea(room.layout.floorArea ?? room.layout.roomArea, system)}</Item>
+            {room.layout.curb && <Item k="Curb tile">{curbText(room.layout.curb, system)}</Item>}
             {room.anchorText && <Item k="Set out from">{room.anchorText}</Item>}
             {room.grouped && <Item k="Set out from">the pattern group — grout lines run on through the linked rooms</Item>}
           </>
         )}
         {run && <Item k="Tiled">{formatArea(run.layout.total.roomArea + (run.layout.band?.total.roomArea ?? 0), system)}</Item>}
+        {run && benchTexts(run.run, run.layout, system).map((b) => <Item key={b} k="Bench">{b}</Item>)}
       </Section>
 
       {room && (

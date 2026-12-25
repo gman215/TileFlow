@@ -23,7 +23,9 @@ import type {
   WallRun,
   WallPanel,
   WallFeature,
+  CurbTile,
   WallBand,
+  WallBench,
   WallFeatureKind,
   RunAnchor,
   RunLayout,
@@ -43,6 +45,7 @@ import {
   toMM,
   deriveFloors,
   toLayoutRoom,
+  withBenches,
   planFromRoom,
   regionAt,
   addWallChain,
@@ -99,7 +102,9 @@ import {
   buildRun,
   BAND_COLOUR,
   newBand,
+  newBench,
   withBand,
+  withBench,
   nextRunName,
   defaultFeature,
   mapRun,
@@ -112,7 +117,7 @@ import {
   MAX_PANELS,
   type RunPresetId,
 } from './wallRuns';
-import { applyShower, defaultShower, effectiveSetOut, showerSize } from './shower';
+import { applyShower, defaultShower, effectiveSetOut, newCurbTile, showerSize, withCurbTile } from './shower';
 import { canRedo, createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
 import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
 
@@ -500,6 +505,8 @@ export interface TileFlowState {
   deleteFeature: (runId: string, featureId: string) => void;
   /** 038 — change the run's accent band; the first change makes one */
   setBand: (runId: string, patch: Partial<WallBand>) => void;
+  /** 039 — change the bench on a wall; the first change makes one */
+  setBench: (runId: string, panelId: string, patch: Partial<WallBench>) => void;
   /** null clears the ledger */
   setStartHeight: (runId: string, mm: number | null) => void;
   setRunAnchor: (runId: string, anchor: RunAnchor | null) => void;
@@ -533,6 +540,8 @@ export interface TileFlowState {
   // ── 016: shower floor ──
   /** Set or remove (null) the floor's shower — one undo step; keeps the grate set-out's anchor in step */
   setShower: (shower: ShowerFloor | null) => void;
+  /** 039 — change how the shower's curb is tiled; the first change makes it */
+  setCurbTile: (patch: Partial<CurbTile>) => void;
   /** Move a centre drain (a drag's end, "Centre the drain") — with its anchor, one undo step */
   moveDrain: (at: Vec2) => void;
   /** Step 1 "Shower floor": a 60 × 36 in floor (when it is a rectangle) with a centre drain — one undo step */
@@ -580,6 +589,7 @@ function roomFromShape(shape: RoomShape, prev?: Room): Room {
 function keepShower(next: Room, prev?: Room, raw?: RoomShape): Room {
   const shower = prev?.shower;
   if (!shower) return next;
+  if (prev.curbTile) next = { ...next, curbTile: prev.curbTile };
   if (shower.drain.kind !== 'centre' || !raw) return { ...next, shower };
   const xs = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.x));
   const ys = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.y));
@@ -619,7 +629,7 @@ function activeView(
   const room = roomById(plan, activeRoomId);
   // With no floor to show, the last room's stays for its size — without its features,
   // which would otherwise be drawn and edited as this room's (031).
-  const { mix: _m, shower: _s, wallLine: _w, base: _b, ...plain } = fallback.room;
+  const { mix: _m, shower: _s, curbTile: _c, wallLine: _w, base: _b, ...plain } = fallback.room;
   if (!room) return { layout: null, room: plain };
   const settings = settingsOf(plan, room);
   const d = derived.rooms.get(room.id);
@@ -661,7 +671,8 @@ export const useTileFlowStore = create<TileFlowState>()(
         return false;
       }
 
-      const derived = deriveFloors(next);
+      // 039 — with the benches of its linked walls: their footprint is not floor tile.
+      const derived = withBenches(deriveFloors(next), next, opts.project?.wallRuns ?? get().wallRuns);
       // Placement points stay put unless a wall reaches them — except mid-drag,
       // where one mouse move can carry a wall well past a point, so rooms are
       // kept centred on their floors until the drag ends.
@@ -960,6 +971,10 @@ export const useTileFlowStore = create<TileFlowState>()(
         else if (anchor) {
           if (anchor.hole < islands) {
             set({ anchorNotice: 'That is a free-standing wall, not a cut-out — anchor on a cut-out or a spot on the floor.' });
+            return;
+          }
+          if (anchor.hole >= d.holes.length) {
+            set({ anchorNotice: 'That is a bench from the walls, not a cut-out — anchor on a cut-out or a spot on the floor.' });
             return;
           }
           planAnchor = { ...anchor, hole: anchor.hole - islands };
@@ -2006,6 +2021,10 @@ export const useTileFlowStore = create<TileFlowState>()(
       const key = finishKey(band.tile, 'wall');
       if (!run.band && !finishes.tiles[key] && key !== finishKey(run.tileConfig, 'wall')) set({ finishes: setFinishIn(finishes, key, { color: BAND_COLOUR }) });
     },
+    setBench: (runId, panelId, patch) => {
+      const { system } = get();
+      editRun(runId, (r) => mapPanel(r, panelId, (p) => ({ ...p, bench: withBench(p.bench ?? newBench(r, p, system), patch) })));
+    },
     setStartHeight: (runId, mm) =>
       editRun(runId, (r) => {
         if (mm === null || !(mm >= 0)) {
@@ -2096,6 +2115,13 @@ export const useTileFlowStore = create<TileFlowState>()(
       }
       set(applyShower(s.room, s.alignment, shower));
     },
+    setCurbTile: (patch) => {
+      const s = get();
+      if (!s.room.shower) return;
+      const curbTile = withCurbTile(s.room.curbTile ?? newCurbTile(s.system), patch);
+      if (!s.plan) set({ room: { ...s.room, curbTile } });
+      else commitPlan({ ...s.plan, rooms: s.plan.rooms.map((r) => (r.id === s.activeRoomId ? { ...r, curbTile } : r)) });
+    },
     moveDrain: (at) => {
       const { room, alignment } = get();
       const sh = room.shower;
@@ -2110,4 +2136,16 @@ export const useTileFlowStore = create<TileFlowState>()(
     },
     });
   })
+);
+
+// 039 — a bench is edited on its wall, and stands on the plan's floor: whatever
+// changes the runs (an edit, undo, a deleted run) moves its footprint there too.
+useTileFlowStore.subscribe(
+  (s) => s.wallRuns,
+  (wallRuns) => {
+    const s = useTileFlowStore.getState();
+    if (!s.plan || !s.derived) return;
+    const derived = withBenches(s.derived, s.plan, wallRuns);
+    if (derived !== s.derived) useTileFlowStore.setState({ derived, ...activeView(s.plan, derived, s.activeRoomId, s.roomLayouts, s) });
+  }
 );

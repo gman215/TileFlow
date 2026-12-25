@@ -6,7 +6,7 @@ import { systemForUnit } from '../utils/measurements';
 import { useOrderStore, orderSettingsOf, parseOrderSettings, prunedSetting, SINGLE_ROOM } from '../store/orderStore';
 import { finishesPayload, validFinishes } from '../utils/finish';
 import { loadSavedProposal, savedProposal, useProposalStore } from '../store/proposalStore';
-import { validShower } from '../utils/shower';
+import { validCurbTile, validShower } from '../utils/shower';
 
 // ─── 018 D12 — one payload, one loader ───────────────────────────────────────
 // Save and Load go through these, and so do the copies kept on this device
@@ -31,6 +31,8 @@ export function projectPayload() {
       anchor: room.anchor ?? null,
       // 016 — a shower floor; null clears one the project used to have.
       shower: room.shower ?? null,
+      // 039 — its curb's tile, only where there is one: a project without saves what it did.
+      ...(room.curbTile ? { curbTile: room.curbTile } : {}),
     },
     tileConfig: {
       width: tileConfig.width,
@@ -134,8 +136,10 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
       }
       // 016 — the shower is the saved one, or none (the setters above carry the old one over).
       const shower = validShower(latest.room.shower);
-      const { shower: _old, ...flat } = useTileFlowStore.getState().room;
-      useTileFlowStore.setState({ room: shower ? { ...flat, shower } : flat });
+      // 039 — the server keeps its curb's tile in the shower's column.
+      const curbTile = shower && validCurbTile(latest.room.curbTile ?? (latest.room.shower as { curbTile?: unknown } | null)?.curbTile);
+      const { shower: _old, curbTile: _oldTile, ...flat } = useTileFlowStore.getState().room;
+      useTileFlowStore.setState({ room: shower ? { ...flat, shower, ...(curbTile ? { curbTile } : {}) } : flat });
       store.setSystem(project.system);
     }
     // 017 — a project saved before 017 has none: no border, no rug (AC-6.1).

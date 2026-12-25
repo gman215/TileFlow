@@ -110,6 +110,7 @@ export {
 } from './walls/surface';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 // Accent bands (038)
+export { benchCuts, benchPoint, benchSpan, type BenchCutGroup, type BenchCutList, type BenchCutPiece, type PlannedBench } from './walls/bench';
 export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandStart, levelCourses } from './walls/band';
 // Niche interiors (032)
 export {
@@ -118,6 +119,7 @@ export {
   packStrips,
   runProducts,
   nicheCuts,
+  benchesByTile,
   shelfHeights,
   DEFAULT_NICHE_DEPTH,
   DEFAULT_SHELF_THICKNESS,
@@ -154,7 +156,7 @@ export { runCutList, runSetOut, bandCuts, type BandCutGroup, type RunCutList, ty
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
 // Wall runs in 3D (020)
 export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';
-export { runMeshData, floorMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type NicheMesh, type MeshTile, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
+export { BENCH_MESH, runMeshData, floorMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type NicheMesh, type MeshTile, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
 export { triangulate, bandsOf } from './walls/triangulate';
 export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPreset, type PresetId } from './walls/camera';
 // Tile photos on tiles (019)
@@ -188,8 +190,10 @@ export {
 export * from './shower/rules';
 export { showerSlope, slopeOf, showerOutline, inwardNormal, type ShowerSlope, type ShowerFacet, type EnvelopeLine, type ShowerFlag } from './shower/slope';
 export { tileSuitability, foldStep, splitShowerLayout, type TileSuitability, type TileFit, type ShowerSplit } from './shower/envelope';
+export { withBenches } from './walls/footprint';
+export { curbBehindBenches, layoutCurb, curbLine, curbPoint } from './shower/curb';
 export { movementJoints, type MovementJoints, type FieldJoint } from './shower/joints';
-export { slopedSolid } from './scene3d/floor';
+export { slopedSolid, curbTiles } from './scene3d/floor';
 
 // 017 — chevron, windmill, Versailles, random plank
 export {

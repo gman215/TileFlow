@@ -30,6 +30,7 @@ import { optimizeGroup, layoutGroup, localFrame } from '../plan/group';
 import type { LayoutRoom } from '../plan/adapter';
 import { boundingBox, pointInPolygon, polygonCentroid } from '../utils/math';
 import { bandLayer, describeBand, nicheAbove, offsetAbove, partAt, planBand, tilesIn } from './band';
+import { layoutBench } from './bench';
 import { layoutNiche } from './niche';
 import { runSurfaces, toElevation, type PanelSurface, type RunSurfaces } from './surface';
 
@@ -417,6 +418,12 @@ export function layoutRun(
       return n ? [n] : [];
     })
   );
+  // 039 — the benches, on the courses their wall starts with.
+  const benches = (surfaces.benches ?? []).map((b) => {
+    const p = surfaces.panels.find((q) => q.panelId === b.panelId)!;
+    const own = panels[p.index];
+    return layoutBench(b, run.panels[p.index].bench!, p.height, tile, weights, { frame: localFrame(placed.get(b.panelId)!.frame, p.origin), offset: own.offset });
+  });
   const laid = final.panels.flatMap((p) => (strips.has(p.panelId) ? [{ panelId: p.panelId, result: strips.get(p.panelId)! }] : []));
   return {
     runId: run.id,
@@ -424,6 +431,7 @@ export function layoutRun(
     holes,
     ...(interiors.length ? { interiors } : {}),
     ...(plan ? { band: describeBand(plan, run, surfaces, laid, placed.get(surfaces.panels[0].panelId)!) } : {}),
+    ...(benches.length ? { benches } : {}),
     total: totalOf(panels.map((p) => p.result), tile, weights, firstOffset),
     ...(ledger ? { ledger } : {}),
     issues,

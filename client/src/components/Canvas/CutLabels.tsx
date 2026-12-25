@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Group, Text } from 'react-konva';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { regionCutLists, useCutList } from '../../hooks/useCutList';
+import { floorCutLists, useCutList } from '../../hooks/useCutList';
 
 /** Never larger than this on screen, px — a label, not a watermark. */
 const MAX_PX = 22;
@@ -24,7 +24,7 @@ export default function CutLabels({ scale }: { scale: number }) {
   const list = useCutList();
   const layout = useTileFlowStore((s) => s.layout);
   const system = useTileFlowStore((s) => s.system);
-  const regions = useMemo(() => (show ? regionCutLists(layout, system) : []), [show, layout, system]);
+  const regions = useMemo(() => (show ? floorCutLists(layout, system) : []), [show, layout, system]);
   if (!show || !list) return null;
 
   const labels: React.ReactNode[] = [];

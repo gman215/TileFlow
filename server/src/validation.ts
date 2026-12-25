@@ -94,6 +94,16 @@ export const PlanShowerSchema = ShowerSchema.extend({
   curb: z.object({ wall: WallRefSchema, height: z.number().min(0).max(1000) }).strict().nullable(),
 });
 
+/** 039 — a curb's tile. Beside the shower, not in it: the version before refuses a shower with a key it does not know. */
+export const CurbTileSchema = z
+  .object({
+    on: z.boolean(),
+    width: z.number().min(1).max(1000),
+    length: z.number().min(1).max(100000).optional(),
+    tile: z.lazy(() => PlanTileSchema.strict()).optional(),
+  })
+  .strict();
+
 export const RoomSchema = z.object({
   width: z.number().positive().max(100000),
   height: z.number().positive().max(100000),
@@ -104,6 +114,8 @@ export const RoomSchema = z.object({
   anchor: PointAnchorSchema.nullish(),
   /** 016 — the floor is a shower pan; null clears it */
   shower: ShowerSchema.nullish(),
+  /** 039 — tile on its curb; stored with the shower (there is no column for it) */
+  curbTile: CurbTileSchema.nullish(),
 });
 
 export const TileConfigSchema = z.object({
@@ -300,6 +312,7 @@ export const PlanSchema = z
           mix: PlanMixSchema.optional(),
           shower: PlanShowerSchema.optional(),
           baseboard: baseboardSchema(WallRefSchema.unwrap()).optional(),
+          curbTile: CurbTileSchema.optional(),
         })
       )
       .max(100),
@@ -385,6 +398,21 @@ const WallFeatureSchema = z
   })
   .refine((f) => !f.interior || f.kind === 'niche', { path: ['interior'], message: 'Only a niche has an inside' });
 
+/** 039 — a bench against a wall: its full width without one. */
+const WallBenchSchema = z
+  .object({
+    on: z.boolean(),
+    side: z.enum(['left', 'right']),
+    offset: Pos,
+    width: Len.optional(),
+    height: Len,
+    depth: Len,
+    slab: z.number().finite().min(1).max(200).optional(),
+    tile: PlanTileSchema.strict().optional(),
+    against: z.object({ left: z.boolean().optional(), right: z.boolean().optional() }).strict().optional(),
+  })
+  .strict();
+
 const WallPanelSchema = z.object({
   id: Id,
   width: Len,
@@ -393,6 +421,7 @@ const WallPanelSchema = z.object({
   corner: z.enum(['inside', 'outside']).optional(),
   continuity: z.enum(['wrap', 'restart']).optional(),
   source: z.object({ wallId: Id, roomId: Id }).optional(),
+  bench: WallBenchSchema.optional(),
 });
 
 const RunAnchorSchema = z.discriminatedUnion('kind', [
