@@ -512,7 +512,7 @@ export function estimateJob(): EstimateJob | null {
     surfaces,
     skipped,
     system,
-    areas: [sum(floors), sum(walls), sum(surfaces)].filter((a) => a > 0).map(areaOf),
+    areas: [sum(floors.filter((x) => !x.id.endsWith(':curb'))), sum(walls), sum(surfaces)].filter((a) => a > 0).map(areaOf),
     areaM2: sum(surfaces) / 1e6,
     patterns: [...new Set(surfaces.map((s) => s.tile.pattern))],
     places: places.size,

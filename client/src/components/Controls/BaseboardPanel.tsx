@@ -102,7 +102,7 @@ export default function BaseboardPanel() {
   const line = layout && base?.result.tiles.length ? productLines(layout, tile, bufferOf('room', plan && activeRoomId ? activeRoomId : SINGLE_ROOM, tile.pattern)).find((l) => l.id === 'base') : undefined;
   const issue = spec.source === 'floor' ? base?.issue : undefined;
   const own = spec.tile ?? (defaultBaseboard(tile, system).tile as { width: number; height: number });
-  const notes = plan && activeRoomId ? baseNotes(plan, derived, activeRoomId) : notice ? [notice] : [];
+  const notes = plan && activeRoomId ? baseNotes(plan, derived, activeRoomId, wallRuns) : notice ? [notice] : [];
   const openings = spec.openings ?? [];
   const setGap = (i: number, g: Partial<BaseGap<Wall>>) => patch({ openings: openings.map((x, k) => (k === i ? { ...x, ...g } : x)) });
   const td = tileDisplay(system);

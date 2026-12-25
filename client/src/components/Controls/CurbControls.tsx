@@ -1,7 +1,7 @@
 import React from 'react';
 import { curbBehindBenches, curbLine, type CurbTile } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { newCurbTile } from '../../store/shower';
+import { curbDoorway, newCurbTile } from '../../store/shower';
 import { formatWithUnit, tileDisplay } from '../../utils/measurements';
 import { curbText } from '../../utils/shower';
 import { tileSize } from '../Proposal/format';
@@ -21,11 +21,7 @@ export default function CurbControls() {
   const set = useTileFlowStore((s) => s.setCurbTile);
   const runs = useTileFlowStore((s) => s.wallRuns);
   // In a plan: the doorway in the curb's wall, as wide as the plan has it.
-  const door = useTileFlowStore((s) => {
-    const wall = s.plan?.rooms.find((r) => r.id === s.activeRoomId)?.shower?.curb?.wall;
-    const doors = wall ? s.plan!.openings.filter((o) => o.wallId === wall.id && o.kind !== 'window') : [];
-    return doors.length === 1 ? doors[0].roughWidth : undefined;
-  });
+  const door = useTileFlowStore((s) => curbDoorway(s.plan, s.activeRoomId));
   // Linked benches on this floor, in the plan's space.
   const benches = useTileFlowStore((s) => (s.plan && s.activeRoomId ? s.derived?.rooms.get(s.activeRoomId)?.benches : undefined));
   const origin = useTileFlowStore((s) => (s.activeRoomId ? s.roomOrigins[s.activeRoomId] : undefined));

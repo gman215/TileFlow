@@ -60,6 +60,18 @@ function edgesOf(ring: Polygon, island: boolean): BaseEdge[] {
   return forward ? edges : edges.reverse();
 }
 
+/** 039 — no baseboard behind a bench: the stretches these stand against are gaps. The same object when there are none. */
+export function clearOf(base: RoomBase, benches: Polygon[] | undefined): RoomBase {
+  if (!benches?.length) return base;
+  return {
+    ...base,
+    rings: base.rings.map((r) => ({
+      ...r,
+      edges: r.edges.map((e) => ({ ...e, gaps: [...e.gaps, ...benches.flatMap((b) => { const g = against(e.a, e.b, b, !r.island); return g ? [g] : []; })] })),
+    })),
+  };
+}
+
 function gapOn(e: BaseEdge, g: Pick<BaseGap, 'width' | 'at'>): [number, number] | null {
   const len = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y);
   const lo = g.at ?? (len - g.width) / 2;

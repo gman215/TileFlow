@@ -117,7 +117,7 @@ import {
   MAX_PANELS,
   type RunPresetId,
 } from './wallRuns';
-import { applyShower, defaultShower, effectiveSetOut, newCurbTile, showerSize, withCurbTile } from './shower';
+import { applyShower, curbDoorway, defaultShower, effectiveSetOut, newCurbTile, showerSize, withCurbTile } from './shower';
 import { canRedo, createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
 import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
 
@@ -2118,7 +2118,7 @@ export const useTileFlowStore = create<TileFlowState>()(
     setCurbTile: (patch) => {
       const s = get();
       if (!s.room.shower) return;
-      const curbTile = withCurbTile(s.room.curbTile ?? newCurbTile(s.system), patch);
+      const curbTile = withCurbTile(s.room.curbTile ?? newCurbTile(s.system, curbDoorway(s.plan, s.activeRoomId)), patch);
       if (!s.plan) set({ room: { ...s.room, curbTile } });
       else commitPlan({ ...s.plan, rooms: s.plan.rooms.map((r) => (r.id === s.activeRoomId ? { ...r, curbTile } : r)) });
     },

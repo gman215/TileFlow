@@ -96,8 +96,29 @@ export function movementJoints(room: Room, layout: LayoutResult | null, tile: Ti
     spacing,
     field,
     perimeter: rings,
-    length: { field: fieldLength, perimeter: rings.reduce((sum, r) => sum + polygonPerimeter(r), 0) },
+    length: { field: fieldLength, perimeter: rings.reduce((sum, r) => sum + polygonPerimeter(r), 0) - 2 * contact(rings) },
   };
+}
+
+/** Where two outlines run along the same line there is no floor between them: a bench or cut-out against a wall. Its length, mm. */
+function contact(rings: Polygon[]): number {
+  const edges = rings.map(({ vertices: v }) => v.map((p, i): [Vec2, Vec2] => [p, v[(i + 1) % v.length]]));
+  let sum = 0;
+  edges.forEach((ring, i) => {
+    for (const [a, b] of ring) {
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < SNAP_TOL) continue;
+      const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+      for (const [p, q] of edges.slice(i + 1).flat()) {
+        const off = (r: Vec2) => Math.abs((r.x - a.x) * -u.y + (r.y - a.y) * u.x);
+        if (off(p) > SNAP_TOL || off(q) > SNAP_TOL) continue;
+        const [s, t] = [p, q].map((r) => (r.x - a.x) * u.x + (r.y - a.y) * u.y);
+        const both = Math.min(len, Math.max(s, t)) - Math.max(0, Math.min(s, t));
+        if (both > SNAP_TOL) sum += both;
+      }
+    }
+  });
+  return sum;
 }
 
 function toRoomAxis(axis: 'x' | 'y', at: number, along: number, toRoom: (u: number, v: number) => Vec2): Vec2 {

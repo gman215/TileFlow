@@ -1,4 +1,4 @@
-import type { AlignmentMode, CurbTile, Room, ShowerFloor, Vec2 } from '@tileflow/geometry';
+import type { AlignmentMode, CurbTile, Plan, Room, ShowerFloor, Vec2 } from '@tileflow/geometry';
 import { DEFAULT_CURB_HEIGHT, DEFAULT_GRATE, DEFAULT_SHOWER_SLOPE, MM_PER_INCH, polygonCentroid } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 
@@ -67,7 +67,14 @@ export function defaultShower(room: Room, system: MeasurementSystem): ShowerFloo
 }
 
 /** 039 — a new curb tile: the floor's, 5 in (125 mm) wide. Never put on by itself. */
-export const newCurbTile = (system: MeasurementSystem): CurbTile => ({ on: true, width: system === 'metric' ? 125 : 5 * MM_PER_INCH });
+export const newCurbTile = (system: MeasurementSystem, length?: number): CurbTile => ({ on: true, width: system === 'metric' ? 125 : 5 * MM_PER_INCH, ...(length ? { length } : {}) });
+
+/** 039 — the one doorway in a plan shower's curb wall, mm: the curb runs across it, not along the solid wall. */
+export function curbDoorway(plan: Plan | null, roomId: string | null): number | undefined {
+  const wall = plan?.rooms.find((r) => r.id === roomId)?.shower?.curb?.wall?.id;
+  const doors = wall ? plan!.openings.filter((o) => o.wallId === wall && o.kind !== 'window') : [];
+  return doors.length === 1 ? doors[0].roughWidth : undefined;
+}
 
 /** 039 — with a change made to it; a size that is not one is left as it was. */
 export function withCurbTile(c: CurbTile, patch: Partial<CurbTile>): CurbTile {

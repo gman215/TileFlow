@@ -40,12 +40,16 @@ export function tiledWalls(roomId: string, base: RoomBase | null | undefined, ru
 }
 
 /** What the reader must know of a plan room's baseboard; none when all is well. */
-export function baseNotes(plan: Plan, derived: DerivedFloors | null, roomId: string): string[] {
+export function baseNotes(plan: Plan, derived: DerivedFloors | null, roomId: string, runs: WallRun[] = []): string[] {
   const room = plan.rooms.find((r) => r.id === roomId);
   const d = derived?.rooms.get(roomId);
   if (!room?.baseboard?.on || d?.status !== 'ok') return [];
   const lost = d.base?.lost ?? 0;
-  return lost ? [`Baseboard: ${lost === 1 ? 'a wall that was left out or had a gap is' : `${lost} walls that were left out or had gaps are`} gone. Check its walls again.`] : [];
+  // A wall tiled after the baseboard was switched on: both are counted until one is left out.
+  const laid = new Set((d.base?.rings[0]?.edges ?? []).flatMap((e) => (e.ref && !e.skip ? [e.ref] : [])));
+  const both = tiledWalls(roomId, d.base, runs).filter((ref) => laid.has(ref)).length;
+  const twice = both ? [`Baseboard: ${both === 1 ? 'a wall here has' : `${both} walls here have`} wall tile too, and both are counted. Untick ${both === 1 ? 'that wall' : 'those walls'} if the wall tile goes down to the floor.`] : [];
+  return lost ? [...twice, `Baseboard: ${lost === 1 ? 'a wall that was left out or had a gap is' : `${lost} walls that were left out or had gaps are`} gone. Check its walls again.`] : twice;
 }
 
 /** Said where a shower floor has a baseboard switched on. */

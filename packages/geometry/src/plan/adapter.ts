@@ -25,7 +25,7 @@ import { boundingBoxOf, normalizeShape, pointInPolygon, rectShape } from '../uti
 import { presetAssembly, ASSEMBLY_PRESETS, cloneAssembly } from './assemblies';
 import { interiorPoint, isShowerRoom } from './derive';
 import { edgeMiddle, planShower, showerFor } from './shower';
-import { moveBase, renameBaseWalls } from '../baseboard/room';
+import { clearOf, moveBase, renameBaseWalls } from '../baseboard/room';
 import { newId } from './edit';
 import { DEFAULT_HEADER_RULES, IMPERIAL_FRAMING, METRIC_FRAMING } from '../framing/defaults';
 
@@ -73,7 +73,7 @@ export function toLayoutRoom(derived: DerivedRoom, room: PlanRoom): LayoutRoom |
     out.shower = showerFor(derived, room.shower, origin);
     if (room.curbTile) out.curbTile = room.curbTile;
   }
-  if (derived.base) out.base = moveBase(derived.base, -origin.x, -origin.y);
+  if (derived.base) out.base = moveBase(clearOf(derived.base, derived.benches), -origin.x, -origin.y);
   return { room: out, origin };
 }
 
