@@ -43,7 +43,8 @@ export function toLayoutRoom(derived: DerivedRoom, room: PlanRoom): LayoutRoom |
   const index = room.referenceWallId ? derived.edgeWalls.indexOf(room.referenceWallId) : -1;
   const shape: RoomShape = {
     boundary: derived.tileBoundary,
-    holes: derived.holes,
+    // 039 — benches last: a cut-out's number is what it was.
+    holes: derived.benches ? [...derived.holes, ...derived.benches] : derived.holes,
     referenceWall: index >= 0 ? index : undefined,
   };
   // The anchor rides along (011). Derived holes list free-standing islands

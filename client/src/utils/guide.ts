@@ -99,9 +99,11 @@ export function formatCut(mm: number, system: MeasurementSystem): string {
 
 /**
  * Where a cut falls, in words. In a floor plan the layout room lists free-
- * standing walls (islands) before the cut-outs the user drew.
+ * standing walls (islands) before the cut-outs the user drew, and the benches
+ * (039), from number `until`, after them.
  */
-export function spotText(spot: CutSpot, islands = 0): string {
+export function spotText(spot: CutSpot, islands = 0, until = Infinity): string {
+  if (spot.kind === 'cutout' && spot.index >= until) return 'the bench';
   if (spot.kind === 'cutout') return spot.index < islands ? 'a free-standing wall' : `cut-out ${spot.index - islands + 1}`;
   return spot.side ? `the ${spot.side} wall` : `wall W${spot.index + 1}`;
 }
@@ -116,13 +118,13 @@ export interface CheckRow {
 const WASTE_OK = 10;
 const WASTE_HIGH = 20;
 
-function joinSpots(spots: CutSpot[], islands: number): string {
-  const names = [...new Set(spots.map((s) => spotText(s, islands)))];
+function joinSpots(spots: CutSpot[], islands: number, until?: number): string {
+  const names = [...new Set(spots.map((s) => spotText(s, islands, until)))];
   if (names.length <= 2) return names.join(' and ');
   return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
 }
 
-export function checkRows(q: LayoutQuality, system: MeasurementSystem, islands = 0): CheckRow[] {
+export function checkRows(q: LayoutQuality, system: MeasurementSystem, islands = 0, until?: number): CheckRow[] {
   const rows: CheckRow[] = [];
   rows.push({
     id: 'waste',
@@ -136,7 +138,7 @@ export function checkRows(q: LayoutQuality, system: MeasurementSystem, islands =
       ? {
           id: 'smallest',
           tone: q.thin.count > 0 ? 'warn' : 'good',
-          text: `Smallest cut ${formatCut(q.smallestCut.mm, system)}, at ${spotText(q.smallestCut.at, islands)}${q.thin.count > 0 ? '' : ' — fine'}`,
+          text: `Smallest cut ${formatCut(q.smallestCut.mm, system)}, at ${spotText(q.smallestCut.at, islands, until)}${q.thin.count > 0 ? '' : ' — fine'}`,
         }
       : { id: 'smallest', tone: 'good', text: 'No cut tiles at all' }
   );
@@ -145,7 +147,7 @@ export function checkRows(q: LayoutQuality, system: MeasurementSystem, islands =
       ? {
           id: 'thin',
           tone: 'bad',
-          text: `${q.thin.count} thin cut${q.thin.count === 1 ? '' : 's'} (under a third of a tile), as small as ${formatCut(q.thin.smallestMm, system)}, at ${joinSpots(q.thin.at, islands)}`,
+          text: `${q.thin.count} thin cut${q.thin.count === 1 ? '' : 's'} (under a third of a tile), as small as ${formatCut(q.thin.smallestMm, system)}, at ${joinSpots(q.thin.at, islands, until)}`,
         }
       : { id: 'thin', tone: 'good', text: 'No thin cuts' }
   );
@@ -165,17 +167,17 @@ export function checkRows(q: LayoutQuality, system: MeasurementSystem, islands =
   return rows;
 }
 
-export function checkHeadline(q: LayoutQuality, islands = 0): { tone: Tone; text: string } {
-  if (q.thin.count > 0) return { tone: 'warn', text: `Worth a look: thin cuts at ${joinSpots(q.thin.at, islands)}` };
+export function checkHeadline(q: LayoutQuality, islands = 0, until?: number): { tone: Tone; text: string } {
+  if (q.thin.count > 0) return { tone: 'warn', text: `Worth a look: thin cuts at ${joinSpots(q.thin.at, islands, until)}` };
   if (q.centred && !(q.centred.x && q.centred.y)) return { tone: 'warn', text: 'Worth a look: the cuts don’t match at opposite walls' };
   if (q.wastePct > WASTE_HIGH) return { tone: 'warn', text: 'Worth a look: high waste' };
   return { tone: 'good', text: 'Good to go' };
 }
 
 /** The one line under a set-out card's picture. */
-export function cardVerdict(q: LayoutQuality, system: MeasurementSystem, islands = 0): { tone: Tone; text: string } {
+export function cardVerdict(q: LayoutQuality, system: MeasurementSystem, islands = 0, until?: number): { tone: Tone; text: string } {
   if (q.thin.count > 0) {
-    return { tone: 'warn', text: `Thin cuts (${formatCut(q.thin.smallestMm, system)}) at ${spotText(q.thin.at[0], islands)}` };
+    return { tone: 'warn', text: `Thin cuts (${formatCut(q.thin.smallestMm, system)}) at ${spotText(q.thin.at[0], islands, until)}` };
   }
   if (!q.smallestCut) return { tone: 'good', text: 'No cut tiles' };
   return { tone: 'good', text: `Smallest cut ${formatCut(q.smallestCut.mm, system)} — fine` };

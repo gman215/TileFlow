@@ -75,10 +75,11 @@ function squareFrame(room: Room): boolean {
 export const MAX_CUTOUT_CARDS = 2;
 
 /**
- * The cards for this room. `islands` — in a floor plan, the free-standing walls
+ * The cards for this room. Cut-outs from number `until` on are benches (039): theirs is no card.
+ * `islands` — in a floor plan, the free-standing walls
  * the layout room lists first among its holes (not offered as features).
  */
-export function setOutVariants(room: Room, tile: TileConfig, islands = 0): SetOutVariant[] {
+export function setOutVariants(room: Room, tile: TileConfig, islands = 0, until = Infinity): SetOutVariant[] {
   const out: SetOutVariant[] = [
     { id: 'least', kind: 'least', alignment: 'optimize', anchor: null },
     { id: 'centre-tile', kind: 'centre-tile', alignment: 'center-tile', anchor: null },
@@ -108,7 +109,7 @@ export function setOutVariants(room: Room, tile: TileConfig, islands = 0): SetOu
   // Features: the biggest cut-outs the user drew.
   const holes = (room.shape?.holes ?? [])
     .map((h, i) => ({ i, a: area(h) }))
-    .filter((h) => h.i >= islands)
+    .filter((h) => h.i >= islands && h.i < until)
     .sort((x, y) => y.a - x.a)
     .slice(0, MAX_CUTOUT_CARDS)
     .sort((x, y) => x.i - y.i);
@@ -158,8 +159,8 @@ export function turnedTile(tile: TileConfig): TileConfig | null {
  * Every variant the worker lays out: the cards, the current settings when they
  * match no card, and the current settings with the tile turned.
  */
-export function allVariants(room: Room, tile: TileConfig, alignment: AlignmentMode, islands = 0): SetOutVariant[] {
-  const cards = setOutVariants(room, tile, islands);
+export function allVariants(room: Room, tile: TileConfig, alignment: AlignmentMode, islands = 0, until = Infinity): SetOutVariant[] {
+  const cards = setOutVariants(room, tile, islands, until);
   const anchor = anchorOf(room);
   const extra: SetOutVariant[] = [];
   if (!matchVariant(cards, alignment, anchor)) extra.push({ id: 'current', kind: 'current', alignment, anchor });

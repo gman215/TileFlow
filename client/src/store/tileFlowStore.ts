@@ -43,6 +43,7 @@ import {
   toMM,
   deriveFloors,
   toLayoutRoom,
+  withBenches,
   planFromRoom,
   regionAt,
   addWallChain,
@@ -645,7 +646,8 @@ export const useTileFlowStore = create<TileFlowState>()(
         return false;
       }
 
-      const derived = deriveFloors(next);
+      // 039 — with the benches of its linked walls: their footprint is not floor tile.
+      const derived = withBenches(deriveFloors(next), next, opts.project?.wallRuns ?? get().wallRuns);
       // Placement points stay put unless a wall reaches them — except mid-drag,
       // where one mouse move can carry a wall well past a point, so rooms are
       // kept centred on their floors until the drag ends.
@@ -943,6 +945,10 @@ export const useTileFlowStore = create<TileFlowState>()(
         else if (anchor) {
           if (anchor.hole < islands) {
             set({ anchorNotice: 'That is a free-standing wall, not a cut-out — anchor on a cut-out or a spot on the floor.' });
+            return;
+          }
+          if (anchor.hole >= d.holes.length) {
+            set({ anchorNotice: 'That is a bench from the walls, not a cut-out — anchor on a cut-out or a spot on the floor.' });
             return;
           }
           planAnchor = { ...anchor, hole: anchor.hole - islands };
@@ -2090,4 +2096,16 @@ export const useTileFlowStore = create<TileFlowState>()(
     },
     });
   })
+);
+
+// 039 — a bench is edited on its wall, and stands on the plan's floor: whatever
+// changes the runs (an edit, undo, a deleted run) moves its footprint there too.
+useTileFlowStore.subscribe(
+  (s) => s.wallRuns,
+  (wallRuns) => {
+    const s = useTileFlowStore.getState();
+    if (!s.plan || !s.derived) return;
+    const derived = withBenches(s.derived, s.plan, wallRuns);
+    if (derived !== s.derived) useTileFlowStore.setState({ derived, ...activeView(s.plan, derived, s.activeRoomId, s.roomLayouts, s) });
+  }
 );

@@ -8,7 +8,8 @@
       all the lists in both units; round trips. (The live version opens such a project and drops the bench without a word.)
 - [x] **T3 — Curb engine, saved, in every list.** `LayoutResult.curb`, c1…. *Verify:* 25 engine tests; every list in a room
       and a plan, both units, floor's tile and its own; undo, round trips; off = the floor exactly as before.
-- [ ] **T4 — Floor under a bench.** Linked rooms; undo, load, delete.
+- [x] **T4 — Floor under a bench.** Linked rooms; undo, load, delete. *Verify:* `floor-bench039.test.ts`: the area off is
+      the footprint, once, round a cut-out too; nothing laid under it; other room, origin and anchors untouched.
 - [ ] **T5 — Controls and flat view.**
 - [ ] **T6 — Sheet and Job mode.**
 - [ ] **T7 — 3D and pictures.**

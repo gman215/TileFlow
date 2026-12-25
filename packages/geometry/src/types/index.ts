@@ -452,6 +452,8 @@ export interface DerivedRoom {
   tileBoundary?: Polygon;
   /** Free-standing walls inside the room + hand-drawn holes, at tile level */
   holes: Polygon[];
+  /** 039 — where benches of linked wall runs stand, plan space; absent with none. Apart from `holes`, whose order anchors count on. */
+  benches?: Polygon[];
   /** Which wall each tile-boundary edge came from, or null */
   edgeWalls: (string | null)[];
   /** A comfortable point inside the floor, for the room's label */

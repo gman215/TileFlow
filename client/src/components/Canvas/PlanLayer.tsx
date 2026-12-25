@@ -264,6 +264,13 @@ export default function PlanLayer({ scale, interactive }: Props) {
 
   return (
     <Group>
+      {/* 039 — benches of linked walls: no floor tile under them */}
+      {[...derived.rooms.values()].flatMap((r) =>
+        (r.benches ?? []).map((b, i) => (
+          <Line key={`${r.roomId}-bench-${i}`} points={flat(b)} closed fill={HOLE_FILL} stroke={HOLE_STROKE} strokeWidth={1.5 / scale} listening={false} perfectDrawEnabled={false} />
+        ))
+      )}
+
       {/* Hand-drawn cut-outs, painted over the tiles */}
       {plan.rooms.flatMap((r) =>
         r.holes.map((h, i) => (
