@@ -12,6 +12,7 @@ import { tileTotals } from '../src/store/planHelpers';
 import { layoutOrder, productLines, rowOrders } from '../src/utils/order';
 import { statsDto } from '../src/api/ai';
 import { curbText, validCurbTile } from '../src/utils/shower';
+import { materialLines } from '../src/utils/materials';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { captureOf, fitted, IN, type System } from './helpers038';
 import { floors, layFloor } from './helpers039';
@@ -84,6 +85,20 @@ describe('the curb in every list', () => {
       expect(r.pieces).toEqual([]);
     }
     expect(curbText(curb!, sys)).toContain(`${placed} tiles`);
+  });
+});
+
+describe('thinset and grout', () => {
+  it.each(floors.filter(([n]) => n.includes('with a curb')))('%s: the curb is set and grouted too', (_n, make) => {
+    make('imperial');
+    layFloor();
+    const need = () => materialLines(surfaces(), {}, null, 'metric').filter((m) => m.kind === 'grout').map((m) => parseFloat(m.need))[0];
+    const names = () => materialLines(surfaces(), {}, null, 'metric').filter((m) => m.kind === 'thinset').length;
+    const was = need();
+    s().setCurbTile({ on: true, width: 1000 });
+    layFloor();
+    expect(need()).toBeGreaterThan(was);
+    expect(names()).toBeGreaterThan(0);
   });
 });
 

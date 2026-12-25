@@ -29,3 +29,9 @@
 - Bench slope of 1/4 in per ft away from the wall, on a frame 14 1/2 in deep: [JLC, Quick tiled shower bench](https://www.jlconline.com/products-tools/kitchen/quick-tiled-shower-bench_o/).
 - New curb 5 in / 125 mm wide (above). New bench 18 in / 450 mm high: inside the 17–19 in Tile Redi gives for its benches.
   Depth 15 in / 380 mm, near JLC's frame. A slab of 3/4 in / 20 mm: **our choice, no source found**.
+
+## Known limits
+
+- A curb's inside face is laid and counted for its whole length, also where a bench stands against it. A new curb is not put on a bench's wall, and the panel says how much is behind one (`curbBehindBenches`).
+- The pan's slope is worked out from the room's outline, bench or not.
+- The plan floor's 3D shows a linked bench as a plain block 450 mm high; the wall run's 3D has its real size and tile.

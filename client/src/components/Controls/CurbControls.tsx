@@ -1,5 +1,5 @@
 import React from 'react';
-import { curbLine, type CurbTile } from '@tileflow/geometry';
+import { curbBehindBenches, curbLine, type CurbTile } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { newCurbTile } from '../../store/shower';
 import { formatWithUnit, tileDisplay } from '../../utils/measurements';
@@ -26,6 +26,9 @@ export default function CurbControls() {
     const doors = wall ? s.plan!.openings.filter((o) => o.wallId === wall.id && o.kind !== 'window') : [];
     return doors.length === 1 ? doors[0].roughWidth : undefined;
   });
+  // Linked benches on this floor, in the plan's space.
+  const benches = useTileFlowStore((s) => (s.plan && s.activeRoomId ? s.derived?.rooms.get(s.activeRoomId)?.benches : undefined));
+  const origin = useTileFlowStore((s) => (s.activeRoomId ? s.roomOrigins[s.activeRoomId] : undefined));
   const curb = room.shower?.curb;
   const line = curb && curbLine(room, curb.wall);
   if (!curb || !line) return null;
@@ -37,6 +40,8 @@ export default function CurbControls() {
   const link = 'text-[11px] font-medium text-accent hover:underline coarse:min-h-12';
   const field48 = 'coarse:[&_input]:min-h-12';
   const length = Math.min(c.length ?? line.length, line.length);
+  const o = origin ?? { x: 0, y: 0 };
+  const hidden = laid && benches ? curbBehindBenches({ ...laid, at: { ...laid.at, a: { x: laid.at.a.x + o.x, y: laid.at.a.y + o.y } } }, benches) : 0;
   const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
 
   return (
@@ -104,6 +109,11 @@ export default function CurbControls() {
               <p className="text-[11px] leading-snug text-ink-secondary" data-testid="curb-figures">
                 {curbText(laid, system)}
               </p>
+              {hidden > 1 && (
+                <p className="rounded bg-[#F7F6F3] px-2 py-1 text-[11px] leading-snug text-ink-secondary" data-testid="curb-bench">
+                  {hidden >= laid.length - 1 ? 'A bench stands against all of this curb. Its inside face is still counted: put the curb on another wall.' : `A bench stands against ${formatWithUnit(hidden, long)} of the inside face. That part is not seen, but it is still counted.`}
+                </p>
+              )}
             </>
           )}
           <p className="text-[10px] leading-snug text-ink-muted">Both faces are taken {f(curb.height)} high. It stands outside the pan, so nothing comes off the floor for it.{length < line.length - 0.5 ? ' It is drawn in the middle of its wall.' : ''}</p>

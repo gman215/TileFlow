@@ -16,7 +16,7 @@ import { defaultShower, effectiveSetOut } from '../../store/shower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { useMovementJoints, useShower, useWallNames } from '../../hooks/useShower';
 import { useFinishBox } from '../../hooks/useFinishBox';
-import { SHOWER_IN_GROUP, defaultPlanShower, pickableWalls, showerDoorNote } from '../../store/planFeatures';
+import { SHOWER_IN_GROUP, benchWalls, defaultPlanShower, pickableWalls, showerDoorNote } from '../../store/planFeatures';
 import { roomDisplay, tileDisplay } from '../../utils/measurements';
 import { flagText, jointsNote, mortarText, riseText, slopeText, suitabilityText, wallName, type ShowerTone } from '../../utils/shower';
 import CurbControls from './CurbControls';
@@ -76,7 +76,7 @@ export default function ShowerFloorPanel() {
       );
     }
   }
-  const fresh = () => (plan && derived && origin ? defaultPlanShower(plan, derived, room, origin, system) : defaultShower(room, system));
+  const fresh = () => (plan && derived && origin ? defaultPlanShower(plan, derived, room, origin, system, benchWalls(useTileFlowStore.getState().wallRuns, active!.id)) : defaultShower(room, system));
   const doorNote = plan && active ? showerDoorNote(plan, active, derived) : null;
 
   // A rectangle's channel starts on the left wall; elsewhere the first wall that is not the curb's.

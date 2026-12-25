@@ -188,7 +188,7 @@ export * from './shower/rules';
 export { showerSlope, slopeOf, showerOutline, inwardNormal, type ShowerSlope, type ShowerFacet, type EnvelopeLine, type ShowerFlag } from './shower/slope';
 export { tileSuitability, foldStep, splitShowerLayout, type TileSuitability, type TileFit, type ShowerSplit } from './shower/envelope';
 export { withBenches } from './walls/footprint';
-export { layoutCurb, curbLine, curbPoint } from './shower/curb';
+export { curbBehindBenches, layoutCurb, curbLine, curbPoint } from './shower/curb';
 export { movementJoints, type MovementJoints, type FieldJoint } from './shower/joints';
 export { slopedSolid, curbTiles } from './scene3d/floor';
 

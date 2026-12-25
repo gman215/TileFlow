@@ -4,7 +4,7 @@
  * tiles, as a niche's returns do (032). It stands on its wall line, outside the
  * floor: nothing of the floor comes off for it.
  */
-import type { CurbFace, CurbLayout, OptimizationWeights, Room, TileConfig, Vec2 } from '../types';
+import type { CurbFace, CurbLayout, OptimizationWeights, Polygon, Room, TileConfig, Vec2 } from '../types';
 import { DEFAULT_OPTIMIZATION_CONFIG } from '../types';
 import { cutPieces } from '../cuts';
 import { layoutGroup } from '../plan/group';
@@ -34,6 +34,32 @@ export function curbPoint(c: Pick<CurbLayout, 'at' | 'height' | 'width'>, x: num
   const { height: h, width: w } = c;
   const [out, z] = y <= h ? [w, y] : y <= h + w ? [w - (y - h), h] : [0, h - (y - h - w)];
   return { x: c.at.a.x + c.at.along.x * x + c.at.out.x * out, y: c.at.a.y + c.at.along.y * x + c.at.out.y * out, z: Math.max(0, z) };
+}
+
+/**
+ * How much of a laid curb's inside face the benches on that floor stand
+ * against, mm along it. It is still laid and counted: this is what to say so with.
+ */
+export function curbBehindBenches(c: Pick<CurbLayout, 'at' | 'length'>, benches: Polygon[]): number {
+  const { a, along, out } = c.at;
+  const spans: [number, number][] = [];
+  for (const { vertices: v } of benches) {
+    v.forEach((p, i) => {
+      const q = v[(i + 1) % v.length];
+      const off = (r: Vec2) => Math.abs((r.x - a.x) * out.x + (r.y - a.y) * out.y);
+      if (off(p) > 1 || off(q) > 1) return;
+      const at = [p, q].map((r) => (r.x - a.x) * along.x + (r.y - a.y) * along.y);
+      const from = Math.max(0, Math.min(...at));
+      const to = Math.min(c.length, Math.max(...at));
+      if (to > from) spans.push([from, to]);
+    });
+  }
+  let end = 0;
+  return spans.sort((x, y) => x[0] - y[0]).reduce((sum, [from, to]) => {
+    const add = Math.max(0, to - Math.max(from, end));
+    end = Math.max(end, to);
+    return sum + add;
+  }, 0);
 }
 
 /** Lay the curb's tile, or null when it is not tiled, or its wall is gone. */

@@ -83,7 +83,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
         addOption(option);
         if (list) fillNotes = fillFromList(option, list, useProposalStore.getState().areaUnit, system);
       }
-      const floors = surfaces.filter((s) => s.kind === 'floor').length;
+      const floors = surfaces.filter((s) => s.kind === 'floor' && !REGION_SUFFIX.test(s.id)).length;
       const runs = surfaces.filter((s) => s.kind === 'wall' && !REGION_SUFFIX.test(s.id)).length;
       setNote(
         `Captured ${[floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : '', runs ? `${runs} wall ${runs === 1 ? 'run' : 'runs'}` : ''].filter(Boolean).join(' and ')}` +

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { shapeArea, type Polygon } from '@tileflow/geometry';
+import { curbBehindBenches, curbLine, shapeArea, type Polygon } from '@tileflow/geometry';
 import { importFile, toFile } from '../src/offline/projectFile';
 import { projectPayload } from '../src/hooks/useProjectActions';
 import { setOutVariants } from '../src/components/Guide/setout';
+import { benchWalls, defaultPlanShower } from '../src/store/planFeatures';
 import { layoutRoom, useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { IN } from './helpers038';
 import { layFloor } from './helpers039';
@@ -129,6 +130,49 @@ describe('linked walls', () => {
     const before = area();
     s().setBench(run().id, panel(1500), { on: true, depth: 900 });
     expect(area()).toBeCloseTo(before, 6);
+  });
+});
+
+describe('a curb and a bench in one room', () => {
+  const fresh = (skip = true) => {
+    const { plan, derived, activeRoomId, room, roomOrigins, wallRuns } = s();
+    return defaultPlanShower(plan!, derived!.rooms.get(activeRoomId!)!, room, roomOrigins[activeRoomId!], 'metric', skip ? benchWalls(wallRuns, activeRoomId!) : undefined);
+  };
+  const against = () => {
+    const l = layFloor();
+    const o = s().roomOrigins[s().activeRoomId!];
+    const { at } = l.curb!;
+    return curbBehindBenches({ ...l.curb!, at: { ...at, a: { x: at.a.x + o.x, y: at.a.y + o.y } } }, benches());
+  };
+
+  it('a new curb does not go on the wall a bench stands against, and is where it was without one', () => {
+    linked();
+    const was = fresh().curb!.wall;
+    expect(was).toBe(fresh(false).curb!.wall);
+    // The bench on that very wall, where the run has it.
+    const id = s().derived!.rooms.get(s().activeRoomId!)!.edgeWalls[was];
+    const p = run().panels.find((x) => x.source?.wallId === id);
+    expect(p).toBeDefined();
+    s().setBench(run().id, p!.id, { on: true, depth: D });
+    const now = fresh().curb!.wall;
+    expect(s().derived!.rooms.get(s().activeRoomId!)!.edgeWalls[now]).not.toBe(id);
+    s().setBench(run().id, p!.id, { on: false });
+    expect(fresh().curb!.wall).toBe(was);
+  });
+
+  it('says how much of the inside face is behind a bench: all of it, its end, or none', () => {
+    linked();
+    const p = panel(1500);
+    const source = run().panels.find((x) => x.id === p)!.source!;
+    s().setBench(run().id, p, { on: true, depth: D });
+    s().setShower(fresh());
+    s().setCurbTile({ on: true });
+    const walls = s().derived!.rooms.get(s().activeRoomId!)!.edgeWalls;
+    walls.forEach((id, wall) => {
+      s().setShower({ ...s().room.shower!, curb: { wall, height: 100 } });
+      const length = curbLine(s().room, wall)!.length;
+      expect(against()).toBeCloseTo(id === source.wallId ? 1500 : length > 1400 ? 0 : D, 0);
+    });
   });
 });
 

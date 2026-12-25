@@ -1,4 +1,4 @@
-import type { AlignmentMode, DerivedFloors, DerivedRoom, Plan, PlanRoom, Room, ShowerFloor, Vec2 } from '@tileflow/geometry';
+import type { AlignmentMode, DerivedFloors, DerivedRoom, Plan, PlanRoom, Room, ShowerFloor, Vec2, WallRun } from '@tileflow/geometry';
 import { edgeRef, isShowerRoom, lostShowerWalls, mixIssues, planShower, pointInPolygon, polygonCentroid, toLayoutRoom } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 import { parseMix } from '../utils/mix';
@@ -126,10 +126,16 @@ export function showerDoorNote(plan: Plan, room: PlanRoom, derived: DerivedRoom 
   return `The pan stops at the wall face, so the floor in ${n === 1 ? 'the doorway' : `the ${n} doorways`} is not tiled or counted here.`;
 }
 
-/** Where a new curb goes: a wall with a doorway into this room, else the one lowest on the plan. */
-function entryEdge(plan: Plan, d: DerivedRoom): number {
+/** 039 — the walls of a room that have a bench standing against them. */
+export const benchWalls = (runs: WallRun[], roomId: string): Set<string> =>
+  new Set(runs.flatMap((r) => r.panels.flatMap((p) => (p.bench?.on && p.source?.roomId === roomId ? [p.source.wallId] : []))));
+
+/** Where a new curb goes: a wall with a doorway into this room, else the one lowest on the plan — not one with a bench on it. */
+function entryEdge(plan: Plan, d: DerivedRoom, benches: Set<string>): number {
   const v = d.tileBoundary?.vertices ?? [];
-  const walls = pickableWalls(plan, d);
+  const all = pickableWalls(plan, d);
+  const clear = all.filter((w) => !benches.has(w.id));
+  const walls = clear.length ? clear : all;
   const midY = (i: number) => (v[i].y + v[(i + 1) % v.length].y) / 2;
   const len = (i: number) => Math.hypot(v[(i + 1) % v.length].x - v[i].x, v[(i + 1) % v.length].y - v[i].y);
   const doors = new Set(plan.openings.filter((o) => o.kind !== 'window').map((o) => o.wallId));
@@ -139,13 +145,13 @@ function entryEdge(plan: Plan, d: DerivedRoom): number {
 }
 
 /** 016's starting shower, for a plan room: the drain in the middle of the walls, the curb at the way in. */
-export function defaultPlanShower(plan: Plan, d: DerivedRoom, room: Room, origin: Vec2, system: MeasurementSystem): ShowerFloor {
+export function defaultPlanShower(plan: Plan, d: DerivedRoom, room: Room, origin: Vec2, system: MeasurementSystem, benches: Set<string> = new Set()): ShowerFloor {
   const base = defaultShower(room, system);
   const ring = d.wallLine ?? d.tileBoundary;
   const c = ring && polygonCentroid(ring);
   return {
     ...base,
     drain: c && ring && pointInPolygon(c, ring) && base.drain.kind === 'centre' ? { ...base.drain, at: { x: c.x - origin.x, y: c.y - origin.y } } : base.drain,
-    curb: base.curb && { ...base.curb, wall: entryEdge(plan, d) },
+    curb: base.curb && { ...base.curb, wall: entryEdge(plan, d, benches) },
   };
 }
