@@ -138,6 +138,26 @@ const BandSchema = z.object({
 });
 
 /**
+ * 041 — a tile baseboard. Its walls are the outline's edges in a single room,
+ * and wall references in a plan room.
+ */
+const baseboardSchema = <W extends z.ZodTypeAny>(wall: W) =>
+  z
+    .object({
+      on: z.boolean(),
+      height: z.number().min(10).max(1000),
+      source: z.enum(['floor', 'own']),
+      tile: z.object({ width: z.number().min(20).max(3000), height: z.number().min(10).max(1000) }).optional(),
+      corner: z.enum(['mitre', 'butt']),
+      cutEdges: z.boolean().optional(),
+      islands: z.boolean().optional(),
+      skip: z.array(wall).max(1000).optional(),
+      openings: z.array(z.object({ wall, width: z.number().min(1).max(100000), at: z.number().min(0).max(100000).optional() })).max(200).optional(),
+    })
+    .strict()
+    .refine((b) => b.source !== 'own' || b.tile, 'A baseboard in its own tile needs its size');
+
+/**
  * A single room's border and rug, and its field tile's angle and shuffle (the
  * TileConfig table has no columns for them). Null: none — every project saved
  * before 017.
@@ -162,11 +182,12 @@ export const MixSchema = z
         frame: BandSchema.optional(),
       })
       .optional(),
+    baseboard: baseboardSchema(z.number().int().min(0).max(10000)).optional(),
   })
   .strict();
 
 /** 031 — a plan room's border and rug (its tile's angle and shuffle are in its tileConfig); the rug's x/y are plan space. */
-const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true })
+const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true, baseboard: true })
   .extend({ inlay: MixSchema.shape.inlay.unwrap().extend(PointSchema.shape).optional() })
   .strict();
 
@@ -278,6 +299,7 @@ export const PlanSchema = z
           groupId: Id.optional(),
           mix: PlanMixSchema.optional(),
           shower: PlanShowerSchema.optional(),
+          baseboard: baseboardSchema(WallRefSchema.unwrap()).optional(),
         })
       )
       .max(100),

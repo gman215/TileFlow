@@ -146,7 +146,8 @@ export function planBase(
   const skip = new Set((spec.skip ?? []).map((ref) => baseEdgeOf(boundary, ids, ref)));
   const openings = (spec.openings ?? []).map((g) => ({ ...g, wall: baseEdgeOf(boundary, ids, g.wall) }));
   const holes = [...islands, ...room.holes];
-  return resolve(spec, boundary, holes, (edges, island) => {
+  const lost = (skip.has(-1) ? (spec.skip ?? []).filter((ref) => baseEdgeOf(boundary, ids, ref) < 0).length : 0) + openings.filter((g) => g.wall < 0).length;
+  const out = resolve(spec, boundary, holes, (edges, island) => {
     const ring = island === null ? boundary : holes[island];
     const on = island === null ? ids : wallsOf(ring);
     for (const e of edges) {
@@ -173,6 +174,7 @@ export function planBase(
       }
     }
   });
+  return lost ? { ...out, lost } : out;
 }
 
 /** After an edit: each reference at where its wall is now. The same plan when nothing moved. */
@@ -204,7 +206,8 @@ export function refreshBaseWalls(plan: Plan, rooms: Map<string, DerivedRoom>): P
 export function moveBase(base: RoomBase, dx: number, dy: number): RoomBase {
   const move = (p: Vec2) => ({ x: p.x + dx, y: p.y + dy });
   // The wall references are for the controls; the layout does without.
-  return { ...base, rings: base.rings.map((r) => ({ ...r, edges: r.edges.map(({ ref: _r, ...e }) => ({ ...e, a: move(e.a), b: move(e.b) })) })) };
+  const { lost: _l, ...rest } = base;
+  return { ...rest, rings: base.rings.map((r) => ({ ...r, edges: r.edges.map(({ ref: _r, ...e }) => ({ ...e, a: move(e.a), b: move(e.b) })) })) };
 }
 
 /** The same baseboard with its walls named another way; a wall with no name there is dropped, and counted. */

@@ -794,6 +794,8 @@ export interface BaseEdge {
 export interface RoomBase extends Omit<Baseboard, 'on' | 'skip' | 'openings' | 'islands'> {
   /** The room's walls, then (when asked for) each cut-out's and free-standing wall's sides */
   rings: { island?: true; edges: BaseEdge[] }[];
+  /** In a plan: how many of its left-out walls and gaps are on walls that are gone */
+  lost?: number;
 }
 
 export interface BasePiece {

@@ -30,6 +30,8 @@ import type {
   RunChange,
   ShowerFloor,
   RoomMix,
+  Baseboard,
+  WallRef,
 } from '@tileflow/geometry';
 import {
   DEFAULT_OPTIMIZATION_CONFIG,
@@ -66,12 +68,16 @@ import {
   MM_PER_INCH,
   moveMix,
   refreshShowerWalls,
+  refreshBaseWalls,
+  carryBaseWalls,
+  roomBase,
   anchorAfterHoleDeleted,
   anchorAfterHoleVertexDeleted,
   resolveRun,
   panelsFromPlan,
   applyRunChange as changeRun,
 } from '@tileflow/geometry';
+import type { AnyBaseboard } from './baseboard';
 import type { MeasurementSystem } from '../utils/measurements';
 import { EMPTY_FINISHES, finishKey, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
 import { setRunBase } from '../utils/prefs3d';
@@ -298,6 +304,12 @@ export interface TileFlowState {
   /** 017 — the single room's border and rug (null: none). Ignored in a plan. */
   mix: RoomMix | null;
   setMix: (mix: RoomMix | null) => void;
+  /** 041 — the single room's tile baseboard; a plan's rooms carry their own (`activeBaseboard`) */
+  baseboard: Baseboard | null;
+  /** Set the active floor's, its walls named as that floor names them; null takes it away */
+  setBaseboard: (baseboard: AnyBaseboard | null) => void;
+  /** Said once, when an outline edit took a left-out wall away */
+  baseNotice: string | null;
 
   // Grid alignment within the room
   alignment: AlignmentMode;
@@ -532,7 +544,7 @@ export interface TileFlowState {
 /** A new project (an example, an empty plan): no wall runs, and nothing of the last one to go back to (033). */
 const NEW_PROJECT = {
   wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {},
-  mix: null, shapePast: [] as Design[], shapeFuture: [] as Design[], aiSnapshot: null, shapeProposal: null, manualOffsets: {}, interacting: false,
+  mix: null, baseboard: null, baseNotice: null, shapePast: [] as Design[], shapeFuture: [] as Design[], aiSnapshot: null, shapeProposal: null, manualOffsets: {}, interacting: false,
 };
 
 /**
@@ -540,8 +552,11 @@ const NEW_PROJECT = {
  * single room (a plan's active room already carries its own, 031). The worker, the set-out cards and the
  * check all lay this, so they agree on the field.
  */
-export function layoutRoom(s: { room: Room; mix: RoomMix | null; plan: Plan | null }): Room {
-  return !s.plan && s.mix && (s.mix.border || s.mix.inlay) ? { ...s.room, mix: s.mix } : s.room;
+export function layoutRoom(s: { room: Room; mix: RoomMix | null; baseboard?: Baseboard | null; plan: Plan | null }): Room {
+  if (s.plan) return s.room;
+  const base = roomBase(s.room, s.baseboard); // 041
+  const mix = s.mix && (s.mix.border || s.mix.inlay) ? s.mix : null;
+  return mix || base ? { ...s.room, ...(mix ? { mix } : {}), ...(base ? { base } : {}) } : s.room;
 }
 
 /** The border and rug of the floor being edited: the single room's, or the active plan room's (room coordinates). */
@@ -604,7 +619,7 @@ function activeView(
   const room = roomById(plan, activeRoomId);
   // With no floor to show, the last room's stays for its size — without its features,
   // which would otherwise be drawn and edited as this room's (031).
-  const { mix: _m, shower: _s, wallLine: _w, ...plain } = fallback.room;
+  const { mix: _m, shower: _s, wallLine: _w, base: _b, ...plain } = fallback.room;
   if (!room) return { layout: null, room: plain };
   const settings = settingsOf(plan, room);
   const d = derived.rooms.get(room.id);
@@ -622,6 +637,16 @@ function activeView(
 
 export const useTileFlowStore = create<TileFlowState>()(
   subscribeWithSelector((set, get) => {
+    /** 041 — a new outline, the baseboard's left-out walls and gaps still on their own walls. */
+    const setOutline = (room: Room, extra: Partial<TileFlowState> = {}) => {
+      const s = get();
+      const kept = s.baseboard && carryBaseWalls(s.baseboard, shapeOf(s.room).boundary, shapeOf(room).boundary);
+      set({
+        room,
+        ...extra,
+        ...(kept ? { baseboard: kept.baseboard, baseNotice: kept.lost ? 'A wall that was left out, or had a gap, changed with the outline. Check the baseboard’s walls.' : s.baseNotice } : {}),
+      });
+    };
     const { asOneStep, withHistory, beginDrag, endDrag } = createHistory(get, set);
 
     /**
@@ -641,7 +666,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       // where one mouse move can carry a wall well past a point, so rooms are
       // kept centred on their floors until the drag ends.
       const dragging = get().interacting;
-      const plan: Plan = refreshShowerWalls(
+      const plan: Plan = refreshBaseWalls(refreshShowerWalls(
         {
           ...next,
           rooms: next.rooms.map((r) => {
@@ -651,7 +676,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           }),
         },
         derived.rooms
-      );
+      ), derived.rooms);
 
       const s = get();
       // 031 — a curb or drain whose wall this edit took away is said once here, and stays marked on its room.
@@ -797,6 +822,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       const gone = (id: string | null, list?: { id: string }[]) => Boolean(id && !list?.some((x) => x.id === id));
       set({
         ...entry,
+        baseNotice: null,
         plan: was.plan,
         activeRunId,
         // The Wall tool stays ready for the next wall.
@@ -1037,7 +1063,7 @@ export const useTileFlowStore = create<TileFlowState>()(
 
 
       if (draft.kind === 'boundary') {
-        set({ room: roomFromShape({ boundary: ring, holes: [] }, room), draft: null });
+        setOutline(roomFromShape({ boundary: ring, holes: [] }, room), { draft: null });
       } else {
         const current = shapeOf(room);
         set({
@@ -1050,9 +1076,7 @@ export const useTileFlowStore = create<TileFlowState>()(
 
     setRoomShape: (shape) => {
       const { room } = get();
-      set({
-        room: shape ? roomFromShape(shape, room) : keepShower({ width: room.width, height: room.height }, room),
-      });
+      setOutline(shape ? roomFromShape(shape, room) : keepShower({ width: room.width, height: room.height }, room));
     },
 
     shapeProposal: null,
@@ -1091,7 +1115,7 @@ export const useTileFlowStore = create<TileFlowState>()(
               ),
             };
 
-      set({ room: roomFromShape(next, room) });
+      setOutline(roomFromShape(next, room));
     },
 
     setShapeWallLength: (wallIndex, lengthMM) => {
@@ -1131,7 +1155,7 @@ export const useTileFlowStore = create<TileFlowState>()(
         });
         return;
       }
-      set({ room: roomFromShape(next, room) });
+      setOutline(roomFromShape(next, room));
     },
 
     deleteHole: (holeIndex) => {
@@ -1178,11 +1202,7 @@ export const useTileFlowStore = create<TileFlowState>()(
     resetToRect: () => {
       const { room } = get();
       if (!room.shape) return;
-      set({
-        room: keepShower({ width: room.width, height: room.height }, room),
-        draft: null,
-        selectedWall: null,
-      });
+      setOutline(keepShower({ width: room.width, height: room.height }, room), { draft: null, selectedWall: null });
     },
 
     shapePast: [],
@@ -1263,6 +1283,25 @@ export const useTileFlowStore = create<TileFlowState>()(
           if (r.id !== activeRoomId) return r;
           const { mix: _old, ...rest } = r;
           return mix ? { ...rest, mix: moveMix(mix, o.x, o.y) } : rest;
+        }),
+      });
+    },
+
+    baseboard: null,
+    baseNotice: null,
+    setBaseboard: (baseboard) => {
+      const { plan, activeRoomId } = get();
+      set({ baseNotice: null });
+      if (!plan) {
+        set({ baseboard: baseboard as Baseboard | null });
+        return;
+      }
+      commitPlan({
+        ...plan,
+        rooms: plan.rooms.map((r) => {
+          if (r.id !== activeRoomId) return r;
+          const { baseboard: _old, ...rest } = r;
+          return baseboard ? { ...rest, baseboard: baseboard as Baseboard<WallRef> } : rest;
         }),
       });
     },
@@ -1454,7 +1493,8 @@ export const useTileFlowStore = create<TileFlowState>()(
         layoutRoom(s), // with its border, rug and shower (031)
         { tileConfig: s.tileConfig, alignment: s.alignment, weights: s.optimizationConfig.weights },
         assemblyId,
-        s.system
+        s.system,
+        s.baseboard
       );
       // Every preset is available to the plan, not just the one it started with.
       for (const id of [
