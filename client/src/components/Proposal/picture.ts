@@ -220,6 +220,7 @@ export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name
       const laid = floor.input.kind === 'plan' ? floor.input.roomLayouts[floor.input.roomId] : floor.input.layout;
       const regions: Record<string, Awaited<ReturnType<typeof palOf>>> = {};
       for (const r of laid.regions ?? []) regions[r.id] = await palOf(r.tileConfig);
+      if (laid.base) regions.base = await palOf(laid.base.tileConfig); // 041
       const png = m.renderFloorThumbnail(floor.input, await palOf(floor.tileConfig), { width: 900, height: 600 }, regions);
       const url = png ? await toJpeg(png, 900) : null;
       if (url) out.push({ name: floor.name, url });

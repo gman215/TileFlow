@@ -33,6 +33,7 @@ import ToolIcon from './ToolIcon';
 import WallLengthEditor from './WallLengthEditor';
 import AnchorLayer from './AnchorLayer';
 import CutLabels from './CutLabels';
+import BaseLine from './BaseLine';
 import ShowerLayer, { MovementJointLayer, OtherShowers } from './ShowerLayer';
 import { anchorAtClick } from './anchorPick';
 import { sameTarget, type RectEdge, type WallPreview, type WallTarget } from './wallEdit';
@@ -1522,6 +1523,9 @@ export default function TileCanvas() {
                 );
               })}
               {planTileElements}
+              {plan.rooms.map((r) => roomOrigins[r.id] && derived.rooms.get(r.id)?.status === 'ok' && (
+                <BaseLine key={`base-${r.id}`} base={roomLayouts[r.id]?.base} scale={scale} x={roomOrigins[r.id].x} y={roomOrigins[r.id].y} opacity={r.id === activeRoomId ? 1 : INACTIVE_ROOM_OPACITY} />
+              ))}
               <CutLabels scale={scale} />
               <PlanLayer scale={scale} interactive={planEditing} />
             </>
@@ -1551,6 +1555,7 @@ export default function TileCanvas() {
           {/* Tiles */}
           {tileElements}
           {regionElements}
+          <BaseLine base={layout?.base} scale={scale} />
           <CutLabels scale={scale} />
 
           {/* An outline proposed from an image — above everything, never hittable */}

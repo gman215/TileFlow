@@ -229,8 +229,8 @@ function BandFields({ band, grout, onChange }: { band: BandSpec | BorderSpec; gr
   );
 }
 
-/** A region product's colour and box size (019, 012) — keyed by its size like every product. */
-function ProductRow({ tile, label }: { tile: { width: number; height: number; grout: number; pattern: PatternType }; label: string }) {
+/** A region product's (or a baseboard tile's, 041) colour and box size (019, 012) — keyed by its size like every product. */
+export function ProductRow({ tile, label }: { tile: { width: number; height: number; grout: number; pattern: PatternType }; label: string }) {
   const finishes = useTileFlowStore((s) => s.finishes);
   const setFinish = useTileFlowStore((s) => s.setFinish);
   const setLook = useTileFlowStore((s) => s.setLook);
@@ -252,7 +252,7 @@ function ProductRow({ tile, label }: { tile: { width: number; height: number; gr
   };
   return (
     <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-1" data-testid={`mix-colour-${label === 'Rug tile' ? 'rug' : 'band'}`}>
+      <div className="flex flex-wrap items-center gap-1" data-testid={`mix-colour-${label === 'Rug tile' ? 'rug' : label === 'Its tile' ? 'base' : 'band'}`}>
         <span className="w-[60px] shrink-0 text-[10px] font-semibold text-ink-muted">{label}</span>
         {TILE_PALETTE.slice(0, 10).map((c) => {
           const on = c.hex.toUpperCase() === f.light.color.toUpperCase();
