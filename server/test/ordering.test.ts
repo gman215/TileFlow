@@ -25,6 +25,11 @@ test('keeps tile thickness and notch (029)', () => {
   assert.deepEqual(UpdateProjectSchema.parse({ ordering: { ...ordering, materials } }).ordering, { ...ordering, materials });
 });
 
+test('keeps what else the job buys (040)', () => {
+  const setting = { board: { places: ['room'], sheet: 'large', pack: 185 }, membrane: { places: ['room', 'run1'], kind: 'sheet' }, primer: { places: [] }, spacers: {}, clips: { pack: 96 }, sealant: { places: ['run1'] }, trim: { stock: 'long' } };
+  assert.deepEqual(UpdateProjectSchema.parse({ ordering: { ...ordering, setting } }).ordering, { ...ordering, setting });
+});
+
 test('accepts well-formed ordering, and none at all', () => {
   assert.deepEqual(CreateProjectSchema.parse({ ...base, ordering }).ordering, ordering);
   assert.equal(CreateProjectSchema.parse(base).ordering, undefined);
@@ -43,6 +48,9 @@ const bad: [string, unknown][] = [
   ['zero attic stock', { attic: { '300x600': { count: 0, unit: 'tiles' } } }],
   ['an unknown notch', { materials: { '300x600': { notch: 'rake' } } }],
   ['a tile a metre thick', { materials: { '300x600': { thickness: 1000 } } }],
+  ['an unknown membrane', { setting: { membrane: { places: [], kind: 'paint' } } }],
+  ['a pack of none', { setting: { clips: { pack: 0 } } }],
+  ['an item nobody has heard of', { setting: { glitter: {} } }],
   ['an unknown field', { rooms: {}, discount: 5 }],
   ['too many room buffers', { rooms: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`r${i}`, 10])) }],
 ];
