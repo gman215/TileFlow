@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Baseboard } from '@tileflow/geometry';
 import { applyProject, projectPayload } from '../src/hooks/useProjectActions';
-import { activeBaseboard, defaultBaseboard } from '../src/store/baseboard';
+import { activeBaseboard, defaultBaseboard, tiledWalls } from '../src/store/baseboard';
 import { nextGesture } from '../src/store/history';
 import { roomFeatureNotes } from '../src/store/planFeatures';
 import { layoutRoom, useTileFlowStore as store } from '../src/store/tileFlowStore';
@@ -86,6 +86,20 @@ describe('in the store', () => {
     s().setBaseboard(BASE);
     expect(applyProject({ ...saved(), mix: null, id: null } as never).ok).toBe(true);
     expect(s().baseboard).toBeNull();
+  });
+
+  it('finds the walls a wall run tiles already, to leave out first', () => {
+    twoRooms();
+    const room = s().plan!.rooms[0].id;
+    s().setBaseboard(OWN);
+    const base = () => s().derived!.rooms.get(room)!.base;
+    expect(tiledWalls(room, base(), s().wallRuns)).toEqual([]);
+    const edge = base()!.rings[0].edges[0];
+    s().addRunFromPlan(room, [edge.ref!.id]);
+    const skip = tiledWalls(room, base(), s().wallRuns);
+    expect(skip).toEqual([edge.ref]);
+    s().setBaseboard({ ...OWN, skip });
+    expect(base()!.rings[0].edges.map((e) => !!e.skip)).toEqual([true, false, false, false]);
   });
 
   it('says when a plan’s left-out wall is gone', () => {

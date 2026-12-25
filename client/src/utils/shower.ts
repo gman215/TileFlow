@@ -71,7 +71,8 @@ export function lengthText(mm: number, system: MeasurementSystem): string {
   if (system === 'metric') return `${(mm / 1000).toFixed(2)} m`;
   const inches = mm / 25.4;
   const ft = Math.floor((inches + 1 / 32) / 12);
-  const rest = formatImperialInchesFraction(inches - ft * 12);
+  // 95.9999 in is 8 ft, not 8 ft −0 in.
+  const rest = formatImperialInchesFraction(Math.max(0, inches - ft * 12));
   return ft > 0 ? `${ft} ft${rest === '0 in' ? '' : ` ${rest}`}` : rest;
 }
 

@@ -1,6 +1,6 @@
 import { baseCuts, type BaseCutGroup, type BaseLayout, type BaseRun, type BaseWall, type DerivedRoom, type Plan, type TileConfig } from '@tileflow/geometry';
 import { cutStepMM, pieceKey, type CutList } from '../hooks/useCutList';
-import { formatImperialInchesFraction, type MeasurementSystem } from './measurements';
+import type { MeasurementSystem } from './measurements';
 import { REGION_NAMES } from './order';
 import { lengthText, wallName, type WallNames } from './shower';
 
@@ -20,8 +20,11 @@ export interface BaseCutList extends Omit<CutList, 'groups'> {
   wallsOf: (g: BaseCutGroup) => string;
 }
 
+/** A drawn outline's, by edge. */
+export const plainWall = (edge: number) => `wall W${edge + 1}`;
+
 /** A plan room's baseboard walls by their own names; for the single room see `wallName`. */
-export function baseNames(plan: Plan, derived: DerivedRoom | undefined): WallNames {
+export function baseNames(plan: Plan, derived: DerivedRoom | undefined): (edge: number) => string {
   const edges = derived?.base?.rings[0]?.edges ?? [];
   return (edge) => {
     const id = edges.find((e) => e.wall === edge)?.ref?.id;
@@ -34,7 +37,7 @@ export function baseNames(plan: Plan, derived: DerivedRoom | undefined): WallNam
 export function baseWallName(base: BaseLayout, w: BaseWall, names: WallNames): string {
   if (w.island !== undefined) {
     const sides = base.walls.filter((x) => x.island === w.island);
-    return `cut-out ${w.island + 1}${sides.length > 1 ? `, side ${sides.indexOf(w) + 1}` : ''}`;
+    return `cut-out ${w.island + 1}${sides.length > 1 ? ` side ${sides.indexOf(w) + 1}` : ''}`;
   }
   return [...new Set(w.walls.map((i) => wallName(i, names)))].join(' + ');
 }
@@ -79,8 +82,6 @@ export function setOutNote(runs: BaseRun[]): string {
   return long.some((r) => r.sliver) ? 'set out on its own: the floor’s joints would leave a sliver' : 'set out on its own: the floor’s joints do not run that way';
 }
 
-const mm = (x: number, system: MeasurementSystem) => (system === 'metric' ? `${Math.round(x)} mm` : formatImperialInchesFraction(x / 25.4));
-
 export interface BaseRow {
   /** 1, 2 … — its number on the key plan */
   n: number;
@@ -108,7 +109,7 @@ export function baseRows(list: BaseCutList, system: MeasurementSystem, names: Wa
         text.push(j - k > 1 ? `${j - k} × ${what}` : what);
         k = j;
       }
-      return { at: wall.runs.length > 1 ? `from ${mm(Math.max(0, r.from), system)}` : '', pieces, text: text.join(', ') };
+      return { at: wall.runs.length > 1 ? `from ${lengthText(Math.max(0, r.from), system)}` : '', pieces, text: text.join(', ') };
     });
     return {
       n: i + 1,

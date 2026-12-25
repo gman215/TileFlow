@@ -82,7 +82,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
   return (
     <aside
       aria-label="Cut list"
-      className="absolute bottom-3 right-3 top-16 z-20 flex w-[370px] flex-col rounded-xl text-white"
+      className="absolute bottom-3 right-3 top-16 z-20 flex w-[370px] max-w-[calc(100vw-1.5rem)] flex-col rounded-xl text-white"
       style={CARD_STYLE}
     >
       <header className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
@@ -196,7 +196,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
           </div>
         )}
         Sizes along the tile's width × height, to the nearest {list?.precision ?? '1 mm'}. Notched and angled pieces show
-        their overall size; an L-shaped notch shows the piece cut out of it. Each cut uses a whole tile.
+        their overall size; an L-shaped notch shows the piece cut out of it. Each {base ? 'floor ' : ''}cut uses a whole tile.
       </footer>
     </aside>
   );

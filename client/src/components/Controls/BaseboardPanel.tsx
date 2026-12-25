@@ -51,8 +51,8 @@ export default function BaseboardPanel() {
   const edges = React.useMemo(() => {
     if (!spec?.on) return [];
     const base = plan ? d?.base : layoutRoom({ room, mix: null, baseboard: spec as Baseboard, plan: null }).base;
-    return [...(base?.rings[0]?.edges ?? [])].sort((a, b) => a.wall - b.wall);
-  }, [plan, d, room, spec]);
+    return [...(base?.rings[0]?.edges ?? [])].sort((a, b) => (plan ? wallName(a.wall, names).localeCompare(wallName(b.wall, names), 'en', { numeric: true }) : 0) || a.wall - b.wall);
+  }, [plan, d, room, spec, names]);
 
   const on = Boolean(spec?.on);
   const save = (next: Spec) => {
@@ -175,7 +175,7 @@ export default function BaseboardPanel() {
           <b>{baseSummary(list, system)}</b>
           {line && <> {line.joined ? <>— <b data-testid="base-extra">{line.order} more</b> to order with the floor’s.</> : <>— order <b data-testid="base-extra">{line.order}</b>, incl. {line.pct} %.</>}</>}
           <span className="block text-ink-muted">
-            {capital(baseSourceText(base))}, {formatWithUnit(height, td)} high{base.source === 'floor' && base.perTile > 1 ? `, with a ${formatWithUnit(DEFAULT_KERF_MM, td)} saw cut between` : ''}.
+            {capital(baseSourceText(base))}, {formatWithUnit(height, td)} high{base.source === 'floor' && base.perTile > 1 ? `, with a ${system === 'metric' ? `${DEFAULT_KERF_MM} mm` : '1/8 in'} saw cut between` : ''}.
           </span>
         </div>
       )}

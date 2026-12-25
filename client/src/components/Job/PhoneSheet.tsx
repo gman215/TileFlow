@@ -208,7 +208,7 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
             </div>
           ))
         )}
-        <p className="mt-2 text-[14px] text-neutral-700">Sizes along the tile’s width × height, to the nearest {job.precision}. Each cut uses a whole tile.</p>
+        <p className="mt-2 text-[14px] text-neutral-700">Sizes along the tile’s width × height, to the nearest {job.precision}. Each {job.base ? 'floor ' : ''}cut uses a whole tile.</p>
       </Section>
 
       <p className="border-t-2 border-black pt-3 text-[14px] text-neutral-700">
