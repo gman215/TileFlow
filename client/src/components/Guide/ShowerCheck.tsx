@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useMovementJoints, useShower, useWallNames } from '../../hooks/useShower';
+import { useSealantCounted } from '../../hooks/useMaterials';
 import { jointsNote, showerCheckRows, showerOrderText, type ShowerTone } from '../../utils/shower';
 
 const DOT: Record<ShowerTone, string> = { good: 'bg-green-600', warn: 'bg-amber-500', bad: 'bg-red-600' };
@@ -15,6 +16,7 @@ export default function ShowerCheck() {
   const joints = useMovementJoints();
   const system = useTileFlowStore((s) => s.system);
   const rect = useWallNames();
+  const inTubes = useSealantCounted();
   if (!view && !joints) return null;
   const rows = view
     ? showerCheckRows(view.slope, view.suit, view.split ? { foldTiles: view.split.foldTiles.length, drainTiles: view.split.drainTiles.length } : null, system, rect)
@@ -38,7 +40,7 @@ export default function ShowerCheck() {
       </ul>
       {view && view.slope.ok && (
         <p className="text-[11px] text-ink-secondary" data-testid="shower-order">
-          Also order: {showerOrderText(view.slope, joints, system)}
+          Also order: {showerOrderText(view.slope, inTubes ? null : joints, system)}
         </p>
       )}
     </section>

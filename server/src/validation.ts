@@ -457,6 +457,10 @@ const Pct = z.number().int().min(0).max(50);
 const ProductKey = /^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)(\|[01])?$/;
 const most = (n: number) => (r: Record<string, unknown>) => Object.keys(r).length <= n;
 
+/** 040 — the rooms and runs an item is for, and pieces in a pack */
+const SettingPlaces = z.array(Id).max(250);
+const Pack = z.number().int().min(1).max(10_000).optional();
+
 export const OrderingSchema = z
   .object({
     rooms: z.record(Id, Pct).refine(most(200), 'At most 200 room buffers').default({}),
@@ -493,6 +497,20 @@ export const OrderingSchema = z
           .refine((s) => (s.width === undefined) === (s.height === undefined), 'A sheet size needs both sides')
       )
       .refine(most(50), 'At most 50 products on sheets')
+      .optional(),
+    /** 040 — what else the job buys: an item is there when it is on; places are room and run ids */
+    setting: z
+      .object({
+        board: z.object({ places: SettingPlaces, sheet: z.enum(['small', 'large']), pack: Pack }).strict(),
+        membrane: z.object({ places: SettingPlaces, kind: z.enum(['liquid', 'sheet']) }).strict(),
+        primer: z.object({ places: SettingPlaces }).strict(),
+        spacers: z.object({ pack: Pack }).strict(),
+        clips: z.object({ pack: Pack }).strict(),
+        sealant: z.object({ places: SettingPlaces }).strict(),
+        trim: z.object({ stock: z.enum(['short', 'long']) }).strict(),
+      })
+      .partial()
+      .strict()
       .optional(),
     /** 029 — count the floor of a job with wall runs */
     floor: z.boolean().optional(),

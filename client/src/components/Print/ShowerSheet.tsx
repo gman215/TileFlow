@@ -47,9 +47,11 @@ export function ShowerSvg({ shower, joints, fs, hair, system }: { shower?: Showe
   );
 }
 
-export function ShowerRows({ shower, joints, system, rect, from, Row, h3 }: {
+export function ShowerRows({ shower, joints, inTubes, system, rect, from, Row, h3 }: {
   shower?: ShowerView;
   joints?: MovementJoints | null;
+  /** 040 — the sealant is on the job's materials page, in tubes */
+  inTubes?: boolean;
   system: MeasurementSystem;
   rect: WallNames;
   /** Where the left and top walls are: distances are taken from there */
@@ -74,7 +76,7 @@ export function ShowerRows({ shower, joints, system, rect, from, Row, h3 }: {
               {s.ok && <Row k="Slope" v={`${slopeText(s.minSlope, system)}${s.maxSlope > s.minSlope + 1e-9 ? ` – ${slopeText(s.maxSlope, system)}` : ''}; walls level at +${riseText(s.rise, system)}`} />}
               {s.curb && <Row k="Curb" v={`${wallName(s.curb.wall, rect).replace(/^the /, '')}, top ${riseText(s.curb.aboveDrain, system)} above the drain`} />}
               {s.ok && <Row k="Mortar" v={mortarText(s.volume, system).text} />}
-              {s.ok && <Row k="Also order" v={showerOrderText(s, joints ?? null, system)} />}
+              {s.ok && <Row k="Also order" v={showerOrderText(s, inTubes ? null : joints ?? null, system)} />}
               {shower?.suit && <Row k="Tile" v={suitabilityText(shower.suit, system).text} />}
               {s.flags.map((f, i) => (
                 <Row key={i} k={i === 0 ? 'Check' : ''} v={flagText(f, system, rect).text} />

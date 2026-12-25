@@ -86,3 +86,8 @@ describe('settings', () => {
     expect(useOrderStore.getState().materials).toEqual({});
   });
 });
+
+it('040: a stored item that is not well formed is not on, and the rest stay', () => {
+  expect(parseOrderSettings({ setting: { board: 'yes', membrane: { places: ['w', 7, 'w', ''], kind: 'paint' }, clips: { pack: -3 }, glitter: {} } }).setting).toEqual({ membrane: { places: ['w'], kind: 'liquid' }, clips: {} });
+  expect(parseOrderSettings({ rooms: {} })).not.toHaveProperty('setting');
+});

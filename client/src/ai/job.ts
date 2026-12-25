@@ -20,6 +20,7 @@ import {
   type Room,
   type RunAnchor,
   type RunLayout,
+  type SettingItem,
   type TileConfig,
   type WallRun,
 } from '@tileflow/geometry';
@@ -36,6 +37,7 @@ import { supplierOrder } from '../components/Proposal/supplier';
 import type { AreaUnit, OptionSurface } from '../components/Proposal/types';
 import { captureStateNow } from '../components/Proposal/useCapture';
 import { currentScreenBuffer } from '../hooks/useOrder';
+import { jobExtras } from '../hooks/useMaterials';
 import { cardSurfaces } from '../hooks/useSheets';
 import { showerView } from '../hooks/useShower';
 import { bufferOf, SINGLE_ROOM, useOrderStore } from '../store/orderStore';
@@ -105,7 +107,7 @@ export function jobNow() {
   const { attic, materials: settings } = useOrderStore.getState();
   const list = effectiveList();
   const unit: AreaUnit = system === 'imperial' ? 'ft2' : 'm2';
-  const materials = materialLines(surfaces, settings ?? {}, list, system);
+  const materials = materialLines(surfaces, settings ?? {}, list, system, jobExtras());
   const order = supplierOrder(surfaces, { list, attic, boxSizes, unit, sizeName: (s) => tileSize(s.tile, system), materials });
   return { surfaces, skipped, materials, order, list, unit, system: system as MeasurementSystem, places: placesOf(surfaces) };
 }
@@ -160,11 +162,11 @@ function scopeNote(id: string, what: string): string | null {
   return job.places.has(id) ? `This is for ${what} only. Also in the job: ${rest}.` : `This is for ${what} only, which is not counted in the job’s order. The job is ${rest}.`;
 }
 
-/** Thinset, grout and My prices' materials, as the set-out sheet's rows. */
+/** Thinset, grout and My prices' materials, as the set-out sheet's rows. The job's other items (040) are not one room's. */
 function materialFacts(id: string, surfaces: OptionSurface[], system: MeasurementSystem): FactDTO[] {
   const own = surfaces.filter((s) => baseId(s.id) === id);
   const several = placesOf(surfaces).size > 1;
-  return materialLines(own, useOrderStore.getState().materials ?? {}, effectiveList(), system).map((m) => fact(m.name, materialNeed(m, several)));
+  return materialLines(own, useOrderStore.getState().materials ?? {}, effectiveList(), system, jobExtras()).filter((m) => !m.item).map((m) => fact(m.name, materialNeed(m, several)));
 }
 
 /** The floor on screen, for the brief. `figures`: 004's own strings for it. Null without a layout. */
@@ -211,7 +213,7 @@ export function roomJob(stats: LayoutStatsDTO, figures: BriefFormattedDTO): JobD
       if (r.tone === 'good') facts.push(fact({ rise: 'Slope', slope: 'Slope', curb: 'Curb', tile: 'Tile on the slope', cuts: 'Shower cuts', flag: 'Shower' }[r.id], r.text));
       else checks.push(r.text);
     }
-    if (shower.slope.ok) facts.push(fact('Also order for the shower', showerOrderText(shower.slope, joints, system)));
+    if (shower.slope.ok) facts.push(fact('Also order for the shower', showerOrderText(shower.slope, inTubes(id) ? null : joints, system)));
   }
   if (joints) facts.push(fact('Movement joints', jointsNote(joints, system)));
 
@@ -226,6 +228,9 @@ function setOutFact(room: Room, alignment: Parameters<typeof effectiveSetOut>[1]
       : stats.room.anchor ?? (stats.room.referenceWall ? `the middle of wall ${stats.room.referenceWall}, lines parallel to it` : null);
   return from ? [fact('Set out from', from)] : [];
 }
+
+/** 040 — this floor's sealant is in the job's tubes. */
+const inTubes = (roomId: string) => Boolean(useOrderStore.getState().setting?.sealant?.places.includes(roomId));
 
 /** The joints where the app is showing them (016): off, they are nobody's figure yet. */
 function jointsFor(room: Room, tile: TileConfig, layout: LayoutResult | null) {
@@ -328,7 +333,7 @@ export interface AppLine {
   basis: string;
   price: LinePrice;
   /** What the app counts here, so the model's own line for it is left out */
-  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant';
+  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | SettingItem;
 }
 
 export interface EstimateJob {
@@ -401,14 +406,14 @@ export function estimateJob(): EstimateJob | null {
       quantity: m.qty,
       unit: m.unit,
       basis: `Needs ${m.need}, ${m.how}`,
-      price: m.price ? { by: 'list', rate: m.price, qty: m.qty, unit: m.unit } : m.bag ? { by: m.kind === 'grout' ? 'grout' : 'adhesive', weight: m.bag } : { by: 'model' },
-      counts: m.kind === 'other' ? 'material' : m.kind,
+      price: m.item === 'trim' && list?.labour.trim !== undefined ? { by: 'list', rate: convertRate(list.labour.trim, list.unit, unit, 'length'), qty: lenQty(m.lengthMm!, unit), unit: LENGTH_UNIT[unit] } : m.price ? { by: 'list', rate: m.price, qty: m.qty, unit: m.unit } : m.bag ? { by: m.kind === 'grout' ? 'grout' : 'adhesive', weight: m.bag } : { by: 'model' },
+      counts: m.item === 'membrane' ? 'waterproofing' : m.item ?? (m.kind === 'other' ? 'material' : m.kind),
     });
   });
 
   const each = (rate: number | undefined, qty: number, u: string): LinePrice => (rate !== undefined ? { by: 'list', rate, qty, unit: u } : { by: 'model' });
   const showers = showersNow();
-  showers.forEach(({ name, room, tile, layout, slope }, i) => {
+  showers.forEach(({ id, name, room, tile, layout, slope }, i) => {
     const at = showers.length > 1 ? ` — ${name}` : '';
     const linear = 'line' in slope.drain ? slope.drain.line : null;
     lines.push({
@@ -424,7 +429,7 @@ export function estimateJob(): EstimateJob | null {
     const mud = mortarText(slope.volume, system);
     lines.push({ id: `mud:${i}`, item: `Deck mud${at}`, category: 'other', quantity: mud.bags, unit: `${mud.bags === 1 ? 'bag' : 'bags'} (60 lb)`, basis: `${mud.text}, for the slope`, price: { by: 'model' }, counts: 'mortar bed' });
     const joints = jointsFor(room, tile, layout);
-    if (joints) {
+    if (joints && !inTubes(id)) {
       const mm = joints.length.field + joints.length.perimeter;
       lines.push({ id: `sealant:${i}`, item: `Joint sealant${at}`, category: 'other', quantity: lenQty(mm, unit), unit: LENGTH_UNIT[unit], basis: `${lengthText(mm, system)} of movement joint`, price: { by: 'model' }, counts: 'sealant' });
     }
@@ -432,7 +437,8 @@ export function estimateJob(): EstimateJob | null {
 
   const runs = store().wallRuns.map((r) => laidRun(r.id)).filter((r): r is NonNullable<typeof r> => r !== null);
   const trim = surfaces.reduce((a, s) => a + (s.trimMm ?? 0), 0) + runs.reduce((a, r) => a + nicheEdges(r.layout), 0);
-  if (trim > 0) {
+  // 040 — in stock lengths instead, when that is on.
+  if (trim > 0 && !useOrderStore.getState().setting?.trim) {
     const qty = lenQty(trim, unit);
     lines.push({
       id: 'trim',
@@ -498,15 +504,15 @@ export function estimateJob(): EstimateJob | null {
 /** The job's shower floors that can be sloped, in the order its rooms are. */
 function showersNow() {
   const s = captureStateNow();
-  const rooms: { name: string; room: Room; tile: TileConfig; layout: LayoutResult }[] = [];
+  const rooms: { id: string; name: string; room: Room; tile: TileConfig; layout: LayoutResult }[] = [];
   if (s.plan) {
     for (const r of s.plan.rooms) {
       const d = s.derived?.rooms.get(r.id);
       const lr = d ? toLayoutRoom(d, r) : null;
       const layout = s.roomLayouts[r.id];
-      if (lr?.room.shower && layout) rooms.push({ name: r.name, room: lr.room, tile: settingsOf(s.plan, r).tileConfig, layout });
+      if (lr?.room.shower && layout) rooms.push({ id: r.id, name: r.name, room: lr.room, tile: settingsOf(s.plan, r).tileConfig, layout });
     }
-  } else if (!s.floorOff && s.layout && s.room.shower) rooms.push({ name: 'Floor', room: s.room, tile: s.tileConfig, layout: s.layout });
+  } else if (!s.floorOff && s.layout && s.room.shower) rooms.push({ id: SINGLE_ROOM, name: 'Floor', room: s.room, tile: s.tileConfig, layout: s.layout });
   return rooms.flatMap((r) => {
     const slope = showerSlope(r.room);
     return slope?.ok ? [{ ...r, slope }] : [];

@@ -2,6 +2,7 @@ import React from 'react';
 import { defaultNotch, defaultThickness, NOTCHES, type NotchId, type PatternType } from '@tileflow/geometry';
 import { useMaterialLines } from '../../hooks/useMaterials';
 import CountFloor from './CountFloor';
+import SettingItems from './SettingItems';
 import { useOrderStore } from '../../store/orderStore';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileSize } from '../Proposal/format';
@@ -43,7 +44,7 @@ function Lines({ lines, testId }: { lines: MaterialLine[]; testId: string }) {
 /**
  * 029 — thinset and grout for the whole job, worked out from the layout, with
  * the two things it has to assume (thickness, notch) open to change. Neither
- * re-lays the tiles.
+ * re-lays the tiles. Under it, what else the job buys (040).
  */
 export default function MaterialsPanel() {
   const { lines, surfaces, skipped, several } = useMaterialLines();
@@ -76,6 +77,7 @@ export default function MaterialsPanel() {
       </p>
       <Lines lines={lines} testId="material-line" />
       <CountFloor />
+      <SettingItems surfaces={surfaces} lines={lines} />
       <details className="text-[12px]">
         <summary className="cursor-pointer text-[11px] font-medium text-ink-secondary hover:text-ink coarse:min-h-12 coarse:py-3">Tile thickness and trowel</summary>
         <div className="mt-2 space-y-3">

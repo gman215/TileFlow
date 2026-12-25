@@ -138,6 +138,37 @@ it('brings a mosaic on sheets, and an option counted in them, back exactly (035)
   }
 });
 
+it('brings what else the job buys back exactly, without places that are gone (040)', async () => {
+  waveSix();
+  const [room, run] = [s().plan!.rooms[0].id, s().wallRuns[0].id];
+  const o = useOrderStore.getState();
+  expect(projectPayload().ordering).not.toHaveProperty('setting');
+  o.setSetting('board', { places: [run, 'gone'], sheet: 'large', pack: 185 });
+  o.setSetting('membrane', { places: [room, run], kind: 'sheet' });
+  o.setSetting('primer', { places: [] });
+  o.setSetting('spacers', {});
+  o.setSetting('clips', { pack: 96 });
+  o.setSetting('sealant', { places: [run] });
+  o.setSetting('trim', { stock: 'long' });
+  const payload = JSON.parse(JSON.stringify(projectPayload()));
+  expect(payload.ordering.setting).toEqual({ board: { places: [run], sheet: 'large', pack: 185 }, membrane: { places: [room, run], kind: 'sheet' }, primer: { places: [] }, spacers: {}, clips: { pack: 96 }, sealant: { places: [run] }, trim: { stock: 'long' } });
+  o.load(EMPTY_ORDER);
+  expect(useOrderStore.getState().setting).toEqual({});
+  expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+  expect(await importFile(file(toFile(payload)))).toBe(true);
+  expect(JSON.parse(JSON.stringify(projectPayload())).ordering).toEqual(payload.ordering);
+  // Refused, not guessed.
+  for (const bad of [{ membrane: { places: [run], kind: 'paint' } }, { clips: { pack: 0 } }, { glitter: {} }]) {
+    expect((await parseFile(toFile({ ...payload, ordering: { ...payload.ordering, setting: bad } }))).ok).toBe(false);
+  }
+  // It is this job's: the next one starts without, and all off is as if never on.
+  useOrderStore.getState().newProject();
+  expect(projectPayload().ordering).not.toHaveProperty('setting');
+  o.setSetting('spacers', {});
+  o.setSetting('spacers', null);
+  expect(projectPayload().ordering).not.toHaveProperty('setting');
+});
+
 it('counts the tiles of plan-room rugs, borders and niches towards the limit', async () => {
   const good = waveSix();
   const tiny = (f: (p: any) => void) => {

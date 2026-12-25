@@ -3,7 +3,7 @@ import { useTileFlowStore } from '../store/tileFlowStore';
 import { mixPayload, parseMix } from '../utils/mix';
 import type { ProjectDTO } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
-import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
+import { useOrderStore, orderSettingsOf, parseOrderSettings, prunedSetting, SINGLE_ROOM } from '../store/orderStore';
 import { finishesPayload, validFinishes } from '../utils/finish';
 import { loadSavedProposal, savedProposal, useProposalStore } from '../store/proposalStore';
 import { validShower } from '../utils/shower';
@@ -177,7 +177,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
 function prunedOrdering(roomIds: string[], runIds: string[]) {
   const s = orderSettingsOf(useOrderStore.getState());
   const keep = (rec: Record<string, number>, ids: string[]) => Object.fromEntries(Object.entries(rec).filter(([k]) => ids.includes(k)));
-  return { ...s, rooms: keep(s.rooms, roomIds), runs: keep(s.runs, runIds) };
+  return { ...s, rooms: keep(s.rooms, roomIds), runs: keep(s.runs, runIds), ...(s.setting ? { setting: prunedSetting(s.setting, [...roomIds, ...runIds]) } : {}) };
 }
 
 /** Keep only well-formed entries — a stored value is still outside input. */
