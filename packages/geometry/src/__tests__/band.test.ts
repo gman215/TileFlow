@@ -246,11 +246,15 @@ describe('a new band starts on a joint, clear of the niche (AC-1.2)', () => {
     const beside = make([[], [niche]]);
     const b = bandStart(beside, lay(beside), spec, want);
     expect(b + bandHeight(spec) <= niche.y || b >= niche.y + niche.height).toBe(true);
-    // A valve is stepped clear of too, where a height near by allows it.
-    const valve = feat('v', 'valve', u(s, 360, 14.5), at - u(s, 60, 2.5), u(s, 180, 7), u(s, 180, 7), { round: true });
-    const withValve = make([[], [], [valve]]);
-    const c = bandStart(withValve, lay(withValve), spec, want);
+    // A valve is stepped clear of when a course near by is clear of it: with small tile, not with large.
+    const valve = feat('v', 'valve', u(s, 360, 14.5), u(s, 1130, 44.5), u(s, 180, 7), u(s, 180, 7), { round: true });
+    const small = { ...make([[], [], [valve]]), tileConfig: { ...plain.tileConfig, width: u(s, 150, 6), height: u(s, 75, 3) } };
+    const c = bandStart(small, lay(small), spec, want);
     expect(c + bandHeight(spec) <= valve.y || c >= valve.y + valve.width).toBe(true);
+    expect(Math.abs(c - want)).toBeLessThan(u(s, 250, 10));
+    const tall = (features: WallFeature[][]) => ({ ...make(features), tileConfig: { ...plain.tileConfig, height: u(s, 600, 24) } });
+    const large = tall([[], [], [valve]]);
+    expect(bandStart(large, lay(large), spec, want)).toBeCloseTo(bandStart(tall([]), lay(tall([])), spec, want), 6);
     // No level joint: the height asked for.
     const hex = { ...plain, tileConfig: { ...plain.tileConfig, pattern: 'herringbone' as const } };
     expect(bandStart(hex, lay(hex), spec, want)).toBe(want);

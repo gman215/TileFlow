@@ -21,6 +21,8 @@ export const BAND_PATTERNS = ['grid', 'offset-1/2', 'checkerboard'] as const sat
 
 /** Heights closer than this are one height, mm */
 const ON = 0.05;
+/** How much farther from the height asked for a new band goes to miss a valve, mm */
+const VALVE_STEP = 200;
 /** A course with less than this under the band is not there, mm */
 const NOTHING = 0.5;
 
@@ -129,7 +131,7 @@ const nearest = (list: number[], to: number): number | undefined => (list.length
 /**
  * Where a new band starts (AC-1.2): the height nearest `want` that leaves the
  * course below whole, on as many walls and clear of as many windows and
- * niches as can be, then of valves and other fittings. `want` itself where the pattern has no level joints.
+ * niches as can be; then of valves and other fittings, if a course near by is. `want` itself where the pattern has no level joints.
  */
 export function bandStart(run: WallRun, layout: RunLayout | undefined, band: Pick<WallBand, 'rows' | 'tile'>, want: number): number {
   const W = bandHeight(band);
@@ -142,7 +144,11 @@ export function bandStart(run: WallRun, layout: RunLayout | undefined, band: Pic
       0
     );
   const against = (b: number) => run.panels.filter((p) => b + W > p.height).length + crossed(b, true);
-  return [...list].sort((a, b) => against(a) - against(b) || crossed(a, false) - crossed(b, false) || Math.abs(a - want) - Math.abs(b - want))[0];
+  const byNear = [...list].sort((a, b) => against(a) - against(b) || Math.abs(a - want) - Math.abs(b - want));
+  const best = byNear[0];
+  // A course of small tile is worth moving for a valve; a course of large tile would leave the band far too low or high.
+  const near = byNear.filter((b) => against(b) === against(best) && Math.abs(b - want) <= Math.abs(best - want) + VALVE_STEP);
+  return near.reduce((a, b) => (crossed(b, false) < crossed(a, false) ? b : a), best);
 }
 
 /** Where square openings (windows, niches) cross a band on its wall: a drawing keeps these clear. Panel-local, as `b` is. */
