@@ -13,7 +13,7 @@ import { jobExtras } from '../src/hooks/useMaterials';
 import { usePriceListStore } from '../src/store/priceListStore';
 import { useJointPrefs } from '../src/store/showerPrefs';
 import { useOrderStore } from '../src/store/orderStore';
-import { leftOutNote, materialLines } from '../src/utils/materials';
+import { leftOutNote, listItem, materialLines } from '../src/utils/materials';
 import { settingChoices, settingPlaces, settingReason, startSetting } from '../src/utils/setting';
 import { CASES, layAll, reset, s, setUp, store } from './helpers037';
 
@@ -126,10 +126,58 @@ describe('nothing twice (R2)', () => {
     setUp('single room');
     everywhere();
     expect(items()).toContain('board');
-    setList({ name: 'HardieBacker 1/4' }, { name: 'Mesh joint tape' }, { name: 'Backer screws' }, { name: 'Silicone' }, { name: 'RedGard', kind: 'membrane' }, { name: 'Leveling clips' }, { name: '1/8 spacers' }, { name: 'ECO Prim primer' });
+    setList({ name: 'HardieBacker 1/4' }, { name: 'Mesh joint tape' }, { name: 'Backer screws' }, { name: 'Silicone' }, { name: 'RedGard', kind: 'membrane' }, { name: 'Kerdi-Band' }, { name: 'Leveling clips' }, { name: '1/8 spacers' }, { name: 'ECO Prim primer' });
     expect(items()).toEqual([]);
     setList({ name: 'Silicone', on: 'wall' }, { name: 'Grout sealer' });
     expect(items()).toEqual(expect.arrayContaining(['board', 'sealant', 'primer']));
+  });
+
+  it('a product in My prices takes its own line only: its screws, tape and mortar are still counted', () => {
+    setUp('single room');
+    turnOn('board');
+    const bags = () => jobNow().materials.filter((m) => m.kind === 'thinset').map((m) => m.need);
+    const [screws, tape, mortar] = [line('screws')!.need, line('board-tape')!.need, bags()];
+    setList({ name: 'HardieBacker 1/4' });
+    expect(items()).toEqual(['screws', 'board-tape']);
+    expect([line('screws')!.need, line('board-tape')!.need, bags()]).toEqual([screws, tape, mortar]);
+    setUp('wall run, niche in another tile');
+    const run = s().wallRuns[0].id;
+    useOrderStore.getState().setSetting('membrane', { places: [run], kind: 'sheet' });
+    const [corner, bed] = [line('corner-tape')!.need, bags()];
+    setList({ name: 'Kerdi', kind: 'membrane' });
+    expect(items()).toEqual(['corner-tape']);
+    expect([line('corner-tape')!.need, bags()]).toEqual([corner, bed]);
+  });
+
+  it('a product used on the floor alone leaves the walls’ sealant and trim, and the other way round', () => {
+    setUp('mosaic on sheets, floor and niche');
+    const run = s().wallRuns[0].id;
+    turnOn('sealant', 'trim');
+    const ft = () => Number(line('sealant')?.need.split(' ')[0] ?? 0);
+    const [all, trim] = [ft(), line('trim')!.need];
+    setList({ name: 'Silicone', on: 'floor' }, { name: 'Bullnose', on: 'floor' });
+    const walls = ft();
+    expect(line('trim')!.need).toBe(trim);
+    setList({ name: 'Silicone', on: 'wall' }, { name: 'Bullnose', on: 'wall' });
+    const floor = ft();
+    expect(line('trim')).toBeUndefined();
+    expect(walls).toBeGreaterThan(0);
+    expect(floor).toBeGreaterThan(0);
+    // The joint between them is one of the two's, never both's or neither's.
+    expect(walls + floor).toBeCloseTo(all, 0);
+    expect(run).toBeTruthy();
+  });
+
+  it('tells products apart by name', () => {
+    const is = (name: string, kind: ListMaterial['kind'] = 'other') => listItem({ name, kind });
+    expect(['Schluter Ditra', 'Uncoupling membrane', 'Crack isolation membrane', 'Grout sealer', 'Schluter'].map((n) => is(n))).toEqual([null, null, null, null, null]);
+    expect([is('Ditra', 'membrane'), is('', 'membrane'), is('RedGard waterproofing and crack prevention membrane', 'membrane'), is('Kerdi', 'membrane')]).toEqual([null, 'membrane', 'membrane', 'membrane']);
+    expect(['Kerdi-Band', 'Kerdi-Board', 'Schluter Jolly', 'Waterproof backer board', 'Hydro Ban'].map((n) => is(n))).toEqual(['corner-tape', 'board', 'trim', 'board', 'membrane']);
+    // An uncoupling mat does not waterproof a shower.
+    setUp('single room');
+    useOrderStore.getState().setSetting('membrane', { places: ['room'], kind: 'liquid' });
+    setList({ name: 'Ditra', kind: 'membrane' });
+    expect(items()).toEqual(['membrane']);
   });
 
   it('board and sheet membrane are set in mortar that is rounded with the tile’s', () => {
@@ -243,6 +291,13 @@ describe('the model’s lines (AC-4.2)', () => {
     for (const item of NAMED[key]) expect([item, appCounts(other(item), lines)]).toEqual([item, true]);
     for (const k of KEYS) if (k !== key && !(key === 'trim' && k === 'trim')) for (const item of NAMED[k]) expect([key, item, appCounts(other(item), lines)]).toEqual([key, item, false]);
     for (const item of ['Grout sealer', 'Grout float and sponge', 'Uncoupling membrane', 'Tile saw rental', 'Disposal']) expect([item, appCounts(other(item), lines)]).toEqual([item, false]);
+  });
+
+  it('with nothing on, a mat in My prices does not leave out the model’s trim or waterproofing', () => {
+    setUp('single room');
+    setList({ name: 'Schluter Ditra' });
+    const { lines } = estimateJob()!;
+    for (const item of ['Edge trim', 'Waterproofing membrane', 'Silicone caulk']) expect([item, appCounts(other(item), lines)]).toEqual([item, false]);
   });
 
   it('an item is asked a price for, and the estimate has it once', () => {

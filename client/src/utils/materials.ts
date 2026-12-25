@@ -64,20 +64,25 @@ export interface JobExtras {
 /** 040 — an item by its usual names, the more particular first: in My prices, and in an AI estimate. */
 const ITEM_NAMES: [SettingItem, RegExp][] = [
   ['screws', /\b(screws?|fasteners?)\b/i],
-  ['corner-tape', /\b(seal(ing)?|corner|waterproof\w*|membrane)[\w -]*(tape|band)\b/i],
+  ['corner-tape', /\b(seal(ing)?|corner|waterproof\w*|membrane)[\w -]*(tape|band)\b|\bkerdi[- ]?band\b/i],
   ['board-tape', /\b(mesh|joint|seam|fib(er|re)glass|alkali|board)[\w -]*tape\b/i],
   ['clips', /\b(clips?|wedges?|level+ing (system|kit|spacers?|caps?))\b/i],
   ['spacers', /\bspacers?\b/i],
+  ['board', /\b(backer ?-?boards?|cement ?boards?|(tile|cement) backer\w*|backer units?|cbu|hardie ?backer|durock|wonder ?board|kerdi[- ]?board)\b/i],
   ['membrane', /\b(membrane|waterproof\w*|redgard|hydro ?ban|kerdi)\b/i],
-  ['board', /\b(backer ?-?boards?|cement ?boards?|(tile|cement) backer\w*|backer units?|cbu|hardie ?backer|durock|wonder ?board)\b/i],
   ['primer', /\bprimer\b/i],
   ['sealant', /\b(sealants?|silicone|caulk\w*)\b/i],
-  ['trim', /\b(trims?|edging|edge profiles?|bullnose|jolly|schluter)\b/i],
+  ['trim', /\b(trims?|edging|edge profiles?|bullnose|jolly)\b/i],
 ];
-export const itemNamed = (name: string): SettingItem | null => ITEM_NAMES.find(([, re]) => re.test(name))?.[0] ?? null;
-/** What a My prices material is; a membrane by its kind. */
+/** A mat under the tile that is not sold as waterproofing. */
+export const isOtherMat = (name: string) => /\b(uncoupling|decoupling|crack|anti-?fracture|sound|ditra|underlay\w*)\b/i.test(name) && !/\b(waterproof\w*|redgard|hydro ?ban|kerdi)\b/i.test(name);
+export const itemNamed = (name: string): SettingItem | null => {
+  const item = ITEM_NAMES.find(([, re]) => re.test(name))?.[0] ?? null;
+  return item === 'membrane' && isOtherMat(name) ? null : item;
+};
+/** What a My prices material is; a membrane by its kind, unless its name says it is another mat. */
 export const listItem = (m: Pick<ListMaterial, 'kind' | 'name'>): SettingItem | null =>
-  m.kind === 'membrane' ? 'membrane' : m.kind === 'other' ? itemNamed(m.name) : null;
+  m.kind === 'membrane' ? (isOtherMat(m.name) ? null : 'membrane') : m.kind === 'other' ? itemNamed(m.name) : null;
 
 export const notchName = (id: NotchId, system: MeasurementSystem) => NOTCHES.find((n) => n.id === id)![system];
 
@@ -92,7 +97,7 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
   const covered: Covered = (item, on) => typed.some((m) => (m.on === 'all' || m.on === on) && listItem(m) === item);
   const parts: SettingSurface[] = extras ? surfaces.map((s) => ({ id: s.id, kind: s.kind, name: s.name, areaMm2: s.areaMm2, tile: { ...s.tile, pattern: s.tile.pattern as PatternType }, placed: s.placed, onSheets: Boolean(s.sheets), trimMm: s.trimMm ?? 0 })) : [];
   // 040 — board on a floor and a sheet membrane are set in mortar: one more bed for the same bags.
-  const beds = extras ? settingBeds(parts, extras.places, extras.setting, covered) : [];
+  const beds = extras ? settingBeds(parts, extras.places, extras.setting) : [];
   // Counted once: where My prices has one, that is the one bought.
   const left = (kind: 'thinset' | 'grout'): MaterialSurface[] =>
     surfaces
@@ -158,7 +163,9 @@ function settingLine(n: SettingNeed, c: { system: MeasurementSystem; nameOf: (id
   const length = (mm: number) => `${about(lenQty(mm, unit))} ${LENGTH_UNIT[unit]}`;
   const liquid = (q: number) => `${about(q)} ${imperial ? 'gal' : 'L'}`;
   const pail = pack('pail', 'pails', `${imperial ? n.size : n.size.toFixed(1)} ${imperial ? 'gal' : 'L'}`);
-  const at = n.places.length ? `for ${where(n.places.map(c.nameOf))}` : '';
+  // The first few: the list itself says what the whole job is.
+  const names = [...new Set(n.places.map(c.nameOf))];
+  const at = names.length ? `for ${names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')}` : '';
   const line = (name: string, unit: string, need: string, ...how: (string | false | undefined)[]): MaterialLine => ({
     short: name, name, qty: n.qty, unit, need, how: how.filter(Boolean).join('; '), source: 'computed', kind: n.item === 'membrane' ? 'membrane' : 'other', item: n.item,
   });
@@ -181,7 +188,7 @@ function settingLine(n: SettingNeed, c: { system: MeasurementSystem; nameOf: (id
     case 'corner-tape':
       return line('Waterproofing — corner tape', pack('roll', 'rolls', imperial ? '16 ft 5 in' : '5 m'), length(n.need), 'corners and floor-to-wall joints', waste);
     case 'primer':
-      return line('Primer', pail, liquid(n.need), at, 'one coat');
+      return line('Primer', pail, liquid(n.need), at, 'one coat of a bonding primer');
     case 'spacers':
       return line('Tile spacers', pack('bag', 'bags', `${n.size}`), `${Math.ceil(n.need)} spacers`, 'one at each joint crossing, and 10 % spare');
     case 'clips':

@@ -26,7 +26,7 @@ import type {
   MeasurementSystem,
 } from '@api/_lib/types';
 import { lineCents, round2 } from '../components/Proposal/math';
-import { itemNamed } from '../utils/materials';
+import { isOtherMat, itemNamed } from '../utils/materials';
 import type { AppLine, EstimateJob } from './job';
 
 /** What the arithmetic needs to know about the job — all the app's figures. */
@@ -122,8 +122,6 @@ const NAMES: Partial<Record<AppLine['counts'], RegExp>> = {
   sealant: /\b(sealants?|silicone|caulk\w*)\b/i,
   membrane: /\b(membrane|waterproof\w*)\b/i,
 };
-/** 040 — a sheet under the tile that is not the waterproofing the app counts. */
-const OTHER_MEMBRANE = /\b(uncoupling|crack|anti-?fracture|sound|ditra|underlay\w*)\b/i;
 const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /**
@@ -140,7 +138,7 @@ export function appCounts(line: Pick<EstimateLineDTO, 'item' | 'category'>, app:
   return app.some((a) => {
     if (a.counts === 'tile' || a.counts === 'thinset' || a.counts === 'grout') return false;
     // 040 — the same item by its usual names; an installer's own product is known by what it is, too.
-    if (a.counts === 'waterproofing') return NAMES.membrane!.test(item) && !OTHER_MEMBRANE.test(item);
+    if (a.counts === 'waterproofing') return named === 'membrane' || (NAMES.membrane!.test(item) && !isOtherMat(item));
     if (named && named === (a.counts === 'material' ? itemNamed(a.item) : a.counts)) return true;
     if (a.counts !== 'material') return NAMES[a.counts]?.test(item) ?? false;
     const [x, y] = [words(a.item), words(item)];

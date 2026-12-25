@@ -138,7 +138,7 @@ export function floorPlace(id: string, room: Room, layout: LayoutResult | null, 
   return { id, kind: 'floor', edge: length.perimeter, onRooms: [], corners: 0, field: length.field, sloped: Boolean(room.shower), boarded: 0, nicheEdge: 0 };
 }
 
-/** The plan wall has cement board (any substrate) on the side this room sees. */
+/** The plan wall has board to tile on, by its layer's name, on the side this room sees. */
 export function boardedToward(plan: Plan, derived: DerivedFloors, wallId: string, roomId: string): boolean {
   const wall = plan.walls.find((w) => w.id === wallId);
   const at = (id?: string) => plan.nodes.find((n) => n.id === id)?.position;
@@ -151,7 +151,7 @@ export function boardedToward(plan: Plan, derived: DerivedFloors, wallId: string
   // As the takeoff has it: y is down, so a positive cross product is the right side.
   const right = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0;
   const side = right ? layers.slice(core + 1) : layers.slice(0, core);
-  return side.some((l) => l.thickness > 0 && (l.function === 'substrate' || /cement|backer/i.test(l.material)));
+  return side.some((l) => l.thickness > 0 && /cement|backer|durock|cbu/i.test(l.material));
 }
 
 /** `run` with its plan walls resolved (`resolveRun`). */
@@ -182,9 +182,10 @@ export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, der
 /**
  * Where planes meet in the ticked places, mm, each joint once: a wall standing on
  * a ticked room shares that room's edge, and walls not linked to a plan are taken
- * to stand round the ticked sloped showers, as far as those go.
+ * to stand round the ticked sloped showers, as far as those go. `skip` leaves
+ * out one kind's: a joint between the two is the floor's.
  */
-export function changesOfPlane(places: SettingPlace[], ticked: string[]): number {
+export function changesOfPlane(places: SettingPlace[], ticked: string[], skip: (kind: 'floor' | 'wall') => boolean = () => false): number {
   const on = places.filter((p) => ticked.includes(p.id));
   const floors = new Set(on.filter((p) => p.kind === 'floor').map((p) => p.id));
   const sum = (of: (p: SettingPlace) => number) => on.reduce((a, p) => a + of(p), 0);
@@ -192,7 +193,7 @@ export function changesOfPlane(places: SettingPlace[], ticked: string[]): number
   const showers = sum((p) => (p.sloped ? p.edge : 0));
   const loose = sum((p) => (p.kind === 'wall' ? p.edge : 0));
   const linked = sum((p) => p.onRooms.reduce((a, r) => a + (floors.has(r.id) ? 0 : r.mm), 0));
-  return sum((p) => p.corners) + floorEdge + Math.max(0, loose - showers) + linked;
+  return (skip('floor') ? 0 : floorEdge) + (skip('wall') ? 0 : sum((p) => p.corners) + Math.max(0, loose - showers) + linked);
 }
 
 // ─── Needs ────────────────────────────────────────────────────────────────────
@@ -239,18 +240,18 @@ function ownKind(surfaces: SettingSurface[]): (s: SettingSurface) => boolean {
   return (s) => kinds.get(placeId(s.id)) === s.kind;
 }
 
-/** What My prices has already: that item on that kind of surface is not counted here. */
+/** What My prices has already: that item on that kind of surface is not counted here. What goes with it still is. */
 export type Covered = (item: SettingItem, kind: 'floor' | 'wall') => boolean;
 
 const sumArea = (list: SettingSurface[]) => list.reduce((a, s) => a + s.areaMm2, 0);
 const idsOf = (list: SettingSurface[]) => [...new Set(list.map((s) => placeId(s.id)))];
 
 /** What gets board, by kind of surface: the area left after sloped showers and boarded plan walls. */
-function boardAreas(surfaces: SettingSurface[], places: SettingPlace[], setting: JobSetting, covered: Covered) {
+function boardAreas(surfaces: SettingSurface[], places: SettingPlace[], setting: JobSetting) {
   const own = ownKind(surfaces);
   const by = new Map(places.map((p) => [p.id, p]));
   return (['floor', 'wall'] as const).flatMap((on) => {
-    if (!setting.board || covered('board', on)) return [];
+    if (!setting.board) return [];
     const list = surfaces.filter((s) => s.kind === on && own(s) && setting.board!.places.includes(placeId(s.id)) && !by.get(placeId(s.id))?.sloped);
     let area = 0;
     let boarded = 0;
@@ -270,16 +271,16 @@ function boardAreas(surfaces: SettingSurface[], places: SettingPlace[], setting:
 }
 
 /** The wet places' surfaces that need a membrane, all kinds: a curb or a base in a shower is wet too. */
-const wetSurfaces = (surfaces: SettingSurface[], setting: JobSetting, covered: Covered) =>
-  setting.membrane ? surfaces.filter((s) => setting.membrane!.places.includes(placeId(s.id)) && s.areaMm2 > 0 && !covered('membrane', s.kind)) : [];
+const wetSurfaces = (surfaces: SettingSurface[], setting: JobSetting) =>
+  setting.membrane ? surfaces.filter((s) => setting.membrane!.places.includes(placeId(s.id)) && s.areaMm2 > 0) : [];
 
 /** The mortar board on a floor and a sheet membrane are set in, for `thinsetNeeds` to round with the tile's. */
-export function settingBeds(surfaces: SettingSurface[], places: SettingPlace[] | null, setting: JobSetting, covered: Covered): (MaterialSurface & { kind: 'floor' | 'wall' })[] {
+export function settingBeds(surfaces: SettingSurface[], places: SettingPlace[] | null, setting: JobSetting): (MaterialSurface & { kind: 'floor' | 'wall' })[] {
   if (!places) return [];
   const tile: MaterialTile = { width: 100, height: 100, grout: 0, pattern: 'grid' };
   const bed = (name: string, kind: 'floor' | 'wall', areaMm2: number, notch: 'sq1-4' | 'v3-16') => ({ name, kind, areaMm2, tile, product: '', groutColour: '', bed: notch });
-  const boards = boardAreas(surfaces, places, setting, covered).filter((b) => b.on === 'floor').map((b) => bed('under the backer board', 'floor', b.area, 'sq1-4'));
-  const wet = setting.membrane?.kind === 'sheet' ? wetSurfaces(surfaces, setting, covered) : [];
+  const boards = boardAreas(surfaces, places, setting).filter((b) => b.on === 'floor').map((b) => bed('under the backer board', 'floor', b.area, 'sq1-4'));
+  const wet = setting.membrane?.kind === 'sheet' ? wetSurfaces(surfaces, setting) : [];
   const sheets = (['floor', 'wall'] as const).flatMap((k) => {
     const area = sumArea(wet.filter((s) => s.kind === k));
     return area > 0 ? [bed('under the membrane', k, area * ROLL_LAP, 'v3-16')] : [];
@@ -301,30 +302,32 @@ export function settingNeeds(surfaces: SettingSurface[], places: SettingPlace[] 
     out.push({ ...rest, ...(Array.isArray(sizes) ? packFor(n.need, sizes) : { size: sizes, qty: wholeBags(n.need / sizes) }) });
   };
   const free = (item: SettingItem) => (s: SettingSurface) => !covered(item, s.kind);
-  const all = (item: SettingItem) => surfaces.some((s) => covered(item, s.kind));
+  const planes = (item: SettingItem, ids: string[]) => changesOfPlane(counted, ids, (kind) => covered(item, kind));
   const counted = places?.filter((p) => surfaces.some((s) => placeId(s.id) === p.id)) ?? [];
 
   if (places && setting.board) {
     const sheet = BOARD_SHEETS[system][setting.board.sheet];
     const size = sheet.width * sheet.height;
-    const boards = boardAreas(surfaces, counted, setting, covered);
-    for (const b of boards) add({ item: 'board', on: b.on, need: plus(b.area), sizes: size, places: b.places, ...(b.boarded > 0 ? { boarded: b.boarded } : {}) });
+    const boards = boardAreas(surfaces, counted, setting);
+    const need = (item: SettingItem) => boards.filter((b) => !covered(item, b.on));
+    for (const b of need('board')) add({ item: 'board', on: b.on, need: plus(b.area), sizes: size, places: b.places, ...(b.boarded > 0 ? { boarded: b.boarded } : {}) });
     const ids = boards.flatMap((b) => b.places);
-    if (!all('screws')) add({ item: 'screws', need: boards.reduce((a, b) => a + (plus(b.area) / size) * screwsPerSheet(sheet, b.on), 0), sizes: setting.board.pack ?? DEFAULT_PACK.board, places: ids });
-    const joints = boards.reduce((a, b) => a + (b.area / size) * (sheet.width + sheet.height), 0);
-    if (!all('board-tape')) add({ item: 'board-tape', need: plus(joints), length: joints, sizes: BOARD_TAPE[system], places: ids });
+    add({ item: 'screws', need: need('screws').reduce((a, b) => a + (plus(b.area) / size) * screwsPerSheet(sheet, b.on), 0), sizes: setting.board.pack ?? DEFAULT_PACK.board, places: ids });
+    const joints = need('board-tape').reduce((a, b) => a + (b.area / size) * (sheet.width + sheet.height), 0);
+    add({ item: 'board-tape', need: plus(joints), length: joints, sizes: BOARD_TAPE[system], places: ids });
   }
 
-  const wet = places ? wetSurfaces(surfaces, setting, covered) : [];
+  const wet = places ? wetSurfaces(surfaces, setting) : [];
   if (setting.membrane && wet.length > 0) {
     const ids = idsOf(wet);
-    const planes = changesOfPlane(counted, ids);
+    const own = wet.filter(free('membrane'));
     if (setting.membrane.kind === 'liquid') {
-      const gal = sumArea(wet) / FT2 / MEMBRANE_FT2_PER_GAL + (planes / MM_PER_FOOT) * PRECOAT_GAL_PER_FT;
-      add({ item: 'membrane', need: system === 'imperial' ? gal : gal * L_PER_GAL, sizes: PAILS[system], places: ids });
+      const gal = sumArea(own) / FT2 / MEMBRANE_FT2_PER_GAL + (planes('membrane', ids) / MM_PER_FOOT) * PRECOAT_GAL_PER_FT;
+      add({ item: 'membrane', need: system === 'imperial' ? gal : gal * L_PER_GAL, sizes: PAILS[system], places: idsOf(own) });
     } else {
-      add({ item: 'membrane', need: plus(sumArea(wet) * ROLL_LAP), sizes: ROLLS[system], places: ids });
-      if (!all('corner-tape')) add({ item: 'corner-tape', need: plus(planes), length: planes, sizes: CORNER_TAPE[system], places: ids });
+      add({ item: 'membrane', need: plus(sumArea(own) * ROLL_LAP), sizes: ROLLS[system], places: idsOf(own) });
+      const length = planes('corner-tape', ids);
+      add({ item: 'corner-tape', need: plus(length), length, sizes: CORNER_TAPE[system], places: ids });
     }
   }
 
@@ -343,13 +346,14 @@ export function settingNeeds(surfaces: SettingSurface[], places: SettingPlace[] 
     add({ item: 'clips', need: plus(list.reduce((a, s) => a + s.placed * clipsPerTile(s.tile), 0)), sizes: setting.clips.pack ?? DEFAULT_PACK.clips, places: idsOf(list) });
   }
 
-  if (places && setting.sealant && !all('sealant')) {
+  if (places && setting.sealant) {
     const ticked = setting.sealant.places;
-    const length = changesOfPlane(counted, ticked) + counted.reduce((a, p) => a + (ticked.includes(p.id) ? p.field : 0), 0);
-    add({ item: 'sealant', need: plus(length), length, sizes: SEALANT_MM_PER_TUBE, places: counted.filter((p) => ticked.includes(p.id)).map((p) => p.id) });
+    const on = counted.filter((p) => ticked.includes(p.id) && !covered('sealant', p.kind));
+    const length = planes('sealant', ticked) + on.reduce((a, p) => a + p.field, 0);
+    add({ item: 'sealant', need: plus(length), length, sizes: SEALANT_MM_PER_TUBE, places: on.map((p) => p.id) });
   }
-  if (places && setting.trim && !all('trim')) {
-    const length = surfaces.reduce((a, s) => a + s.trimMm, 0) + counted.reduce((a, p) => a + p.nicheEdge, 0);
+  if (places && setting.trim) {
+    const length = surfaces.filter(free('trim')).reduce((a, s) => a + s.trimMm, 0) + (covered('trim', 'wall') ? 0 : counted.reduce((a, p) => a + p.nicheEdge, 0));
     add({ item: 'trim', need: plus(length), length, sizes: TRIM_STOCK[system][setting.trim.stock], places: [] });
   }
   return out;

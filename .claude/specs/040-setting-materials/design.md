@@ -42,12 +42,12 @@ screws, which the user sets; screws and tape per sheet, worked out from the spac
 
 | With | Resolved |
 |---|---|
-| Framing takeoff's cement board (009) | A panel linked to a plan wall whose room side has a substrate or cement board layer needs no board; panel by panel, `flipped` respected. The line says the framing list has it. |
+| Framing takeoff's cement board (009) | A panel linked to a plan wall whose room side has a cement board layer needs no board; panel by panel, `flipped` respected. The line says the framing list has it. |
 | Deck mud (016) | A sloped shower floor gets no board: tile goes on the mud bed. |
 | 016's sealant length | The same `movementJoints` length feeds the tubes. "Also order" and the estimate then drop the length. With sealant off nothing changes. |
 | Floor's edge and a run's bottom | Linked panel: its bottom is its room's edge, so not counted when that room is ticked. Unlinked runs: taken off up to the edge of the ticked sloped showers, which shower walls stand on; other runs (tub, counter) keep theirs. |
 | 027's trim length | Pieces come from the captured `trimMm` and the niche edges. The estimate's length line goes; a My prices rate per length still prices it. |
-| My prices | `membrane` wins on the surfaces it is on. An `other` material named for an item ("Backer board", "Silicone") wins the same way. |
+| My prices | `membrane` wins on the surfaces it is on. An `other` material named for an item ("Backer board", "Silicone") wins the same way, on the floors or walls it is used on. Only its own line goes: screws, tape and mortar are still counted. A mat such as Ditra is not waterproofing. |
 
 ## Where it applies
 

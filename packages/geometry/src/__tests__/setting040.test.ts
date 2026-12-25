@@ -103,7 +103,7 @@ describe('needs', () => {
     const setting: JobSetting = { membrane: { places: ['w'], kind: 'sheet' } };
     // 80 × 1.0535 × 1.1 = 92.7 ft² of 108; 27 × 1.1 = 29.7 ft of 16.4.
     expect(need([floor, walls], places, setting)).toEqual([['membrane', '', 1], ['corner-tape', '', 2]]);
-    const bed = settingBeds([floor, walls], places, setting, () => false);
+    const bed = settingBeds([floor, walls], places, setting);
     expect(bed).toHaveLength(1);
     expect(thinsetNeeds(bed, {})[0]).toMatchObject({ large: false, notches: ['v3-16'] });
   });
@@ -132,7 +132,7 @@ describe('needs', () => {
   it('without the geometry, only what the areas and tiles give', () => {
     const on: JobSetting = { board: { places: ['room'], sheet: 'small' }, membrane: { places: ['room'], kind: 'sheet' }, primer: { places: ['room'] }, spacers: {}, clips: {}, sealant: { places: ['room'] }, trim: { stock: 'short' } };
     expect(need([floor], null, on).map((n) => n[0])).toEqual(['primer', 'spacers', 'clips']);
-    expect(settingBeds([floor], null, on, () => false)).toEqual([]);
+    expect(settingBeds([floor], null, on)).toEqual([]);
   });
 });
 
@@ -163,4 +163,7 @@ it('cement board counts on the side the room sees, flipped or not', () => {
   const sees = (flipped: boolean) => ['up', 'down'].map((r) => boardedToward({ ...plan, walls: [{ ...plan.walls[0], flipped }] }, { rooms } as never, 'w', r));
   // The preset's cement board is its left side: up, for a wall drawn left to right.
   expect([sees(false), sees(true)]).toEqual([[true, false], [false, true]]);
+  // Sheathing is not board to tile on.
+  const outside = { ...plan, assemblies: [{ ...presetAssembly('exterior-2x6')!, id: 'wet-2x4' }] };
+  expect(['up', 'down'].map((r) => boardedToward(outside, { rooms } as never, 'w', r))).toEqual([false, false]);
 });
