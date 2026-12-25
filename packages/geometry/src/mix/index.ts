@@ -11,6 +11,7 @@ import { DEFAULT_OPTIMIZATION_CONFIG, tileFaceArea } from '../types';
 import { prepareClipRegion } from '../clipping';
 import { computeAlignmentOffset } from '../patterns';
 import { computeLayout, layoutFromTiles } from '../optimization';
+import { layoutCurb } from '../shower/curb';
 import { boundingBox, shapeArea, rectShape } from '../utils/math';
 import { bandPieces, bandWidth, mixGeometry, polygonClipping, ring, roomGeom, type BandPiece, type MixGeometry } from './geometry';
 
@@ -162,11 +163,13 @@ function moveResult(l: LayoutResult, dx: number, dy: number): LayoutResult {
   };
 }
 
-/** The field's layout with the room's border, rug and frame attached (the worker's last step). */
+/** The field's layout with the room's border, rug and frame attached, and its curb's tile (039; the worker's last step). */
 export function withMix(result: LayoutResult, room: Room, field: TileConfig): LayoutResult {
-  if (!room.mix || (!room.mix.border && !room.mix.inlay)) return result;
+  const curb = layoutCurb(room, field);
+  const laid = curb ? { ...result, curb } : result;
+  if (!room.mix || (!room.mix.border && !room.mix.inlay)) return laid;
   const { regions, floorArea } = layoutMix(room, field);
-  return { ...result, regions, floorArea };
+  return { ...laid, regions, floorArea };
 }
 
 export type { MixGeometry as MixShapes };

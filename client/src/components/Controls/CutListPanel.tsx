@@ -44,7 +44,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
     for (const x of sections)
       for (const g of x.list.groups) {
         const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
-        const cells: (string | number)[] = [g.label, cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles];
+        const cells: (string | number)[] = [g.label, cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, x.id === 'curb' ? '' : g.tiles]; // a curb's strips share tiles
         if (coloured) cells.splice(1, 0, cutTileName(g, x.tile));
         if (withProduct) cells.unshift(x.name);
         rows.push(cells.map(q).join(','));

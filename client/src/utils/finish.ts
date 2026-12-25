@@ -242,9 +242,9 @@ export function finishesPayload(state: FinishState): FinishState | null {
   return Object.keys(state.tiles).length ? prune(state) : null;
 }
 
-/** 031 — the looks of a floor's border, rug and frame, by region. */
-export function regionLooks(layout: Pick<LayoutResult, 'regions'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
-  return new Map((layout?.regions ?? []).map((r) => [r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor'))]));
+/** 031 — the looks of a floor's border, rug, frame and curb (039), by region. */
+export function regionLooks(layout: Pick<LayoutResult, 'regions' | 'curb'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
+  return new Map([...(layout?.regions ?? []), ...(layout?.curb ? [layout.curb] : [])].map((r) => [r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor'))]));
 }
 
 /** 032 — the looks of a run's niches that have a tile of their own, of its band (038) and of its benches (039), by finish key. */

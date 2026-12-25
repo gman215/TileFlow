@@ -6,7 +6,8 @@
       niche, valve, window and band (69 tests, `bench.test.ts`); 038’s and 039’s values as before.
 - [x] **T2 — Bench saved and in every list.** Schema, checkProject, undo; one resolver; cuts s1…. *Verify:* one test over
       all the lists in both units; round trips. (The live version opens such a project and drops the bench without a word.)
-- [ ] **T3 — Curb engine, saved, in every list.** Regions, c1….
+- [x] **T3 — Curb engine, saved, in every list.** `LayoutResult.curb`, c1…. *Verify:* 25 engine tests; every list in a room
+      and a plan, both units, floor's tile and its own; undo, round trips; off = the floor exactly as before.
 - [ ] **T4 — Floor under a bench.** Linked rooms; undo, load, delete.
 - [ ] **T5 — Controls and flat view.**
 - [ ] **T6 — Sheet and Job mode.**

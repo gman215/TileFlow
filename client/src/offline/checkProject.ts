@@ -1,4 +1,4 @@
-import { deriveFloors, toLayoutRoom, type RoomMix } from '@tileflow/geometry';
+import { deriveFloors, toLayoutRoom, type CurbTile, type RoomMix } from '@tileflow/geometry';
 import { settingsOf } from '../store/planHelpers';
 import type { ProjectPayload } from '../hooks/useProjectActions';
 // The server's own rules, not a copy: a copy would silently strip the next field
@@ -44,11 +44,16 @@ function problem(p: ProjectPayload): string | null {
   if (!inRoom(shape?.referenceWall) || (sh?.drain.kind === 'linear' && !inRoom(sh.drain.wall)) || !inRoom(sh?.curb?.wall)) return 'the room refers to a wall it does not have';
   if (!anchor(shape?.anchor as Parameters<typeof anchor>[0], shape?.holes ?? [])) return 'the room refers to a cut-out it does not have';
 
+  // 039 — a tiled curb: its top and both faces, at most the way round.
+  const countCurb = (r: { curbTile?: CurbTile; shower?: { curb: { height: number } | null } | null }, w: number, h: number, field: { width: number; height: number }) => {
+    if (r.curbTile?.on && r.shower?.curb) count(Math.min(r.curbTile.length ?? Infinity, w + h) * (r.curbTile.width + 2 * r.shower.curb.height), r.curbTile.tile ?? field);
+  };
   const plan = p.plan;
   const { w, h } = shape ? extent(shape.boundary.vertices) : { w: p.room.width, h: p.room.height };
   if (!plan) {
     count(w * h, p.tileConfig);
     countMix(w, h, p.mix);
+    countCurb(p.room, w, h, p.tileConfig);
   }
   let found: string | null = null;
   if (plan) {
@@ -70,6 +75,7 @@ function problem(p: ProjectPayload): string | null {
         if (!laid) continue;
         count(laid.room.width * laid.room.height, settingsOf(plan, r).tileConfig);
         countMix(laid.room.width, laid.room.height, r.mix); // 031
+        if (laid.room.shower) countCurb(r, laid.room.width, laid.room.height, settingsOf(plan, r).tileConfig);
       }
     }
   }

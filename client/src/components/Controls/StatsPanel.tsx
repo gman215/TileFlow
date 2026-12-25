@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { atticLine, colourOrders as colourOrdersOf, lineNames, productLines } from '../../utils/order';
+import { laidWith, atticLine, colourOrders as colourOrdersOf, lineNames, productLines } from '../../utils/order';
 import { useOrderStore } from '../../store/orderStore';
 import BufferControl from './BufferControl';
 import { useScreenBuffer } from '../../hooks/useOrder';
@@ -172,7 +172,7 @@ export default function StatsPanel() {
   // A checkerboard's two colours are ordered separately, each with the buffer.
   const colourOrders = colourOrdersOf(layout, buffer.pct);
   // 017 — a border, rug or frame: products of their own, each at its own overage (AC-4.2).
-  const lines = layout.regions?.length ? productLines(layout, tileConfig, buffer.pct) : null;
+  const lines = laidWith(layout).length ? productLines(layout, tileConfig, buffer.pct) : null;
   const names = lineNames(tileConfig, layout);
   const buyCount = lines ? lines.reduce((s, l) => s + l.order, 0) : colourOrders.reduce((s, n) => s + n, 0);
   const onSheets = (id: string) => sheets.of(id === 'field' ? buffer.id : `${buffer.id}:${id}`);

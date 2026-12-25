@@ -94,6 +94,16 @@ export const PlanShowerSchema = ShowerSchema.extend({
   curb: z.object({ wall: WallRefSchema, height: z.number().min(0).max(1000) }).strict().nullable(),
 });
 
+/** 039 — a curb's tile. Beside the shower, not in it: the version before refuses a shower with a key it does not know. */
+export const CurbTileSchema = z
+  .object({
+    on: z.boolean(),
+    width: z.number().min(1).max(1000),
+    length: z.number().min(1).max(100000).optional(),
+    tile: z.lazy(() => PlanTileSchema.strict()).optional(),
+  })
+  .strict();
+
 export const RoomSchema = z.object({
   width: z.number().positive().max(100000),
   height: z.number().positive().max(100000),
@@ -104,6 +114,8 @@ export const RoomSchema = z.object({
   anchor: PointAnchorSchema.nullish(),
   /** 016 — the floor is a shower pan; null clears it */
   shower: ShowerSchema.nullish(),
+  /** 039 — tile on its curb; stored with the shower (there is no column for it) */
+  curbTile: CurbTileSchema.nullish(),
 });
 
 export const TileConfigSchema = z.object({
@@ -278,6 +290,7 @@ export const PlanSchema = z
           groupId: Id.optional(),
           mix: PlanMixSchema.optional(),
           shower: PlanShowerSchema.optional(),
+          curbTile: CurbTileSchema.optional(),
         })
       )
       .max(100),

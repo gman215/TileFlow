@@ -34,7 +34,7 @@ import { useSheets } from '../../hooks/useSheets';
 import { sheetRows } from '../../utils/sheets';
 import { boxesForOrders, productKey, type BoxOrder } from '../../utils/boxes';
 import { formatWithUnit, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
-import { cutTileName, regionCutList } from '../../hooks/useCutList';
+import { curbFaces, cutTileName, regionCutList } from '../../hooks/useCutList';
 
 /**
  * 021 — one shape for the job view, whatever is being tiled: the floor on
@@ -213,16 +213,27 @@ export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string,
   // 016 — a shower floor's cuts are read from its split layout (slope lines, drain).
   const field = r.cutLayout ?? r.layout;
   const regions = r.layout.regions ?? [];
+  const curb = r.layout.curb;
   return {
     scope: 'floor',
     scopeKey: isPlan ? `room:${r.id}` : 'floor',
     title: isPlan ? r.name : 'Floor',
     tileConfig: r.tileConfig,
     rows: rowsOf(r.cuts.groups, field, r.tileConfig),
-    regions: regions.map((x) => {
-      const list = regionCutList(x, system);
-      return { id: x.id, name: list.name, tileConfig: x.tileConfig, rows: rowsOf(list.groups, x.result, x.tileConfig), box: boundingBox(x.outline[0]) };
-    }),
+    regions: [
+      ...regions.map((x): JobRegion => {
+        const list = regionCutList(x, system);
+        return { id: x.id, name: list.name, tileConfig: x.tileConfig, rows: rowsOf(list.groups, x.result, x.tileConfig), box: boundingBox(x.outline[0]) };
+      }),
+      // 039 — the curb stands beside the floor: its cuts have no place on this drawing.
+      ...(curb
+        ? [curb].map((x): JobRegion => {
+            const list = regionCutList(x, system);
+            const where = curbFaces(x);
+            return { id: x.id, name: list.name, tileConfig: x.tileConfig, rows: rowsOf(list.groups, x.result, x.tileConfig).map((row, i) => ({ ...row, walls: `Curb — ${where(list.groups[i])}`, pieces: [] })), box: boundingBox(x.outline[0]) };
+          })
+        : []),
+    ],
     drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: [...allPieces(field), ...regions.flatMap((x) => allPieces(x.result))] },
     order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct, r.tileConfig),
     precision: r.cuts.precision,

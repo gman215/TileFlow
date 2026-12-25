@@ -10,9 +10,10 @@
    centred, with a full course at the front's top edge.
 4. **Every cut costs a tile**, as on walls. The curb's strips share tiles as a niche's do (032): same code.
 5. **Products.** In the run's tile a bench is part of the walls' product, as a niche is; in another it is a product of its
-   own after the band. The curb is always its own: a `RegionLayout` with id `curb`, attached by `withMix`, so every
-   list that reads regions has it. It is *not floor*: `floorArea` leaves it out and nothing comes off the field for it.
-   It lies unfolded, so anything that draws regions on the floor asks `floorRegions`.
+   own after the band (or more of a niche's or the band's, if that is its tile). The curb is always its own:
+   `LayoutResult.curb`, attached by `withMix`, with the shape of a region but *not* in `regions`: everything that draws
+   regions draws them on the floor, and the curb is not on it. `laidWith` in `utils/order.ts` is the one list of both,
+   for counting. `floorArea` leaves the curb out and nothing comes off the field for it.
 6. **The curb's tile is stored beside `shower`** (`Room.curbTile`, `PlanRoom.curbTile`): `shower` and `curb` are strict
    schemas in the live version, which would refuse the whole file. Its height is the one the drain rules use, both sides.
 7. **The curb stands outside the pan**, on its wall line, as 031 has the floor stop at the wall. Nothing comes off.

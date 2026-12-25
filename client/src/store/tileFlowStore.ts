@@ -23,6 +23,7 @@ import type {
   WallRun,
   WallPanel,
   WallFeature,
+  CurbTile,
   WallBand,
   WallBench,
   WallFeatureKind,
@@ -109,7 +110,7 @@ import {
   MAX_PANELS,
   type RunPresetId,
 } from './wallRuns';
-import { applyShower, defaultShower, effectiveSetOut, showerSize } from './shower';
+import { applyShower, defaultShower, effectiveSetOut, newCurbTile, showerSize, withCurbTile } from './shower';
 import { canRedo, createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
 import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
 
@@ -526,6 +527,8 @@ export interface TileFlowState {
   // ── 016: shower floor ──
   /** Set or remove (null) the floor's shower — one undo step; keeps the grate set-out's anchor in step */
   setShower: (shower: ShowerFloor | null) => void;
+  /** 039 — change how the shower's curb is tiled; the first change makes it */
+  setCurbTile: (patch: Partial<CurbTile>) => void;
   /** Move a centre drain (a drag's end, "Centre the drain") — with its anchor, one undo step */
   moveDrain: (at: Vec2) => void;
   /** Step 1 "Shower floor": a 60 × 36 in floor (when it is a rectangle) with a centre drain — one undo step */
@@ -570,6 +573,7 @@ function roomFromShape(shape: RoomShape, prev?: Room): Room {
 function keepShower(next: Room, prev?: Room, raw?: RoomShape): Room {
   const shower = prev?.shower;
   if (!shower) return next;
+  if (prev.curbTile) next = { ...next, curbTile: prev.curbTile };
   if (shower.drain.kind !== 'centre' || !raw) return { ...next, shower };
   const xs = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.x));
   const ys = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.y));
@@ -609,7 +613,7 @@ function activeView(
   const room = roomById(plan, activeRoomId);
   // With no floor to show, the last room's stays for its size — without its features,
   // which would otherwise be drawn and edited as this room's (031).
-  const { mix: _m, shower: _s, wallLine: _w, ...plain } = fallback.room;
+  const { mix: _m, shower: _s, curbTile: _c, wallLine: _w, ...plain } = fallback.room;
   if (!room) return { layout: null, room: plain };
   const settings = settingsOf(plan, room);
   const d = derived.rooms.get(room.id);
@@ -2064,6 +2068,13 @@ export const useTileFlowStore = create<TileFlowState>()(
         return;
       }
       set(applyShower(s.room, s.alignment, shower));
+    },
+    setCurbTile: (patch) => {
+      const s = get();
+      if (!s.room.shower) return;
+      const curbTile = withCurbTile(s.room.curbTile ?? newCurbTile(s.system), patch);
+      if (!s.plan) set({ room: { ...s.room, curbTile } });
+      else commitPlan({ ...s.plan, rooms: s.plan.rooms.map((r) => (r.id === s.activeRoomId ? { ...r, curbTile } : r)) });
     },
     moveDrain: (at) => {
       const { room, alignment } = get();

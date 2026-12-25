@@ -1,8 +1,8 @@
-import type { PlanShower, ShowerDrain, ShowerFloor, WallRef } from '@tileflow/geometry';
+import type { CurbLayout, CurbTile, PatternType, PlanShower, ShowerDrain, ShowerFloor, WallRef } from '@tileflow/geometry';
 import { SLOPE_RANGE } from '@tileflow/geometry';
 import type { MovementJoints, ShowerFlag, ShowerSlope, TileSuitability } from '@tileflow/geometry';
 import { BAG_WEIGHT_LB, BAG_YIELD_MM3, EJ171 } from '@tileflow/geometry';
-import { formatImperialInchesFraction, type MeasurementSystem } from './measurements';
+import { formatArea, formatImperialInchesFraction, formatWithUnit, tileDisplay, type MeasurementSystem } from './measurements';
 
 /**
  * 016 — shower floor helpers for the client. Pure. Every number worded here
@@ -33,6 +33,23 @@ export function validPlanShower(raw: unknown): PlanShower | null {
     const r = w as { id?: unknown; near?: unknown } | undefined;
     return r && typeof r === 'object' && typeof r.id === 'string' && r.id.length > 0 && r.id.length <= 40 && pt(r.near) ? { id: r.id, near: { x: r.near.x, y: r.near.y } } : undefined;
   });
+}
+
+const PATTERNS: Record<PatternType, true> = {
+  grid: true, 'offset-1/2': true, 'offset-1/3': true, 'offset-1/4': true, herringbone: true, 'diagonal-45': true, basketweave: true,
+  hexagon: true, checkerboard: true, chevron: true, windmill: true, versailles: true, 'random-plank': true,
+};
+/** 039 — a stored curb tile is outside input too: kept only when well formed. */
+export function validCurbTile(raw: unknown): CurbTile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.on !== 'boolean' || !num(r.width, 1, 1000)) return null;
+  const out: CurbTile = { on: r.on, width: r.width };
+  if (num(r.length, 1, 1e5)) out.length = r.length;
+  const t = r.tile as Record<string, unknown> | undefined;
+  if (t && typeof t === 'object' && num(t.width, 1, 1e4) && num(t.height, 1, 1e4) && num(t.grout, 0, 100) && typeof t.pattern === 'string' && Object.hasOwn(PATTERNS, t.pattern))
+    out.tile = { width: t.width, height: t.height, grout: t.grout, pattern: t.pattern as PatternType, ...(num(t.angle, -360, 360) ? { angle: t.angle } : {}), ...(num(t.seed, 0, 1e9) ? { seed: t.seed } : {}) };
+  return out;
 }
 
 /** `wallOf` reads a wall; undefined for one that is malformed. */
@@ -195,6 +212,14 @@ export function showerCheckRows(
     rows.push({ id: 'cuts', tone: 'good', text: `Shower cuts: ${parts.join(', ')} — lettered in the cut list` });
   }
   return rows;
+}
+
+/** 039 — "5 ft long, 4 in high, 5 in wide: 12 tiles in 15 pieces, 5.4 ft²." */
+export function curbText(c: CurbLayout, system: MeasurementSystem): string {
+  const f = (mm: number) => formatWithUnit(mm, tileDisplay(system));
+  const tiles = c.result.fullTileCount + c.result.cutTileCount;
+  const pieces = c.result.fullTileCount + c.pieces;
+  return `${lengthText(c.length, system)} long, ${f(c.height)} high, ${f(c.width)} wide; top and both faces: ${tiles} tiles${pieces !== tiles ? ` in ${pieces} pieces` : ''}, ${formatArea(c.result.roomArea, system)}.`;
 }
 
 /** 016 AC-5.5 — what a shower adds to the order: the drain, the mortar, and sealant for the joints. */

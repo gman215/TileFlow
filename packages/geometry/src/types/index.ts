@@ -112,6 +112,8 @@ export interface Room {
   anchor?: Extract<LayoutAnchor, { kind: 'point' }>;
   /** 016 — this floor is a shower pan: its drain, slope and curb. Absent = a flat floor. */
   shower?: ShowerFloor;
+  /** 039 — tile on the shower's curb. Beside `shower`, whose stored shape is closed. */
+  curbTile?: CurbTile;
   /** 017 — a border and/or rug: the field is laid round them */
   mix?: RoomMix;
   /**
@@ -279,6 +281,8 @@ export interface PlanRoom {
   mix?: RoomMix;
   /** 031 — this room is a shower pan. Ignored while the room is in a pattern group. */
   shower?: PlanShower;
+  /** 039 — tile on that shower's curb */
+  curbTile?: CurbTile;
 }
 
 /**
@@ -786,6 +790,8 @@ export interface LayoutResult {
   partCounts?: { full: number; cut: number }[];
   /** 017 — the border, rug and frame laid with the field (single room with a mix) */
   regions?: RegionLayout[];
+  /** 039 — the shower's curb, tiled; absent without. Not floor: `floorArea` leaves it out. */
+  curb?: CurbLayout;
   /** 017 — with regions: the whole floor's area (the field's `roomArea` excludes them) */
   floorArea?: number;
 }
@@ -824,7 +830,8 @@ export interface RoomMix {
   inlay?: InlaySpec;
 }
 
-export type RegionId = 'border' | 'inlay' | 'frame';
+/** 'curb' (039) is a product like these, but not on the floor: `LayoutResult.curb`, never in `regions` */
+export type RegionId = 'border' | 'inlay' | 'frame' | 'curb';
 
 /** A part of the floor laid apart from the field, with its own product. Derived, never stored. */
 export interface RegionLayout {
@@ -835,6 +842,32 @@ export interface RegionLayout {
   outline: Polygon[];
   /** Border/frame corners, for the default overage */
   corners?: 'mitre' | 'butt';
+}
+
+export interface CurbFace {
+  id: 'outside' | 'top' | 'inside';
+  /** Where it starts on the unfolded curb, mm */
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * 039 — a tiled curb. `result` and `outline` are the curb unfolded as seen from
+ * inside the shower, y down: the outside face, the top, the inside face.
+ * `curbPoint` puts a point of it back. Strips share tiles, so its count is less
+ * than its `pieces`. Derived, never stored.
+ */
+export interface CurbLayout extends RegionLayout {
+  id: 'curb';
+  /** Cut pieces in all */
+  pieces: number;
+  length: number;
+  height: number;
+  width: number;
+  faces: CurbFace[];
+  /** Its left end on the pan's edge as you face out, room coordinates, and unit vectors along it and out */
+  at: { a: Vec2; along: Vec2; out: Vec2 };
 }
 
 // ─── Optimization ─────────────────────────────────────────────────────────────
@@ -1045,6 +1078,17 @@ export type ShowerDrain =
       /** Channel (grate) width, mm */
       width: number;
     };
+
+/** 039 — how the curb is tiled. Its wall and height are the shower's. Turning `on` off keeps the rest. */
+export interface CurbTile {
+  on: boolean;
+  /** Its thickness: how wide the top is, mm */
+  width: number;
+  /** Shorter than its wall, mm; absent = all of it */
+  length?: number;
+  /** Absent = the floor's tile */
+  tile?: TileConfig;
+}
 
 export interface ShowerFloor {
   drain: ShowerDrain;

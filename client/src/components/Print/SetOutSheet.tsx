@@ -24,7 +24,7 @@ import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import { roomReuse, reuseHeadline } from '../../utils/reuse';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
-import { buildCutList, cutLength, cutKindText, cutTileName, regionCutLists, type CutList } from '../../hooks/useCutList';
+import { buildCutList, cutLength, cutKindText, cutTileName, floorCutLists, type CutList } from '../../hooks/useCutList';
 import { showerView, type ShowerView } from '../../hooks/useShower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
@@ -508,7 +508,7 @@ export function Header({ title, projectName, page }: { title: string; projectNam
   );
 }
 
-type RegionCutsOf = ReturnType<typeof regionCutLists>[number];
+type RegionCutsOf = ReturnType<typeof floorCutLists>[number];
 
 function RegionCuts({ x, groups, system }: { x: RegionCutsOf; groups: CutList['groups']; system: MeasurementSystem }) {
   return (
@@ -608,7 +608,7 @@ function RoomPage({
   const sideRef = useRef<HTMLDivElement>(null);
   const [firstRows, setFirstRows] = useState(FIRST_PAGE_ROWS);
   // A new layout starts from the full budget again.
-  const regionCuts = useMemo(() => regionCutLists(r.layout, system), [r.layout, system]);
+  const regionCuts = useMemo(() => floorCutLists(r.layout, system), [r.layout, system]);
   // 031 — what does not fit goes to a page of its own, never cut off: 1, the border's and
   // rug's cuts; 2, the shower's figures and the movement joints too; 3, the order (034).
   const [moved, setMoved] = useState<0 | 1 | 2 | 3>(0);

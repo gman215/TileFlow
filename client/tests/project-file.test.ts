@@ -133,6 +133,36 @@ it('brings a bench back exactly, on or off, and counts its tiles (039)', async (
   }
 });
 
+it('brings a tiled curb back exactly, in a room and in a plan, on or off, and counts its tiles (039)', async () => {
+  const tile = { width: 50, height: 50, grout: 2, pattern: 'hexagon' as const };
+  for (const plan of [true, false]) {
+    if (plan) {
+      waveSix();
+      s().setActiveRoom(s().plan!.rooms[1].id);
+    } else {
+      s().loadTemplate('shower');
+      s().makeShowerFloor();
+    }
+    s().setCurbTile({ on: true });
+    s().setCurbTile({ width: 140, length: 700, tile });
+    for (const on of [true, false]) {
+      s().setCurbTile({ on });
+      const payload = JSON.parse(JSON.stringify(projectPayload()));
+      const saved = (p: any) => (plan ? p.plan.rooms[1] : p.room).curbTile;
+      expect(saved(payload)).toEqual({ on, width: 140, length: 700, tile });
+      expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+      expect(await importFile(file(toFile(payload)))).toBe(true);
+      const back = JSON.parse(JSON.stringify(projectPayload()));
+      expect(back.plan).toEqual(payload.plan);
+      if (!plan) expect(back.room).toEqual(payload.room);
+      if (plan) s().setActiveRoom(s().plan!.rooms[1].id);
+      Object.assign(saved(payload).tile, { width: 0.01, height: 0.5 });
+      // Off, it lays nothing.
+      expect((await parseFile(toFile(payload))).ok).toBe(!on);
+    }
+  }
+});
+
 it('brings a mosaic on sheets, and an option counted in them, back exactly (035)', async () => {
   waveSix();
   const sheets = { '50x50': { pieces: 36, width: 300, height: 300, perBox: 11 }, '100x100': { pieces: 9 } };

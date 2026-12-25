@@ -76,8 +76,10 @@ function floorSurfaces(id: string, name: string, layout: LayoutResult, tile: Til
   // Whole mm² that add up exactly, so a border does not change the floor's signature.
   const floor = Math.round(layout.floorArea ?? layout.roomArea);
   const regionAreas = lines.slice(1).map((l) => Math.round(l.areaMm2));
+  // 039 — a curb is not floor: nothing comes off the field for it.
+  const onFloor = regionAreas.reduce((a, n, i) => (lines[i + 1].id === 'curb' ? a : a + n), 0);
   return lines.map((l, i) => {
-    const area = i === 0 ? (lines.length > 1 ? Math.max(0, floor - regionAreas.reduce((a, n) => a + n, 0)) : Math.round(l.areaMm2)) : regionAreas[i - 1];
+    const area = i === 0 ? (lines.length > 1 ? Math.max(0, floor - onFloor) : Math.round(l.areaMm2)) : regionAreas[i - 1];
     return {
       ...surfaceOf(
         l.id === 'field' ? id : `${id}:${l.id}`,

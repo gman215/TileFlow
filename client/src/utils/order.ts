@@ -73,7 +73,12 @@ interface Counts {
   partCounts?: { full: number; cut: number }[];
   /** 017 — the border, rug and frame: products of their own */
   regions?: RegionLayout[];
+  /** 039 — the shower's curb: a product of its own, not on the floor */
+  curb?: RegionLayout;
 }
+
+/** 039 — everything laid with a floor's field: its border, rug and frame, then its curb. */
+export const laidWith = (l: Pick<Counts, 'regions' | 'curb'>): RegionLayout[] => [...(l.regions ?? []), ...(l.curb ? [l.curb] : [])];
 
 /**
  * Tiles placed per product of the field: [light, dark] for a checkerboard;
@@ -95,7 +100,7 @@ export function colourOrders(l: Counts, pct: number): number[] {
  */
 export function layoutOrder(l: Counts, pct: number): number {
   const field = colourOrders(l, pct).reduce((s, n) => s + n, 0);
-  return (l.regions ?? []).reduce((s, r) => s + colourOrders(r.result, regionBuffer(r)).reduce((a, n) => a + n, 0), field);
+  return laidWith(l).reduce((s, r) => s + colourOrders(r.result, regionBuffer(r)).reduce((a, n) => a + n, 0), field);
 }
 
 // ─── 017 R4 — products in a room ──────────────────────────────────────────────
@@ -126,12 +131,12 @@ export function lineName(tile: Pick<TileConfig, 'width' | 'height' | 'pattern'> 
   return lineNames(tile)[i] ?? COLOUR_NAMES[i] ?? `#${i + 1}`;
 }
 
-export const REGION_NAMES: Record<'field' | RegionId, string> = { field: 'Field', border: 'Border', inlay: 'Rug', frame: 'Rug frame' };
+export const REGION_NAMES: Record<'field' | RegionId, string> = { field: 'Field', border: 'Border', inlay: 'Rug', frame: 'Rug frame', curb: 'Curb' };
 
 export interface ProductLine {
   /** 'field', or the region */
   id: 'field' | RegionId;
-  /** "Field", "Border", "Rug", "Rug frame" */
+  /** "Field", "Border", "Rug", "Rug frame", "Curb" */
   name: string;
   tile: TileConfig;
   /** 012's product key — box size and attic are per size */
@@ -145,7 +150,7 @@ export interface ProductLine {
   pct: number;
   /** Σ orders */
   order: number;
-  /** Area this product covers (mm²): the field's is the floor less the regions' */
+  /** Area this product covers (mm²): the field's is the floor less the regions', and a curb's is beside the floor's */
   areaMm2: number;
 }
 
@@ -160,10 +165,10 @@ export function productLines(layout: LayoutResult, tile: TileConfig, pct: number
     const orders = placed.map((n) => orderQuantity(n, p));
     return { id, name: REGION_NAMES[id], tile: t, key: productKey(t), layout: l, placed, orders, names: lineNames(t, l), pct: p, order: orders.reduce((s, n) => s + n, 0), areaMm2: area };
   };
-  const regions = (layout.regions ?? []).map((r) => line(r.id, r.tileConfig, r.result, regionBuffer(r), r.result.roomArea));
+  const others = laidWith(layout).map((r) => line(r.id, r.tileConfig, r.result, regionBuffer(r), r.result.roomArea));
   const floor = layout.floorArea ?? layout.roomArea;
-  const fieldArea = regions.length ? Math.max(0, floor - regions.reduce((s, r) => s + r.areaMm2, 0)) : layout.roomArea;
-  return [line('field', tile, layout, pct, fieldArea), ...regions];
+  const fieldArea = layout.regions?.length ? Math.max(0, floor - layout.regions.reduce((s, r) => s + r.result.roomArea, 0)) : layout.roomArea;
+  return [line('field', tile, layout, pct, fieldArea), ...others];
 }
 
 /**

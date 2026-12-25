@@ -66,7 +66,10 @@ export function toLayoutRoom(derived: DerivedRoom, room: PlanRoom): LayoutRoom |
       out.wallLine = { vertices: derived.wallLine.vertices.map((v) => ({ x: v.x - origin.x, y: v.y - origin.y })) };
     }
   }
-  if (room.shower && isShowerRoom(room)) out.shower = showerFor(derived, room.shower, origin);
+  if (room.shower && isShowerRoom(room)) {
+    out.shower = showerFor(derived, room.shower, origin);
+    if (room.curbTile) out.curbTile = room.curbTile;
+  }
   return { room: out, origin };
 }
 
@@ -139,6 +142,7 @@ export function planFromRoom(
     ...(room.shower
       ? { shower: planShower(room.shower, { x: 0, y: 0 }, (i) => (walls[i] ? { id: walls[i].id, near: edgeMiddle(boundary, i) } : null)) }
       : {}),
+    ...(room.curbTile ? { curbTile: room.curbTile } : {}),
   };
 
   return {

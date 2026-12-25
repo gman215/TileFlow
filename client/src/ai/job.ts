@@ -50,9 +50,9 @@ import { materialLines, materialNeed } from '../utils/materials';
 import { formatArea, formatWaste, formatWithUnit, type MeasurementSystem } from '../utils/measurements';
 import { atticLine, bufferLabel, productLines } from '../utils/order';
 import { runRows } from '../utils/runCheck';
-import { nicheEdges, runLines } from '../utils/runOrder';
+import { benchEdges, nicheEdges, runLines } from '../utils/runOrder';
 import { rowText, sheetBoxSizes, sheetLines, buyText, type SheetLine } from '../utils/sheets';
-import { jointsNote, lengthText, mortarText, showerCheckRows, showerOrderText } from '../utils/shower';
+import { curbText, jointsNote, lengthText, mortarText, showerCheckRows, showerOrderText } from '../utils/shower';
 
 const store = () => useTileFlowStore.getState();
 const patternLabel = (p: string) => PATTERNS.find((x) => x.value === p)?.label ?? p;
@@ -211,6 +211,7 @@ export function roomJob(stats: LayoutStatsDTO, figures: BriefFormattedDTO): JobD
       if (r.tone === 'good') facts.push(fact({ rise: 'Slope', slope: 'Slope', curb: 'Curb', tile: 'Tile on the slope', cuts: 'Shower cuts', flag: 'Shower' }[r.id], r.text));
       else checks.push(r.text);
     }
+    if (layout.curb) facts.push(fact('Curb tile', curbText(layout.curb, system)));
     if (shower.slope.ok) facts.push(fact('Also order for the shower', showerOrderText(shower.slope, joints, system)));
   }
   if (joints) facts.push(fact('Movement joints', jointsNote(joints, system)));
@@ -432,7 +433,7 @@ export function estimateJob(): EstimateJob | null {
   });
 
   const runs = store().wallRuns.map((r) => laidRun(r.id)).filter((r): r is NonNullable<typeof r> => r !== null);
-  const trim = surfaces.reduce((a, s) => a + (s.trimMm ?? 0), 0) + runs.reduce((a, r) => a + nicheEdges(r.layout), 0);
+  const trim = surfaces.reduce((a, s) => a + (s.trimMm ?? 0), 0) + runs.reduce((a, r) => a + nicheEdges(r.layout) + benchEdges(r.layout), 0);
   if (trim > 0) {
     const qty = lenQty(trim, unit);
     lines.push({
@@ -465,7 +466,8 @@ export function estimateJob(): EstimateJob | null {
     covers: names,
     note: skippedNote(skipped),
     facts: [
-      ...(floors.length ? [fact('Floor area', formatArea(sum(floors), system))] : []),
+      ...(floors.length ? [fact('Floor area', formatArea(sum(floors.filter((x) => !x.id.endsWith(':curb'))), system))] : []),
+      ...(floors.some((x) => x.id.endsWith(':curb')) ? [fact('Curb tile', formatArea(sum(floors.filter((x) => x.id.endsWith(':curb'))), system))] : []),
       ...(walls.length ? [fact('Wall area', formatArea(sum(walls), system))] : []),
       ...(niches ? [fact('Niches', String(niches))] : []),
       ...(showers.length ? [fact('Sloped shower floors', showers.map((s) => s.name).join(', '))] : []),

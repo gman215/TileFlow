@@ -2,7 +2,7 @@ import type { AlignmentMode, DerivedFloors, DerivedRoom, Plan, PlanRoom, Room, S
 import { edgeRef, isShowerRoom, lostShowerWalls, mixIssues, planShower, pointInPolygon, polygonCentroid, toLayoutRoom } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 import { parseMix } from '../utils/mix';
-import { validPlanShower } from '../utils/shower';
+import { validCurbTile, validPlanShower } from '../utils/shower';
 import { applyShower, defaultShower } from './shower';
 import { settingsOf } from './planHelpers';
 
@@ -46,15 +46,16 @@ export function newlyLost(plan: Plan, derived: DerivedFloors, was: Plan | null, 
 
 /** A stored plan is outside input: a malformed border, rug or shower is dropped, the room kept. */
 export function cleanFeatures(plan: Plan): Plan {
-  if (!plan.rooms.some((r) => 'mix' in r || 'shower' in r)) return plan;
+  if (!plan.rooms.some((r) => 'mix' in r || 'shower' in r || 'curbTile' in r)) return plan;
   return {
     ...plan,
     rooms: plan.rooms.map((r) => {
-      const { mix, shower, ...rest } = r;
+      const { mix, shower, curbTile, ...rest } = r;
       const m = parseMix(mix, 1e6);
       const s = validPlanShower(shower);
+      const c = s && validCurbTile(curbTile);
       const kept = m && (m.border || m.inlay) ? { ...(m.border ? { border: m.border } : {}), ...(m.inlay ? { inlay: m.inlay } : {}) } : null;
-      return { ...rest, ...(kept ? { mix: kept } : {}), ...(s ? { shower: s } : {}) };
+      return { ...rest, ...(kept ? { mix: kept } : {}), ...(s ? { shower: s } : {}), ...(c ? { curbTile: c } : {}) };
     }),
   };
 }
@@ -76,6 +77,7 @@ export function planRoomWithShower(
     if (anchor?.kind === 'point') out.anchor = { kind: 'point', at: { x: anchor.at.x + origin.x, y: anchor.at.y + origin.y } };
     else delete out.anchor;
   }
+  if (!next) delete out.curbTile;
   if (next) {
     // A wall that is already lost comes in as an index past the last edge: keep the reference it had.
     out.shower = planShower(next, origin, (i, what) => edgeRef(derived, i) ?? (what === 'curb' ? old?.curb?.wall : old?.drain.kind === 'linear' ? old.drain.wall : null) ?? null);
