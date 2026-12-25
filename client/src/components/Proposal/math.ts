@@ -131,7 +131,8 @@ export function tileLine(s: Pick<OptionSurface, 'id' | 'tile' | 'product' | 'ord
     if (s.boxes === null) {
       return { key: `${s.id}:tile`, label, qty: order, unit: tiles(order), unitPrice: price.amount, amount: null, gap: 'Priced per box, but the box size is not set — not costed' };
     }
-    return { key: `${s.id}:tile`, label, qty: s.boxes, unit: s.boxes === 1 ? 'box' : 'boxes', unitPrice: price.amount, amount: lineCents(s.boxes, price.amount) };
+    // 041 — a baseboard cut from the floor tile can fit in the floor's boxes.
+    return { key: `${s.id}:tile`, label: s.boxes === 0 && order > 0 ? 'Tiles (from boxes already counted)' : label, qty: s.boxes, unit: s.boxes === 1 ? 'box' : 'boxes', unitPrice: price.amount, amount: lineCents(s.boxes, price.amount) };
   }
   if (price.per === 'area') {
     // 017 — a windmill or Versailles order is per size: each its own face.

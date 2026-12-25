@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { atticLine, colourOrders as colourOrdersOf, lineNames, productLines } from '../../utils/order';
+import { atticLine, colourOrders as colourOrdersOf, lineBoxes, lineNames, productLines } from '../../utils/order';
 import { useOrderStore } from '../../store/orderStore';
 import BufferControl from './BufferControl';
 import { useScreenBuffer } from '../../hooks/useOrder';
@@ -172,7 +172,7 @@ export default function StatsPanel() {
   // A checkerboard's two colours are ordered separately, each with the buffer.
   const colourOrders = colourOrdersOf(layout, buffer.pct);
   // 017 — a border, rug or frame: products of their own, each at its own overage (AC-4.2).
-  const lines = layout.regions?.length ? productLines(layout, tileConfig, buffer.pct) : null;
+  const lines = layout.regions?.length || layout.base?.result.tiles.length ? productLines(layout, tileConfig, buffer.pct) : null;
   const names = lineNames(tileConfig, layout);
   const buyCount = lines ? lines.reduce((s, l) => s + l.order, 0) : colourOrders.reduce((s, n) => s + n, 0);
   const onSheets = (id: string) => sheets.of(id === 'field' ? buffer.id : `${buffer.id}:${id}`);
@@ -185,7 +185,7 @@ export default function StatsPanel() {
     : lines
       ? (() => {
           // 035 — what is on sheets has its own line; the rest is still by the box.
-          const each = lines.filter((l) => !onSheets(l.id).length).map((l) => boxesForOrders(l.orders, boxSizes[l.key]));
+          const each = lines.filter((l) => !onSheets(l.id).length).map((l) => lineBoxes(l, lines, boxSizes[l.key]));
           return !each.length || each.some((b) => b === null) ? null : each.reduce<{ boxes: number; tiles: number; spare: number }>((a, b) => ({ boxes: a.boxes + b!.boxes, tiles: a.tiles + b!.tiles, spare: a.spare + b!.spare }), { boxes: 0, tiles: 0, spare: 0 });
         })()
       : boxesForOrders(colourOrders, perBox);
@@ -201,9 +201,9 @@ export default function StatsPanel() {
   const wasteColor = waste > 10 ? '#F87171' : '#4ADE80';
 
   const secondary: { label: string; value: string }[] = [
-    { label: lines ? 'Field full' : 'Full', value: layout.fullTileCount.toString() },
-    { label: lines ? 'Field cut' : 'Cut', value: layout.cutTileCount.toString() },
-    { label: lines ? 'Field total' : 'Total', value: totalTiles.toString() },
+    { label: lines ? `${lines[0].name} full` : 'Full', value: layout.fullTileCount.toString() },
+    { label: lines ? `${lines[0].name} cut` : 'Cut', value: layout.cutTileCount.toString() },
+    { label: lines ? `${lines[0].name} total` : 'Total', value: totalTiles.toString() },
     { label: 'Area', value: roomAreaDisplay },
     { label: 'Compute', value: `${computeTimeMs.toFixed(1)} ms` },
   ];
@@ -288,10 +288,10 @@ export default function StatsPanel() {
             <div className="mt-0.5 space-y-0.5 text-[11px] text-white/80" data-testid="product-lines">
               {lines.map((l) => (
                 <div key={l.id} title={`${l.name}: ${l.placed.reduce((a, n) => a + n, 0)} placed + ${l.pct} %`}>
-                  {l.name} <span className="text-white/50">{tileSizeLabel(l.tile, system)}</span>{' '}
-                  <span className="font-mono font-medium">{l.order}</span>
+                  {l.name} <span className="text-white/50">{l.joined ? 'cut from the floor tile' : tileSizeLabel(l.tile, system)}</span>{' '}
+                  <span className="font-mono font-medium">{l.joined ? `+${l.order}` : l.order}</span>
                   {l.orders.length > 1 && <span className="text-white/50"> ({l.orders.map((n, i) => `${l.names[i] ?? i + 1} ${n}`).join(' · ')})</span>}
-                  <span className="text-white/40"> +{l.pct} %</span>
+                  {l.joined ? <span className="text-white/50"> {l.order === 1 ? 'tile' : 'tiles'}</span> : <span className="text-white/40"> +{l.pct} %</span>}
                   {onSheets(l.id).map((x) => (
                     <div key={x.id} className="max-w-[240px] pl-2">
                       {x.colour && `${x.colour} `}

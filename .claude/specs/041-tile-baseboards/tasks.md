@@ -6,7 +6,7 @@
 - [x] **T2 — Store and saving.** Edit, undo, outline edits, plan rooms, convert; schema, import check, round trip.
       The live version (dacaddb), run on these files: a single room opens from the device without it and drops it at the
       next save, and an exported file with it is refused; a plan's is kept on the device, and an import leaves it out.
-- [ ] **T3 — One count.** Card, takeoff, boxes, sheets, materials, supplier, prices, brief, estimate agree.
+- [x] **T3 — One count.** Card, takeoff, boxes, sheets, materials, supplier, prices, brief, estimate agree.
 - [ ] **T4 — Cuts, Job mode, set-out sheet.**
 - [ ] **T5 — Controls and plan line.**
 - [ ] **T6 — 3D and pictures.**

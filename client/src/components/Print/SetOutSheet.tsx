@@ -17,7 +17,7 @@ import {
   type MovementJoints,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
+import { baseTilesIn, settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
 import { atticLine, bufferLabel, colourOrders as colourOrdersOf, lineName, productLines, projectAttic, rowOrders, COLOUR_NAMES, type ProductLine } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
@@ -920,6 +920,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
                 {t.rooms.join(', ')}
                 {t.region && ` — ${t.region.toLowerCase()}`}
                 {t.walls && ' (walls)'}
+                {baseTilesIn(t) > 0 && ` · ${baseTilesIn(t)} of the order for baseboards`}
               </td>
               <td style={{ ...td, textAlign: 'right' }}>{formatArea(t.area, system)}</td>
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.tiles}</td>

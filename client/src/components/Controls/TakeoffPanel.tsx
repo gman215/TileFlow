@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { frameWalls, takeoff, MM_PER_FOOT } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { tileTotals, wallTotals } from '../../store/planHelpers';
+import { baseTilesIn, tileTotals, wallTotals } from '../../store/planHelpers';
 import { formatDisplayFromMM, roomDisplay, tileDisplay } from '../../utils/measurements';
 import { bufferLabel, lineName, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
@@ -111,7 +111,7 @@ export default function TakeoffPanel() {
       t.tileConfig.height,
       tileDims.unit,
       tileDims.imperialFormat
-    )} ${t.tileConfig.pattern} tile${t.region ? ` (${t.region.toLowerCase()})` : ''}${t.walls ? ' (walls)' : ''}`;
+    )} ${t.tileConfig.pattern} tile${t.region ? ` (${t.region.toLowerCase()})` : ''}${t.walls ? ' (walls)' : ''}${baseTilesIn(t) ? ` (${baseTilesIn(t)} of them for baseboards)` : ''}`;
   const sheetLabel = (w: number, h: number) => sheetChoices.find((c) => c.width === w && c.height === h)?.label ?? '';
 
   const projectName = useTileFlowStore.getState().projectName;

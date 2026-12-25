@@ -125,6 +125,15 @@ export function fillOption(
     if (p.coverage !== null) return { ...s, boxes: boxesByCoverage(s, p.coverage, list.unit) };
     return s;
   });
+  // 041 — a baseboard cut from its floor's tile is boxed with it: what it adds, not a box of its own.
+  surfaces = surfaces.map((s, i) => {
+    const floor = s.id.endsWith(':base') && s !== option.surfaces[i] ? surfaces.find((x) => x.id === s.id.slice(0, -5) && x.product === s.product) : undefined;
+    if (!floor || floor.boxes === null || s.boxes === null) return s;
+    const both = { ...floor, orders: floor.orders.map((n, k) => n + (s.orders[k] ?? 0)) };
+    const p = byKey.get(s.product)!;
+    const boxes = s.perBox !== null ? boxesForOrders(both.orders, s.perBox)!.boxes : boxesByCoverage(both, p.coverage!, list.unit);
+    return { ...s, boxes: boxes - floor.boxes };
+  });
   // 035 — a box of sheets, from the list's pieces or area: the whole sheets it holds, counted over the option.
   for (const s of option.surfaces) {
     const p = byKey.get(s.product);
