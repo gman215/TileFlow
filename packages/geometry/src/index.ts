@@ -107,6 +107,7 @@ export {
 } from './walls/surface';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 // Accent bands (038)
+export { benchCuts, benchPoint, benchSpan, type BenchCutGroup, type BenchCutList, type BenchCutPiece, type PlannedBench } from './walls/bench';
 export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandStart, levelCourses } from './walls/band';
 // Niche interiors (032)
 export {
@@ -115,6 +116,7 @@ export {
   packStrips,
   runProducts,
   nicheCuts,
+  benchesByTile,
   shelfHeights,
   DEFAULT_NICHE_DEPTH,
   DEFAULT_SHELF_THICKNESS,

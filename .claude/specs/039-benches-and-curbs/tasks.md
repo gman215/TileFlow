@@ -2,7 +2,8 @@
 
 - [x] **T0 — Branch, spec, values before.** `client/tests/fixtures/before039.json`: five floors and three banded runs in
       both units, beside 038's 28 runs. Written at dacaddb; passes when read back.
-- [ ] **T1 — Bench engine.** Cut out of the walls, faces laid. *Verify:* area identity with niche, valve, window, band.
+- [x] **T1 — Bench engine.** Cut out of the walls, faces laid. *Verify:* area identity over 25 cases in both units, with
+      niche, valve, window and band (69 tests, `bench.test.ts`); 038’s and 039’s values as before.
 - [ ] **T2 — Bench saved and in every list.** Schema, checkProject, undo; one resolver; cuts s1….
 - [ ] **T3 — Curb engine, saved, in every list.** Regions, c1….
 - [ ] **T4 — Floor under a bench.** Linked rooms; undo, load, delete.

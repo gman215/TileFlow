@@ -507,6 +507,29 @@ export interface WallPanel {
   continuity?: 'wrap' | 'restart';
   /** Width and openings come from this plan wall, seen from this room */
   source?: { wallId: string; roomId: string };
+  /** 039 — a bench against this wall. Absent: never had one. */
+  bench?: WallBench;
+}
+
+/** 039 — a box standing against a wall, tiled on its faces. Turning `on` off keeps the rest. */
+export interface WallBench {
+  on: boolean;
+  /** Which end of the wall it is measured from, as you face it */
+  side: 'left' | 'right';
+  /** From that end to the bench, mm; 0 = in the corner */
+  offset: number;
+  /** Along the wall, mm; absent = all of it */
+  width?: number;
+  /** Finished height above the panel bottom, the top's tile or slab included, mm */
+  height: number;
+  /** Out from the wall, mm */
+  depth: number;
+  /** The top is one slab this thick, mm, so it has no tile */
+  slab?: number;
+  /** Its own tile; absent = the run's */
+  tile?: TileConfig;
+  /** Ends at the end of the run that meet a wall which is not in it: not tiled */
+  against?: { left?: boolean; right?: boolean };
 }
 
 /**
@@ -643,6 +666,34 @@ export interface NicheLayout {
   issues: string[];
 }
 
+export type BenchFaceKind = 'top' | 'front' | 'left' | 'right';
+
+/** 039 — one face of a bench, laid. Its own coordinates: x right, y down as you look at it; the top's y runs out from the wall. */
+export interface BenchFace {
+  id: BenchFaceKind;
+  width: number;
+  height: number;
+  result: LayoutResult;
+}
+
+/** 039 — a bench, laid. Derived, never stored. */
+export interface BenchLayout {
+  panelId: string;
+  /** What stands in front of its wall, panel coordinates (y down); the slab included */
+  box: Rect;
+  depth: number;
+  /** Thickness of a slab top, mm */
+  slab?: number;
+  tileConfig: TileConfig;
+  /** A different product from the run's tile */
+  ownTile: boolean;
+  faces: BenchFace[];
+  /** Counts and area over the faces; `tiles` is empty */
+  total: LayoutResult;
+  /** A height near by that leaves the wall's course above it whole, when it is not */
+  lineUp?: number;
+}
+
 /** A laid run. Derived, never stored. */
 export interface RunLayout {
   runId: string;
@@ -663,6 +714,8 @@ export interface RunLayout {
   interiors?: NicheLayout[];
   /** 038 — absent without one. Not in `total`, which is the field's: field + band is what the walls have tiled. */
   band?: BandLayout;
+  /** 039 — absent without one. Not in `total`: `runProducts` adds them up. */
+  benches?: BenchLayout[];
   /** With a start height: the ledger and the cut height of the course below it */
   ledger?: { height: number; bottomCourse: number };
   issues: RunIssue[];
