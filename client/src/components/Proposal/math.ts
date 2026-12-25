@@ -172,7 +172,7 @@ export function costOption(
     return { surfaceId: s.id, name: s.name, kind: s.kind, lines };
   });
   const job = items.filter((it) => it.surfaceId === null || !ids.has(it.surfaceId)).map(itemLine);
-  const areaMm2 = option.surfaces.reduce((a, s) => a + s.areaMm2, 0);
+  const areaMm2 = tiledArea(option.surfaces);
   const extraLines: ExtraLine[] = extras.map((e) => {
     const qty = e.qtyMode === 'area' ? areaQty(areaMm2, unit) : round2(e.qty);
     const on = e.kind === 'included' ? true : ticked ? ticked.has(e.id) : e.kind === 'optional-on';
@@ -213,8 +213,11 @@ export const formatPrice = (x: number, currency: string) => formatMoney(toCents(
 /** "2 decimals, no trailing zeros": 12.5, 3, 0.75. */
 export const formatQty = (x: number) => String(round2(x));
 
+/** Floors and walls. 041 — not a baseboard: the same floor has the same area with one and without, and is charged the same extras. */
+const tiledArea = (surfaces: Pick<OptionSurface, 'id' | 'areaMm2'>[]) => surfaces.reduce((a, s) => a + (s.id.endsWith(':base') ? 0 : s.areaMm2), 0);
+
 /** Order totals for a card: tiles placed, ordered and boxes over every surface. */
-export function optionFigures(surfaces: Pick<OptionSurface, 'placed' | 'orders' | 'boxes' | 'areaMm2' | 'wastePct' | 'sheets'>[]) {
+export function optionFigures(surfaces: Pick<OptionSurface, 'id' | 'placed' | 'orders' | 'boxes' | 'areaMm2' | 'wastePct' | 'sheets'>[]) {
   const placed = surfaces.reduce((a, s) => a + s.placed, 0);
   const order = surfaces.reduce((a, s) => a + s.orders.reduce((b, n) => b + n, 0), 0);
   const known = surfaces.every((s) => s.boxes !== null);
@@ -225,7 +228,7 @@ export function optionFigures(surfaces: Pick<OptionSurface, 'placed' | 'orders' 
   // 035 — sheets over the option, and the pieces of what is not on them.
   const sheets = surfaces.reduce((a, s) => a + (s.sheets?.counts.reduce((b, n) => b + n, 0) ?? 0), 0);
   const loose = surfaces.reduce((a, s) => a + (s.sheets ? 0 : s.orders.reduce((b, n) => b + n, 0)), 0);
-  return { placed, order, sheets, loose, boxes, areaMm2: area, wastePct: Math.round(waste * 10) / 10 };
+  return { placed, order, sheets, loose, boxes, areaMm2: tiledArea(surfaces), wastePct: Math.round(waste * 10) / 10 };
 }
 
 /** What an option buys: "594", "17 sheets (594 tiles)", "92 tiles + 17 sheets (594 tiles)". */

@@ -23,6 +23,8 @@ const OWN_TILES = {
   metric: [[300, 75], [300, 100], [600, 95], [600, 150]].map(([w, h]) => ({ label: `${h / 10}×${w / 10}`, w, h })),
 };
 const btn = (on: boolean) => `seg px-2 py-1.5 text-[11px] coarse:min-h-12 coarse:min-w-12 coarse:px-3 ${on ? 'seg-active' : 'seg-idle'}`;
+/** A length field a finger can hit: the input itself, as only it takes the tap */
+const touch = 'coarse:min-h-12 coarse:[&_input]:min-h-12';
 const amber = 'rounded-lg border border-amber-500/50 bg-amber-50 p-2 text-[11px] leading-snug text-amber-800';
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -129,7 +131,7 @@ export default function BaseboardPanel() {
                 {h.label}
               </button>
             ))}
-            <DimensionField label="High" mm={spec.height} {...td} onChangeMM={(mm) => patch({ height: Math.min(1000, Math.max(20, mm)) })} minMM={20} className="min-w-[96px] flex-1" title="Height of the baseboard" />
+            <DimensionField label="High" mm={spec.height} {...td} onChangeMM={(mm) => patch({ height: Math.min(1000, Math.max(20, mm)) })} minMM={20} className={`min-w-[96px] flex-1 ${touch}`} title="Height of the baseboard" />
           </div>
           <label className="flex cursor-pointer items-start gap-2 text-[11px] leading-snug text-ink-muted coarse:min-h-12 coarse:items-center">
             <input type="checkbox" className="mt-0.5 coarse:h-6 coarse:w-6" checked={Boolean(spec.cutEdges)} data-testid="base-cut-edges" onChange={(e) => patch({ cutEdges: e.target.checked || undefined })} />
@@ -154,8 +156,8 @@ export default function BaseboardPanel() {
             })}
           </div>
           <div className="flex gap-1.5">
-            <DimensionField label="Long" mm={own.width} {...td} onChangeMM={(w) => patch({ tile: { ...own, width: Math.min(3000, Math.max(20, w)) } })} minMM={20} className="flex-1" title="The baseboard tile's length, along the wall" />
-            <DimensionField label="High" mm={own.height} {...td} onChangeMM={(h) => patch({ tile: { ...own, height: Math.min(1000, Math.max(10, h)) } })} minMM={10} className="flex-1" title="The baseboard tile's height, up the wall" />
+            <DimensionField label="Long" mm={own.width} {...td} onChangeMM={(w) => patch({ tile: { ...own, width: Math.min(3000, Math.max(20, w)) } })} minMM={20} className={`flex-1 ${touch}`} title="The baseboard tile's length, along the wall" />
+            <DimensionField label="High" mm={own.height} {...td} onChangeMM={(h) => patch({ tile: { ...own, height: Math.min(1000, Math.max(10, h)) } })} minMM={10} className={`flex-1 ${touch}`} title="The baseboard tile's height, up the wall" />
           </div>
           <ProductRow tile={{ ...own, grout: tile.grout, pattern: 'grid' }} label="Its tile" />
         </>
@@ -225,8 +227,8 @@ export default function BaseboardPanel() {
                 <button className={btn(false)} aria-label={`Remove gap ${i + 1}`} onClick={() => patch({ openings: openings.filter((_, k) => k !== i) })}>×</button>
               </div>
               <div className="flex gap-1.5">
-                <DimensionField label="Wide" mm={g.width} {...rd} onChangeMM={(mm) => setGap(i, { width: Math.min(100000, Math.max(10, mm)) })} minMM={10} className="flex-1" title="Width of the gap" />
-                <DimensionField label="From left" mm={g.at ?? null} {...rd} onChangeMM={(mm) => setGap(i, { at: Math.min(100000, Math.max(0, mm)) })} minMM={0} placeholder="middle" className="flex-1" title="From the wall's left end, as you face it; in the middle when empty" />
+                <DimensionField label="Wide" mm={g.width} {...rd} onChangeMM={(mm) => setGap(i, { width: Math.min(100000, Math.max(10, mm)) })} minMM={10} className={`flex-1 ${touch}`} title="Width of the gap" />
+                <DimensionField label="From left" mm={g.at ?? null} {...rd} onChangeMM={(mm) => setGap(i, { at: Math.min(100000, Math.max(0, mm)) })} minMM={0} placeholder="middle" className={`flex-1 ${touch}`} title="From the wall's left end, as you face it; in the middle when empty" />
               </div>
             </div>
           );

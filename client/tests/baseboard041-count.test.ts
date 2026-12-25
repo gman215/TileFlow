@@ -4,6 +4,7 @@ import { estimateJob } from '../src/ai/job';
 import { statsDto } from '../src/api/ai';
 import { captureSurfaces, geometrySig } from '../src/components/Proposal/capture';
 import { fillOption } from '../src/components/Proposal/fill';
+import { optionFigures } from '../src/components/Proposal/math';
 import { EMPTY_PRICE_LIST } from '../src/components/Proposal/priceList';
 import { SurfaceSchema } from '../src/components/Proposal/types';
 import { captureStateNow } from '../src/components/Proposal/useCapture';
@@ -85,6 +86,11 @@ describe('cut from the floor tile', () => {
     expect(estimateJob()!.job.facts.find((f) => f.label === 'Floor area')).toEqual(area);
     expect(statsDto()!.room.areaMm2).toBe(s().layout!.roomArea);
     for (const x of after) SurfaceSchema.parse(x);
+    const products = estimateJob()!.job.products;
+    expect(products.map((x) => x.name.split(', ')[1])).toEqual(['floor', 'baseboard']);
+    expect(products[0].facts.find((f) => f.label === 'Area')!.value).toBe(area!.value);
+    // The card and the extras by the area read the floor alone.
+    expect(optionFigures(after).areaMm2).toBe(optionFigures(before).areaMm2);
   });
 
   it('takes a checkerboard’s strips from the light tile', () => {

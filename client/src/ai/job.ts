@@ -466,7 +466,8 @@ export function estimateJob(): EstimateJob | null {
   const walls = surfaces.filter((s) => s.kind === 'wall');
   const groups = new Map<string, OptionSurface[]>();
   for (const s of surfaces) {
-    const k = `${s.kind}|${s.product}|${s.tile.pattern}`;
+    // 041 — a baseboard apart from its floor, so the floor's area is the floor's.
+    const k = `${s.id.endsWith(':base') ? 'baseboard' : s.kind}|${s.product}|${s.tile.pattern}`;
     groups.set(k, [...(groups.get(k) ?? []), s]);
   }
   const niches = surfaces.reduce((a, s) => a + (s.niches ?? 0), 0);
@@ -484,7 +485,7 @@ export function estimateJob(): EstimateJob | null {
       ...(showers.length ? [fact('Sloped shower floors', showers.map((s) => s.name).join(', '))] : []),
     ],
     products: [...groups.values()].map((g) => ({
-      name: `${tileSize(g[0].tile, system)}, ${g[0].kind}`,
+      name: `${tileSize(g[0].tile, system)}, ${g[0].id.endsWith(':base') ? 'baseboard' : g[0].kind}`,
       facts: [
         fact('Pattern', patternLabel(g[0].tile.pattern)),
         fact('Grout joint', groutWidth(g[0].tile.grout, system)),

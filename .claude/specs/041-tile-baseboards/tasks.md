@@ -10,4 +10,4 @@
 - [x] **T4 — Cuts, Job mode, set-out sheet.**
 - [x] **T5 — Controls and plan line.**
 - [x] **T6 — 3D and pictures.**
-- [ ] **T7 — Gate.** All tests, types, builds, leak grep, browser at 1280, 820, 360.
+- [x] **T7 — Gate.** All tests, types, builds, leak grep, browser at 1280, 820, 360.
