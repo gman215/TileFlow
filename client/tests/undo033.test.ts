@@ -65,6 +65,7 @@ const cases: Record<keyof typeof STEPS & string, [() => void, () => void] | null
   setShower: [() => s().makeShowerFloor(), () => s().setShower(null)],
   moveDrain: [() => s().makeShowerFloor(), () => s().moveDrain({ x: 500, y: 400 })],
   makeShowerFloor: [() => {}, () => s().makeShowerFloor()],
+  setBaseboard: [() => {}, () => s().setBaseboard({ on: true, height: 100, source: 'floor', corner: 'mitre' })],
   setMix: [() => {}, () => s().setMix({ border: { width: 150, height: 75, rows: 1, corners: 'mitre', inset: 0 } })],
   setTileSizeMM: [() => {}, () => s().setTileSizeMM(300, 600)],
   setGroutMM: [() => {}, () => s().setGroutMM(5)],

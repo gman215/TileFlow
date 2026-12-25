@@ -4,11 +4,14 @@
  * value is still outside input, so it is checked here on load; anything
  * malformed is dropped (the room opens without it) rather than trusted.
  */
-import type { BandSpec, BorderSpec, InlaySpec, PatternType, RoomMix, TileConfig } from '@tileflow/geometry';
+import { parseBaseboard } from '../store/baseboard';
+import type { BandSpec, Baseboard, BorderSpec, InlaySpec, PatternType, RoomMix, TileConfig } from '@tileflow/geometry';
 
 export interface MixPayload extends RoomMix {
   angle?: number;
   seed?: number;
+  /** 041 — the single room's tile baseboard */
+  baseboard?: Baseboard;
 }
 
 const PATTERNS: PatternType[] = [
@@ -57,16 +60,19 @@ export function parseMix(raw: unknown, reach = 100000): MixPayload | null {
       } as InlaySpec;
     }
   }
+  const base = parseBaseboard(raw.baseboard, false);
+  if (base) out.baseboard = base;
   return Object.keys(out).length ? out : null;
 }
 
 /** The single room's mix to save; null when there is nothing beyond the TileConfig columns. */
-export function mixPayload(tile: Pick<TileConfig, 'angle' | 'seed'>, mix: RoomMix | null): MixPayload | null {
+export function mixPayload(tile: Pick<TileConfig, 'angle' | 'seed'>, mix: RoomMix | null, baseboard: Baseboard | null = null): MixPayload | null {
   const out: MixPayload = {
     ...(tile.angle !== undefined ? { angle: tile.angle } : {}),
     ...(tile.seed !== undefined ? { seed: tile.seed } : {}),
     ...(mix?.border ? { border: mix.border } : {}),
     ...(mix?.inlay ? { inlay: mix.inlay } : {}),
+    ...(baseboard ? { baseboard } : {}),
   };
   return Object.keys(out).length ? out : null;
 }

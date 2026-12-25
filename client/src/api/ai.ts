@@ -443,7 +443,7 @@ export function statsDto(): LayoutStatsDTO | null {
   // 017 — a border, rug or frame: the whole floor's area and every product's tiles,
   // so the brief quotes what the card's lines add up to (AC-4.2).
   const floorArea = layout.floorArea ?? layout.roomArea;
-  const regions = layout.regions ?? [];
+  const regions = [...(layout.regions ?? []), ...(layout.base ? [layout.base] : [])]; // 041
   const fullTiles = regions.reduce((n, r) => n + r.result.fullTileCount, layout.fullTileCount);
   const cutTiles = regions.reduce((n, r) => n + r.result.cutTileCount, layout.cutTileCount);
   const totalTiles = fullTiles + cutTiles;

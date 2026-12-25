@@ -6,7 +6,7 @@
  * `LayoutResult` (Constitution I) — the same layout, not a new one.
  */
 
-import type { LayoutResult, Plan, Polygon, Room, TileConfig, Vec2 } from '../types';
+import type { BaseLayout, LayoutResult, Plan, Polygon, Room, TileConfig, Vec2 } from '../types';
 import type { DerivedFloors } from '../plan/derive';
 import type { RoomTileSettings } from '../plan/adapter';
 import { planFromRoom } from '../plan/adapter';
@@ -98,6 +98,43 @@ export function floorTiles(
         sides[b].quad(at(p.x, p.y, g), at(q.x, q.y, g), at(q.x, q.y, T), at(p.x, p.y, T), tag);
       }
     });
+  }
+  const pack = (m: Record<Bucket, Builder>) => Object.fromEntries(BUCKETS.map((k) => [k, m[k].bucket()])) as Record<Bucket, MeshBucket>;
+  return { faces: pack(faces), sides: pack(sides), tiles };
+}
+
+/**
+ * 041 — a tile baseboard standing on the floor along its walls, piece by
+ * piece: face, top and ends. `tiles` follow its cut list's ids.
+ */
+export function baseTiles(base: BaseLayout, origin: Vec2, opts: FloorMeshOptions = DEFAULT_FLOOR_OPTIONS): FloorTiles {
+  const y0 = opts.tileThickness;
+  const { height } = base.piece;
+  const long = Math.max(base.piece.width, 1);
+  const deep = base.source === 'own' ? height : Math.min(base.tileConfig.width, base.tileConfig.height);
+  const faces = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
+  const sides = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
+  const tiles: FloorTiles['tiles'] = [];
+  const box = (x0: number, x1: number, top: number): Polygon => ({ vertices: [{ x: x0, y: 0 }, { x: x1, y: 0 }, { x: x1, y: top }, { x: x0, y: top }] });
+  for (const w of base.walls) {
+    const u = { x: (w.b.x - w.a.x) / w.length, y: (w.b.y - w.a.y) / w.length };
+    const n = { x: -u.y, y: u.x };
+    const at = (s: number, d: number, h: number): Vec3 => ({ x: w.a.x + u.x * s + n.x * d + origin.x, y: y0 + h, z: w.a.y + u.y * s + n.y * d + origin.y });
+    for (const p of w.runs.flatMap((r) => r.pieces)) {
+      const tag = tiles.length;
+      const b = bucketOf(p.full);
+      const t = base.thickness;
+      // Past an outside corner the back stops at the wall's end: a mitre from above.
+      const [b0, b1] = [Math.max(0, p.from), Math.min(w.length, p.to)];
+      const whole = box(p.from, p.from + long, deep);
+      const tf = textureFrame(whole);
+      faces[b].polygon(box(p.from, p.to, height), (s, h) => at(s, t, h), { x: n.x, y: 0, z: n.y }, tag, (x, y) => textureUV(tf, { x, y }), easeSize(whole, tf));
+      tiles.push({ tileId: tag, piece: 0 });
+      sides[b].polygon({ vertices: [{ x: b0, y: 0 }, { x: b1, y: 0 }, { x: p.to, y: t }, { x: p.from, y: t }] }, (s, d) => at(s, d, height), UP, tag);
+      for (const [back, front, dir] of [[b0, p.from, -1], [b1, p.to, 1]]) {
+        sides[b].polygon(box(0, 1, height), (k, h) => at(back + (front - back) * k, t * k, h), { x: u.x * dir, y: 0, z: u.y * dir }, tag);
+      }
+    }
   }
   const pack = (m: Record<Bucket, Builder>) => Object.fromEntries(BUCKETS.map((k) => [k, m[k].bucket()])) as Record<Bucket, MeshBucket>;
   return { faces: pack(faces), sides: pack(sides), tiles };
@@ -382,6 +419,8 @@ export function singleRoomScene(
       },
       // 017 — the border, rug and frame, each its own product (the grout plane is the room's, above)
       ...(layout.regions ?? []).map((r) => ({ key: `room:${r.id}`, tiles: floorTiles(r.result, { x: 0, y: 0 }, opts.mesh, opts.slope?.heightAt), grout: flatSolid([], g), outline })),
+      // 041 — the tile baseboard on the walls
+      ...(layout.base ? [{ key: 'room:base', tiles: baseTiles(layout.base, { x: 0, y: 0 }, opts.mesh), grout: flatSolid([], g), outline }] : []),
     ],
     shell: planShell(plan, wallHeight),
     subfloor: flatSolid([outline], 0),
@@ -426,6 +465,7 @@ export function planFloorScene(
     for (const x of layout.regions ?? []) {
       rooms.push({ key: `${id}:${x.id}`, tiles: floorTiles(x.result, origin, m, slope?.heightAt), grout: flatSolid([], g), outline });
     }
+    if (layout.base) rooms.push({ key: `${id}:base`, tiles: baseTiles(layout.base, origin, m), grout: flatSolid([], g), outline });
     clear.push(d.finishBoundary ?? d.tileBoundary);
     holes.push(...r.holes);
   }

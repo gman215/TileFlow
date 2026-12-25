@@ -1,0 +1,1697 @@
+{
+ "single room": {
+  "counts": [
+   [
+    27,
+    28
+   ]
+  ],
+  "layouts": "5fca380ba2785e0c",
+  "orders": [
+   [
+    61,
+    [
+     "field",
+     [
+      55
+     ],
+     [
+      61
+     ],
+     7432243
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "304.8x609.6",
+    7432243,
+    55,
+    [
+     61
+    ],
+    8,
+    null
+   ]
+  ],
+  "surfaceHash": "f29b63728377abf3",
+  "sig": "f:room:7432243",
+  "fingerprint": "4dbe2034b6749c35",
+  "supplier": [
+   "26a06e60b8623101",
+   "3a8a11151f655ec3"
+  ],
+  "materials": [
+   [
+    "Thinset — large and heavy tile mortar",
+    3,
+    "2.1 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "4.5 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    6
+   ]
+  ],
+  "job": "518eb04d62497463",
+  "ticks": [
+   "2371a906324c22fb"
+  ],
+  "estimate": "61a7c0918ff4a392",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "80.0 ft²"
+   }
+  ],
+  "payload": "15073bb0ad0c81b2",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "785055670b7a5db4",
+  "scene": "576bc5022fe8291a"
+ },
+ "plan room": {
+  "counts": [
+   [
+    48,
+    32
+   ],
+   [
+    48,
+    32
+   ]
+  ],
+  "layouts": "737d5d890a04acbd",
+  "orders": [
+   [
+    88,
+    [
+     "field",
+     [
+      80
+     ],
+     [
+      88
+     ],
+     6818212
+    ]
+   ],
+   [
+    88,
+    [
+     "field",
+     [
+      80
+     ],
+     [
+      88
+     ],
+     6818212
+    ]
+   ]
+  ],
+  "totals": [
+   [
+    "304.800×304.800|grid",
+    160,
+    64,
+    13636424,
+    [
+     17600
+    ],
+    [
+     10
+    ]
+   ]
+  ],
+  "surfaces": [
+   [
+    "id0",
+    "Room 1",
+    "304.8x304.8",
+    6818212,
+    80,
+    [
+     88
+    ],
+    null,
+    null
+   ],
+   [
+    "id1",
+    "Room 2",
+    "304.8x304.8",
+    6818212,
+    80,
+    [
+     88
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "f293ad6b97c1e1cb",
+  "sig": "f:id0:6818212|f:id1:6818212",
+  "fingerprint": "a62e8ae6fe3e98d7",
+  "supplier": [
+   "8becc71f3b8563a5",
+   "226c9ffb437ae87b"
+  ],
+  "materials": [
+   [
+    "Thinset",
+    3,
+    "2.7 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "8.7 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    8
+   ],
+   [
+    8
+   ]
+  ],
+  "job": "fb23e987122cfec1",
+  "ticks": [
+   "bcce80013343c917",
+   "60298eccc63e83be"
+  ],
+  "estimate": "0e52e932c8f92a67",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "146.8 ft²"
+   }
+  ],
+  "payload": "b8fc376383062cb8",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "b2f8cb110a777e03",
+  "scene": "e904348450220e38"
+ },
+ "wall run, niche in another tile": {
+  "counts": [
+   [
+    48,
+    32
+   ]
+  ],
+  "layouts": "3e5dc87a7b2c2d03",
+  "orders": [
+   [
+    88,
+    [
+     "field",
+     [
+      80
+     ],
+     [
+      88
+     ],
+     7432243
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "id0",
+    "Shower walls",
+    "304.8x609.6",
+    7989661,
+    77,
+    [
+     85
+    ],
+    null,
+    null
+   ],
+   [
+    "id0:niche",
+    "Shower walls — niche",
+    "50.8x50.8",
+    348386,
+    144,
+    [
+     159
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "d7db278681a5cc35",
+  "sig": "w:id0:8338047",
+  "fingerprint": "789bc1bf7c7f9c9d",
+  "supplier": [
+   "2822df3b3e2b092e",
+   "e1e4b8404071b777"
+  ],
+  "materials": [
+   [
+    "Thinset — large and heavy tile mortar",
+    3,
+    "2.3 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "5.7 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    8
+   ]
+  ],
+  "job": "a8f395c219770ac7",
+  "ticks": [
+   "0b6cbc7d21201c60"
+  ],
+  "estimate": "a5bc548b503c19dd",
+  "facts": [
+   {
+    "label": "Wall area",
+    "value": "89.7 ft²"
+   },
+   {
+    "label": "Niches",
+    "value": "1"
+   }
+  ],
+  "payload": "1c8dd80c3f7f531f",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "0155609e72f04cac",
+  "scene": "e914e902cb04453e"
+ },
+ "wall run with a niche and an accent band": {
+  "counts": [
+   [
+    48,
+    32
+   ]
+  ],
+  "layouts": "3e5dc87a7b2c2d03",
+  "orders": [
+   [
+    88,
+    [
+     "field",
+     [
+      80
+     ],
+     [
+      88
+     ],
+     7432243
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "id0",
+    "Shower walls",
+    "304.8x609.6",
+    7734178,
+    77,
+    [
+     85
+    ],
+    null,
+    null
+   ],
+   [
+    "id0:niche",
+    "Shower walls — niche",
+    "50.8x50.8",
+    348386,
+    144,
+    [
+     159
+    ],
+    null,
+    null
+   ],
+   [
+    "id0:band",
+    "Shower walls — band",
+    "76.2x152.4",
+    255483,
+    25,
+    [
+     28
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "fa76819b73deebfc",
+  "sig": "w:id0:8338047",
+  "fingerprint": "aa7426fa3189a546",
+  "supplier": [
+   "204d99a7fd1e7fcd",
+   "174dcc0ae3f5f2d9"
+  ],
+  "materials": [
+   [
+    "Thinset — large and heavy tile mortar",
+    3,
+    "2.3 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "6.0 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    8
+   ]
+  ],
+  "job": "a8f395c219770ac7",
+  "ticks": [
+   "0b6cbc7d21201c60"
+  ],
+  "estimate": "541ebc258f5f3721",
+  "facts": [
+   {
+    "label": "Wall area",
+    "value": "89.7 ft²"
+   },
+   {
+    "label": "Niches",
+    "value": "1"
+   }
+  ],
+  "payload": "6d419aaaa545d1bf",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "0155609e72f04cac",
+  "scene": "e914e902cb04453e"
+ },
+ "border and rug": {
+  "counts": [
+   [
+    14,
+    38,
+    "border 60+16",
+    "inlay 80+40",
+    "frame 24+8"
+   ]
+  ],
+  "layouts": "b01ff527fc1dc7b5",
+  "orders": [
+   [
+    315,
+    [
+     "field",
+     [
+      52
+     ],
+     [
+      58
+     ],
+     5276118
+    ],
+    [
+     "border",
+     [
+      76
+     ],
+     [
+      88
+     ],
+     812902
+    ],
+    [
+     "inlay",
+     [
+      60,
+      60
+     ],
+     [
+      66,
+      66
+     ],
+     1114836
+    ],
+    [
+     "frame",
+     [
+      32
+     ],
+     [
+      37
+     ],
+     228387
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor — field",
+    "304.8x609.6",
+    5276118,
+    52,
+    [
+     58
+    ],
+    null,
+    null
+   ],
+   [
+    "room:border",
+    "Floor — border",
+    "76.2x152.4",
+    812902,
+    76,
+    [
+     88
+    ],
+    null,
+    null
+   ],
+   [
+    "room:inlay",
+    "Floor — rug",
+    "101.6x101.6",
+    1114836,
+    120,
+    [
+     66,
+     66
+    ],
+    null,
+    null
+   ],
+   [
+    "room:frame",
+    "Floor — rug frame",
+    "50.8x152.4",
+    228387,
+    32,
+    [
+     37
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "5bf590a68d6a80c3",
+  "sig": "f:room:7432243",
+  "fingerprint": "b70dd585a2b4389d",
+  "supplier": [
+   "0693d520b4e46e6c",
+   "f89450f06b5df0eb"
+  ],
+  "materials": [
+   [
+    "Thinset — large and heavy tile mortar",
+    2,
+    "1.7 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "6.8 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    12,
+    3,
+    6,
+    2
+   ]
+  ],
+  "job": "817739447c976d76",
+  "ticks": [
+   "142fa9ea5d51ca31"
+  ],
+  "estimate": "126b06ab3b9c4bf1",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "80.0 ft²"
+   }
+  ],
+  "payload": "5d69701813d65ef6",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   [
+    "border",
+    "inlay"
+   ]
+  ],
+  "room": "deab2d69ece133eb",
+  "scene": "a00d90afd3226119"
+ },
+ "shower floor": {
+  "counts": [
+   [
+    448,
+    92
+   ]
+  ],
+  "layouts": "e6cb7167fa275117",
+  "orders": [
+   [
+    594,
+    [
+     "field",
+     [
+      540
+     ],
+     [
+      594
+     ],
+     1393546
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "50.8x50.8",
+    1393546,
+    540,
+    [
+     594
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "8a6c412db62814a2",
+  "sig": "f:room:1393546",
+  "fingerprint": "c771ae371e007412",
+  "supplier": [
+   "d739148725de94b6",
+   "170de2ab706c8eb0"
+  ],
+  "materials": [
+   [
+    "Thinset",
+    1,
+    "0.1 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "3.7 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    4
+   ]
+  ],
+  "job": "1c409c9f8652069e",
+  "ticks": [
+   "d2345464433bb1d9"
+  ],
+  "estimate": "a41a9ce08839a592",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "15.0 ft²"
+   },
+   {
+    "label": "Sloped shower floors",
+    "value": "Floor"
+   }
+  ],
+  "payload": "080a1d68755770c5",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "3e97f391d0ce8b9a",
+  "scene": "a5177cc251482e43"
+ },
+ "mosaic on sheets, floor and niche": {
+  "counts": [
+   [
+    448,
+    92
+   ]
+  ],
+  "layouts": "e6cb7167fa275117",
+  "orders": [
+   [
+    594,
+    [
+     "field",
+     [
+      540
+     ],
+     [
+      594
+     ],
+     1393546
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "50.8x50.8",
+    1393546,
+    540,
+    [
+     594
+    ],
+    2,
+    "{\"pieces\":36,\"areaMm2\":92903.04,\"perBox\":10,\"needs\":[16.5],\"counts\":[17]}"
+   ],
+   [
+    "id0",
+    "Shower walls",
+    "304.8x609.6",
+    7989661,
+    77,
+    [
+     85
+    ],
+    null,
+    null
+   ],
+   [
+    "id0:niche",
+    "Shower walls — niche",
+    "50.8x50.8",
+    348386,
+    144,
+    [
+     159
+    ],
+    1,
+    "{\"pieces\":36,\"areaMm2\":92903.04,\"perBox\":10,\"needs\":[4.4167],\"counts\":[4]}"
+   ]
+  ],
+  "surfaceHash": "0fb2e7eaed4acac9",
+  "sig": "f:room:1393546|w:id0:8338047",
+  "fingerprint": "705a29af578e4b1b",
+  "supplier": [
+   "633a6d69272c6e2b",
+   "cd95ce9dc65f2aa3"
+  ],
+  "materials": [
+   [
+    "Thinset — large and heavy tile mortar",
+    3,
+    "2.4 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "9.4 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    4
+   ]
+  ],
+  "job": "1c409c9f8652069e",
+  "ticks": [
+   "d2345464433bb1d9"
+  ],
+  "estimate": "34ff1275837f4e46",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "15.0 ft²"
+   },
+   {
+    "label": "Wall area",
+    "value": "89.7 ft²"
+   },
+   {
+    "label": "Niches",
+    "value": "1"
+   },
+   {
+    "label": "Sloped shower floors",
+    "value": "Floor"
+   }
+  ],
+  "payload": "5f4f0e80c164f0e6",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "3e97f391d0ce8b9a",
+  "scene": "a5177cc251482e43"
+ },
+ "L with a cut-out": {
+  "counts": [
+   [
+    27,
+    38
+   ]
+  ],
+  "layouts": "c7ed3bc885c8d9b0",
+  "orders": [
+   [
+    72,
+    [
+     "field",
+     [
+      65
+     ],
+     [
+      72
+     ],
+     8918692
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "304.8x609.6",
+    8918692,
+    65,
+    [
+     72
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "d0344876d2c1feb9",
+  "sig": "f:room:8918692",
+  "fingerprint": "260e83c859a9c573",
+  "supplier": [
+   "323733f76a779210",
+   "defb29ffa3352964"
+  ],
+  "materials": [
+   [
+    "Thinset — large and heavy tile mortar",
+    3,
+    "2.5 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "5.3 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    19
+   ]
+  ],
+  "job": "689074f396909f3b",
+  "ticks": [
+   "de2c2cc332d28d2f"
+  ],
+  "estimate": "c5aa5e79882698a6",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "96.0 ft²"
+   }
+  ],
+  "payload": "bbbe847149ecd028",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "6aca05722f602ba6",
+  "scene": "9126f2d516227653"
+ },
+ "checkerboard": {
+  "counts": [
+   [
+    63,
+    36
+   ]
+  ],
+  "layouts": "b7c961ff35102f3c",
+  "orders": [
+   [
+    109,
+    [
+     "field",
+     [
+      49,
+      50
+     ],
+     [
+      54,
+      55
+     ],
+     9197401
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "304.8x304.8",
+    9197401,
+    99,
+    [
+     54,
+     55
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "e2ede4632e7aff0d",
+  "sig": "f:room:9197401",
+  "fingerprint": "424e160383a36c3b",
+  "supplier": [
+   "5d3c4740a39b450c",
+   "93f78947da2ae0b9"
+  ],
+  "materials": [
+   [
+    "Thinset",
+    2,
+    "1.8 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "5.9 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    5
+   ]
+  ],
+  "job": "01b0e713577c370a",
+  "ticks": [
+   "af7c4e1fc148985b"
+  ],
+  "estimate": "0bf3cfd8fa092232",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "99.0 ft²"
+   }
+  ],
+  "payload": "739e13e636def3f3",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "897a35bb4e42aa43",
+  "scene": "6e15fefd821f0c50"
+ },
+ "chevron": {
+  "counts": [
+   [
+    63,
+    70
+   ]
+  ],
+  "layouts": "7b2fe9a845ea67b4",
+  "orders": [
+   [
+    147,
+    [
+     "field",
+     [
+      60,
+      73
+     ],
+     [
+      66,
+      81
+     ],
+     9197401
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "152.4x609.6",
+    9197401,
+    133,
+    [
+     69,
+     84
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "bf68fd2c67c502b0",
+  "sig": "f:room:9197401",
+  "fingerprint": "319a02aac8b16874",
+  "supplier": [
+   "130ee6cce204a57a",
+   "6c6c2c9ee9abc607"
+  ],
+  "materials": [
+   [
+    "Thinset — large and heavy tile mortar",
+    3,
+    "2.6 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "9.8 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    9
+   ]
+  ],
+  "job": "8a61ed1e9faa9c61",
+  "ticks": [
+   "7c1f53ff824632d6"
+  ],
+  "estimate": "bfadf367c769ea7d",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "99.0 ft²"
+   }
+  ],
+  "payload": "517737a25ed80dea",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "897a35bb4e42aa43",
+  "scene": "d67ad98a6514ac6f"
+ },
+ "versailles": {
+  "counts": [
+   [
+    11,
+    16
+   ]
+  ],
+  "layouts": "79e2324d8dd8cb07",
+  "orders": [
+   [
+    31,
+    [
+     "field",
+     [
+      6,
+      5,
+      10,
+      6
+     ],
+     [
+      7,
+      6,
+      11,
+      7
+     ],
+     9197401
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "406.4x406.4",
+    9197401,
+    27,
+    [
+     7,
+     6,
+     12,
+     7
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "868843c551ac4a54",
+  "sig": "f:room:9197401",
+  "fingerprint": "1b3a1a03a92108f8",
+  "supplier": [
+   "e99bfc1ed8d4a811",
+   "b99006406373f83a"
+  ],
+  "materials": [
+   [
+    "Thinset — large and heavy tile mortar",
+    3,
+    "2.6 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "3.1 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    12
+   ]
+  ],
+  "job": "b9749203aad32ba2",
+  "ticks": [
+   "219a70fb81c43aad"
+  ],
+  "estimate": "20cd1cca6b784ff9",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "99.0 ft²"
+   }
+  ],
+  "payload": "78a481518e2157bc",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "897a35bb4e42aa43",
+  "scene": "c00abd4fee199697"
+ },
+ "hexagon": {
+  "counts": [
+   [
+    213,
+    62
+   ]
+  ],
+  "layouts": "38c3d3b383b3a3ba",
+  "orders": [
+   [
+    303,
+    [
+     "field",
+     [
+      275
+     ],
+     [
+      303
+     ],
+     9197401
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "hex203.2",
+    9197401,
+    275,
+    [
+     317
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "6900d0c5556f0b97",
+  "sig": "f:room:9197401",
+  "fingerprint": "7ba804a161820ae5",
+  "supplier": [
+   "a68e342c451908d5",
+   "d6629c7ccd1667a8"
+  ],
+  "materials": [
+   [
+    "Thinset",
+    2,
+    "1.3 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "8.7 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    5
+   ]
+  ],
+  "job": "6040615a196e75f6",
+  "ticks": [
+   "c0b0d82588aebb10"
+  ],
+  "estimate": "9864ca32d1bc4478",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "99.0 ft²"
+   }
+  ],
+  "payload": "5f5e654b2dcdff0c",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "897a35bb4e42aa43",
+  "scene": "598b7b40525c0376"
+ },
+ "diagonal, metric": {
+  "counts": [
+   [
+    110,
+    48
+   ]
+  ],
+  "layouts": "275a8bde44968be9",
+  "orders": [
+   [
+    174,
+    [
+     "field",
+     [
+      158
+     ],
+     [
+      174
+     ],
+     12000000
+    ]
+   ]
+  ],
+  "totals": null,
+  "surfaces": [
+   [
+    "room",
+    "Floor",
+    "300x300",
+    12000000,
+    158,
+    [
+     182
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "afa2c405ea827f3c",
+  "sig": "f:room:12000000",
+  "fingerprint": "a7ebdead1ec5b74c",
+  "supplier": [
+   "f0bf8568b711e7ca",
+   "c67ae3b671aeca45"
+  ],
+  "materials": [
+   [
+    "Thinset",
+    3,
+    "2.3 bags of 20 kg"
+   ],
+   [
+    "Grout",
+    1,
+    "3.3 kg"
+   ]
+  ],
+  "cuts": [
+   [
+    4
+   ]
+  ],
+  "job": "78ac56c6303684b7",
+  "ticks": [
+   "d67df5228241f1e8"
+  ],
+  "estimate": "2d9ef9b6167ab39c",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "12.00 m²"
+   }
+  ],
+  "payload": "5a3f2baffc52f35c",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "63727bf898caf127",
+  "scene": "bff3452363f20c36"
+ },
+ "plan with a door": {
+  "counts": [
+   [
+    50,
+    30
+   ],
+   [
+    48,
+    32
+   ]
+  ],
+  "layouts": "76498977bd79b9a2",
+  "orders": [
+   [
+    88,
+    [
+     "field",
+     [
+      80
+     ],
+     [
+      88
+     ],
+     6873373
+    ]
+   ],
+   [
+    88,
+    [
+     "field",
+     [
+      80
+     ],
+     [
+      88
+     ],
+     6873373
+    ]
+   ]
+  ],
+  "totals": [
+   [
+    "304.800×304.800|grid",
+    160,
+    62,
+    13746747,
+    [
+     17600
+    ],
+    [
+     10
+    ]
+   ]
+  ],
+  "surfaces": [
+   [
+    "id0",
+    "Room 1",
+    "304.8x304.8",
+    6873373,
+    80,
+    [
+     88
+    ],
+    null,
+    null
+   ],
+   [
+    "id1",
+    "Room 2",
+    "304.8x304.8",
+    6873373,
+    80,
+    [
+     88
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "64a10b68dc8c18ff",
+  "sig": "f:id0:6873373|f:id1:6873373",
+  "fingerprint": "dfc62957245acd53",
+  "supplier": [
+   "8becc71f3b8563a5",
+   "226c9ffb437ae87b"
+  ],
+  "materials": [
+   [
+    "Thinset",
+    3,
+    "2.7 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "8.8 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    10
+   ],
+   [
+    11
+   ]
+  ],
+  "job": "abad37a761774637",
+  "ticks": [
+   "ba2a184a5e51d892",
+   "0040c9c17c16e61e"
+  ],
+  "estimate": "9a5ad288d4b6950b",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "148.0 ft²"
+   }
+  ],
+  "payload": "7dee94ad1f5f92cb",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "6efa4f9deea8c8fc",
+  "scene": "85557a589b5d473b"
+ },
+ "plan, linked rooms": {
+  "counts": [
+   [
+    50,
+    30
+   ],
+   [
+    48,
+    32
+   ]
+  ],
+  "layouts": "76498977bd79b9a2",
+  "orders": [
+   [
+    88,
+    [
+     "field",
+     [
+      80
+     ],
+     [
+      88
+     ],
+     6873373
+    ]
+   ],
+   [
+    88,
+    [
+     "field",
+     [
+      80
+     ],
+     [
+      88
+     ],
+     6873373
+    ]
+   ]
+  ],
+  "totals": [
+   [
+    "304.800×304.800|grid",
+    160,
+    62,
+    13746747,
+    [
+     17600
+    ],
+    [
+     10
+    ]
+   ]
+  ],
+  "surfaces": [
+   [
+    "id0",
+    "Room 1",
+    "304.8x304.8",
+    6873373,
+    80,
+    [
+     88
+    ],
+    null,
+    null
+   ],
+   [
+    "id1",
+    "Room 2",
+    "304.8x304.8",
+    6873373,
+    80,
+    [
+     88
+    ],
+    null,
+    null
+   ]
+  ],
+  "surfaceHash": "64a10b68dc8c18ff",
+  "sig": "f:id0:6873373|f:id1:6873373",
+  "fingerprint": "dfc62957245acd53",
+  "supplier": [
+   "8becc71f3b8563a5",
+   "226c9ffb437ae87b"
+  ],
+  "materials": [
+   [
+    "Thinset",
+    3,
+    "2.7 bags of 50 lb"
+   ],
+   [
+    "Grout",
+    1,
+    "8.8 lb"
+   ]
+  ],
+  "cuts": [
+   [
+    10
+   ],
+   [
+    11
+   ]
+  ],
+  "job": "abad37a761774637",
+  "ticks": [
+   "ba2a184a5e51d892",
+   "0040c9c17c16e61e"
+  ],
+  "estimate": "9a5ad288d4b6950b",
+  "facts": [
+   {
+    "label": "Floor area",
+    "value": "148.0 ft²"
+   }
+  ],
+  "payload": "032a133554890fc9",
+  "payloadKeys": [
+   [
+    "boxes",
+    "finishes",
+    "mix",
+    "name",
+    "ordering",
+    "plan",
+    "proposal",
+    "room",
+    "tileConfig",
+    "walls"
+   ],
+   []
+  ],
+  "room": "6efa4f9deea8c8fc",
+  "scene": "85557a589b5d473b"
+ }
+}

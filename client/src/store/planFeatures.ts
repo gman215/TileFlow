@@ -3,6 +3,7 @@ import { edgeRef, isShowerRoom, lostShowerWalls, mixIssues, planShower, pointInP
 import type { MeasurementSystem } from '../utils/measurements';
 import { parseMix } from '../utils/mix';
 import { validPlanShower } from '../utils/shower';
+import { baseNotes, parseBaseboard } from './baseboard';
 import { applyShower, defaultShower } from './shower';
 import { settingsOf } from './planHelpers';
 
@@ -29,6 +30,7 @@ export function roomFeatureNotes(plan: Plan, derived: DerivedFloors | null, room
   const notes = mixNotes(plan, d, room);
   for (const what of lostShowerWalls(d, room)) notes.push(`Shower: ${LOST[what]}. Pick its wall again.`);
   if (room.shower && room.groupId) notes.push('Shower ignored: this room shares its pattern with another.');
+  notes.push(...baseNotes(plan, derived, room.id));
   return notes;
 }
 
@@ -46,15 +48,16 @@ export function newlyLost(plan: Plan, derived: DerivedFloors, was: Plan | null, 
 
 /** A stored plan is outside input: a malformed border, rug or shower is dropped, the room kept. */
 export function cleanFeatures(plan: Plan): Plan {
-  if (!plan.rooms.some((r) => 'mix' in r || 'shower' in r)) return plan;
+  if (!plan.rooms.some((r) => 'mix' in r || 'shower' in r || 'baseboard' in r)) return plan;
   return {
     ...plan,
     rooms: plan.rooms.map((r) => {
-      const { mix, shower, ...rest } = r;
+      const { mix, shower, baseboard, ...rest } = r;
       const m = parseMix(mix, 1e6);
       const s = validPlanShower(shower);
+      const b = parseBaseboard(baseboard, true);
       const kept = m && (m.border || m.inlay) ? { ...(m.border ? { border: m.border } : {}), ...(m.inlay ? { inlay: m.inlay } : {}) } : null;
-      return { ...rest, ...(kept ? { mix: kept } : {}), ...(s ? { shower: s } : {}) };
+      return { ...rest, ...(kept ? { mix: kept } : {}), ...(s ? { shower: s } : {}), ...(b ? { baseboard: b } : {}) };
     }),
   };
 }

@@ -27,9 +27,16 @@ export default function LocateThumb({ job, row }: { job: JobData; row: JobRow })
   const region = job.regions.find((g) => g.rows.includes(row));
   const wide = font * 0.6 * row.id.length;
   const letters = region
-    ? row.pieces.reduce<Vec2[]>((kept, { labelAt: p, labelSize = 0 }) => {
+    ? row.pieces.reduce<Vec2[]>((kept, { labelAt: p, labelSize = 0, poly }) => {
         let at = p;
-        if (labelSize < wide) {
+        if (region.id === 'base') {
+          // 041 — a baseboard piece lies in from its wall, its fourth corner over its first: the letter goes on in.
+          const [a, , , d] = poly.vertices;
+          const deep = Math.hypot(d.x - a.x, d.y - a.y) || 1;
+          const n = { x: (d.x - a.x) / deep, y: (d.y - a.y) / deep };
+          const out = deep / 2 + font * 0.35 + (Math.abs(n.x) * wide + Math.abs(n.y) * font) / 2;
+          at = { x: p.x + n.x * out, y: p.y + n.y * out };
+        } else if (labelSize < wide) {
           // Square to the side it is nearest.
           const { minX, minY, maxX, maxY } = region.box;
           const dx = (minX + maxX) / 2 - p.x;

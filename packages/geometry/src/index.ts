@@ -96,6 +96,9 @@ export { layoutQuality, evaluateSetOut, measureCut, wallSides, SLIVER_FRACTION, 
 // Offcut reuse (015)
 export { offcutReuse, layoutOffcutReuse, runOffcutReuse, DEFAULT_KERF_MM, type OffcutReuse, type OffcutMatch, type PieceRef } from './cuts/reuse';
 
+// Tile baseboards (041)
+export { roomBase, renameBaseWalls, carryBaseWalls, refreshBaseWalls, layoutBaseboard, baseStrips, baseCuts, type BaseCutGroup } from './baseboard';
+
 // Wall tiling (014)
 export {
   runSurfaces,

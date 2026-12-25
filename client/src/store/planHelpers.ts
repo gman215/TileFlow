@@ -13,7 +13,7 @@ import type {
   RunLayout,
 } from '@tileflow/geometry';
 import { boundingBoxOf } from '@tileflow/geometry';
-import { layoutUnits, productLines } from '../utils/order';
+import { layoutUnits, productLines, rowOrders } from '../utils/order';
 import { runLines } from '../utils/runOrder';
 import type { BufferOf } from './orderStore';
 
@@ -185,6 +185,15 @@ export interface TileTotal {
   units: number[];
   /** 015 — the buffers of the rooms or runs in the row, for its label */
   buffers: number[];
+  /** 041 — of `units`, those for baseboards cut from this tile */
+  baseUnits?: number[];
+}
+
+/** 041 — how many of a row's ordered tiles its baseboards add; 0 without any. */
+export function baseTilesIn(row: Pick<TileTotal, 'units' | 'baseUnits'>): number {
+  if (!row.baseUnits) return 0;
+  const total = (units: number[]) => rowOrders({ units }).reduce((a, n) => a + n, 0);
+  return total(row.units) - total(row.units.map((n, i) => n - (row.baseUnits![i] ?? 0)));
 }
 
 /** 015 — add one layout's units at its buffer to a row. */
@@ -214,7 +223,8 @@ export function tileTotals(
     const field = settingsOf(plan, r).tileConfig;
     for (const line of productLines(layout, field, bufferOf('room', r.id, field.pattern))) {
       const { tile: tileConfig, layout: l } = line;
-      const region = line.id === 'field' ? undefined : line.name;
+      // 041 — a baseboard cut from the floor tile is bought with it: in its row, but not its area.
+      const region = line.id === 'field' || line.joined ? undefined : line.name;
       const key = `${tileConfig.width.toFixed(3)}×${tileConfig.height.toFixed(3)}|${tileConfig.pattern}${region ? `|${line.id}` : ''}`;
       const row = rows.get(key) ?? { key, tileConfig, tiles: 0, cuts: 0, area: 0, rooms: [], units: [], buffers: [], ...(region ? { region } : {}) };
       row.tiles += l.fullTileCount + l.cutTileCount;
@@ -224,8 +234,13 @@ export function tileTotals(
         row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
       }
       row.cuts += l.cutTileCount;
-      row.area += line.areaMm2;
-      row.rooms.push(r.name);
+      if (line.joined) {
+        const add = layoutUnits(l, line.pct);
+        row.baseUnits = add.map((n, i) => n + (row.baseUnits?.[i] ?? 0));
+      } else {
+        row.area += line.areaMm2;
+        row.rooms.push(r.name);
+      }
       rows.set(key, row);
     }
   }

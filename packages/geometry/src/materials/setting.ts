@@ -233,11 +233,11 @@ export interface SettingNeed {
 
 export const placeId = (surfaceId: string) => surfaceId.split(':')[0];
 
-/** A place's kind is its own surface's; what is on it can be another (a base on a floor's walls). */
+/** A place's kind is its own surface's; what is on it can be another. A tile baseboard is a floor's by kind, but on its walls (041). */
 function ownKind(surfaces: SettingSurface[]): (s: SettingSurface) => boolean {
   const kinds = new Map<string, 'floor' | 'wall'>();
   for (const s of surfaces) if (s.id === placeId(s.id) || !kinds.has(placeId(s.id))) kinds.set(placeId(s.id), s.kind);
-  return (s) => kinds.get(placeId(s.id)) === s.kind;
+  return (s) => kinds.get(placeId(s.id)) === s.kind && !s.id.endsWith(':base');
 }
 
 /** What My prices has already: that item on that kind of surface is not counted here. What goes with it still is. */

@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { CameraPreset, FloorScene, FloorSlope, LayoutResult, RegionId, TileConfig } from '@tileflow/geometry';
+import type { BaseLayout, CameraPreset, FloorScene, FloorSlope, LayoutResult, RegionId, TileConfig } from '@tileflow/geometry';
 import { isShowerRoom, planFloorScene, singleRoomScene, toLayoutRoom, CAMERA_FOV } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { settingsOf } from '../store/planHelpers';
@@ -21,6 +21,7 @@ import { useTextureImages } from '../hooks/useTextureImages';
 import { buildCutList, regionCutList, cutKindText, cutLength, pieceKey, type CutList } from '../hooks/useCutList';
 import { showerView, useShower, type ShowerView } from '../hooks/useShower';
 import { REGION_NAMES } from '../utils/order';
+import { baseCutList } from '../utils/baseboard';
 import { REGION_SUFFIX } from '../components/Proposal/capture';
 import { sheenOf, setSheen, type Sheen } from '../utils/prefs3d';
 import { buildFloorObject, buildSolidObject, WALL_PAINT, type FloorObject, type Palette3D } from './scene';
@@ -55,6 +56,8 @@ interface RoomPart {
   finishKey: string;
   /** 034 — a border, rug or frame: its cuts have letters of their own */
   region?: RegionId;
+  /** 041 — a tile baseboard */
+  base?: BaseLayout;
 }
 
 const BLOCK_CUTS = 0x55524c;
@@ -65,13 +68,17 @@ const SUBFLOOR_FINISH = 0xb9b2a7;
 
 const slopeOf3d = (v: ShowerView): FloorSlope => ({ heightAt: v.slope.heightAt, planes: v.slope.facets.map((f) => f.region) });
 
-/** A floor's border, rug and frame: each its own product and look (017). */
+/** A floor's border, rug and frame: each its own product and look (017); and its tile baseboard, standing on the walls (041). */
 function regionParts(key: string, prefix: string, layout: LayoutResult, finishes: FinishState): RoomPart[] {
-  return (layout.regions ?? []).map((r) => {
-    const rk = finishKey(r.tileConfig, 'floor');
-    const name = REGION_NAMES[r.id];
-    return { key: `${key}:${r.id}`, name: prefix + (prefix ? name.toLowerCase() : name), layout: r.result, tileConfig: r.tileConfig, look: resolveFinish(finishes, rk), finishKey: rk, region: r.id };
-  });
+  const part = (id: RegionId | 'base', result: LayoutResult, tileConfig: TileConfig): RoomPart => {
+    const rk = finishKey(tileConfig, 'floor');
+    const name = REGION_NAMES[id];
+    return { key: `${key}:${id}`, name: prefix + (prefix ? name.toLowerCase() : name), layout: result, tileConfig, look: resolveFinish(finishes, rk), finishKey: rk };
+  };
+  return [
+    ...(layout.regions ?? []).map((r) => ({ ...part(r.id, r.result, r.tileConfig), region: r.id })),
+    ...(layout.base?.result.tiles.length ? [{ ...part('base', layout.base.result, layout.base.tileConfig), base: layout.base }] : []),
+  ];
 }
 
 export default function Floor3D() {
@@ -176,8 +183,8 @@ export default function Floor3D() {
 
   // The cut list per floor: the letters the tip and highlight use (AC-4.4).
   const cutLists = useMemo(() => {
-    const m = new Map<string, CutList>();
-    for (const p of parts) m.set(p.key, p.region ? regionCutList({ id: p.region, result: p.layout, tileConfig: p.tileConfig }, system) : buildCutList(p.layout, p.tileConfig, system));
+    const m = new Map<string, Pick<CutList, 'groups' | 'labelOf'>>();
+    for (const p of parts) m.set(p.key, p.base ? baseCutList(p.base, system, false)! : p.region ? regionCutList({ id: p.region, result: p.layout, tileConfig: p.tileConfig }, system) : buildCutList(p.layout, p.tileConfig, system));
     return m;
   }, [parts, system]);
 

@@ -167,3 +167,17 @@ it('cement board counts on the side the room sees, flipped or not', () => {
   const outside = { ...plan, assemblies: [{ ...presetAssembly('exterior-2x6')!, id: 'wet-2x4' }] };
   expect(['up', 'down'].map((r) => boardedToward(outside, { rooms } as never, 'w', r))).toEqual([false, false]);
 });
+
+// 041 — a tile baseboard is captured as a floor surface, but it stands on the walls.
+describe('a tile baseboard in a ticked room', () => {
+  const tile = { width: 600, height: 600, grout: 3, pattern: 'grid' as const };
+  const floor = { id: 'room', kind: 'floor' as const, name: 'Floor', areaMm2: 10e6, tile, placed: 30, onSheets: false, trimMm: 0 };
+  const base = { ...floor, id: 'room:base', name: 'Floor — baseboard', areaMm2: 1.2e6, placed: 20 };
+  const places = [{ id: 'room', kind: 'floor' as const, edge: 12_000, onRooms: [], corners: 0, field: 0, sloped: false, boarded: 0, nicheEdge: 0 }];
+  const on = { board: { places: ['room'], sheet: 'small' as const }, primer: { places: ['room'] }, clips: {} };
+
+  it('adds no floor board, mortar under it, primer or clips', () => {
+    expect(settingNeeds([floor, base], places, on, 'metric')).toEqual(settingNeeds([floor], places, on, 'metric'));
+    expect(settingBeds([floor, base], places, on)).toEqual(settingBeds([floor], places, on));
+  });
+});

@@ -1,4 +1,4 @@
-import { deriveFloors, toLayoutRoom, type RoomMix } from '@tileflow/geometry';
+import { deriveFloors, roomBase, toLayoutRoom, type Room, type RoomBase, type RoomMix, type TileConfig } from '@tileflow/geometry';
 import { settingsOf } from '../store/planHelpers';
 import type { ProjectPayload } from '../hooks/useProjectActions';
 // The server's own rules, not a copy: a copy would silently strip the next field
@@ -35,13 +35,21 @@ function problem(p: ProjectPayload): string | null {
     if (mix?.border) count(2 * (w + h) * mix.border.rows * mix.border.height, mix.border);
   };
 
+  // 041 — a piece at a time along every wall it is on.
+  const countBase = (base: RoomBase | null | undefined, floor: Pick<TileConfig, 'width' | 'height'>) => {
+    if (!base) return;
+    const long = base.rings.flatMap((r) => r.edges).reduce((sum, e) => sum + Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y), 0);
+    count(long, { width: base.source === 'own' && base.tile ? base.tile.width : Math.max(floor.width, floor.height), height: 1 });
+  };
+
   const shape = p.room.shape;
   const corners = shape?.boundary.vertices.length ?? 4;
   const inRoom = (wall: number | undefined) => wall === undefined || wall < corners;
   const anchor = (a: { kind: string; hole?: number; edge?: number } | null | undefined, holes: { vertices: unknown[] }[]) =>
     !a || a.hole === undefined || (a.hole < holes.length && (a.edge === undefined || a.edge < holes[a.hole].vertices.length));
   const sh = p.room.shower;
-  if (!inRoom(shape?.referenceWall) || (sh?.drain.kind === 'linear' && !inRoom(sh.drain.wall)) || !inRoom(sh?.curb?.wall)) return 'the room refers to a wall it does not have';
+  const baseboard = p.plan ? undefined : p.mix?.baseboard;
+  if (!inRoom(shape?.referenceWall) || (sh?.drain.kind === 'linear' && !inRoom(sh.drain.wall)) || !inRoom(sh?.curb?.wall) || [...(baseboard?.skip ?? []), ...(baseboard?.openings ?? []).map((g) => g.wall)].some((w) => !inRoom(w))) return 'the room refers to a wall it does not have';
   if (!anchor(shape?.anchor as Parameters<typeof anchor>[0], shape?.holes ?? [])) return 'the room refers to a cut-out it does not have';
 
   const plan = p.plan;
@@ -49,6 +57,7 @@ function problem(p: ProjectPayload): string | null {
   if (!plan) {
     count(w * h, p.tileConfig);
     countMix(w, h, p.mix);
+    countBase(roomBase(p.room as Room, baseboard), p.tileConfig);
   }
   let found: string | null = null;
   if (plan) {
@@ -70,6 +79,7 @@ function problem(p: ProjectPayload): string | null {
         if (!laid) continue;
         count(laid.room.width * laid.room.height, settingsOf(plan, r).tileConfig);
         countMix(laid.room.width, laid.room.height, r.mix); // 031
+        countBase(laid.room.base, settingsOf(plan, r).tileConfig);
       }
     }
   }

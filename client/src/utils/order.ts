@@ -7,8 +7,8 @@
  * per room or run (`store/orderStore.ts` holds the choices), and added attic
  * stock: spare tiles left with the owner, a line of its own.
  */
-import { patternParts, type LayoutResult, type PatternType, type RegionId, type RegionLayout, type TileConfig } from '@tileflow/geometry';
-import { ordersArea, productKey } from './boxes';
+import { patternParts, type BaseLayout, type LayoutResult, type PatternType, type RegionId, type RegionLayout, type TileConfig } from '@tileflow/geometry';
+import { boxesForOrders, ordersArea, productKey, type BoxOrder } from './boxes';
 
 /**
  * Default overage by pattern (015 AC-1.1; sources in the spec's design.md).
@@ -73,6 +73,8 @@ interface Counts {
   partCounts?: { full: number; cut: number }[];
   /** 017 — the border, rug and frame: products of their own */
   regions?: RegionLayout[];
+  /** 041 — the tile baseboard */
+  base?: BaseLayout;
 }
 
 /**
@@ -94,8 +96,24 @@ export function colourOrders(l: Counts, pct: number): number[] {
  * `pct`, and a border, rug or frame at its own overage (017 AC-4.2).
  */
 export function layoutOrder(l: Counts, pct: number): number {
-  const field = colourOrders(l, pct).reduce((s, n) => s + n, 0);
-  return (l.regions ?? []).reduce((s, r) => s + colourOrders(r.result, regionBuffer(r)).reduce((a, n) => a + n, 0), field);
+  const total = (n: number[]) => n.reduce((a, x) => a + x, 0);
+  const field = total(colourOrders(l, pct)) + (l.base ? total(baseOrders(l, l.base, pct)) : 0);
+  return (l.regions ?? []).reduce((s, r) => s + total(colourOrders(r.result, regionBuffer(r))), field);
+}
+
+/** 041 — a baseboard tile of its own: plain rows and end cuts, as a butt-jointed border (017). */
+export const BASE_BUFFER = 10;
+
+/**
+ * 041 — what a baseboard adds to the order. In its own tile, its order. Cut
+ * from the floor tile it is bought with the floor, so what the two come to
+ * together less the floor's own: rounded once, and the floor's figure stands.
+ */
+function baseOrders(l: Counts, base: BaseLayout, pct: number): number[] {
+  if (base.source === 'own') return colourOrders(base.result, BASE_BUFFER);
+  const field = colourTiles(l);
+  const add = colourTiles(base.result);
+  return field.map((n, i) => orderQuantity(n + (add[i] ?? 0), pct) - orderQuantity(n, pct));
 }
 
 // ─── 017 R4 — products in a room ──────────────────────────────────────────────
@@ -126,12 +144,12 @@ export function lineName(tile: Pick<TileConfig, 'width' | 'height' | 'pattern'> 
   return lineNames(tile)[i] ?? COLOUR_NAMES[i] ?? `#${i + 1}`;
 }
 
-export const REGION_NAMES: Record<'field' | RegionId, string> = { field: 'Field', border: 'Border', inlay: 'Rug', frame: 'Rug frame' };
+export const REGION_NAMES: Record<'field' | RegionId | 'base', string> = { field: 'Field', border: 'Border', inlay: 'Rug', frame: 'Rug frame', base: 'Baseboard' };
 
 export interface ProductLine {
-  /** 'field', or the region */
-  id: 'field' | RegionId;
-  /** "Field", "Border", "Rug", "Rug frame" */
+  /** 'field', or the region, or the tile baseboard (041) */
+  id: 'field' | RegionId | 'base';
+  /** "Field", "Border", "Rug", "Rug frame", "Baseboard" */
   name: string;
   tile: TileConfig;
   /** 012's product key — box size and attic are per size */
@@ -145,14 +163,16 @@ export interface ProductLine {
   pct: number;
   /** Σ orders */
   order: number;
-  /** Area this product covers (mm²): the field's is the floor less the regions' */
+  /** Area this product covers (mm²): the field's is the floor less the regions'; a baseboard's is on the walls */
   areaMm2: number;
+  /** 041 — cut from the field's tile and bought with it: `orders` are what it adds to the field's */
+  joined?: true;
 }
 
 /**
  * The one list of a room's products (017 AC-4.2): the field at the room's
- * buffer, then the border, rug and frame each at its own. The stats card, the
- * sheet, the brief and the proposal read it, so each tile is counted once.
+ * buffer, then the border, rug and frame each at its own, then the tile
+ * baseboard (041). The stats card, the sheet, the brief and the proposal read it, so each tile is counted once.
  */
 export function productLines(layout: LayoutResult, tile: TileConfig, pct: number): ProductLine[] {
   const line = (id: ProductLine['id'], t: TileConfig, l: LayoutResult, p: number, area: number): ProductLine => {
@@ -163,7 +183,34 @@ export function productLines(layout: LayoutResult, tile: TileConfig, pct: number
   const regions = (layout.regions ?? []).map((r) => line(r.id, r.tileConfig, r.result, regionBuffer(r), r.result.roomArea));
   const floor = layout.floorArea ?? layout.roomArea;
   const fieldArea = regions.length ? Math.max(0, floor - regions.reduce((s, r) => s + r.areaMm2, 0)) : layout.roomArea;
-  return [line('field', tile, layout, pct, fieldArea), ...regions];
+  const field = line('field', tile, layout, pct, fieldArea);
+  const base = layout.base;
+  if (!base?.result.tiles.length) return [field, ...regions];
+  const joined = base.source === 'floor';
+  const b = line('base', base.tileConfig, base.result, joined ? pct : BASE_BUFFER, base.result.roomArea);
+  const orders = baseOrders(layout, base, pct);
+  // Two lines read "Floor" and "Baseboard"; with a border or rug the floor is its field.
+  if (!regions.length) field.name = 'Floor';
+  return [field, ...regions, { ...b, orders, order: orders.reduce((s, n) => s + n, 0), ...(joined ? { names: field.names, joined: true as const } : {}) }];
+}
+
+/** Boxes for one product; 041 — a baseboard cut from the floor tile, what it adds to the floor's. Null without a box size. */
+export function lineBoxes(line: ProductLine, lines: ProductLine[], perBox: number | undefined): BoxOrder | null {
+  return line.joined ? addedBoxes(lines[0].orders, line.orders, (n) => boxesForOrders(n, perBox)) : boxesForOrders(line.orders, perBox);
+}
+
+/** A room's one box line: its floor tile, with the baseboard cut from it (041). Null when it has products of other sizes. */
+export function roomBoxes(lines: ProductLine[], perBox: number | undefined): BoxOrder | null {
+  const [field, ...rest] = lines;
+  if (rest.some((l) => !l.joined)) return null;
+  return boxesForOrders(field.orders.map((n, i) => n + (rest[0]?.orders[i] ?? 0)), perBox);
+}
+
+/** The boxes `add` needs beyond those `first` is bought in. */
+export function addedBoxes(first: number[], add: number[], boxed: (orders: number[]) => BoxOrder | null): BoxOrder | null {
+  const both = boxed(first.map((n, i) => n + (add[i] ?? 0)));
+  const one = boxed(first);
+  return both && one && { boxes: both.boxes - one.boxes, tiles: both.tiles - one.tiles, spare: both.spare - one.spare };
 }
 
 /**

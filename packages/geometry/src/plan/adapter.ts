@@ -9,6 +9,7 @@
 
 import {
   AlignmentMode,
+  Baseboard,
   DerivedRoom,
   OptimizationWeights,
   Plan,
@@ -24,6 +25,7 @@ import { boundingBoxOf, normalizeShape, pointInPolygon, rectShape } from '../uti
 import { presetAssembly, ASSEMBLY_PRESETS, cloneAssembly } from './assemblies';
 import { interiorPoint, isShowerRoom } from './derive';
 import { edgeMiddle, planShower, showerFor } from './shower';
+import { moveBase, renameBaseWalls } from '../baseboard/room';
 import { newId } from './edit';
 import { DEFAULT_HEADER_RULES, IMPERIAL_FRAMING, METRIC_FRAMING } from '../framing/defaults';
 
@@ -67,6 +69,7 @@ export function toLayoutRoom(derived: DerivedRoom, room: PlanRoom): LayoutRoom |
     }
   }
   if (room.shower && isShowerRoom(room)) out.shower = showerFor(derived, room.shower, origin);
+  if (derived.base) out.base = moveBase(derived.base, -origin.x, -origin.y);
   return { room: out, origin };
 }
 
@@ -93,7 +96,9 @@ export function planFromRoom(
   room: Room,
   settings: RoomTileSettings,
   assemblyId = 'interior-2x4',
-  system: 'imperial' | 'metric' = 'imperial'
+  system: 'imperial' | 'metric' = 'imperial',
+  /** 041 — its tile baseboard, its walls named by edge */
+  baseboard?: Baseboard | null
 ): Plan {
   const shape = room.shape ?? rectShape(room.width, room.height);
   const boundary = shape.boundary;
@@ -136,6 +141,7 @@ export function planFromRoom(
     // The new plan's space is the room's own, so these carry over as they are (031).
     ...(anchor ? { anchor } : {}),
     ...(room.mix ? { mix: room.mix } : {}),
+    ...(baseboard ? { baseboard: renameBaseWalls(baseboard, (i) => (walls[i] ? { id: walls[i].id, near: edgeMiddle(boundary, i) } : null)).baseboard } : {}),
     ...(room.shower
       ? { shower: planShower(room.shower, { x: 0, y: 0 }, (i) => (walls[i] ? { id: walls[i].id, near: edgeMiddle(boundary, i) } : null)) }
       : {}),

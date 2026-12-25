@@ -17,6 +17,7 @@ import {
   toLayoutRoom,
   type LayoutResult,
   type PatternType,
+  type BaseLayout,
   type Room,
   type RunAnchor,
   type RunLayout,
@@ -47,10 +48,10 @@ import { effectiveList } from '../store/priceListStore';
 import { effectiveSetOut } from '../store/shower';
 import { exposureFor, useJointPrefs } from '../store/showerPrefs';
 import { useTileFlowStore } from '../store/tileFlowStore';
-import { boxesForOrders, ordersArea } from '../utils/boxes';
+import { boxesForOrders, ordersArea, type BoxOrder } from '../utils/boxes';
 import { materialLines, materialNeed } from '../utils/materials';
 import { formatArea, formatWaste, formatWithUnit, type MeasurementSystem } from '../utils/measurements';
-import { atticLine, bufferLabel, productLines } from '../utils/order';
+import { atticLine, bufferLabel, lineBoxes, productLines } from '../utils/order';
 import { runRows } from '../utils/runCheck';
 import { nicheEdges, runLines } from '../utils/runOrder';
 import { rowText, sheetBoxSizes, sheetLines, buyText, type SheetLine } from '../utils/sheets';
@@ -125,6 +126,8 @@ interface Product {
   orders: number[];
   names: string[];
   pct: number;
+  /** 041 — its boxes, where they are not just its order's */
+  boxes?: (perBox: number | undefined) => BoxOrder | null;
   /** Its surface in the capture */
   surface: string;
   key: string;
@@ -138,7 +141,7 @@ function productFacts(p: Product, surfaces: OptionSurface[], boxSizes: Record<st
   const sheets = sheetLines(surfaces, (id) => id === p.surface);
   // Windmill and Versailles are several sizes: no one box size counts them (017).
   const multiSize = p.orders.length > 1 && p.tile.pattern !== 'checkerboard' && p.tile.pattern !== 'chevron';
-  const box = sheets.length || multiSize ? null : boxesForOrders(p.orders, boxSizes[p.key]);
+  const box = sheets.length || multiSize ? null : (p.boxes ?? ((n) => boxesForOrders(p.orders, n)))(boxSizes[p.key]);
   return [
     fact('Tile size', tileSize(p.tile, system)),
     fact('Pattern', patternLabel(p.tile.pattern)),
@@ -183,7 +186,7 @@ export function roomJob(stats: LayoutStatsDTO, figures: BriefFormattedDTO): JobD
   const lines = productLines(layout, tileConfig, currentScreenBuffer().pct);
   const products = lines.map((l) => ({
     name: lines.length > 1 ? l.name : 'Tile',
-    facts: productFacts({ ...l, counts: l.layout, surface: l.id === 'field' ? id : `${id}:${l.id}` }, surfaces, boxes.order, system),
+    facts: productFacts({ ...l, counts: l.layout, ...(l.joined ? { boxes: (n: number | undefined) => lineBoxes(l, lines, n) } : {}), surface: l.id === 'field' ? id : `${id}:${l.id}` }, surfaces, boxes.order, system),
   }));
 
   const key = lines[0].key;
@@ -194,6 +197,7 @@ export function roomJob(stats: LayoutStatsDTO, figures: BriefFormattedDTO): JobD
     fact('Perimeter', figures.perimeter),
     fact('Walls', figures.wallCount),
     ...(stats.room.holeCount > 0 ? [fact('Cut-outs, not tiled', figures.holeCount)] : []),
+    ...(layout.base ? [baseFact([layout.base], system)] : []),
     fact('Alignment', figures.alignment),
     ...setOutFact(room, s.alignment, stats),
     fact(several ? 'Waste, field' : 'Waste', figures.waste),
@@ -218,6 +222,13 @@ export function roomJob(stats: LayoutStatsDTO, figures: BriefFormattedDTO): JobD
   if (joints) facts.push(fact('Movement joints', jointsNote(joints, system)));
 
   return bounded({ scope: 'room', name, covers: [name], note: scopeNote(id, plan ? name : 'the floor'), facts, products, checks });
+}
+
+/** 041 — a tile baseboard as the card and the sheet word it. */
+function baseFact(bases: BaseLayout[], system: MeasurementSystem): FactDTO {
+  const b = bases[0];
+  const long = lengthText(bases.reduce((a, x) => a + x.length, 0), system);
+  return fact('Tile baseboard', bases.length > 1 ? `${long} in all` : `${long}, ${b.source === 'own' ? 'in its own tile' : `strips cut from the floor tile, ${b.perTile} from a tile`}`);
 }
 
 function setOutFact(room: Room, alignment: Parameters<typeof effectiveSetOut>[1], stats: LayoutStatsDTO): FactDTO[] {
@@ -455,11 +466,14 @@ export function estimateJob(): EstimateJob | null {
   // ── What the model reads to judge the labour ──
   const sum = (of: OptionSurface[]) => of.reduce((a, s) => a + s.areaMm2, 0);
   const areaOf = (mm2: number) => Number(formatArea(mm2, system).split(' ')[0]);
-  const floors = surfaces.filter((s) => s.kind === 'floor');
+  // 041 — a baseboard is counted with the floor's tile, but is no part of its area.
+  const floors = surfaces.filter((s) => s.kind === 'floor' && !s.id.endsWith(':base'));
+  const bases = basesNow();
   const walls = surfaces.filter((s) => s.kind === 'wall');
   const groups = new Map<string, OptionSurface[]>();
   for (const s of surfaces) {
-    const k = `${s.kind}|${s.product}|${s.tile.pattern}`;
+    // 041 — a baseboard apart from its floor, so the floor's area is the floor's.
+    const k = `${s.id.endsWith(':base') ? 'baseboard' : s.kind}|${s.product}|${s.tile.pattern}`;
     groups.set(k, [...(groups.get(k) ?? []), s]);
   }
   const niches = surfaces.reduce((a, s) => a + (s.niches ?? 0), 0);
@@ -472,11 +486,12 @@ export function estimateJob(): EstimateJob | null {
     facts: [
       ...(floors.length ? [fact('Floor area', formatArea(sum(floors), system))] : []),
       ...(walls.length ? [fact('Wall area', formatArea(sum(walls), system))] : []),
+      ...(bases.length ? [baseFact(bases, system)] : []),
       ...(niches ? [fact('Niches', String(niches))] : []),
       ...(showers.length ? [fact('Sloped shower floors', showers.map((s) => s.name).join(', '))] : []),
     ],
     products: [...groups.values()].map((g) => ({
-      name: `${tileSize(g[0].tile, system)}, ${g[0].kind}`,
+      name: `${tileSize(g[0].tile, system)}, ${g[0].id.endsWith(':base') ? 'baseboard' : g[0].kind}`,
       facts: [
         fact('Pattern', patternLabel(g[0].tile.pattern)),
         fact('Grout joint', groutWidth(g[0].tile.grout, system)),
@@ -499,6 +514,13 @@ export function estimateJob(): EstimateJob | null {
     patterns: [...new Set(surfaces.map((s) => s.tile.pattern))],
     places: places.size,
   };
+}
+
+/** The job's tile baseboards, as laid (041). */
+function basesNow(): BaseLayout[] {
+  const s = captureStateNow();
+  const layouts = s.plan ? s.plan.rooms.filter((r) => s.derived?.rooms.get(r.id)?.status === 'ok').map((r) => s.roomLayouts[r.id]) : s.floorOff ? [] : [s.layout];
+  return layouts.flatMap((l) => (l?.base?.result.tiles.length ? [l.base] : []));
 }
 
 /** The job's shower floors that can be sloped, in the order its rooms are. */

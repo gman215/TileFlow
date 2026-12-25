@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { LocationLine, TileConfig } from '@tileflow/geometry';
 import { polygonArea, polygonPerimeter, totalThickness, IMPERIAL_ASSEMBLY_IDS, METRIC_ASSEMBLY_IDS } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { tileTotals, wallTotals } from '../../store/planHelpers';
+import { baseTilesIn, tileTotals, wallTotals } from '../../store/planHelpers';
 import { roomFeatureNotes } from '../../store/planFeatures';
 import { productBoxes } from '../../utils/boxes';
 import { useSheets } from '../../hooks/useSheets';
@@ -369,6 +369,7 @@ export default function PlanPanel() {
               </div>
               <div className="text-[10px] text-ink-muted">
                 {t.rooms.join(', ')} · {t.tiles} tiles · {t.cuts} cut · {area(t.area)} · incl. {bufferLabel(t.buffers)}
+                {baseTilesIn(t) > 0 && ` · ${baseTilesIn(t)} for baseboards`}
               </div>
             </div>
           ))}

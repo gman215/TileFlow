@@ -115,6 +115,49 @@ it('brings an accent band back exactly, on or off, and counts its tiles (038)', 
   }
 });
 
+it('brings a tile baseboard back exactly, in a single room and a plan room, on or off, and counts its tiles (041)', async () => {
+  const own = { height: 101.6, source: 'own' as const, tile: { width: 304.8, height: 76.2 }, corner: 'butt' as const, cutEdges: true, islands: true };
+  s().loadTemplate('l-kitchen');
+  for (const on of [true, false]) {
+    s().setBaseboard({ ...own, on, skip: [1], openings: [{ wall: 0, width: 900 }, { wall: 2, width: 600, at: 100 }] });
+    const payload = JSON.parse(JSON.stringify(projectPayload()));
+    expect(payload.mix.baseboard).toMatchObject({ on, skip: [1] });
+    expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+    expect(await importFile(file(toFile(payload)))).toBe(true);
+    expect(JSON.parse(JSON.stringify(projectPayload())).mix).toEqual(payload.mix);
+    const bad = (f: (b: any) => void) => {
+      const p = structuredClone(payload);
+      f(p.mix.baseboard);
+      return parseFile(toFile(p));
+    };
+    expect((await bad((b) => (b.skip = [99]))).ok).toBe(false);
+    expect((await bad((b) => delete b.tile)).ok).toBe(false);
+    expect((await bad((b) => (b.tile.width = 1))).ok).toBe(false);
+  }
+  waveSix();
+  s().setActiveRoom(s().plan!.rooms[0].id);
+  const edge = () => s().derived!.rooms.get(s().plan!.rooms[0].id)!.base!.rings[0].edges[0].ref!;
+  s().setBaseboard({ ...own, on: true });
+  s().setBaseboard({ ...own, on: true, skip: [edge()], openings: [{ wall: edge(), width: 500 }] });
+  const payload = JSON.parse(JSON.stringify(projectPayload()));
+  expect(payload.mix).toBeNull();
+  expect(payload.plan.rooms[0].baseboard.skip).toHaveLength(1);
+  expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+  expect(await importFile(file(toFile(payload)))).toBe(true);
+  expect(JSON.parse(JSON.stringify(projectPayload())).plan).toEqual(payload.plan);
+  // The smallest pieces, on a floor just under the limit without them.
+  const at = async (size: number, base: boolean) => {
+    const many = structuredClone(payload);
+    Object.assign(many.plan.rooms[0].mix.inlay.tile, { width: size, height: size });
+    if (base) many.plan.rooms[0].baseboard.tile.width = 20;
+    else delete many.plan.rooms[0].baseboard;
+    return (await parseFile(toFile(many))).ok;
+  };
+  let size = 4;
+  while (await at(size - 0.004, false)) size -= 0.004;
+  expect([await at(size, false), await at(size, true)]).toEqual([true, false]);
+});
+
 it('brings a mosaic on sheets, and an option counted in them, back exactly (035)', async () => {
   waveSix();
   const sheets = { '50x50': { pieces: 36, width: 300, height: 300, perBox: 11 }, '100x100': { pieces: 9 } };

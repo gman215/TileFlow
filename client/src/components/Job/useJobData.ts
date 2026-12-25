@@ -27,12 +27,13 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { useSheetRooms, type SheetRoom } from '../Print/SetOutSheet';
 import { buildRunCutList, nicheFaces, nicheTitle, panelNames } from '../Controls/RunStatsPanel';
-import { colourOrders as colourOrdersOf, layoutOrder, lineNames, productLines } from '../../utils/order';
+import { colourOrders as colourOrdersOf, layoutOrder, lineNames, productLines, roomBoxes } from '../../utils/order';
+import { baseCutList, baseRows, baseSummary, type BaseRow } from '../../utils/baseboard';
 import { runLines } from '../../utils/runOrder';
 import { useBufferOf } from '../../store/orderStore';
 import { useSheets } from '../../hooks/useSheets';
 import { sheetRows } from '../../utils/sheets';
-import { boxesForOrders, productKey, type BoxOrder } from '../../utils/boxes';
+import { productKey, type BoxOrder } from '../../utils/boxes';
 import { formatWithUnit, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 import { cutTileName, regionCutList } from '../../hooks/useCutList';
 
@@ -64,6 +65,8 @@ export interface JobRow {
   width: number;
   height: number;
   notch?: { width: number; height: number };
+  /** 041 — a baseboard's piece mitred at an outside corner */
+  mitre?: 'left' | 'right' | 'both';
   /** A drilled hole is round */
   round?: boolean;
   /** A hole's centre on its tile, from the left and bottom edges */
@@ -74,10 +77,10 @@ export interface JobRow {
   pieces: JobPiece[];
 }
 
-/** 034 — a border's, rug's or frame's cuts, or a run's band's (038): a product of its own, ticked apart from the field. */
+/** 034 — a border's, rug's or frame's cuts, or a run's band's (038), or a tile baseboard's (041): a product of its own, ticked apart from the field. */
 export interface JobRegion {
-  id: RegionId | 'band';
-  /** "Border", "Rug", "Rug frame", "Band" */
+  id: RegionId | 'band' | 'base';
+  /** "Border", "Rug", "Rug frame", "Band", "Baseboard" */
   name: string;
   tileConfig: TileConfig;
   rows: JobRow[];
@@ -102,7 +105,7 @@ export interface JobOrder {
   /** 017 — what each of colourOrders is (Light/Dark, Left/Right, sizes) */
   names: string[];
   /** 017 — the border, rug and frame: products of their own, in `order` too */
-  regions: { name: string; order: number; pct: number; placed: number; tile: TileConfig }[];
+  regions: { name: string; order: number; pct: number; placed: number; tile: TileConfig; /** 041 — cut from the field's tile and bought with it */ joined?: true }[];
   /** 034 — tiles placed: the field's (a run's walls'), and with every region */
   placed: { field: number; all: number };
   box: BoxOrder | null;
@@ -125,13 +128,18 @@ export interface JobData {
   order: JobOrder;
   /** Total pieces / tiles cut, for the footers */
   precision: string;
+  /** 041 — the tile baseboard, wall by wall */
+  base?: { summary: string; rows: BaseRow[] };
   floor?: { room: SheetRoom; isPlan: boolean; marks: [LineMarks, LineMarks] };
   run?: { run: WallRun; layout: RunLayout; setOut: RunSetOut; surfaces: RunSurfaces; marks: PanelMarks[] };
 }
 
+/** "Walls", "Field" beside a border or rug, "Floor" beside a baseboard alone (041). */
+export const fieldName = (job: Pick<JobData, 'scope' | 'regions'>) => (job.scope === 'run' ? 'Walls' : job.regions.every((g) => g.id === 'base') ? 'Floor' : 'Field');
+
 /** Every product with cuts to make, in order. The field is named only beside others. */
 export const jobSections = (job: JobData): { id: 'field' | JobRegion['id']; name: string; tileConfig: TileConfig; rows: JobRow[] }[] => [
-  { id: 'field', name: !job.regions.length ? '' : job.scope === 'run' ? 'Walls' : 'Field', tileConfig: job.tileConfig, rows: job.rows },
+  { id: 'field', name: !job.regions.length ? '' : fieldName(job), tileConfig: job.tileConfig, rows: job.rows },
   ...job.regions,
 ];
 
@@ -162,7 +170,8 @@ const sum = (n: number[]) => n.reduce((a, x) => a + x, 0);
 // 015 — the same buffer the stats card and the sheet read for this room or run.
 function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number, tile: TileConfig): JobOrder {
   const colourOrders = colourOrdersOf(l, bufferPct);
-  const regions = productLines(l, tile, bufferPct).slice(1).map((p) => ({ name: p.name, order: p.order, pct: p.pct, placed: sum(p.placed), tile: p.tile }));
+  const lines = productLines(l, tile, bufferPct);
+  const regions = lines.slice(1).map((p) => ({ name: p.name, order: p.order, pct: p.pct, placed: sum(p.placed), tile: p.tile, ...(p.joined ? { joined: p.joined } : {}) }));
   const field = l.fullTileCount + l.cutTileCount;
   const multiSize = colourOrders.length > 1 && tile.pattern !== 'checkerboard' && tile.pattern !== 'chevron';
   return {
@@ -172,7 +181,7 @@ function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number,
     names: lineNames(tile, l),
     regions,
     placed: { field, all: field + sum(regions.map((g) => g.placed)) },
-    box: multiSize || regions.length ? null : boxesForOrders(colourOrders, perBox),
+    box: multiSize ? null : roomBoxes(lines, perBox),
     perBox,
   };
 }
@@ -213,19 +222,33 @@ export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string,
   // 016 — a shower floor's cuts are read from its split layout (slope lines, drain).
   const field = r.cutLayout ?? r.layout;
   const regions = r.layout.regions ?? [];
+  const names = r.baseNames ?? !r.room.shape;
+  const base = baseCutList(r.layout.base, system, names);
   return {
     scope: 'floor',
     scopeKey: isPlan ? `room:${r.id}` : 'floor',
     title: isPlan ? r.name : 'Floor',
     tileConfig: r.tileConfig,
     rows: rowsOf(r.cuts.groups, field, r.tileConfig),
-    regions: regions.map((x) => {
+    regions: [...regions.map((x): JobRegion => {
       const list = regionCutList(x, system);
       return { id: x.id, name: list.name, tileConfig: x.tileConfig, rows: rowsOf(list.groups, x.result, x.tileConfig), box: boundingBox(x.outline[0]) };
     }),
+    ...(base
+      ? [
+          {
+            id: base.id,
+            name: base.name,
+            tileConfig: base.tileConfig,
+            rows: rowsOf(base.groups, base.base.result, base.tileConfig).map((row, i) => ({ ...row, ...(base.groups[i].mitre ? { mitre: base.groups[i].mitre } : {}), walls: base.wallsOf(base.groups[i]) })),
+            box: boundingBox(r.walls),
+          },
+        ]
+      : [])],
     drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: [...allPieces(field), ...regions.flatMap((x) => allPieces(x.result))] },
     order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct, r.tileConfig),
     precision: r.cuts.precision,
+    ...(base ? { base: { summary: baseSummary(base, system), rows: baseRows(base, system, names) } } : {}),
     floor: { room: r, isPlan, marks: jointMarks(r.setOut, r.layout, r.tileConfig) },
   };
 }

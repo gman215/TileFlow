@@ -14,7 +14,7 @@ import { BeforePhotoEditor } from './BeforeAfter';
 import { costOption, formatMoney, optionFigures, orderWords } from './math';
 import { sheetsText } from '../../utils/sheets';
 import { area, patternName, tileSize } from './format';
-import { MAX_OPTIONS, OPTION_LETTERS, type OptionSurface, type ProposalOption } from './types';
+import { MAX_OPTIONS, MAX_SURFACES, OPTION_LETTERS, type OptionSurface, type ProposalOption } from './types';
 
 /** "Herringbone, 30 × 60 cm" — from the largest tiled surface, floor or wall. */
 function defaultName(surfaces: OptionSurface[], system: MeasurementSystem): string {
@@ -55,6 +55,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
     const state = captureStateNow();
     const { surfaces, skipped } = captureSurfaces(state, useOrderStore.getState());
     if (surfaces.length === 0) return;
+    if (surfaces.length > MAX_SURFACES) return setNote(`This design has ${surfaces.length} tiled surfaces and an option holds ${MAX_SURFACES}, so it was not captured. Baseboards, borders and rugs each count as one.`);
     setBusy(replaceId ?? 'new');
     setNote(null);
     try {
@@ -83,7 +84,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
         addOption(option);
         if (list) fillNotes = fillFromList(option, list, useProposalStore.getState().areaUnit, system);
       }
-      const floors = surfaces.filter((s) => s.kind === 'floor').length;
+      const floors = surfaces.filter((s) => s.kind === 'floor' && !s.id.endsWith(':base')).length;
       const runs = surfaces.filter((s) => s.kind === 'wall' && !REGION_SUFFIX.test(s.id)).length;
       setNote(
         `Captured ${[floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : '', runs ? `${runs} wall ${runs === 1 ? 'run' : 'runs'}` : ''].filter(Boolean).join(' and ')}` +

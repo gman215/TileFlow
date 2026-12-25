@@ -9,6 +9,7 @@ import type { MultiPolygon } from 'polygon-clipping';
 import type { BandSpec, LayoutResult, OptimizationWeights, Polygon, RegionLayout, Room, TileConfig, TilePolygon } from '../types';
 import { DEFAULT_OPTIMIZATION_CONFIG, tileFaceArea } from '../types';
 import { prepareClipRegion } from '../clipping';
+import { layoutBaseboard } from '../baseboard/layout';
 import { computeAlignmentOffset } from '../patterns';
 import { computeLayout, layoutFromTiles } from '../optimization';
 import { boundingBox, shapeArea, rectShape } from '../utils/math';
@@ -162,11 +163,11 @@ function moveResult(l: LayoutResult, dx: number, dy: number): LayoutResult {
   };
 }
 
-/** The field's layout with the room's border, rug and frame attached (the worker's last step). */
+/** The field's layout with the room's border, rug and frame, and its tile baseboard (041), attached (the worker's last step). */
 export function withMix(result: LayoutResult, room: Room, field: TileConfig): LayoutResult {
-  if (!room.mix || (!room.mix.border && !room.mix.inlay)) return result;
-  const { regions, floorArea } = layoutMix(room, field);
-  return { ...result, regions, floorArea };
+  const floor = room.mix && (room.mix.border || room.mix.inlay) ? { ...result, ...pick(layoutMix(room, field)) } : result;
+  return room.base ? { ...floor, base: layoutBaseboard(room.base, floor, field) } : floor;
 }
+const pick = ({ regions, floorArea }: ReturnType<typeof layoutMix>) => ({ regions, floorArea });
 
 export type { MixGeometry as MixShapes };
