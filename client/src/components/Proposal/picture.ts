@@ -8,8 +8,9 @@
  * between, the room outline — no cut letters, start lines or set-out mark
  * (AC-3.3). Browser-only.
  */
-import { resolveRun, toLayoutRoom, type AlignmentMode, type DerivedFloors, type LayoutResult, type OptimizationWeights, type Plan, type Polygon, type Room, type RunLayout, type TileConfig, type Vec2, type WallRun } from '@tileflow/geometry';
+import { curbPoint, resolveRun, toLayoutRoom, type AlignmentMode, type DerivedFloors, type LayoutResult, type OptimizationWeights, type Plan, type Polygon, type Room, type RunLayout, type TileConfig, type Vec2, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
+import { laidWith } from '../../utils/order';
 import { finishKey, nicheLooks, regionLooks, resolveFinish, type FinishState, type ResolvedFinish } from '../../utils/finish';
 import { hasWebGL } from '../../utils/webgl';
 import { loadImage } from '../../hooks/useTextureImages';
@@ -44,16 +45,37 @@ interface Floor {
   look: ResolvedFinish;
   /** The border, rug and frame, each in its own tile's look */
   regions: { layout: LayoutResult; look: ResolvedFinish }[];
+  /** 039 — the top of a tiled curb, seen from above */
+  curb?: { outline: Polygon; tiles: { polygon: Polygon; dark: boolean }[]; look: ResolvedFinish };
 }
 
 const rect = (w: number, h: number): Polygon => ({ vertices: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }] });
+
+function curbOf(l: LayoutResult, look: (t: TileConfig) => ResolvedFinish): Pick<Floor, 'curb'> {
+  const c = l.curb;
+  if (!c) return {};
+  const [y0, y1] = [c.height, c.height + c.width];
+  const at = (p: Vec2): Vec2 => {
+    const { x, y } = curbPoint(c, p.x, p.y);
+    return { x, y };
+  };
+  return {
+    curb: {
+      outline: { vertices: [{ x: 0, y: y0 }, { x: c.length, y: y0 }, { x: c.length, y: y1 }, { x: 0, y: y1 }].map(at) },
+      tiles: c.result.tiles.flatMap((t) =>
+        (t.pieces.length ? t.pieces : [t.clipped]).filter((p) => p.vertices.every((v) => v.y >= y0 - 0.01 && v.y <= y1 + 0.01)).map((p) => ({ polygon: { vertices: p.vertices.map(at) }, dark: t.variant === 1 }))
+      ),
+      look: look(c.tileConfig),
+    },
+  };
+}
 
 function floorsOf(s: PictureState): Floor[] {
   const look = (t: TileConfig) => resolveFinish(s.finishes, finishKey(t, 'floor'));
   const regions = (l: LayoutResult) => (l.regions ?? []).map((r) => ({ layout: r.result, look: look(r.tileConfig) }));
   if (!s.plan) {
     if (!s.layout || s.floorOff) return [];
-    return [{ outline: s.room.shape?.boundary ?? rect(s.room.width, s.room.height), holes: s.room.shape?.holes ?? [], layout: s.layout, origin: { x: 0, y: 0 }, look: look(s.tileConfig), regions: regions(s.layout) }];
+    return [{ outline: s.room.shape?.boundary ?? rect(s.room.width, s.room.height), holes: s.room.shape?.holes ?? [], layout: s.layout, origin: { x: 0, y: 0 }, look: look(s.tileConfig), regions: regions(s.layout), ...curbOf(s.layout, look) }];
   }
   const out: Floor[] = [];
   for (const r of s.plan.rooms) {
@@ -68,6 +90,7 @@ function floorsOf(s: PictureState): Floor[] {
       origin: s.roomOrigins[r.id] ?? lr.origin,
       look: look(settingsOf(s.plan, r).tileConfig),
       regions: regions(layout),
+      ...curbOf(layout, look),
     });
   }
   return out;
@@ -87,7 +110,7 @@ export function planPicture(s: PictureState, maxPx = 900): string | null {
   if (floors.length === 0) return null;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const f of floors) {
-    for (const v of f.outline.vertices) {
+    for (const v of [...f.outline.vertices, ...(f.curb?.outline.vertices ?? [])]) {
       minX = Math.min(minX, v.x + f.origin.x);
       minY = Math.min(minY, v.y + f.origin.y);
       maxX = Math.max(maxX, v.x + f.origin.x);
@@ -133,6 +156,23 @@ export function planPicture(s: PictureState, maxPx = 900): string | null {
           g.stroke();
         }
       }
+    }
+    if (f.curb) {
+      path(f.curb.outline, f.origin);
+      g.fillStyle = f.curb.look.grout;
+      g.fill();
+      for (const t of f.curb.tiles) {
+        path(t.polygon, f.origin);
+        g.fillStyle = t.dark ? f.curb.look.dark.color : f.curb.look.light.color;
+        g.fill();
+        g.lineWidth = joint;
+        g.strokeStyle = f.curb.look.grout;
+        g.stroke();
+      }
+      path(f.curb.outline, f.origin);
+      g.lineWidth = 1.5;
+      g.strokeStyle = '#1C1917';
+      g.stroke();
     }
     for (const hole of f.holes) {
       path(hole, f.origin);
@@ -219,7 +259,7 @@ export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name
       const palOf = async (t: TileConfig) => ({ ...(await palette(resolveFinish(s.finishes, finishKey(t, 'floor')))), sheen: sheenOf(finishKey(t, 'floor'), 'floor') });
       const laid = floor.input.kind === 'plan' ? floor.input.roomLayouts[floor.input.roomId] : floor.input.layout;
       const regions: Record<string, Awaited<ReturnType<typeof palOf>>> = {};
-      for (const r of laid.regions ?? []) regions[r.id] = await palOf(r.tileConfig);
+      for (const r of laidWith(laid)) regions[r.id] = await palOf(r.tileConfig);
       const png = m.renderFloorThumbnail(floor.input, await palOf(floor.tileConfig), { width: 900, height: 600 }, regions);
       const url = png ? await toJpeg(png, 900) : null;
       if (url) out.push({ name: floor.name, url });

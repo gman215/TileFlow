@@ -30,6 +30,7 @@ import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
 import type { WallNames } from '../../utils/shower';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
+import { CurbPage } from './FacesPage';
 import CountFloor from '../Controls/CountFloor';
 import { useFloorLeftOut } from '../../store/floorCount';
 import { useMaterialLines } from '../../hooks/useMaterials';
@@ -650,7 +651,7 @@ function RoomPage({
   const herring = r.setOut.lines.every((l) => !l.onJoint);
   const title = isPlan ? `Set-out sheet — ${r.name}` : 'Set-out sheet';
   const showerRows = (
-    <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
+    <ShowerRows shower={r.shower} curb={r.layout.curb} joints={r.joints} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
   );
   const orderRows = (
     <>
@@ -1049,7 +1050,10 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             {rooms.map((r) => (
-              <RoomPage key={r.id} r={r} system={system} paper={paper} projectName={projectName} isPlan={isPlan} />
+              <React.Fragment key={r.id}>
+                <RoomPage r={r} system={system} paper={paper} projectName={projectName} isPlan={isPlan} />
+                <CurbPage room={r} system={system} paper={paper} projectName={projectName} />
+              </React.Fragment>
             ))}
             {runs.map(({ run, layout }) => (
               <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />

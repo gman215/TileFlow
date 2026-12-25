@@ -12,7 +12,7 @@ import { ColourInput } from './FinishPanel';
 import InfoTip from './InfoTip';
 
 /** Patterns that suit something this small; the engine lays any. */
-const NICHE_PATTERNS: [PatternType, string][] = [
+export const NICHE_PATTERNS: [PatternType, string][] = [
   ['grid', 'Grid'],
   ['checkerboard', 'Checkerboard'],
   ['offset-1/2', '½ offset'],
@@ -108,8 +108,11 @@ export default function NicheInside({ run, feature: f, display }: { run: WallRun
   );
 }
 
-/** A tile of its own in the walls' — a niche's, or the band's (038): size, joint, pattern, box and look. */
-export function OwnTile({ what, patterns, tile, runTile, onChange }: { what: 'niche' | 'band'; patterns: [PatternType, string][]; tile: TileConfig; runTile: TileConfig; onChange: (t: TileConfig) => void }) {
+/** What a tile of its own is on; a curb (039) is the floor's kind of surface, the rest are the walls'. */
+type OwnKind = 'niche' | 'band' | 'bench' | 'curb';
+
+/** A tile of its own beside the walls' or floor's — a niche's, the band's (038), a bench's or curb's (039): size, joint, pattern, box and look. */
+export function OwnTile({ what, patterns, tile, runTile, onChange }: { what: OwnKind; patterns: [PatternType, string][]; tile: TileConfig; runTile: TileConfig; onChange: (t: TileConfig) => void }) {
   const system = useTileFlowStore((s) => s.system);
   const finishes = useTileFlowStore((s) => s.finishes);
   const setFinish = useTileFlowStore((s) => s.setFinish);
@@ -127,7 +130,7 @@ export function OwnTile({ what, patterns, tile, runTile, onChange }: { what: 'ni
     if (p) setBoxSize(product, p.pieces);
     else setBox(perBox ? String(perBox) : '');
   };
-  const key = finishKey(tile, 'wall');
+  const key = finishKey(tile, what === 'curb' ? 'floor' : 'wall');
   const f = resolveFinish(finishes, key);
   const paint = (p: FinishPatch) => {
     setFinish(key, p);
@@ -143,7 +146,7 @@ export function OwnTile({ what, patterns, tile, runTile, onChange }: { what: 'ni
         {!one && <DimensionField label="H" mm={tile.height} unit={d.unit} imperialFormat={d.imperialFormat} minMM={10} onChangeMM={(mm) => onChange({ ...tile, height: mm })} className="coarse:[&_input]:min-h-12" title="Tile height" />}
         <DimensionField label="Joint" mm={tile.grout} unit={g.unit} imperialFormat={g.imperialFormat} onChangeMM={(mm) => onChange({ ...tile, grout: clamp(mm, 0, 100) })} className="coarse:[&_input]:min-h-12" title="Grout joint; a mosaic’s is fixed by its sheet" />
         <select
-          aria-label={what === 'niche' ? 'Pattern inside the niche' : 'Pattern of the band'}
+          aria-label={what === 'niche' ? 'Pattern inside the niche' : `Pattern of the ${what}`}
           className="input-field w-full py-0.5 text-[11px] coarse:min-h-12"
           value={tile.pattern}
           onChange={(e) => {
@@ -167,8 +170,8 @@ export function OwnTile({ what, patterns, tile, runTile, onChange }: { what: 'ni
           <input className="input-field w-16 py-0.5 text-[11px] coarse:min-h-12" value={box} placeholder="pcs" onChange={(e) => setBox(e.target.value)} onBlur={commitBox} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} title="Pieces, or an area such as 10 ft²" />
         </label>}
       </div>
-      <SheetField tile={tile} label={what === 'niche' ? 'Niche tile' : 'Band tile'} />
-      {product === productKey(runTile) && <p className="text-[10px] leading-snug text-ink-muted">The same size as the wall’s tile, so they share a colour and a box size.</p>}
+      <SheetField tile={tile} label={`${what[0].toUpperCase()}${what.slice(1)} tile`} />
+      {product === productKey(runTile) && <p className="text-[10px] leading-snug text-ink-muted">The same size as the {what === 'curb' ? 'floor' : 'wall'}’s tile, so they share a colour and a box size.</p>}
     </div>
   );
 }

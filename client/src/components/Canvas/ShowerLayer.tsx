@@ -1,7 +1,7 @@
 import React from 'react';
 import { Arrow, Circle, Group, Line, Rect, Text } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { isShowerRoom, polygonCentroid, showerSlope, toLayoutRoom, type Vec2 } from '@tileflow/geometry';
+import { curbPoint, isShowerRoom, polygonCentroid, showerSlope, toLayoutRoom, type CurbLayout, type Vec2 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useMovementJoints, useShower } from '../../hooks/useShower';
 import { riseText } from '../../utils/shower';
@@ -105,6 +105,8 @@ export default function ShowerLayer({ scale, interactive }: { scale: number; int
               />
             );
           })}
+        {/* 039 — a tiled curb, seen from above: its top, outside the pan */}
+        {layout?.curb && <CurbTop curb={layout.curb} scale={scale} />}
         {/* The curb */}
         {slope.curb &&
           (() => {
@@ -167,6 +169,25 @@ export default function ShowerLayer({ scale, interactive }: { scale: number; int
             </Group>
           );
         })()}
+    </Group>
+  );
+}
+
+/** 039 — the top of a tiled curb where it stands, room coordinates. */
+function CurbTop({ curb, scale }: { curb: CurbLayout; scale: number }) {
+  const at = (x: number, y: number) => curbPoint(curb, x, y);
+  const [y0, y1] = [curb.height, curb.height + curb.width];
+  const outline = [at(0, y0), at(curb.length, y0), at(curb.length, y1), at(0, y1)];
+  return (
+    <Group name="curb-top">
+      <Line points={flat(outline)} closed fill="#26241F" />
+      {curb.result.tiles
+        .flatMap((t) => (t.pieces.length ? t.pieces : [t.clipped]).map((p, k) => ({ key: `${t.id}:${k}`, p, full: t.isFull })))
+        .filter(({ p }) => p.vertices.every((q) => q.y >= y0 - 0.01 && q.y <= y1 + 0.01))
+        .map(({ key, p, full }) => (
+          <Line key={key} points={flat(p.vertices.map((q) => at(q.x, q.y)))} closed fill={full ? '#8FB3D9' : '#E0A074'} stroke="#3A3A36" strokeWidth={0.5 / scale} perfectDrawEnabled={false} />
+        ))}
+      <Line points={flat(outline)} closed stroke={CURB} strokeWidth={1.5 / scale} />
     </Group>
   );
 }

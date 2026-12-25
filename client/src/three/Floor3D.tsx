@@ -20,7 +20,7 @@ import { finishKey, resolveFinish, type FinishState, type ResolvedFinish } from 
 import { useTextureImages } from '../hooks/useTextureImages';
 import { buildCutList, regionCutList, cutKindText, cutLength, pieceKey, type CutList } from '../hooks/useCutList';
 import { showerView, useShower, type ShowerView } from '../hooks/useShower';
-import { REGION_NAMES } from '../utils/order';
+import { laidWith, REGION_NAMES } from '../utils/order';
 import { REGION_SUFFIX } from '../components/Proposal/capture';
 import { sheenOf, setSheen, type Sheen } from '../utils/prefs3d';
 import { buildFloorObject, buildSolidObject, WALL_PAINT, type FloorObject, type Palette3D } from './scene';
@@ -65,9 +65,9 @@ const SUBFLOOR_FINISH = 0xb9b2a7;
 
 const slopeOf3d = (v: ShowerView): FloorSlope => ({ heightAt: v.slope.heightAt, planes: v.slope.facets.map((f) => f.region) });
 
-/** A floor's border, rug and frame: each its own product and look (017). */
+/** A floor's border, rug, frame and curb (039): each its own product and look (017). */
 function regionParts(key: string, prefix: string, layout: LayoutResult, finishes: FinishState): RoomPart[] {
-  return (layout.regions ?? []).map((r) => {
+  return laidWith(layout).map((r) => {
     const rk = finishKey(r.tileConfig, 'floor');
     const name = REGION_NAMES[r.id];
     return { key: `${key}:${r.id}`, name: prefix + (prefix ? name.toLowerCase() : name), layout: r.result, tileConfig: r.tileConfig, look: resolveFinish(finishes, rk), finishKey: rk, region: r.id };

@@ -19,6 +19,7 @@ import { useFinishBox } from '../../hooks/useFinishBox';
 import { SHOWER_IN_GROUP, defaultPlanShower, pickableWalls, showerDoorNote } from '../../store/planFeatures';
 import { roomDisplay, tileDisplay } from '../../utils/measurements';
 import { flagText, jointsNote, mortarText, riseText, slopeText, suitabilityText, wallName, type ShowerTone } from '../../utils/shower';
+import CurbControls from './CurbControls';
 import DimensionFieldBase from './DimensionField';
 
 /** 016 AC-5.7 — the shower's size fields stand 48 px tall under a finger. */
@@ -232,6 +233,7 @@ export default function ShowerFloorPanel() {
                 <DimensionField touchTall label="High" mm={shower.curb.height} unit={small.unit} imperialFormat={small.imperialFormat} onChangeMM={(height) => patch({ curb: { wall: shower.curb!.wall, height } })} className="w-28" keypadLabel="Curb height" />
               )}
             </div>
+            <CurbControls />
             <DimensionField touchTall
               label="Rise limit"
               mm={shower.maxRise ?? DEFAULT_MAX_RISE}

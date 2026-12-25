@@ -26,6 +26,6 @@
 - Slope of seats and thresholds: ANSI A108.01 3.8.2, and curbs "normally … about 5" wide … sloped 1/8" from outside to
   inside", both in the Ceramic Tile Education Foundation's
   [Everything must slope to the drain](https://www.ceramictilefoundation.org/blog/everything-must-slope-to-the-drain).
-- Bench slope of 1/4 in per ft away from the wall: [JLC, Quick tiled shower bench](https://www.jlconline.com/products-tools/kitchen/quick-tiled-shower-bench_o/).
+- Bench slope of 1/4 in per ft away from the wall, on a frame 14 1/2 in deep: [JLC, Quick tiled shower bench](https://www.jlconline.com/products-tools/kitchen/quick-tiled-shower-bench_o/).
 - New curb 5 in / 125 mm wide (above). New bench 18 in / 450 mm high: inside the 17–19 in Tile Redi gives for its benches.
-  Depth 15 in / 380 mm and a slab of 3/4 in / 20 mm: **our choice, no source found**.
+  Depth 15 in / 380 mm, near JLC's frame. A slab of 3/4 in / 20 mm: **our choice, no source found**.

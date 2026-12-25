@@ -9,6 +9,7 @@ import { formatWithUnit } from '../../utils/measurements';
 import DimensionField from './DimensionField';
 import InfoTip from './InfoTip';
 import BandControls from './BandControls';
+import BenchControls from './BenchControls';
 import NicheInside from './NicheInside';
 
 /** Walls are measured in inches (to 1/16″) or millimetres — how installers mark them. */
@@ -251,6 +252,7 @@ function PanelRow({ run, panel, index, display }: { run: WallRun; panel: WallPan
           </option>
         ))}
       </select>
+      <BenchControls run={run} panel={panel} index={index} display={display} />
     </div>
   );
 }

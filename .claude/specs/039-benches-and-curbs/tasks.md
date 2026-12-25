@@ -10,7 +10,7 @@
       and a plan, both units, floor's tile and its own; undo, round trips; off = the floor exactly as before.
 - [x] **T4 — Floor under a bench.** Linked rooms; undo, load, delete. *Verify:* `floor-bench039.test.ts`: the area off is
       the footprint, once, round a cut-out too; nothing laid under it; other room, origin and anchors untouched.
-- [ ] **T5 — Controls and flat view.**
-- [ ] **T6 — Sheet and Job mode.**
-- [ ] **T7 — 3D and pictures.**
+- [x] **T5 — Controls and flat view.**
+- [x] **T6 — Sheet and Job mode.**
+- [x] **T7 — 3D and pictures.**
 - [ ] **T8 — Gate.**
