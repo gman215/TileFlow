@@ -199,6 +199,13 @@ export function lineBoxes(line: ProductLine, lines: ProductLine[], perBox: numbe
   return line.joined ? addedBoxes(lines[0].orders, line.orders, (n) => boxesForOrders(n, perBox)) : boxesForOrders(line.orders, perBox);
 }
 
+/** A room's one box line: its floor tile, with the baseboard cut from it (041). Null when it has products of other sizes. */
+export function roomBoxes(lines: ProductLine[], perBox: number | undefined): BoxOrder | null {
+  const [field, ...rest] = lines;
+  if (rest.some((l) => !l.joined)) return null;
+  return boxesForOrders(field.orders.map((n, i) => n + (rest[0]?.orders[i] ?? 0)), perBox);
+}
+
 /** The boxes `add` needs beyond those `first` is bought in. */
 export function addedBoxes(first: number[], add: number[], boxed: (orders: number[]) => BoxOrder | null): BoxOrder | null {
   const both = boxed(first.map((n, i) => n + (add[i] ?? 0)));

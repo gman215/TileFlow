@@ -102,6 +102,8 @@ export function cutSize(g: { width: number; height: number }, system: Measuremen
 }
 
 /** "Notched · 6 × 4" — the notch to cut out of an L piece, when it is one rectangle. */
-export function cutKindText(g: { kind: CutKind; notch?: { width: number; height: number } }, system: MeasurementSystem): string {
+export function cutKindText(g: { kind: CutKind; notch?: { width: number; height: number }; mitre?: 'left' | 'right' | 'both' }, system: MeasurementSystem): string {
+  // 041 — a baseboard's piece at an outside corner, measured to its long point.
+  if (g.mitre) return g.mitre === 'both' ? 'Mitred both ends' : `Mitred ${g.mitre} end`;
   return g.notch ? `${CUT_KIND_LABEL[g.kind]} ${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : CUT_KIND_LABEL[g.kind];
 }
