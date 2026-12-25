@@ -53,7 +53,7 @@ export default function SetOutStep({ walls }: { walls: boolean }) {
   return <Cards {...set} />;
 }
 
-function Cards({ variants, options, computing, islands, failed }: ReturnType<typeof useSetOutOptions>) {
+function Cards({ variants, options, computing, islands, until, failed }: ReturnType<typeof useSetOutOptions>) {
   const room = useTileFlowStore((s) => s.room);
   const alignment = useTileFlowStore((s) => s.alignment);
   const system = useTileFlowStore((s) => s.system);
@@ -96,7 +96,7 @@ function Cards({ variants, options, computing, islands, failed }: ReturnType<typ
             computing={computing}
             failed={failed}
             text={cardText(v, { islands, referenceWall: refWall, current: currentText })}
-            verdict={options.get(v.id) ? cardVerdict(options.get(v.id)!.quality, system, islands) : null}
+            verdict={options.get(v.id) ? cardVerdict(options.get(v.id)!.quality, system, islands, until) : null}
           >
             {v.kind === 'wall' && wallVariants.length > 1 && (
               <div className="mt-1 flex flex-wrap gap-1" aria-label="Which wall">

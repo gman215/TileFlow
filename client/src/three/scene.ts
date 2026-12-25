@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { Bucket, LayoutResult, Vec2, MeshBucket, PanelFrame, RunMesh, Solid, RunBase } from '@tileflow/geometry';
-import { BUCKETS, floorTiles, BASE_HEIGHT, CEILING, upperWall, baseFixture } from '@tileflow/geometry';
+import { BUCKETS, curbTiles, floorTiles, BASE_HEIGHT, CEILING, upperWall, baseFixture } from '@tileflow/geometry';
 import { finishKey } from '../utils/finish';
 import { easeEdges, paint, tileTone, QUALITY, ROUGHNESS, DEFAULT_FINISH_OPTS, type FinishOpts, type Sheen } from './look';
 
@@ -174,6 +174,8 @@ function addTones(g: THREE.BufferGeometry, b: Pick<MeshBucket, 'indices' | 'triT
 }
 
 const NICHE = 0x6b665e;
+/** 039 — a bench's solid slab top */
+const SLAB = 0xd6d3d1;
 const PANE = 0xcfe6ff;
 const PLATE = 0xc9ccd1;
 const REFUSED = 0xf87171;
@@ -319,6 +321,12 @@ function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palett
   });
 
   const plains: Plain[] = [];
+  const slabs = mesh.slabs ? new Plain(geo(mesh.slabs), SLAB, THREE.DoubleSide) : null;
+  if (slabs) {
+    slabs.mesh.name = 'bench-slab';
+    slabs.finish.roughness = 0.35;
+    group.add(slabs.mesh);
+  }
   // The wall behind the tiles is what shows in the joints: the grout colour in Finish.
   let backing: Plain | null = null;
   if (mesh.backing.indices.length) {
@@ -376,6 +384,7 @@ function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palett
       n.back.setLook(l, look.grout);
     }
     plains.forEach((p) => p.setLook(l, WALL_PAINT));
+    slabs?.setLook(l, SLAB);
   };
   setLook(look, palette, opts, niches);
 
@@ -396,6 +405,7 @@ function buildWallObject(mesh: RunMesh, look: 'cuts' | 'finish', palette: Palett
         n.back.dispose();
       });
       plains.forEach((p) => p.dispose());
+      slabs?.dispose();
       group.clear();
     },
   };
@@ -506,6 +516,12 @@ export function buildRunFloor(
 ): { group: THREE.Group; setLook: (look: 'cuts' | 'finish', palette: Palette3D, opts: FinishOpts, regions?: RegionPalettes) => void; dispose: () => void } {
   const field = buildFloorObject(room ? floorTiles(room.layout, room.origin) : null, room ? null : plain, look, palette, opts, room ? grout : null);
   const parts = (room?.layout.regions ?? []).map((r) => ({ id: r.id, obj: buildFloorObject(floorTiles(r.result, room!.origin), null, look, regions?.get(r.id) ?? palette, opts) }));
+  // 039 — its tiled curb, standing at its edge.
+  const curb = room?.layout.curb;
+  if (curb) {
+    const c = curbTiles(curb, room!.origin);
+    parts.push({ id: 'curb', obj: buildFloorObject(c.tiles, null, look, regions?.get('curb') ?? palette, opts, c.grout) });
+  }
   for (const { id, obj } of parts) {
     obj.group.name = `floor-${id}`;
     field.group.add(obj.group);

@@ -1,8 +1,9 @@
-import type { AlignmentMode, DerivedFloors, DerivedRoom, Plan, PlanRoom, Room, ShowerFloor, Vec2 } from '@tileflow/geometry';
+import type { AlignmentMode, DerivedFloors, DerivedRoom, Plan, PlanRoom, Room, ShowerFloor, Vec2, WallRun } from '@tileflow/geometry';
 import { edgeRef, isShowerRoom, lostShowerWalls, mixIssues, planShower, pointInPolygon, polygonCentroid, toLayoutRoom } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 import { parseMix } from '../utils/mix';
-import { validPlanShower } from '../utils/shower';
+import { validCurbTile, validPlanShower } from '../utils/shower';
+import { baseNotes, parseBaseboard } from './baseboard';
 import { applyShower, defaultShower } from './shower';
 import { settingsOf } from './planHelpers';
 
@@ -29,6 +30,7 @@ export function roomFeatureNotes(plan: Plan, derived: DerivedFloors | null, room
   const notes = mixNotes(plan, d, room);
   for (const what of lostShowerWalls(d, room)) notes.push(`Shower: ${LOST[what]}. Pick its wall again.`);
   if (room.shower && room.groupId) notes.push('Shower ignored: this room shares its pattern with another.');
+  notes.push(...baseNotes(plan, derived, room.id));
   return notes;
 }
 
@@ -46,15 +48,17 @@ export function newlyLost(plan: Plan, derived: DerivedFloors, was: Plan | null, 
 
 /** A stored plan is outside input: a malformed border, rug or shower is dropped, the room kept. */
 export function cleanFeatures(plan: Plan): Plan {
-  if (!plan.rooms.some((r) => 'mix' in r || 'shower' in r)) return plan;
+  if (!plan.rooms.some((r) => 'mix' in r || 'shower' in r || 'curbTile' in r || 'baseboard' in r)) return plan;
   return {
     ...plan,
     rooms: plan.rooms.map((r) => {
-      const { mix, shower, ...rest } = r;
+      const { mix, shower, curbTile, baseboard, ...rest } = r;
       const m = parseMix(mix, 1e6);
       const s = validPlanShower(shower);
+      const b = parseBaseboard(baseboard, true);
+      const c = s && validCurbTile(curbTile);
       const kept = m && (m.border || m.inlay) ? { ...(m.border ? { border: m.border } : {}), ...(m.inlay ? { inlay: m.inlay } : {}) } : null;
-      return { ...rest, ...(kept ? { mix: kept } : {}), ...(s ? { shower: s } : {}) };
+      return { ...rest, ...(kept ? { mix: kept } : {}), ...(s ? { shower: s } : {}), ...(c ? { curbTile: c } : {}), ...(b ? { baseboard: b } : {}) };
     }),
   };
 }
@@ -76,6 +80,7 @@ export function planRoomWithShower(
     if (anchor?.kind === 'point') out.anchor = { kind: 'point', at: { x: anchor.at.x + origin.x, y: anchor.at.y + origin.y } };
     else delete out.anchor;
   }
+  if (!next) delete out.curbTile;
   if (next) {
     // A wall that is already lost comes in as an index past the last edge: keep the reference it had.
     out.shower = planShower(next, origin, (i, what) => edgeRef(derived, i) ?? (what === 'curb' ? old?.curb?.wall : old?.drain.kind === 'linear' ? old.drain.wall : null) ?? null);
@@ -124,10 +129,16 @@ export function showerDoorNote(plan: Plan, room: PlanRoom, derived: DerivedRoom 
   return `The pan stops at the wall face, so the floor in ${n === 1 ? 'the doorway' : `the ${n} doorways`} is not tiled or counted here.`;
 }
 
-/** Where a new curb goes: a wall with a doorway into this room, else the one lowest on the plan. */
-function entryEdge(plan: Plan, d: DerivedRoom): number {
+/** 039 — the walls of a room that have a bench standing against them. */
+export const benchWalls = (runs: WallRun[], roomId: string): Set<string> =>
+  new Set(runs.flatMap((r) => r.panels.flatMap((p) => (p.bench?.on && p.source?.roomId === roomId ? [p.source.wallId] : []))));
+
+/** Where a new curb goes: a wall with a doorway into this room, else the one lowest on the plan — not one with a bench on it. */
+function entryEdge(plan: Plan, d: DerivedRoom, benches: Set<string>): number {
   const v = d.tileBoundary?.vertices ?? [];
-  const walls = pickableWalls(plan, d);
+  const all = pickableWalls(plan, d);
+  const clear = all.filter((w) => !benches.has(w.id));
+  const walls = clear.length ? clear : all;
   const midY = (i: number) => (v[i].y + v[(i + 1) % v.length].y) / 2;
   const len = (i: number) => Math.hypot(v[(i + 1) % v.length].x - v[i].x, v[(i + 1) % v.length].y - v[i].y);
   const doors = new Set(plan.openings.filter((o) => o.kind !== 'window').map((o) => o.wallId));
@@ -137,13 +148,13 @@ function entryEdge(plan: Plan, d: DerivedRoom): number {
 }
 
 /** 016's starting shower, for a plan room: the drain in the middle of the walls, the curb at the way in. */
-export function defaultPlanShower(plan: Plan, d: DerivedRoom, room: Room, origin: Vec2, system: MeasurementSystem): ShowerFloor {
+export function defaultPlanShower(plan: Plan, d: DerivedRoom, room: Room, origin: Vec2, system: MeasurementSystem, benches: Set<string> = new Set()): ShowerFloor {
   const base = defaultShower(room, system);
   const ring = d.wallLine ?? d.tileBoundary;
   const c = ring && polygonCentroid(ring);
   return {
     ...base,
     drain: c && ring && pointInPolygon(c, ring) && base.drain.kind === 'centre' ? { ...base.drain, at: { x: c.x - origin.x, y: c.y - origin.y } } : base.drain,
-    curb: base.curb && { ...base.curb, wall: entryEdge(plan, d) },
+    curb: base.curb && { ...base.curb, wall: entryEdge(plan, d, benches) },
   };
 }

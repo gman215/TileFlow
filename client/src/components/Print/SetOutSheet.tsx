@@ -17,24 +17,28 @@ import {
   type MovementJoints,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
+import { baseTilesIn, settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
-import { atticLine, bufferLabel, colourOrders as colourOrdersOf, lineName, productLines, projectAttic, rowOrders, COLOUR_NAMES, type ProductLine } from '../../utils/order';
+import { atticLine, bufferLabel, colourOrders as colourOrdersOf, lineName, productLines, projectAttic, roomBoxes, rowOrders, COLOUR_NAMES, type ProductLine } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
 import { roomReuse, reuseHeadline } from '../../utils/reuse';
 import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
-import { buildCutList, cutLength, cutKindText, cutTileName, regionCutLists, type CutList } from '../../hooks/useCutList';
+import { buildCutList, cutLength, cutKindText, cutTileName, floorCutLists, type CutList } from '../../hooks/useCutList';
 import { showerView, type ShowerView } from '../../hooks/useShower';
 import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
 import type { WallNames } from '../../utils/shower';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
+import { CurbPage } from './FacesPage';
 import CountFloor from '../Controls/CountFloor';
 import { useFloorLeftOut } from '../../store/floorCount';
-import { useMaterialLines } from '../../hooks/useMaterials';
-import { materialNeed } from '../../utils/materials';
-import { boxesForOrders, productBoxes, productKey } from '../../utils/boxes';
+import { useMaterialLines, useSealantCounted } from '../../hooks/useMaterials';
+import { materialNeed, WATERPROOF_NOTE } from '../../utils/materials';
+import { baseCutList, baseNames } from '../../utils/baseboard';
+import { baseNotes } from '../../store/baseboard';
+import BasePages from './BasePages';
+import { productBoxes, productKey } from '../../utils/boxes';
 import { useSheets } from '../../hooks/useSheets';
 import { buyText, sheetRows, toBuyText } from '../../utils/sheets';
 import {
@@ -91,6 +95,8 @@ export interface SheetRoom {
   joints?: MovementJoints | null;
   /** 031 — what its walls are called, and what of its border, rug or shower the reader must know */
   wallNames?: WallNames;
+  /** 041 — and its baseboard's walls, in a plan */
+  baseNames?: WallNames;
   notes?: string[];
 }
 
@@ -199,7 +205,8 @@ export function sheetRooms(
       ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
       joints: jointsOn && !group ? movementJoints(lr.room, layout, settings.tileConfig, exposureFor(exposure, !!lr.room.shower)) : null,
       wallNames: planWallNames(plan, d),
-      notes: [...mixNotes(plan, d, r), ...(door ? [door] : [])],
+      baseNames: baseNames(plan, d),
+      notes: [...mixNotes(plan, d, r), ...baseNotes(plan, derived, r.id), ...(door ? [door] : [])],
       anchorText: group ? null : describeAnchor(lr.room, sys, islands),
       referenceWall: group ? Boolean(group.referenceWallId) : lr.room.shape?.referenceWall != null,
       grouped: Boolean(group),
@@ -508,7 +515,7 @@ export function Header({ title, projectName, page }: { title: string; projectNam
   );
 }
 
-type RegionCutsOf = ReturnType<typeof regionCutLists>[number];
+type RegionCutsOf = ReturnType<typeof floorCutLists>[number];
 
 function RegionCuts({ x, groups, system }: { x: RegionCutsOf; groups: CutList['groups']; system: MeasurementSystem }) {
   return (
@@ -553,7 +560,7 @@ function ProductTable({ products, sizeOf }: { products: ProductLine[]; sizeOf: (
             <td style={{ ...td, whiteSpace: 'nowrap' }}>{sizeOf(l.tile)}</td>
             <td style={num}>{l.placed.reduce((a, n) => a + n, 0)}</td>
             <td style={num}>{l.pct} %</td>
-            <td style={{ ...num, fontWeight: 700 }}>{l.order}</td>
+            <td style={{ ...num, fontWeight: 700 }}>{l.joined ? `+${l.order}` : l.order}</td>
           </tr>
         ))}
       </tbody>
@@ -591,11 +598,16 @@ function RoomPage({
   const tileKey = productKey(r.tileConfig);
   const perBox = sheets.boxes.order[tileKey];
   const multiSize = colourOrders.length > 1 && r.tileConfig.pattern !== 'checkerboard' && r.tileConfig.pattern !== 'chevron';
-  const box = multiSize || regionLines.length ? null : boxesForOrders(colourOrders, perBox);
+  const box = multiSize ? null : roomBoxes(products, perBox);
+  // 041 — "Field" beside a border or rug, "Floor" beside a baseboard alone.
+  const field = products[0].name;
+  const baseNamed = r.baseNames ?? !r.room.shape;
+  const baseList = useMemo(() => baseCutList(r.layout.base, system, baseNamed), [r.layout, system, baseNamed]);
   const sizeOf = (t: TileConfig) => (t.pattern === 'hexagon' ? `${formatWithUnit(t.width, tile)} hex` : `${formatWithUnit(Math.min(t.width, t.height), tile)} × ${formatWithUnit(Math.max(t.width, t.height), tile)}`);
   // 015 — attic stock is the project's: on a room page only for a single room (AC-2.3).
   // 029 — this room's thinset and grout; with other rooms or runs, the bags are on the last page.
   const { lines: materials, several } = useMaterialLines(r.id);
+  const inTubes = useSealantCounted(r.id);
   const attic = atticLine(useOrderStore((s) => s.attic[tileKey]), sheets.boxes.attic[tileKey], colourOrders.length, r.tileConfig.pattern, sheets.settings[tileKey]?.pieces);
   const atticRow = isPlan ? null : attic;
   const reuse = r.layout.cutTileCount > 0 ? roomReuse(r.layout, r.tileConfig) : null;
@@ -608,7 +620,7 @@ function RoomPage({
   const sideRef = useRef<HTMLDivElement>(null);
   const [firstRows, setFirstRows] = useState(FIRST_PAGE_ROWS);
   // A new layout starts from the full budget again.
-  const regionCuts = useMemo(() => regionCutLists(r.layout, system), [r.layout, system]);
+  const regionCuts = useMemo(() => floorCutLists(r.layout, system), [r.layout, system]);
   // 031 — what does not fit goes to a page of its own, never cut off: 1, the border's and
   // rug's cuts; 2, the shower's figures and the movement joints too; 3, the order (034).
   const [moved, setMoved] = useState<0 | 1 | 2 | 3>(0);
@@ -650,7 +662,7 @@ function RoomPage({
   const herring = r.setOut.lines.every((l) => !l.onJoint);
   const title = isPlan ? `Set-out sheet — ${r.name}` : 'Set-out sheet';
   const showerRows = (
-    <ShowerRows shower={r.shower} joints={r.joints} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
+    <ShowerRows shower={r.shower} curb={r.layout.curb} joints={r.joints} inTubes={inTubes} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
   );
   const orderRows = (
     <>
@@ -667,13 +679,13 @@ function RoomPage({
             </tr>
           )}
           {colourOrders.length > 1 && (
-            <Row k={`${regionLines.length > 0 ? 'Field by' : 'By'} ${r.tileConfig.pattern === 'checkerboard' ? 'colour' : 'piece'}`} v={colourOrders.map((n, i) => `${lineName(r.tileConfig, i)} ${n}`).join(' · ')} />
+            <Row k={`${regionLines.length > 0 ? `${field} by` : 'By'} ${r.tileConfig.pattern === 'checkerboard' ? 'colour' : 'piece'}`} v={colourOrders.map((n, i) => `${lineName(r.tileConfig, i)} ${n}`).join(' · ')} />
           )}
           {/* 035 — in whole sheets, each product on them. */}
           {sheets.all && !regionLines.length
             ? sheetRows(sheets.lines).map((x) => <Row key={x.id} k={x.k} v={<><b>{x.buy}</b>{` (${x.more})`}</>} />)
             : products.flatMap((l) =>
-                sheetRows(sheets.of(l.id === 'field' ? r.id : `${r.id}:${l.id}`), () => `${l.id === 'field' ? 'Field' : l.name} sheets`).map((x) => (
+                sheetRows(sheets.of(l.id === 'field' ? r.id : `${r.id}:${l.id}`), () => `${l.name} sheets`).map((x) => (
                   <Row key={`${l.id}|${x.id}`} k={x.k} v={<><b>{x.buy}</b>{` (${x.more})`}</>} />
                 ))
               )}
@@ -689,7 +701,7 @@ function RoomPage({
             <Row key={`m${i}`} k={m.short} v={materialNeed(m, several)} />
           ))}
           {reuse && (
-            <Row k={regionLines.length > 0 ? 'Field offcuts' : 'Offcuts'} v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
+            <Row k={regionLines.length > 0 ? `${field} offcuts` : 'Offcuts'} v={`${reuseHeadline(reuse, total).replace('With offcut reuse: ', 'reused: ')} — not taken off the order`} />
           )}
         </tbody>
       </table>
@@ -769,7 +781,7 @@ function RoomPage({
             {moved < 2 && showerRows}
 
             <div style={h3}>
-              {regionLines.length > 0 ? 'Field cuts' : 'Cut list'} <span style={{ fontWeight: 400, color: '#78716c' }}>· {r.cuts.pieces} pieces from {r.cuts.tiles} tiles, to {r.cuts.precision}</span>
+              {regionLines.length > 0 ? `${field} cuts` : 'Cut list'} <span style={{ fontWeight: 400, color: '#78716c' }}>· {r.cuts.pieces} pieces from {r.cuts.tiles} tiles, to {r.cuts.precision}</span>
             </div>
             {r.cuts.shower && (r.cuts.shower.fold > 0 || r.cuts.shower.drain > 0) && (
               <p style={{ fontSize: '6.8pt', color: '#0369a1', margin: '0 0 1mm' }}>
@@ -779,6 +791,7 @@ function RoomPage({
             {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} tile={r.tileConfig} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
             {moved === 3 && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Order: on its own page.</p>}
+            {baseList && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Tile baseboard: wall by wall on its own page.</p>}
             {/* 017 AC-4.3 — the border's, rug's and frame's cuts, labelled b1, r1, f1 */}
             {regionsBeside
               ? regionCuts.map((x) => <RegionCuts key={x.id} x={x} groups={x.groups} system={system} />)
@@ -833,6 +846,10 @@ function RoomPage({
           </section>
         ))}
 
+      {baseList && (
+        <BasePages list={baseList} line={products[products.length - 1]} walls={r.walls} holes={r.room.shape?.holes ?? []} names={baseNamed} system={system} paper={paper} title={title} projectName={projectName} page={r.name} />
+      )}
+
       {r.brief && (
         <section className="sheet-page sheet-flow" style={{ ...pageStyle, minHeight: `${paper.h}mm` }}>
           <Header title={`${title} — installation brief`} projectName={projectName} page={r.name} />
@@ -859,24 +876,29 @@ function JobMaterials() {
           ))}
         </tbody>
       </table>
-      <p style={{ fontSize: '7pt', color: '#78716c' }}>For {[...new Set(surfaces.map((s) => s.name))].join(', ')}.</p>
+      <p style={{ fontSize: '7pt', color: '#78716c' }}>
+        For {[...new Set(surfaces.map((s) => s.name))].join(', ')}.{lines.some((m) => m.item === 'membrane') && ` ${WATERPROOF_NOTE}`}
+      </p>
     </>
   );
 }
 
 /** A floor with wall runs has no project page: its bags are added up here. */
-function JobMaterialsPage({ paper, projectName }: { paper: { w: number; h: number }; projectName: string }) {
-  const { several } = useMaterialLines();
-  if (!several) return null;
+function JobMaterialsPage({ paper, projectName, isPlan }: { paper: { w: number; h: number }; projectName: string; isPlan: boolean }) {
+  const { several, lines } = useMaterialLines();
+  // 040 — a room's or run's own page has thinset and grout only; a plan's project page has the room for those alone.
+  if (!lines.some((l) => l.item) && (isPlan || !several)) return null;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
-      <Header title="Job materials" projectName={projectName} page="Floor and walls" />
+      <Header title="Job materials" projectName={projectName} page={several && !isPlan ? 'Floor and walls' : 'Whole job'} />
       <JobMaterials />
     </section>
   );
 }
 
 function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; h: number }; projectName: string; system: MeasurementSystem }) {
+  // 040 — with the job's other items the list has a page of its own (`JobMaterialsPage`).
+  const ownPage = useMaterialLines().lines.some((l) => l.item);
   const plan = useTileFlowStore((s) => s.plan);
   const derived = useTileFlowStore((s) => s.derived);
   const roomLayouts = useTileFlowStore((s) => s.roomLayouts);
@@ -920,6 +942,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
                 {t.rooms.join(', ')}
                 {t.region && ` — ${t.region.toLowerCase()}`}
                 {t.walls && ' (walls)'}
+                {baseTilesIn(t) > 0 && ` · ${baseTilesIn(t)} of the order for baseboards`}
               </td>
               <td style={{ ...td, textAlign: 'right' }}>{formatArea(t.area, system)}</td>
               <td style={{ ...td, ...mono, textAlign: 'right' }}>{t.tiles}</td>
@@ -976,7 +999,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
           </table>
         </>
       )}
-      <JobMaterials />
+      {!ownPage && <JobMaterials />}
       <p style={{ fontSize: '7pt', color: '#78716c', marginTop: '4mm' }}>
         {boxes.length > 0
           ? 'Boxes are counted on the combined order of every room using that tile.'
@@ -1049,12 +1072,16 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             {rooms.map((r) => (
-              <RoomPage key={r.id} r={r} system={system} paper={paper} projectName={projectName} isPlan={isPlan} />
+              <React.Fragment key={r.id}>
+                <RoomPage r={r} system={system} paper={paper} projectName={projectName} isPlan={isPlan} />
+                <CurbPage room={r} system={system} paper={paper} projectName={projectName} />
+              </React.Fragment>
             ))}
             {runs.map(({ run, layout }) => (
               <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />
             ))}
-            {isPlan ? <ProjectOrderPage paper={paper} projectName={projectName} system={system} /> : <JobMaterialsPage paper={paper} projectName={projectName} />}
+            {isPlan && <ProjectOrderPage paper={paper} projectName={projectName} system={system} />}
+            <JobMaterialsPage paper={paper} projectName={projectName} isPlan={isPlan} />
           </>
         )}
       </div>

@@ -111,6 +111,8 @@ export interface MaterialSurface {
   /** The key `settings` is by */
   product: string;
   groutColour: string;
+  /** 040 — not tile: a bed of mortar at this notch, under board or a sheet membrane */
+  bed?: NotchId;
 }
 
 export interface ThinsetNeed {
@@ -131,8 +133,8 @@ export const thinsetNeeds = (surfaces: MaterialSurface[], settings: Record<strin
   const by = new Map<boolean, ThinsetNeed>();
   for (const s of surfaces) {
     if (!(s.areaMm2 > 0)) continue;
-    const large = isLargeTile(s.tile);
-    const notch = settings[s.product]?.notch ?? defaultNotch(s.tile);
+    const large = !s.bed && isLargeTile(s.tile);
+    const notch = s.bed ?? settings[s.product]?.notch ?? defaultNotch(s.tile);
     const n = by.get(large) ?? { large, bags: 0, areaMm2: 0, notches: [], surfaces: [] };
     n.bags += thinsetBags(s.areaMm2, notch);
     n.areaMm2 += s.areaMm2;
@@ -182,3 +184,5 @@ export function groutBags(kg: number, system: 'imperial' | 'metric'): { bags: nu
   const size = sizes.find((s) => wholeBags(need / s) <= 1) ?? sizes[sizes.length - 1];
   return { bags: wholeBags(need / size), size, need };
 }
+
+export * from './setting';

@@ -12,10 +12,11 @@ const router = Router();
 
 /**
  * 016 — a room row: an explicit null shower clears it (Prisma needs DbNull for SQL NULL in a Json
- * column); omitted leaves it alone.
+ * column); omitted leaves it alone. 039 — its curb's tile has no column, so it is kept in the shower's.
  */
-function roomData(room: Record<string, unknown>): Prisma.RoomCreateWithoutProjectInput {
-  const { shower, ...rest } = room;
+export function roomData(room: Record<string, unknown>): Prisma.RoomCreateWithoutProjectInput {
+  const { shower: pan, curbTile, ...rest } = room;
+  const shower = pan && curbTile ? { ...pan, curbTile } : pan;
   const out = shower === undefined ? rest : { ...rest, shower: shower === null ? Prisma.DbNull : (shower as Prisma.InputJsonValue) };
   return out as unknown as Prisma.RoomCreateWithoutProjectInput;
 }

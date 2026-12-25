@@ -3,6 +3,7 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useCutList, cutLength, cutKindText, cutTileName, regionCutLists, CUT_KIND_LABEL, type CutList } from '../../hooks/useCutList';
 import { roomReuse, reuseHeadline, reuseRule } from '../../utils/reuse';
 import { downloadCsv, fileSlug } from '../../utils/csv';
+import { baseCutList, baseNames, baseSourceText, type BaseCutList } from '../../utils/baseboard';
 import { CARD_STYLE } from './StatsPanel';
 
 /**
@@ -27,9 +28,15 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
   // A checkerboard's cuts come in two colours (013 AC-2.1); a chevron's in two
   // hands and a Versailles set's in four sizes (017).
   const regions = React.useMemo(() => regionCutLists(layout, system), [layout, system]);
-  const sections = [
-    ...(list ? [{ id: 'field', name: regions.length ? 'Field' : '', list, tile: tileConfig }] : []),
+  // 041 — the tile baseboard's, by the walls they go on.
+  const names = useTileFlowStore((s) => (s.plan ? null : !s.room.shape));
+  const derived = useTileFlowStore((s) => (s.activeRoomId ? s.derived?.rooms.get(s.activeRoomId) : undefined));
+  const base = React.useMemo(() => baseCutList(layout?.base, system, plan ? baseNames(plan, derived) : names ?? false), [layout, system, plan, derived, names]);
+  const fieldName = regions.length ? 'Field' : base ? 'Floor' : '';
+  const sections: { id: string; name: string; list: CutList; tile: typeof tileConfig; base?: BaseCutList }[] = [
+    ...(list ? [{ id: 'field', name: fieldName, list, tile: tileConfig }] : []),
     ...regions.map((r) => ({ id: r.id, name: r.name, list: r as CutList, tile: r.tileConfig })),
+    ...(base ? [{ id: base.id, name: base.name, list: base as CutList, tile: base.tileConfig, base }] : []),
   ];
   const coloured = sections.some((x) => x.list.groups.some((g) => cutTileName(g, x.tile) !== ''));
   const anyCuts = sections.some((x) => x.list.groups.length > 0);
@@ -39,14 +46,16 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
     const unit = system === 'metric' ? 'mm' : 'in';
     const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const head = ['Label', `Width (${unit})`, `Height (${unit})`, 'Cut', `Notch (${unit})`, 'Pieces', 'Tiles'];
-    const withProduct = regions.length > 0;
-    const rows = [[...(withProduct ? ['Product'] : []), ...(coloured ? [...head.slice(0, 1), 'Piece', ...head.slice(1)] : head)].map(q).join(',')];
+    const withProduct = fieldName !== '';
+    const rows = [[...(withProduct ? ['Product'] : []), ...(coloured ? [...head.slice(0, 1), 'Piece', ...head.slice(1)] : head), ...(base ? ['Walls'] : [])].map(q).join(',')];
     for (const x of sections)
       for (const g of x.list.groups) {
         const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
-        const cells: (string | number)[] = [g.label, cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles];
+        const cells: (string | number)[] = [g.label, cutLength(g.width, system), cutLength(g.height, system), x.base ? cutKindText(g, system) : CUT_KIND_LABEL[g.kind], notch, g.count, x.id === 'curb' || (x.base && x.base.base.perTile > 1) ? '' : g.tiles]; // a curb's strips share tiles
         if (coloured) cells.splice(1, 0, cutTileName(g, x.tile));
         if (withProduct) cells.unshift(x.name);
+        // Several strips come from one tile, so a size has no count of tiles of its own.
+        if (base) cells.push(x.base ? x.base.wallsOf(g as BaseCutList['groups'][number]) : '');
         rows.push(cells.map(q).join(','));
       }
     return rows.join('\n');
@@ -73,7 +82,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
   return (
     <aside
       aria-label="Cut list"
-      className="absolute bottom-3 right-3 top-16 z-20 flex w-[370px] flex-col rounded-xl text-white"
+      className="absolute bottom-3 right-3 top-16 z-20 flex w-[370px] max-w-[calc(100vw-1.5rem)] flex-col rounded-xl text-white"
       style={CARD_STYLE}
     >
       <header className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
@@ -144,7 +153,10 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
                         <td className="whitespace-nowrap px-2 py-1 font-mono text-white/90">
                           {cutLength(g.width, system)} × {cutLength(g.height, system)}
                         </td>
-                        <td className="px-2 py-1 text-white/60">{cutKindText(g, system)}</td>
+                        <td className="px-2 py-1 text-white/60">
+                          {cutKindText(g, system)}
+                          {x.base && <span className="block text-[11px] text-white/45">{x.base.wallsOf(g as BaseCutList['groups'][number])}</span>}
+                        </td>
                         <td className="px-2 py-1 text-right font-mono" title={g.tiles !== g.count ? `from ${g.tiles} tiles` : undefined}>
                           {g.count}
                         </td>
@@ -161,7 +173,7 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
       <footer className="border-t border-white/10 px-4 py-2 text-[10px] leading-relaxed text-white/45">
         {list && list.groups.length > 0 && (
           <div className="text-white/70">
-            {regions.length > 0 && 'Field: '}
+            {fieldName && `${fieldName}: `}
             {list.pieces} pieces from {list.tiles} cut tiles · {list.groups.length} sizes
           </div>
         )}
@@ -178,8 +190,13 @@ export default function CutListPanel({ onClose }: { onClose: () => void }) {
             <span className="text-white/45"> — {reuseRule(reuse)}</span>
           </div>
         )}
+        {base && (
+          <div className="text-white/70" data-testid="cutlist-base">
+            Baseboard: {baseSourceText(base.base)}. Its sizes are along the wall × up it, a mitred piece to its long point.
+          </div>
+        )}
         Sizes along the tile's width × height, to the nearest {list?.precision ?? '1 mm'}. Notched and angled pieces show
-        their overall size; an L-shaped notch shows the piece cut out of it. Each cut uses a whole tile.
+        their overall size; an L-shaped notch shows the piece cut out of it. Each {base ? 'floor ' : ''}cut uses a whole tile.
       </footer>
     </aside>
   );

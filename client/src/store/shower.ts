@@ -1,4 +1,4 @@
-import type { AlignmentMode, Room, ShowerFloor, Vec2 } from '@tileflow/geometry';
+import type { AlignmentMode, CurbTile, Plan, Room, ShowerFloor, Vec2 } from '@tileflow/geometry';
 import { DEFAULT_CURB_HEIGHT, DEFAULT_GRATE, DEFAULT_SHOWER_SLOPE, MM_PER_INCH, polygonCentroid } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
 
@@ -43,8 +43,8 @@ export function effectiveSetOut(room: Room, alignment: AlignmentMode): 'free' | 
 export function applyShower(room: Room, alignment: AlignmentMode, next: ShowerFloor | null): { room: Room; alignment: AlignmentMode } {
   const prev = room.shower;
   const prevAt = prev?.drain.kind === 'centre' && effectiveSetOut(room, alignment) !== 'free' ? prev.drain.at : null;
-  const { shower: _s, ...bare } = room;
-  let out: Room = next ? { ...bare, shower: next } : bare;
+  const { shower: _s, curbTile, ...bare } = room;
+  let out: Room = next ? { ...bare, shower: next, ...(curbTile ? { curbTile } : {}) } : bare;
   // An anchor this shower put on the old drain goes; an anchor the user set elsewhere stays.
   const anchor = pointAnchor(room);
   if (prevAt && anchor && near(anchor, prevAt)) out = withAnchor(out, null);
@@ -64,6 +64,27 @@ export function defaultShower(room: Room, system: MeasurementSystem): ShowerFloo
     slope: DEFAULT_SHOWER_SLOPE,
     curb: { wall: 2, height: metric ? 100 : DEFAULT_CURB_HEIGHT },
   };
+}
+
+/** 039 — a new curb tile: the floor's, 5 in (125 mm) wide. Never put on by itself. */
+export const newCurbTile = (system: MeasurementSystem, length?: number): CurbTile => ({ on: true, width: system === 'metric' ? 125 : 5 * MM_PER_INCH, ...(length ? { length } : {}) });
+
+/** 039 — the one doorway in a plan shower's curb wall, mm: the curb runs across it, not along the solid wall. */
+export function curbDoorway(plan: Plan | null, roomId: string | null): number | undefined {
+  const wall = plan?.rooms.find((r) => r.id === roomId)?.shower?.curb?.wall?.id;
+  const doors = wall ? plan!.openings.filter((o) => o.wallId === wall && o.kind !== 'window') : [];
+  return doors.length === 1 ? doors[0].roughWidth : undefined;
+}
+
+/** 039 — with a change made to it; a size that is not one is left as it was. */
+export function withCurbTile(c: CurbTile, patch: Partial<CurbTile>): CurbTile {
+  const next = { ...c, ...patch };
+  if (!(next.width >= 1 && next.width <= 1000)) next.width = c.width;
+  if (next.length !== undefined && !(next.length >= 1)) next.length = c.length;
+  // Absent, not undefined: what is saved is what is compared and laid.
+  if (next.length === undefined) delete next.length;
+  if (!next.tile) delete next.tile;
+  return next;
 }
 
 /** The shower's starting floor: 60 × 36 in (1500 × 900 mm). */

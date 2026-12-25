@@ -3,10 +3,10 @@ import { useTileFlowStore } from '../store/tileFlowStore';
 import { mixPayload, parseMix } from '../utils/mix';
 import type { ProjectDTO } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
-import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
+import { useOrderStore, orderSettingsOf, parseOrderSettings, prunedSetting, SINGLE_ROOM } from '../store/orderStore';
 import { finishesPayload, validFinishes } from '../utils/finish';
 import { loadSavedProposal, savedProposal, useProposalStore } from '../store/proposalStore';
-import { validShower } from '../utils/shower';
+import { validCurbTile, validShower } from '../utils/shower';
 
 // ─── 018 D12 — one payload, one loader ───────────────────────────────────────
 // Save and Load go through these, and so do the copies kept on this device
@@ -15,7 +15,7 @@ import { validShower } from '../utils/shower';
 
 /** The open project, as it is saved — to the server or to this device. */
 export function projectPayload() {
-  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes, mix } =
+  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes, mix, baseboard } =
     useTileFlowStore.getState();
   return {
     name: projectName,
@@ -31,6 +31,8 @@ export function projectPayload() {
       anchor: room.anchor ?? null,
       // 016 — a shower floor; null clears one the project used to have.
       shower: room.shower ?? null,
+      // 039 — its curb's tile, only where there is one: a project without saves what it did.
+      ...(room.curbTile ? { curbTile: room.curbTile } : {}),
     },
     tileConfig: {
       width: tileConfig.width,
@@ -55,7 +57,7 @@ export function projectPayload() {
     // 022 — the proposal's options, prices and terms; null for none. 036: one this version cannot read, as it is.
     proposal: savedProposal(),
     // 017 — a single room's border, rug, angle and shuffle (a plan's rooms keep theirs in the plan); null for none.
-    mix: plan ? null : mixPayload(tileConfig, mix),
+    mix: plan ? null : mixPayload(tileConfig, mix, baseboard),
   };
 }
 
@@ -89,7 +91,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
         return { ok: false, message: 'This plan could not be opened.' };
       }
       // Only once the plan was accepted (AC-5.4).
-      useTileFlowStore.setState({ mix: null });
+      useTileFlowStore.setState({ mix: null, baseboard: null, baseNotice: null });
       useOrderStore.getState().load(parseOrderSettings(latest.ordering));
       loadSavedProposal(latest.proposal);
       return { ok: true };
@@ -134,13 +136,15 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
       }
       // 016 — the shower is the saved one, or none (the setters above carry the old one over).
       const shower = validShower(latest.room.shower);
-      const { shower: _old, ...flat } = useTileFlowStore.getState().room;
-      useTileFlowStore.setState({ room: shower ? { ...flat, shower } : flat });
+      // 039 — the server keeps its curb's tile in the shower's column.
+      const curbTile = shower && validCurbTile(latest.room.curbTile ?? (latest.room.shower as { curbTile?: unknown } | null)?.curbTile);
+      const { shower: _old, curbTile: _oldTile, ...flat } = useTileFlowStore.getState().room;
+      useTileFlowStore.setState({ room: shower ? { ...flat, shower, ...(curbTile ? { curbTile } : {}) } : flat });
       store.setSystem(project.system);
     }
     // 017 — a project saved before 017 has none: no border, no rug (AC-6.1).
     const mix = parseMix(latest.mix);
-    useTileFlowStore.setState({ mix: mix?.border || mix?.inlay ? { ...(mix.border ? { border: mix.border } : {}), ...(mix.inlay ? { inlay: mix.inlay } : {}) } : null });
+    useTileFlowStore.setState({ baseboard: mix?.baseboard ?? null, baseNotice: null, mix: mix?.border || mix?.inlay ? { ...(mix.border ? { border: mix.border } : {}), ...(mix.inlay ? { inlay: mix.inlay } : {}) } : null });
     if (latest.tileConfig) {
       const tc = latest.tileConfig;
       useTileFlowStore.setState({
@@ -177,7 +181,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
 function prunedOrdering(roomIds: string[], runIds: string[]) {
   const s = orderSettingsOf(useOrderStore.getState());
   const keep = (rec: Record<string, number>, ids: string[]) => Object.fromEntries(Object.entries(rec).filter(([k]) => ids.includes(k)));
-  return { ...s, rooms: keep(s.rooms, roomIds), runs: keep(s.runs, runIds) };
+  return { ...s, rooms: keep(s.rooms, roomIds), runs: keep(s.runs, runIds), ...(s.setting ? { setting: prunedSetting(s.setting, [...roomIds, ...runIds]) } : {}) };
 }
 
 /** Keep only well-formed entries — a stored value is still outside input. */

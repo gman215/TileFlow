@@ -94,6 +94,16 @@ export const PlanShowerSchema = ShowerSchema.extend({
   curb: z.object({ wall: WallRefSchema, height: z.number().min(0).max(1000) }).strict().nullable(),
 });
 
+/** 039 — a curb's tile. Beside the shower, not in it: the version before refuses a shower with a key it does not know. */
+export const CurbTileSchema = z
+  .object({
+    on: z.boolean(),
+    width: z.number().min(1).max(1000),
+    length: z.number().min(1).max(100000).optional(),
+    tile: z.lazy(() => PlanTileSchema.strict()).optional(),
+  })
+  .strict();
+
 export const RoomSchema = z.object({
   width: z.number().positive().max(100000),
   height: z.number().positive().max(100000),
@@ -104,6 +114,8 @@ export const RoomSchema = z.object({
   anchor: PointAnchorSchema.nullish(),
   /** 016 — the floor is a shower pan; null clears it */
   shower: ShowerSchema.nullish(),
+  /** 039 — tile on its curb; stored with the shower (there is no column for it) */
+  curbTile: CurbTileSchema.nullish(),
 });
 
 export const TileConfigSchema = z.object({
@@ -138,6 +150,26 @@ const BandSchema = z.object({
 });
 
 /**
+ * 041 — a tile baseboard. Its walls are the outline's edges in a single room,
+ * and wall references in a plan room.
+ */
+const baseboardSchema = <W extends z.ZodTypeAny>(wall: W) =>
+  z
+    .object({
+      on: z.boolean(),
+      height: z.number().min(10).max(1000),
+      source: z.enum(['floor', 'own']),
+      tile: z.object({ width: z.number().min(20).max(3000), height: z.number().min(10).max(1000) }).optional(),
+      corner: z.enum(['mitre', 'butt']),
+      cutEdges: z.boolean().optional(),
+      islands: z.boolean().optional(),
+      skip: z.array(wall).max(1000).optional(),
+      openings: z.array(z.object({ wall, width: z.number().min(1).max(100000), at: z.number().min(0).max(100000).optional() })).max(200).optional(),
+    })
+    .strict()
+    .refine((b) => b.source !== 'own' || b.tile, 'A baseboard in its own tile needs its size');
+
+/**
  * A single room's border and rug, and its field tile's angle and shuffle (the
  * TileConfig table has no columns for them). Null: none — every project saved
  * before 017.
@@ -162,11 +194,12 @@ export const MixSchema = z
         frame: BandSchema.optional(),
       })
       .optional(),
+    baseboard: baseboardSchema(z.number().int().min(0).max(10000)).optional(),
   })
   .strict();
 
 /** 031 — a plan room's border and rug (its tile's angle and shuffle are in its tileConfig); the rug's x/y are plan space. */
-const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true })
+const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true, baseboard: true })
   .extend({ inlay: MixSchema.shape.inlay.unwrap().extend(PointSchema.shape).optional() })
   .strict();
 
@@ -278,6 +311,8 @@ export const PlanSchema = z
           groupId: Id.optional(),
           mix: PlanMixSchema.optional(),
           shower: PlanShowerSchema.optional(),
+          baseboard: baseboardSchema(WallRefSchema.unwrap()).optional(),
+          curbTile: CurbTileSchema.optional(),
         })
       )
       .max(100),
@@ -363,6 +398,21 @@ const WallFeatureSchema = z
   })
   .refine((f) => !f.interior || f.kind === 'niche', { path: ['interior'], message: 'Only a niche has an inside' });
 
+/** 039 — a bench against a wall: its full width without one. */
+const WallBenchSchema = z
+  .object({
+    on: z.boolean(),
+    side: z.enum(['left', 'right']),
+    offset: Pos,
+    width: Len.optional(),
+    height: Len,
+    depth: Len,
+    slab: z.number().finite().min(1).max(200).optional(),
+    tile: PlanTileSchema.strict().optional(),
+    against: z.object({ left: z.boolean().optional(), right: z.boolean().optional() }).strict().optional(),
+  })
+  .strict();
+
 const WallPanelSchema = z.object({
   id: Id,
   width: Len,
@@ -371,6 +421,7 @@ const WallPanelSchema = z.object({
   corner: z.enum(['inside', 'outside']).optional(),
   continuity: z.enum(['wrap', 'restart']).optional(),
   source: z.object({ wallId: Id, roomId: Id }).optional(),
+  bench: WallBenchSchema.optional(),
 });
 
 const RunAnchorSchema = z.discriminatedUnion('kind', [
@@ -457,6 +508,10 @@ const Pct = z.number().int().min(0).max(50);
 const ProductKey = /^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)(\|[01])?$/;
 const most = (n: number) => (r: Record<string, unknown>) => Object.keys(r).length <= n;
 
+/** 040 — the rooms and runs an item is for, and pieces in a pack */
+const SettingPlaces = z.array(Id).max(250);
+const Pack = z.number().int().min(1).max(10_000).optional();
+
 export const OrderingSchema = z
   .object({
     rooms: z.record(Id, Pct).refine(most(200), 'At most 200 room buffers').default({}),
@@ -493,6 +548,20 @@ export const OrderingSchema = z
           .refine((s) => (s.width === undefined) === (s.height === undefined), 'A sheet size needs both sides')
       )
       .refine(most(50), 'At most 50 products on sheets')
+      .optional(),
+    /** 040 — what else the job buys: an item is there when it is on; places are room and run ids */
+    setting: z
+      .object({
+        board: z.object({ places: SettingPlaces, sheet: z.enum(['small', 'large']), pack: Pack }).strict(),
+        membrane: z.object({ places: SettingPlaces, kind: z.enum(['liquid', 'sheet']) }).strict(),
+        primer: z.object({ places: SettingPlaces }).strict(),
+        spacers: z.object({ pack: Pack }).strict(),
+        clips: z.object({ pack: Pack }).strict(),
+        sealant: z.object({ places: SettingPlaces }).strict(),
+        trim: z.object({ stock: z.enum(['short', 'long']) }).strict(),
+      })
+      .partial()
+      .strict()
       .optional(),
     /** 029 — count the floor of a job with wall runs */
     floor: z.boolean().optional(),

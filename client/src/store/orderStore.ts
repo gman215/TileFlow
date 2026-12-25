@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { create } from 'zustand';
-import { isNotch, MAX_SHEET_PIECES, MAX_SHEETS_PER_BOX, SHEET_SIDE_MM, type MaterialSetting, type PatternType, type SheetSetting } from '@tileflow/geometry';
+import { isNotch, MAX_SHEET_PIECES, MAX_SHEETS_PER_BOX, SHEET_SIDE_MM, type JobSetting, type MaterialSetting, type PatternType, type SheetSetting } from '@tileflow/geometry';
 import { bufferFor, validAttic, validBuffer, LEGACY_BUFFER, type AtticStock } from '../utils/order';
 
 /**
@@ -27,6 +27,8 @@ export interface OrderSettings {
   materials?: Record<string, MaterialSetting>;
   /** 035 — products sold on mesh-backed sheets, by product key; absent is by the piece */
   sheets?: Record<string, SheetSetting>;
+  /** 040 — board, waterproofing, primer, spacers, clips, sealant and trim for this job; absent: none is on */
+  setting?: JobSetting;
   /** 029 — count the floor of a job with wall runs; absent: only once it is changed (`floorLeftOut`) */
   floor?: boolean;
   /** A pre-015 project: rooms and runs without an override use this, not the pattern's default */
@@ -46,10 +48,12 @@ interface OrderState extends OrderSettings {
   /** 035 — null: sold by the piece */
   setSheet: (key: string, sheet: SheetSetting | null) => void;
   setFloor: (count: boolean) => void;
+  /** 040 — turn an item on, change it, or off with null */
+  setSetting: <K extends keyof JobSetting>(key: K, value: JobSetting[K] | null) => void;
   load: (s: OrderSettings) => void;
   /**
    * A new project (an example, an empty plan): overrides and an old project's
-   * 10 % pin are that project's and go. Attic stock, materials and sheets stay, like box sizes, as
+   * 10 % pin are that project's and go, and what it needed beside tile (040). Attic stock, materials and sheets stay, like box sizes, as
    * a fact about the product.
    */
   newProject: () => void;
@@ -77,6 +81,33 @@ export const validSheet = (raw: unknown): SheetSetting | null => {
   return { pieces, ...(side(width) && side(height) ? { width, height } : {}), ...(whole(perBox, MAX_SHEETS_PER_BOX) ? { perBox } : {}) };
 };
 
+/** 040 — item by item, well formed or not on. */
+export function validSetting(raw: unknown): JobSetting {
+  if (!raw || typeof raw !== 'object') return {};
+  const o = raw as Record<string, unknown>;
+  const item = (k: string) => (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? (o[k] as Record<string, unknown>) : null);
+  const places = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 40))].slice(0, MAX_SETTING_PLACES) : []);
+  const pack = (v: unknown) => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_PACK ? { pack: v as number } : {});
+  const [board, membrane, primer, spacers, clips, sealant, trim] = ['board', 'membrane', 'primer', 'spacers', 'clips', 'sealant', 'trim'].map(item);
+  return {
+    ...(board ? { board: { places: places(board.places), sheet: board.sheet === 'large' ? 'large' : 'small', ...pack(board.pack) } } : {}),
+    ...(membrane ? { membrane: { places: places(membrane.places), kind: membrane.kind === 'sheet' ? 'sheet' : 'liquid' } } : {}),
+    ...(primer ? { primer: { places: places(primer.places) } } : {}),
+    ...(spacers ? { spacers: pack(spacers.pack) } : {}),
+    ...(clips ? { clips: pack(clips.pack) } : {}),
+    ...(sealant ? { sealant: { places: places(sealant.places) } } : {}),
+    ...(trim ? { trim: { stock: trim.stock === 'long' ? 'long' : 'short' } } : {}),
+  };
+}
+/** Most rooms and runs an item names (200 rooms, 50 runs), and most pieces in a pack: the server's caps. */
+export const MAX_SETTING_PLACES = 250;
+export const MAX_PACK = 10_000;
+
+/** 040 — without the rooms and runs that are gone. */
+export function prunedSetting(s: JobSetting, ids: string[]): JobSetting {
+  return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, 'places' in v ? { ...v, places: (v.places as string[]).filter((id) => ids.includes(id)) } : v]));
+}
+
 const put = <T,>(rec: Record<string, T>, key: string, v: T | null): Record<string, T> => {
   const next = { ...rec };
   if (v === null) delete next[key];
@@ -92,8 +123,9 @@ export const useOrderStore = create<OrderState>()((set) => ({
   setMaterial: (key, patch) => set((s) => ({ materials: put(s.materials ?? {}, key, validMaterial({ ...s.materials?.[key], ...patch })) })),
   setSheet: (key, sheet) => set((s) => ({ sheets: put(s.sheets ?? {}, key, validSheet(sheet)) })),
   setFloor: (floor) => set({ floor }),
-  load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, materials: { ...o.materials }, sheets: { ...o.sheets }, floor: o.floor, fallback: o.fallback }),
-  newProject: () => set({ rooms: {}, runs: {}, floor: undefined, fallback: undefined }),
+  setSetting: (key, value) => set((s) => ({ setting: validSetting({ ...s.setting, [key]: value }) })),
+  load: (o) => set({ rooms: { ...o.rooms }, runs: { ...o.runs }, attic: { ...o.attic }, materials: { ...o.materials }, sheets: { ...o.sheets }, setting: { ...o.setting }, floor: o.floor, fallback: o.fallback }),
+  newProject: () => set({ rooms: {}, runs: {}, setting: {}, floor: undefined, fallback: undefined }),
 }));
 
 export type BufferOf = (kind: 'room' | 'run', id: string, pattern: PatternType) => number;
@@ -107,7 +139,8 @@ export function bufferOf(s: OrderSettings, kind: 'room' | 'run', id: string, pat
 export function orderSettingsOf(s: OrderSettings): OrderSettings {
   const materials = s.materials && Object.keys(s.materials).length ? { materials: s.materials } : {};
   const sheets = s.sheets && Object.keys(s.sheets).length ? { sheets: s.sheets } : {};
-  return { rooms: s.rooms, runs: s.runs, attic: s.attic, ...materials, ...sheets, ...(s.floor !== undefined ? { floor: s.floor } : {}), ...(s.fallback !== undefined ? { fallback: s.fallback } : {}) };
+  const setting = s.setting && Object.keys(s.setting).length ? { setting: s.setting } : {};
+  return { rooms: s.rooms, runs: s.runs, attic: s.attic, ...materials, ...sheets, ...setting, ...(s.floor !== undefined ? { floor: s.floor } : {}), ...(s.fallback !== undefined ? { fallback: s.fallback } : {}) };
 }
 
 /** `bufferOf` bound to the current settings; changes identity when they do, so memos recompute. */
@@ -153,5 +186,6 @@ export function parseOrderSettings(raw: unknown): OrderSettings {
       if (/^(\d+(\.\d)?x\d+(\.\d)?|hex\d+(\.\d)?)$/.test(k) && sheet) sheets[k] = sheet;
     }
   }
-  return { rooms: pcts(o.rooms), runs: pcts(o.runs), attic, ...(Object.keys(sheets).length ? { sheets } : {}), ...(Object.keys(materials).length ? { materials } : {}), ...(typeof o.floor === 'boolean' ? { floor: o.floor } : {}), ...(validBuffer(o.fallback) ? { fallback: o.fallback } : {}) };
+  const setting = validSetting(o.setting);
+  return { rooms: pcts(o.rooms), runs: pcts(o.runs), attic, ...(Object.keys(sheets).length ? { sheets } : {}), ...(Object.keys(materials).length ? { materials } : {}), ...(Object.keys(setting).length ? { setting } : {}), ...(typeof o.floor === 'boolean' ? { floor: o.floor } : {}), ...(validBuffer(o.fallback) ? { fallback: o.fallback } : {}) };
 }

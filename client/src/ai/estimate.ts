@@ -26,6 +26,7 @@ import type {
   MeasurementSystem,
 } from '@api/_lib/types';
 import { lineCents, round2 } from '../components/Proposal/math';
+import { isOtherMat, itemNamed } from '../utils/materials';
 import type { AppLine, EstimateJob } from './job';
 
 /** What the arithmetic needs to know about the job — all the app's figures. */
@@ -113,8 +114,8 @@ export function effectivePrices(
 
 /** Things named after tile or grout that are not tile or grout. */
 const ACCESSORY =
-  /\b(spacers?|clips?|wedges?|level+ing|seal(er|ers|ing|ant|ants)|haze|floats?|sponges?|removers?|cleaners?|blades?|trowels?|buckets?|mixers?|paddles?|saws?|cutters?|nippers?|bits?|rental|tools?|delivery|disposal|removal|demolition|backer|underlay\w*|uncoupling|primer|trims?|profiles?|edging|transitions?|thresholds?|caulk\w*|silicone|membrane|waterproof\w*|release|additive)\b/i;
-const NAMES: Record<Exclude<AppLine['counts'], 'material' | 'tile' | 'thinset' | 'grout'>, RegExp> = {
+  /\b(spacers?|clips?|wedges?|level+ing|seal(er|ers|ing|ant|ants)|haze|floats?|sponges?|removers?|cleaners?|blades?|trowels?|buckets?|mixers?|paddles?|saws?|cutters?|nippers?|bits?|rental|tools?|delivery|disposal|removal|demolition|backer|underlay\w*|uncoupling|primer|trims?|profiles?|edging|transitions?|thresholds?|caulk\w*|silicone|membrane|waterproof\w*|release|additive|screws?|fasteners?|tapes?|cement ?boards?)\b/i;
+const NAMES: Partial<Record<AppLine['counts'], RegExp>> = {
   trim: /\b(trims?|profiles?|edging|bullnose|jolly|schluter)\b/i,
   drain: /\bdrains?\b/i,
   'mortar bed': /\b(deck mud|mud bed|dry[- ]?pack|mortar bed|sloped? (bed|mortar)|pre-?slope|screed)\b/i,
@@ -133,9 +134,13 @@ export function appCounts(line: Pick<EstimateLineDTO, 'item' | 'category'>, app:
   if (line.category === 'labour') return false;
   const { item } = line;
   if (!ACCESSORY.test(item) && /\b(thin-?set|mortar|adhesive|mastic|grout|tiles?|mosaics?)\b/i.test(item)) return true;
+  const named = itemNamed(item);
   return app.some((a) => {
     if (a.counts === 'tile' || a.counts === 'thinset' || a.counts === 'grout') return false;
-    if (a.counts !== 'material') return NAMES[a.counts].test(item);
+    // 040 — the same item by its usual names; an installer's own product is known by what it is, too.
+    if (a.counts === 'waterproofing') return named === 'membrane' || (NAMES.membrane!.test(item) && !isOtherMat(item));
+    if (named && named === (a.counts === 'material' ? itemNamed(a.item) : a.counts)) return true;
+    if (a.counts !== 'material') return NAMES[a.counts]?.test(item) ?? false;
     const [x, y] = [words(a.item), words(item)];
     return x.length > 3 && y.length > 3 && (x.includes(y) || y.includes(x));
   });

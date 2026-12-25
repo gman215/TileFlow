@@ -115,6 +115,97 @@ it('brings an accent band back exactly, on or off, and counts its tiles (038)', 
   }
 });
 
+it('brings a tile baseboard back exactly, in a single room and a plan room, on or off, and counts its tiles (041)', async () => {
+  const own = { height: 101.6, source: 'own' as const, tile: { width: 304.8, height: 76.2 }, corner: 'butt' as const, cutEdges: true, islands: true };
+  s().loadTemplate('l-kitchen');
+  for (const on of [true, false]) {
+    s().setBaseboard({ ...own, on, skip: [1], openings: [{ wall: 0, width: 900 }, { wall: 2, width: 600, at: 100 }] });
+    const payload = JSON.parse(JSON.stringify(projectPayload()));
+    expect(payload.mix.baseboard).toMatchObject({ on, skip: [1] });
+    expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+    expect(await importFile(file(toFile(payload)))).toBe(true);
+    expect(JSON.parse(JSON.stringify(projectPayload())).mix).toEqual(payload.mix);
+    const bad = (f: (b: any) => void) => {
+      const p = structuredClone(payload);
+      f(p.mix.baseboard);
+      return parseFile(toFile(p));
+    };
+    expect((await bad((b) => (b.skip = [99]))).ok).toBe(false);
+    expect((await bad((b) => delete b.tile)).ok).toBe(false);
+    expect((await bad((b) => (b.tile.width = 1))).ok).toBe(false);
+  }
+  waveSix();
+  s().setActiveRoom(s().plan!.rooms[0].id);
+  const edge = () => s().derived!.rooms.get(s().plan!.rooms[0].id)!.base!.rings[0].edges[0].ref!;
+  s().setBaseboard({ ...own, on: true });
+  s().setBaseboard({ ...own, on: true, skip: [edge()], openings: [{ wall: edge(), width: 500 }] });
+  const payload = JSON.parse(JSON.stringify(projectPayload()));
+  expect(payload.mix).toBeNull();
+  expect(payload.plan.rooms[0].baseboard.skip).toHaveLength(1);
+  expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+  expect(await importFile(file(toFile(payload)))).toBe(true);
+  expect(JSON.parse(JSON.stringify(projectPayload())).plan).toEqual(payload.plan);
+  // The smallest pieces, on a floor just under the limit without them.
+  const at = async (size: number, base: boolean) => {
+    const many = structuredClone(payload);
+    Object.assign(many.plan.rooms[0].mix.inlay.tile, { width: size, height: size });
+    if (base) many.plan.rooms[0].baseboard.tile.width = 20;
+    else delete many.plan.rooms[0].baseboard;
+    return (await parseFile(toFile(many))).ok;
+  };
+  let size = 4;
+  while (await at(size - 0.004, false)) size -= 0.004;
+  expect([await at(size, false), await at(size, true)]).toEqual([true, false]);
+});
+
+it('brings a bench back exactly, on or off, and counts its tiles (039)', async () => {
+  waveSix();
+  const { id, panels } = s().wallRuns[0];
+  s().setBench(id, panels[1].id, { on: true });
+  s().setBench(id, panels[1].id, { side: 'right', offset: 12.5, width: 700, slab: 20, against: { right: true }, tile: { width: 50, height: 50, grout: 2, pattern: 'hexagon' } });
+  for (const on of [true, false]) {
+    s().setBench(id, panels[1].id, { on });
+    const payload = JSON.parse(JSON.stringify(projectPayload()));
+    expect(payload.walls[0].panels[1].bench).toMatchObject({ on, side: 'right', offset: 12.5, width: 700, slab: 20, against: { right: true } });
+    expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+    expect(await importFile(file(toFile(payload)))).toBe(true);
+    expect(JSON.parse(JSON.stringify(projectPayload())).walls).toEqual(payload.walls);
+    Object.assign(payload.walls[0].panels[1].bench.tile, { width: 0.01 });
+    // Off, it lays nothing.
+    expect((await parseFile(toFile(payload))).ok).toBe(!on);
+  }
+});
+
+it('brings a tiled curb back exactly, in a room and in a plan, on or off, and counts its tiles (039)', async () => {
+  const tile = { width: 50, height: 50, grout: 2, pattern: 'hexagon' as const };
+  for (const plan of [true, false]) {
+    if (plan) {
+      waveSix();
+      s().setActiveRoom(s().plan!.rooms[1].id);
+    } else {
+      s().loadTemplate('shower');
+      s().makeShowerFloor();
+    }
+    s().setCurbTile({ on: true });
+    s().setCurbTile({ width: 140, length: 700, tile });
+    for (const on of [true, false]) {
+      s().setCurbTile({ on });
+      const payload = JSON.parse(JSON.stringify(projectPayload()));
+      const saved = (p: any) => (plan ? p.plan.rooms[1] : p.room).curbTile;
+      expect(saved(payload)).toEqual({ on, width: 140, length: 700, tile });
+      expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+      expect(await importFile(file(toFile(payload)))).toBe(true);
+      const back = JSON.parse(JSON.stringify(projectPayload()));
+      expect(back.plan).toEqual(payload.plan);
+      if (!plan) expect(back.room).toEqual(payload.room);
+      if (plan) s().setActiveRoom(s().plan!.rooms[1].id);
+      Object.assign(saved(payload).tile, { width: 0.01, height: 0.5 });
+      // Off, it lays nothing.
+      expect((await parseFile(toFile(payload))).ok).toBe(!on);
+    }
+  }
+});
+
 it('brings a mosaic on sheets, and an option counted in them, back exactly (035)', async () => {
   waveSix();
   const sheets = { '50x50': { pieces: 36, width: 300, height: 300, perBox: 11 }, '100x100': { pieces: 9 } };
@@ -136,6 +227,37 @@ it('brings a mosaic on sheets, and an option counted in them, back exactly (035)
   for (const bad of [{ pieces: 36, width: 300 }, { width: 300, height: 300 }]) {
     expect((await parseFile(toFile({ ...payload, ordering: { ...payload.ordering, sheets: { '50x50': bad } } }))).ok).toBe(false);
   }
+});
+
+it('brings what else the job buys back exactly, without places that are gone (040)', async () => {
+  waveSix();
+  const [room, run] = [s().plan!.rooms[0].id, s().wallRuns[0].id];
+  const o = useOrderStore.getState();
+  expect(projectPayload().ordering).not.toHaveProperty('setting');
+  o.setSetting('board', { places: [run, 'gone'], sheet: 'large', pack: 185 });
+  o.setSetting('membrane', { places: [room, run], kind: 'sheet' });
+  o.setSetting('primer', { places: [] });
+  o.setSetting('spacers', {});
+  o.setSetting('clips', { pack: 96 });
+  o.setSetting('sealant', { places: [run] });
+  o.setSetting('trim', { stock: 'long' });
+  const payload = JSON.parse(JSON.stringify(projectPayload()));
+  expect(payload.ordering.setting).toEqual({ board: { places: [run], sheet: 'large', pack: 185 }, membrane: { places: [room, run], kind: 'sheet' }, primer: { places: [] }, spacers: {}, clips: { pack: 96 }, sealant: { places: [run] }, trim: { stock: 'long' } });
+  o.load(EMPTY_ORDER);
+  expect(useOrderStore.getState().setting).toEqual({});
+  expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+  expect(await importFile(file(toFile(payload)))).toBe(true);
+  expect(JSON.parse(JSON.stringify(projectPayload())).ordering).toEqual(payload.ordering);
+  // Refused, not guessed.
+  for (const bad of [{ membrane: { places: [run], kind: 'paint' } }, { clips: { pack: 0 } }, { glitter: {} }]) {
+    expect((await parseFile(toFile({ ...payload, ordering: { ...payload.ordering, setting: bad } }))).ok).toBe(false);
+  }
+  // It is this job's: the next one starts without, and all off is as if never on.
+  useOrderStore.getState().newProject();
+  expect(projectPayload().ordering).not.toHaveProperty('setting');
+  o.setSetting('spacers', {});
+  o.setSetting('spacers', null);
+  expect(projectPayload().ordering).not.toHaveProperty('setting');
 });
 
 it('counts the tiles of plan-room rugs, borders and niches towards the limit', async () => {

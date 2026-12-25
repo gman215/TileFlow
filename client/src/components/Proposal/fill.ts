@@ -11,6 +11,7 @@ import { boxesForOrders, orderFaces, productKey } from '../../utils/boxes';
 import { withSheetBoxes } from '../../utils/sheets';
 import { areaQty, toCents, lenQty, LENGTH_UNIT, MM2_PER, MM_PER } from './math';
 import { LABOUR, MATERIAL_KINDS, type LabourKey, type ListMaterial, type ListProduct, type PriceList } from './priceList';
+import type { MaterialLine } from '../../utils/materials';
 import { MAX_ITEMS, type AreaUnit, type OptionItem, type OptionSurface, type ProposalOption, type TilePrice } from './types';
 
 /** The product key a list row prices — 015's, so "12 × 24" on its side is the same tile. */
@@ -92,7 +93,9 @@ export function fillOption(
   /** How a tile size is named in a note — the panel passes the app's units */
   sizeName: (s: OptionSurface) => string = (s) => `${s.product.replace('x', ' × ').replace(/^hex/, 'hexagon ')} mm`,
   /** 016 — drains on the floor (a shower floor has one): a drain line is added when there is none */
-  drains = 0
+  drains = 0,
+  /** 040 — the job's other items as the order lists them: what My prices has no price for is named, never a $0 line */
+  lines: Pick<MaterialLine, 'name' | 'qty' | 'unit' | 'item'>[] = []
 ): FillResult {
   const notes: string[] = [];
   let filled = 0;
@@ -124,6 +127,15 @@ export function fillOption(
     }
     if (p.coverage !== null) return { ...s, boxes: boxesByCoverage(s, p.coverage, list.unit) };
     return s;
+  });
+  // 041 — a baseboard cut from its floor's tile is boxed with it: what it adds, not a box of its own.
+  surfaces = surfaces.map((s, i) => {
+    const floor = s.id.endsWith(':base') && s !== option.surfaces[i] ? surfaces.find((x) => x.id === s.id.slice(0, -5) && x.product === s.product) : undefined;
+    if (!floor || floor.boxes === null || s.boxes === null) return s;
+    const both = { ...floor, orders: floor.orders.map((n, k) => n + (s.orders[k] ?? 0)) };
+    const p = byKey.get(s.product)!;
+    const boxes = s.perBox !== null ? boxesForOrders(both.orders, s.perBox)!.boxes : boxesByCoverage(both, p.coverage!, list.unit);
+    return { ...s, boxes: boxes - floor.boxes };
   });
   // 035 — a box of sheets, from the list's pieces or area: the whole sheets it holds, counted over the option.
   for (const s of option.surfaces) {
@@ -190,6 +202,8 @@ export function fillOption(
     const it = materialItem(m, surfaces, list);
     if (it) fresh.push(it);
   }
+  const bare = lines.filter((l) => l.item && !(l.item === 'trim' && list.labour.trim !== undefined));
+  if (bare.length) notes.push(`On the order, without a price in My prices: ${bare.map((l) => `${l.name}, ${l.qty} ${l.unit}`).join('; ')}. Add a line for what you charge.`);
   if (drains > 0 && !kept.some((k) => k.ref === 'drain')) {
     const it = eachItem('drain', list);
     if (it) fresh.push({ ...it, qty: drains });

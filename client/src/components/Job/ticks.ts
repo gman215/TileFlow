@@ -24,6 +24,8 @@ export interface TickRow {
   width: number;
   height: number;
   notch?: { width: number; height: number };
+  /** 041 */
+  mitre?: string;
   count: number;
 }
 
@@ -47,7 +49,7 @@ const r = (mm: number) => Math.round(mm * 10);
 
 export function cutListSignature(rows: TickRow[]): string {
   const text = rows
-    .map((row) => [row.id, row.kind, row.variant ?? '', r(row.width), r(row.height), row.notch ? `${r(row.notch.width)}x${r(row.notch.height)}` : '', row.count].join('|'))
+    .map((row) => [row.id, row.kind + (row.mitre ? ` ${row.mitre}` : ''), row.variant ?? '', r(row.width), r(row.height), row.notch ? `${r(row.notch.width)}x${r(row.notch.height)}` : '', row.count].join('|'))
     .join(';');
   return `${rows.length}-${fnv1a(text)}`;
 }

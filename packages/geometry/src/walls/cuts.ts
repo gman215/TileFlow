@@ -11,6 +11,7 @@
 import type { RunHole, RunLayout, TileConfig, WallRun } from '../types';
 import { cutPieces, groupCuts, type CutGroup, type CutPiece } from '../cuts';
 import { nicheCuts, type NicheCutList } from './niche';
+import { benchCuts, type BenchCutList } from './bench';
 import { runSurfaces, type RunSurfaces } from './surface';
 
 export type RunCutPiece = CutPiece & { panelId: string };
@@ -31,6 +32,8 @@ export interface RunCutList {
   niches: NicheCutList[];
   /** 038 — the band's cuts, "b1", "b2" …; empty without a band */
   band: BandCutGroup[];
+  /** 039 — the benches' cuts, "s1", "s2" …, a list for each tile they are in; empty without a bench */
+  bench: BenchCutList[];
 }
 
 /** Every cut piece in the run, grouped to `stepMM`, and the drilled holes. */
@@ -43,7 +46,7 @@ export function runCutList(layout: RunLayout, tile: TileConfig, stepMM: number):
   const holes = [...layout.holes]
     .sort((a, b) => (order.get(a.panelId) ?? 0) - (order.get(b.panelId) ?? 0))
     .map((h, i) => ({ ...h, label: `Hole ${i + 1}` }));
-  return { pieces, groups, holes, niches: nicheCuts(layout, stepMM), band: bandCuts(layout, stepMM) };
+  return { pieces, groups, holes, niches: nicheCuts(layout, stepMM), band: bandCuts(layout, stepMM), bench: benchCuts(layout, stepMM) };
 }
 
 /** The band's cuts over all the walls: a size is one cut however many walls want it. */

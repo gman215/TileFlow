@@ -11,8 +11,9 @@
 
 import polygonClipping from 'polygon-clipping';
 import type { MultiPolygon, Ring } from 'polygon-clipping';
-import type { Polygon, Room, RunIssue, Vec2, WallFeature, WallRun } from '../types';
+import type { Polygon, Rect, Room, RunIssue, Vec2, WallFeature, WallRun } from '../types';
 import { rectToPolygon } from '../utils/math';
+import { planBenches, type PlannedBench } from './bench-plan';
 
 /** Segments in a round feature's outline: within 0.5 % of the circle's area */
 export const ROUND_SEGMENTS = 32;
@@ -36,6 +37,8 @@ export interface PanelSurface {
   features: { id: string; polygon: Polygon }[];
   /** Features left in the tile to be drilled (not cut out of the room) */
   drilled: string[];
+  /** 039 — what a bench stands in front of, room coordinates; absent without. `bench` is the panel the bench is on. */
+  covered?: (Rect & { bench: string })[];
 }
 
 export interface RunSurfaces {
@@ -45,6 +48,8 @@ export interface RunSurfaces {
   /** H — the tallest panel; run engine space has y = H − elevation y */
   height: number;
   issues: RunIssue[];
+  /** 039 — absent without any */
+  benches?: PlannedBench[];
 }
 
 /**
@@ -118,6 +123,8 @@ export function runSurfaces(run: WallRun, opts: { drilled?: ReadonlySet<string> 
   const issues: RunIssue[] = [];
   const panels: PanelSurface[] = [];
   let x0 = 0;
+  const { benches, covered: behind, issues: benchIssues } = planBenches(run);
+  issues.push(...benchIssues);
 
   run.panels.forEach((panel, index) => {
     const w = panel.width;
@@ -128,6 +135,8 @@ export function runSurfaces(run: WallRun, opts: { drilled?: ReadonlySet<string> 
     const laid: { id: string; polygon: Polygon }[] = [];
     const drilled: string[] = [];
     let region: MultiPolygon = [[ring(rectToPolygon(0, 0, w, h))]];
+    const covered = behind.get(panel.id) ?? [];
+    for (const r of covered) region = polygonClipping.difference(region, [ring(rectToPolygon(r.x, r.y, r.width, r.height))]);
     for (const raw of panel.features) {
       const f = raw.round ? { ...raw, height: raw.width } : raw;
       const name = KIND_NAME[f.kind];
@@ -137,6 +146,13 @@ export function runSurfaces(run: WallRun, opts: { drilled?: ReadonlySet<string> 
         continue;
       }
       const polygon = down(featureOutline(f));
+      // 039 — a bench is there first: what it hides is not laid.
+      const boxes = covered.map((r) => [ring(rectToPolygon(r.x, r.y, r.width, r.height))]);
+      if (boxes.some((b) => areaOf(polygonClipping.intersection([ring(polygon)], b)) > OVERLAP_AREA)) {
+        const all = areaOf(polygonClipping.difference([ring(polygon)], ...boxes)) < OVERLAP_AREA;
+        issues.push({ panelId: panel.id, featureId: f.id, message: all ? `${name} is behind the bench` : `${name} runs into the bench — move one of them clear` });
+        continue;
+      }
       const clash = laid.some(
         (other) => areaOf(polygonClipping.intersection([ring(polygon)], [ring(other.polygon)])) > OVERLAP_AREA
       );
@@ -165,15 +181,15 @@ export function runSurfaces(run: WallRun, opts: { drilled?: ReadonlySet<string> 
     }
 
     let room: Room = { width: w, height: h };
-    if (laid.length > drilled.length) {
+    if (laid.length > drilled.length || covered.length) {
       // One polygon: the outer ring, then one ring per interior hole.
       const [outer, ...inner] = region[0];
       room = { width: w, height: h, shape: { boundary: fromRing(outer), holes: inner.map(fromRing) } };
     }
 
-    panels.push({ panelId: panel.id, index, x0, width: w, height: h, room, origin: { x: x0, y: H - h }, features: laid, drilled });
+    panels.push({ panelId: panel.id, index, x0, width: w, height: h, room, origin: { x: x0, y: H - h }, features: laid, drilled, ...(covered.length ? { covered } : {}) });
     x0 += w;
   });
 
-  return { panels, width: x0, height: H, issues };
+  return { panels, width: x0, height: H, issues, ...(benches.length ? { benches } : {}) };
 }

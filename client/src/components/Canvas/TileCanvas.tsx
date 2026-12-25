@@ -33,6 +33,8 @@ import ToolIcon from './ToolIcon';
 import WallLengthEditor from './WallLengthEditor';
 import AnchorLayer from './AnchorLayer';
 import CutLabels from './CutLabels';
+import BaseLine from './BaseLine';
+import { baseNames, plainWall } from '../../utils/baseboard';
 import ShowerLayer, { MovementJointLayer, OtherShowers } from './ShowerLayer';
 import { anchorAtClick } from './anchorPick';
 import { sameTarget, type RectEdge, type WallPreview, type WallTarget } from './wallEdit';
@@ -242,6 +244,7 @@ export default function TileCanvas() {
   const pattern = useTileFlowStore((s) => s.tileConfig.pattern);
   const tileConfig = useTileFlowStore((s) => s.tileConfig);
   const look = useTileFlowStore((s) => s.look);
+  const showCutLabels = useTileFlowStore((s) => s.showCutLabels);
   const setLook = useTileFlowStore((s) => s.setLook);
   const finishes = useTileFlowStore((s) => s.finishes);
   const editMode = useTileFlowStore((s) => s.editMode);
@@ -1522,6 +1525,9 @@ export default function TileCanvas() {
                 );
               })}
               {planTileElements}
+              {plan.rooms.map((r) => roomOrigins[r.id] && derived.rooms.get(r.id)?.status === 'ok' && (
+                <BaseLine key={`base-${r.id}`} base={roomLayouts[r.id]?.base} scale={scale} x={roomOrigins[r.id].x} y={roomOrigins[r.id].y} opacity={r.id === activeRoomId ? 1 : INACTIVE_ROOM_OPACITY} names={r.id === activeRoomId && !showCutLabels ? baseNames(plan, derived.rooms.get(r.id)) : undefined} />
+              ))}
               <CutLabels scale={scale} />
               <PlanLayer scale={scale} interactive={planEditing} />
             </>
@@ -1551,6 +1557,7 @@ export default function TileCanvas() {
           {/* Tiles */}
           {tileElements}
           {regionElements}
+          <BaseLine base={layout?.base} scale={scale} names={room.shape && !showCutLabels ? plainWall : undefined} />
           <CutLabels scale={scale} />
 
           {/* An outline proposed from an image — above everything, never hittable */}

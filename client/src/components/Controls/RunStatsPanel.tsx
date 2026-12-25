@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import type { NicheCutGroup, NicheCutList, NicheFaceKind, RunLayout, WallRun } from '@tileflow/geometry';
+import type { BenchCutGroup, BenchCutList, BenchFaceKind, NicheCutGroup, NicheCutList, NicheFaceKind, RunLayout, WallRun } from '@tileflow/geometry';
 import { runCutList, type RunCutList } from '@tileflow/geometry';
 import { runWhyLine } from '../../utils/runCheck';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { lineName, COLOUR_NAMES } from '../../utils/order';
-import { nicheEdges, runLines, type RunLine } from '../../utils/runOrder';
+import { benchEdges, nicheEdges, runLines, type RunLine } from '../../utils/runOrder';
 import { runEdges } from '../Proposal/capture';
 import { tileSize } from '../Proposal/format';
 import { useRunBuffer } from '../../hooks/useOrder';
@@ -52,11 +52,33 @@ export const nicheFaces = (g: Pick<NicheCutGroup, 'pieces'>): string => [...new 
 export const nicheTitle = (run: WallRun, n: Pick<NicheCutList, 'panelId' | 'ownTile' | 'tileConfig'>, system: MeasurementSystem): string =>
   `Niche on ${panelNames(run, [n.panelId]).toLowerCase()}${n.ownTile ? ` · ${tileSize(n.tileConfig, system)}` : ''}`;
 
-/** 027's trim length for the run, with the niches' edges beside it: they may be in the niche's own price. */
+export const BENCH_FACES: Record<BenchFaceKind, string> = { top: 'top', front: 'front', left: 'left end', right: 'right end' };
+/** 039 — "Wall 2: top, front": where on the benches a cut goes. */
+export const benchFaces = (run: WallRun, g: Pick<BenchCutGroup, 'pieces'>): string =>
+  run.panels
+    .filter((p) => g.pieces.some((x) => x.panelId === p.id))
+    .map((p) => `${panelNames(run, [p.id])}: ${(Object.keys(BENCH_FACES) as BenchFaceKind[]).filter((f) => g.pieces.some((x) => x.panelId === p.id && x.faceId === f)).map((f) => BENCH_FACES[f]).join(', ')}`)
+    .join('; ');
+/** 039 — "Bench on wall 2", and its tile when it is not the run's. */
+export const benchTitle = (run: WallRun, n: Pick<BenchCutList, 'panelIds' | 'ownTile' | 'tileConfig'>, system: MeasurementSystem): string =>
+  `${n.panelIds.length > 1 ? 'Benches' : 'Bench'} on ${panelNames(run, n.panelIds).toLowerCase()}${n.ownTile ? ` · ${tileSize(n.tileConfig, system)}` : ''}`;
+
+/** 039 — "Wall 2: 60 in wide, 18 in high, 15 in deep, top and front tiled: 9 full, 6 cut, 13.8 ft²." One for each bench. */
+export function benchTexts(run: Pick<WallRun, 'panels'>, layout: RunLayout, system: MeasurementSystem): string[] {
+  const f = (mm: number) => formatWithUnit(mm, wallDisplay(system));
+  return (layout.benches ?? []).map((b) => {
+    const faces = b.faces.map((x) => BENCH_FACES[x.id]);
+    const list = faces.length > 1 ? `${faces.slice(0, -1).join(', ')} and ${faces[faces.length - 1]}` : faces[0];
+    return `Wall ${run.panels.findIndex((p) => p.id === b.panelId) + 1}: ${f(b.box.width)} wide, ${f(b.box.height)} high, ${f(b.depth)} deep${b.slab ? `, a ${f(b.slab)} slab on top` : ''}; ${list} tiled: ${b.total.fullTileCount} full, ${b.total.cutTileCount} cut, ${formatArea(b.total.roomArea, system)}.`;
+  });
+}
+
+/** 027's trim length for the run, with the niches' and benches' edges beside it: they may be in the niche's own price. */
 export function trimText(run: WallRun, layout: RunLayout, system: MeasurementSystem): string {
   const f = (mm: number) => formatWithUnit(mm, system === 'imperial' ? { unit: 'feet', imperialFormat: 'feet-inches' } : { unit: 'm', imperialFormat: 'decimal' });
   const niche = nicheEdges(layout);
-  return `${f(runEdges(run).trimMm)}${niche ? `, niche ${f(niche)}` : ''}`;
+  const bench = benchEdges(layout);
+  return `${f(runEdges(run).trimMm)}${niche ? `, niche ${f(niche)}` : ''}${bench ? `, bench ${f(bench)}` : ''}`;
 }
 
 /** "12 tiles in 21 pieces, 10.2 ft²" for the insides laid in a run. */
@@ -163,7 +185,7 @@ export default function RunStatsPanel() {
               </div>
             )}
             {others.map((l) => (
-              <div key={l.id} className="mt-0.5 max-w-[260px] text-[11px] text-white/80" data-testid={l.id === 'band' ? 'run-band-order' : 'run-niche-order'}>
+              <div key={l.id} className="mt-0.5 max-w-[260px] text-[11px] text-white/80" data-testid={`run-${l.id.replace(/\d+$/, '')}-order`}>
                 {sheets.of(`${run.id}:${l.id}`).length ? `+ ${l.name}: ` : '+ '}
                 {otherOrderText(l, boxSizes[l.key], system, sheets.of(`${run.id}:${l.id}`))}
                 {!sheets.of(`${run.id}:${l.id}`).length && ` (${l.name.toLowerCase()})`}
@@ -201,6 +223,11 @@ export default function RunStatsPanel() {
               <span className="text-white/45">Band</span> {layout!.band.total.fullTileCount} full, {layout!.band.total.cutTileCount} cut. {bandText(layout!, system)}
             </div>
           )}
+          {benchTexts(run, layout!, system).map((t) => (
+            <div key={t} data-testid="run-bench">
+              <span className="text-white/45">Bench</span> {t}
+            </div>
+          ))}
           <div data-testid="run-trim">
             <span className="text-white/45">Edge trim</span> {trimText(run, layout!, system)}
           </div>
@@ -235,7 +262,8 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
   const system = useTileFlowStore((s) => s.system);
   const list = useMemo(() => buildRunCutList(layout, run, system), [layout, run, system]);
   const [copied, setCopied] = useState(false);
-  const coloured = [...list.groups, ...list.band].some((g) => g.variant !== undefined);
+  const benches = list.bench.flatMap((b) => b.groups);
+  const coloured = [...list.groups, ...list.band, ...benches].some((g) => g.variant !== undefined);
   const unit = system === 'metric' ? 'mm' : 'in';
 
   const csv = () => {
@@ -245,7 +273,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
     for (const g of [...list.groups, ...list.band]) {
       const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
       rows.push(
-        [g.label, `${g.label.startsWith('b') ? 'Band: ' : ''}${panelNames(run, g.pieces.map((p) => p.panelId))}`, ...(coloured ? [g.variant === undefined && list.band.length ? '' : COLOUR_NAMES[g.variant ?? 0]] : []), cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles]
+        [g.label, `${g.label.startsWith('b') ? 'Band: ' : ''}${panelNames(run, g.pieces.map((p) => p.panelId))}`, ...(coloured ? [g.variant === undefined && (list.band.length || benches.length) ? '' : COLOUR_NAMES[g.variant ?? 0]] : []), cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles]
           .map(q)
           .join(',')
       );
@@ -255,6 +283,11 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
         const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
         // Strips share tiles, so there is no tile count by size.
         rows.push([g.label, `${nicheTitle(run, n, system)}: ${nicheFaces(g)}`, ...(coloured ? [g.variant === undefined ? '' : COLOUR_NAMES[g.variant]] : []), cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, ''].map(q).join(','));
+      }
+    for (const n of list.bench)
+      for (const g of n.groups) {
+        const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
+        rows.push([g.label, `Bench: ${benchFaces(run, g)}`, ...(coloured ? [g.variant === undefined ? '' : COLOUR_NAMES[g.variant]] : []), cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles].map(q).join(','));
       }
     // Holes: a size, and where its centre is on the tile.
     for (const h of list.holes) {
@@ -268,11 +301,11 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
     return rows.join('\n');
   };
 
-  const cutRow = (g: RunCutList['groups'][number], testid?: string) => (
+  const cutRow = (g: RunCutList['groups'][number], testid?: string, where = panelNames(run, g.pieces.map((p) => p.panelId)).replace(/Wall /g, '')) => (
     <tr key={g.label} className="border-t border-white/5" data-testid={testid}>
       <td className="px-2 py-1 font-mono font-semibold text-amber-300">{g.label}</td>
-      <td className="px-2 py-1 text-white/60">{panelNames(run, g.pieces.map((p) => p.panelId)).replace(/Wall /g, '')}</td>
-      {coloured && <td className="px-2 py-1 text-white/70">{g.variant === undefined && list.band.length ? '' : COLOUR_NAMES[g.variant ?? 0]}</td>}
+      <td className="px-2 py-1 text-white/60">{where}</td>
+      {coloured && <td className="px-2 py-1 text-white/70">{g.variant === undefined && (list.band.length || benches.length) ? '' : COLOUR_NAMES[g.variant ?? 0]}</td>}
       <td className="whitespace-nowrap px-2 py-1 font-mono text-white/90">
         {cutLength(g.width, system)} × {cutLength(g.height, system)}
       </td>
@@ -314,7 +347,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
         </div>
       </header>
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {list.groups.length === 0 && list.holes.length === 0 && list.niches.length === 0 && list.band.length === 0 ? (
+        {list.groups.length === 0 && list.holes.length === 0 && list.niches.length === 0 && list.band.length === 0 && benches.length === 0 ? (
           <p className="px-2 text-[12px] text-white/55">No cuts — every tile is full.</p>
         ) : (
           <table className="w-full text-[12px]">
@@ -352,6 +385,16 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
                 </tr>
               )}
               {list.band.map((g) => cutRow(g, 'band-cut-row'))}
+              {list.bench.map((n) => (
+                <React.Fragment key={`bench-${n.panelIds[0]}`}>
+                  <tr className="border-t border-white/10" data-testid="bench-cuts">
+                    <td colSpan={coloured ? 6 : 5} className="px-2 pb-1 pt-3 text-[11px] font-semibold text-white/80">
+                      {benchTitle(run, n, system)}
+                    </td>
+                  </tr>
+                  {n.groups.map((g) => cutRow(g, 'bench-cut-row', benchFaces(run, g).replace(/Wall /g, '')))}
+                </React.Fragment>
+              ))}
               {list.niches.map((n) => (
                 <React.Fragment key={n.featureId}>
                   <tr className="border-t border-white/10" data-testid="niche-cuts">
@@ -379,7 +422,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
       </div>
       <footer className="border-t border-white/10 px-4 py-2 text-[10px] leading-relaxed text-white/45">
         <div className="text-white/70">
-          {list.pieces.length} pieces · {list.groups.length} sizes{list.niches.length || list.band.length ? ' on the walls' : ''}{list.band.length ? ` · ${list.band.reduce((n, g) => n + g.count, 0)} in the band` : ''}{list.holes.length ? ` · ${list.holes.length} drilled` : ''}
+          {list.pieces.length} pieces · {list.groups.length} sizes{list.niches.length || list.band.length || benches.length ? ' on the walls' : ''}{list.band.length ? ` · ${list.band.reduce((n, g) => n + g.count, 0)} in the band` : ''}{benches.length ? ` · ${benches.reduce((n, g) => n + g.count, 0)} on the bench` : ''}{list.holes.length ? ` · ${list.holes.length} drilled` : ''}
         </div>
         {list.groups.length > 0 && (() => {
           // 015 AC-4.5 — across the run's walls, never taken off the order.

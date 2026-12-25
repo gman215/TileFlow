@@ -1,12 +1,13 @@
 import React from 'react';
-import { jobSections, type JobData } from './useJobData';
+import { fieldName, jobSections, type JobData } from './useJobData';
 import { setOutLength, sideWord } from '../Print/SetOutSheet';
 import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { wallDisplay } from '../Controls/WallRunPanel';
 import { rowFrom, rowKind, rowSize } from './CutRows';
 import { tileSize } from '../Proposal/format';
-import { bandText } from '../Controls/RunStatsPanel';
+import { bandText, benchTexts } from '../Controls/RunStatsPanel';
+import { curbText } from '../../utils/shower';
 import { COLOUR_NAMES } from '../../utils/order';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 
@@ -60,11 +61,13 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
         {room && (
           <>
             <Item k="Floor area">{formatArea(room.layout.floorArea ?? room.layout.roomArea, system)}</Item>
+            {room.layout.curb && <Item k="Curb tile">{curbText(room.layout.curb, system)}</Item>}
             {room.anchorText && <Item k="Set out from">{room.anchorText}</Item>}
             {room.grouped && <Item k="Set out from">the pattern group — grout lines run on through the linked rooms</Item>}
           </>
         )}
         {run && <Item k="Tiled">{formatArea(run.layout.total.roomArea + (run.layout.band?.total.roomArea ?? 0), system)}</Item>}
+        {run && benchTexts(run.run, run.layout, system).map((b) => <Item key={b} k="Bench">{b}</Item>)}
       </Section>
 
       {room && (
@@ -141,22 +144,42 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
         {/* 034 — placed and ordered both count every product, and each product has the two. */}
         {o.regions.length > 0 && <Item k="Tiles placed">{o.placed.all} in all</Item>}
         {o.regions.length > 0 && (
-          <Item k={job.scope === 'run' ? 'Walls' : 'Field'}>
+          <Item k={fieldName(job)}>
             {o.colourOrders.reduce((a, n) => a + n, 0)} tiles, {tileSize(t, system)}, incl. {o.bufferPct} % ({o.placed.field} placed)
           </Item>
         )}
         {o.regions.map((g) => (
           <Item key={g.name} k={g.name}>
-            {g.order} tiles, {tileSize(g.tile, system)}, incl. {g.pct} % ({g.placed} placed)
+            {g.joined ? `${g.order} more of the floor tile, which its strips are cut from (${g.placed} used)` : `${g.order} tiles, ${tileSize(g.tile, system)}, incl. ${g.pct} % (${g.placed} placed)`}
           </Item>
         ))}
-        {o.colourOrders.length > 1 && <Item k={o.regions.length && job.scope === 'floor' ? 'Field by piece' : 'By piece'}>{o.colourOrders.map((n, i) => `${o.names[i] ?? COLOUR_NAMES[i] ?? i + 1} ${n}`).join(' · ')}</Item>}
+        {o.colourOrders.length > 1 && <Item k={o.regions.length && job.scope === 'floor' ? `${fieldName(job)} by piece` : 'By piece'}>{o.colourOrders.map((n, i) => `${o.names[i] ?? COLOUR_NAMES[i] ?? i + 1} ${n}`).join(' · ')}</Item>}
         {o.box && (
           <Item k="Boxes">
             <b className="font-mono">{o.box.boxes}</b> × {o.perBox} = {o.box.tiles} tiles
           </Item>
         )}
       </Section>
+
+      {job.base && (
+        <Section title="Baseboard, wall by wall">
+          <p className="text-[16px]">{job.base.summary}. Left to right as you face each wall.</p>
+          <ul data-testid="phone-base">
+            {job.base.rows.map((w) => (
+              <li key={w.n} className="border-b border-neutral-300 py-2 text-[17px] leading-snug">
+                <b className="first-letter:uppercase">{w.name}</b> · <span className="font-mono">{w.run}</span>
+                <span className="block text-[14px] text-neutral-700">{w.note}</span>
+                {w.parts.map((x, i) => (
+                  <span key={i} className="block font-mono text-[15px]">
+                    {x.at && `${x.at}: `}
+                    {x.text}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section title="Cut list">
         {sections.every((x) => x.rows.length === 0) ? (
@@ -188,7 +211,7 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
             </div>
           ))
         )}
-        <p className="mt-2 text-[14px] text-neutral-700">Sizes along the tile’s width × height, to the nearest {job.precision}. Each cut uses a whole tile.</p>
+        <p className="mt-2 text-[14px] text-neutral-700">Sizes along the tile’s width × height, to the nearest {job.precision}. Each {job.base ? 'floor ' : ''}cut uses a whole tile.</p>
       </Section>
 
       <p className="border-t-2 border-black pt-3 text-[14px] text-neutral-700">

@@ -11,7 +11,7 @@
 import { resolveRun, type DerivedFloors, type LayoutResult, type Plan, type RunLayout, type TileConfig, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
 import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
-import { colourOrders, productLines } from '../../utils/order';
+import { colourOrders, lineBoxes, productLines } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { withSheets } from '../../utils/sheets';
@@ -75,14 +75,23 @@ function floorSurfaces(id: string, name: string, layout: LayoutResult, tile: Til
   const lines = productLines(layout, tile, pct);
   // Whole mm² that add up exactly, so a border does not change the floor's signature.
   const floor = Math.round(layout.floorArea ?? layout.roomArea);
-  const regionAreas = lines.slice(1).map((l) => Math.round(l.areaMm2));
+  const regions = lines.slice(1).filter((l) => l.id !== 'base');
+  const regionAreas = regions.map((l) => Math.round(l.areaMm2));
+  // 039 — a curb is not floor: nothing comes off the field for it.
+  const onFloor = regionAreas.reduce((a, n, i) => (regions[i].id === 'curb' ? a : a + n), 0);
   return lines.map((l, i) => {
-    const area = i === 0 ? (lines.length > 1 ? Math.max(0, floor - regionAreas.reduce((a, n) => a + n, 0)) : Math.round(l.areaMm2)) : regionAreas[i - 1];
+    // 041 — the baseboard is on the walls: its area is its own, and a floor with nothing else keeps its name.
+    if (l.id === 'base') {
+      const b = surfaceOf(`${id}:base`, 'floor', `${name.slice(0, 88)} — baseboard`, l.tile, l.layout, l.pct, s);
+      const box = lineBoxes(l, lines, b.perBox ?? undefined);
+      return { ...b, orders: l.orders, boxes: box ? box.boxes : null };
+    }
+    const area = i === 0 ? (regions.length > 0 ? Math.max(0, floor - onFloor) : Math.round(l.areaMm2)) : regionAreas[i - 1];
     return {
       ...surfaceOf(
         l.id === 'field' ? id : `${id}:${l.id}`,
         'floor',
-        l.id === 'field' ? (lines.length > 1 ? `${name} — field` : name) : `${name} — ${l.name.toLowerCase()}`,
+        l.id === 'field' ? (regions.length > 0 ? `${name} — field` : name) : `${name} — ${l.name.toLowerCase()}`,
         l.tile,
         l.layout,
         l.pct,
@@ -125,9 +134,9 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
       continue;
     }
     // 032 — niche insides: in the run's own surface when they are its tile, else a surface each product.
-    runLines(run, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern)).forEach((l, i) => {
+    runLines(run, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern)).forEach((l) => {
       const wall = l.id === 'wall';
-      const name = wall ? run.name : `${run.name.slice(0, 88)} — ${l.id === 'band' ? 'band' : `niche${i > 1 ? ` ${i}` : ''}`}`;
+      const name = wall ? run.name : `${run.name.slice(0, 88)} — ${l.id.replace(/\d+$/, ' $&')}`;
       surfaces.push({
         ...surfaceOf(wall ? run.id : `${run.id}:${l.id}`, 'wall', name, l.tile, l.counts, l.pct, s),
         areaMm2: l.areaMm2,
@@ -171,6 +180,7 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
   // whose areas add up to the floor's, so adding one does not read as a moved wall.
   const areas = new Map<string, number>();
   for (const x of surfaces) {
+    if (x.id.endsWith(':base')) continue; // 041 — on the walls, and a tile choice too
     const key = `${x.kind[0]}:${x.id.replace(REGION_SUFFIX, '')}`;
     areas.set(key, (areas.get(key) ?? 0) + x.areaMm2);
   }
@@ -180,8 +190,8 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
     .join('|');
 }
 
-/** 017 — a region surface's id is its room's plus this; 032, 038 — a niche's own tile and the band, their run's. */
-export const REGION_SUFFIX = /:(border|inlay|frame|niche\d*|band)$/;
+/** 017 — a region surface's id is its room's plus this; 032, 038, 039 — a niche's or bench's own tile and the band, their run's; a curb and a tile baseboard (041), their floor's. */
+export const REGION_SUFFIX = /:(border|inlay|frame|curb|niche\d*|band|bench\d*|base)$/;
 
 /**
  * JSON with object keys sorted, so equal data is equal text. With `round`,

@@ -13,6 +13,7 @@ import { groutDisplay, tileDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
 import FinishPanel from './FinishPanel';
 import MixPanel from './MixPanel';
+import BaseboardPanel from './BaseboardPanel';
 import SheetField from './SheetField';
 import { CHEVRON_ANGLES, DEFAULT_CHEVRON_ANGLE, patternParts, plankStagger } from '@tileflow/geometry';
 import { selectWallsView } from '../../store/tileTarget';
@@ -460,6 +461,9 @@ export default function TilePanel() {
 
       {/* 017 — a border and a rug, each its own product (a plan's active room, 031) */}
       {ownFloor && <MixPanel />}
+
+      {/* 041 — a row of tile along the bottom of the walls */}
+      {ownFloor && <BaseboardPanel />}
     </div>
   );
 }

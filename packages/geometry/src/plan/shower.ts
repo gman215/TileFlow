@@ -13,7 +13,7 @@ export function edgeMiddle(poly: Polygon, i: number): Vec2 {
 }
 
 /** Distance from a point to edge i, and the edge's length. */
-function toEdge(p: Vec2, poly: Polygon, i: number): { d: number; len: number } {
+export function toEdge(p: Vec2, poly: Polygon, i: number): { d: number; len: number } {
   const v = poly.vertices;
   const a = v[i];
   const b = v[(i + 1) % v.length];

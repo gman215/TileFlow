@@ -1,4 +1,4 @@
-import { deriveFloors, toLayoutRoom, type RoomMix } from '@tileflow/geometry';
+import { deriveFloors, roomBase, toLayoutRoom, type CurbTile, type Room, type RoomBase, type RoomMix, type TileConfig } from '@tileflow/geometry';
 import { settingsOf } from '../store/planHelpers';
 import type { ProjectPayload } from '../hooks/useProjectActions';
 // The server's own rules, not a copy: a copy would silently strip the next field
@@ -35,20 +35,34 @@ function problem(p: ProjectPayload): string | null {
     if (mix?.border) count(2 * (w + h) * mix.border.rows * mix.border.height, mix.border);
   };
 
+  // 041 — a piece at a time along every wall it is on.
+  const countBase = (base: RoomBase | null | undefined, floor: Pick<TileConfig, 'width' | 'height'>) => {
+    if (!base) return;
+    const long = base.rings.flatMap((r) => r.edges).reduce((sum, e) => sum + Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y), 0);
+    count(long, { width: base.source === 'own' && base.tile ? base.tile.width : Math.max(floor.width, floor.height), height: 1 });
+  };
+
   const shape = p.room.shape;
   const corners = shape?.boundary.vertices.length ?? 4;
   const inRoom = (wall: number | undefined) => wall === undefined || wall < corners;
   const anchor = (a: { kind: string; hole?: number; edge?: number } | null | undefined, holes: { vertices: unknown[] }[]) =>
     !a || a.hole === undefined || (a.hole < holes.length && (a.edge === undefined || a.edge < holes[a.hole].vertices.length));
   const sh = p.room.shower;
-  if (!inRoom(shape?.referenceWall) || (sh?.drain.kind === 'linear' && !inRoom(sh.drain.wall)) || !inRoom(sh?.curb?.wall)) return 'the room refers to a wall it does not have';
+  const baseboard = p.plan ? undefined : p.mix?.baseboard;
+  if (!inRoom(shape?.referenceWall) || (sh?.drain.kind === 'linear' && !inRoom(sh.drain.wall)) || !inRoom(sh?.curb?.wall) || [...(baseboard?.skip ?? []), ...(baseboard?.openings ?? []).map((g) => g.wall)].some((w) => !inRoom(w))) return 'the room refers to a wall it does not have';
   if (!anchor(shape?.anchor as Parameters<typeof anchor>[0], shape?.holes ?? [])) return 'the room refers to a cut-out it does not have';
 
+  // 039 — a tiled curb: its top and both faces, at most the way round.
+  const countCurb = (r: { curbTile?: CurbTile; shower?: { curb: { height: number } | null } | null }, w: number, h: number, field: { width: number; height: number }) => {
+    if (r.curbTile?.on && r.shower?.curb) count(Math.min(r.curbTile.length ?? Infinity, w + h) * (r.curbTile.width + 2 * r.shower.curb.height), r.curbTile.tile ?? field);
+  };
   const plan = p.plan;
   const { w, h } = shape ? extent(shape.boundary.vertices) : { w: p.room.width, h: p.room.height };
   if (!plan) {
     count(w * h, p.tileConfig);
     countMix(w, h, p.mix);
+    countBase(roomBase(p.room as Room, baseboard), p.tileConfig);
+    countCurb(p.room, w, h, p.tileConfig);
   }
   let found: string | null = null;
   if (plan) {
@@ -70,6 +84,8 @@ function problem(p: ProjectPayload): string | null {
         if (!laid) continue;
         count(laid.room.width * laid.room.height, settingsOf(plan, r).tileConfig);
         countMix(laid.room.width, laid.room.height, r.mix); // 031
+        countBase(laid.room.base, settingsOf(plan, r).tileConfig);
+        if (laid.room.shower) countCurb(r, laid.room.width, laid.room.height, settingsOf(plan, r).tileConfig);
       }
     }
   }
@@ -80,6 +96,12 @@ function problem(p: ProjectPayload): string | null {
     count(r.panels.reduce((sum, x) => sum + x.width * x.height, 0), r.tileConfig);
     // 038 — an accent band round the walls.
     if (r.band?.on) count(r.panels.reduce((sum, x) => sum + x.width, 0) * r.band.rows * r.band.tile.height, r.band.tile);
+    // 039 — a bench: its top, front and two ends.
+    for (const x of r.panels) {
+      const b = x.bench;
+      const w = Math.min(b?.width ?? x.width, x.width);
+      if (b?.on) count(w * b.depth + (w + 2 * b.depth) * b.height, b.tile ?? r.tileConfig);
+    }
     // 032 — a niche's back and returns, and both faces of each shelf.
     for (const f of r.panels.flatMap((x) => x.features)) {
       const n = f.interior;

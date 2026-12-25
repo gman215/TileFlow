@@ -23,7 +23,7 @@ export function rowKind(row: JobRow, system: MeasurementSystem): string {
     const at = row.holeAt;
     return at ? `Drilled hole · centre ${cutLength(at.fromLeft, system)} from the tile’s left, ${cutLength(at.fromBottom, system)} from its bottom` : 'Drilled hole';
   }
-  return cutKindText({ kind: row.kind, notch: row.notch }, system);
+  return cutKindText({ kind: row.kind, notch: row.notch, mitre: row.mitre }, system);
 }
 
 const btn =
@@ -165,7 +165,7 @@ export default function CutRows({ job, system, ticks, busy }: { job: JobData; sy
             Reset ticks
           </button>
           <p className="flex-1 text-[14px] text-neutral-700">
-            Sizes along the tile’s width × height, to the nearest {job.precision}. Ticks are kept on this device.
+            Sizes along the tile’s width × height, to the nearest {job.precision}. {sections.some((x) => x.id === 'base') && 'A baseboard piece: along the wall × up it, mitres to the long point. '}Ticks are kept on this device.
           </p>
         </div>
       </div>

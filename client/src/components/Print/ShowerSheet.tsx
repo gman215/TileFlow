@@ -1,8 +1,8 @@
 import React from 'react';
-import type { MovementJoints, Polygon, Vec2 } from '@tileflow/geometry';
+import type { CurbLayout, MovementJoints, Polygon, Vec2 } from '@tileflow/geometry';
 import type { ShowerView } from '../../hooks/useShower';
 import type { MeasurementSystem } from '../../utils/measurements';
-import { flagText, jointsNote, mortarText, showerOrderText, riseText, slopeText, suitabilityText, wallName, type WallNames } from '../../utils/shower';
+import { curbText, flagText, jointsNote, mortarText, showerOrderText, riseText, slopeText, suitabilityText, wallName, type WallNames } from '../../utils/shower';
 import { setOutLength } from './SetOutSheet';
 
 /**
@@ -47,9 +47,13 @@ export function ShowerSvg({ shower, joints, fs, hair, system }: { shower?: Showe
   );
 }
 
-export function ShowerRows({ shower, joints, system, rect, from, Row, h3 }: {
+export function ShowerRows({ shower, curb, joints, inTubes, system, rect, from, Row, h3 }: {
   shower?: ShowerView;
+  /** 039 — its curb's tile, on the next page */
+  curb?: CurbLayout;
   joints?: MovementJoints | null;
+  /** 040 — the sealant is on the job's materials page, in tubes */
+  inTubes?: boolean;
   system: MeasurementSystem;
   rect: WallNames;
   /** Where the left and top walls are: distances are taken from there */
@@ -73,8 +77,9 @@ export function ShowerRows({ shower, joints, system, rect, from, Row, h3 }: {
               />
               {s.ok && <Row k="Slope" v={`${slopeText(s.minSlope, system)}${s.maxSlope > s.minSlope + 1e-9 ? ` – ${slopeText(s.maxSlope, system)}` : ''}; walls level at +${riseText(s.rise, system)}`} />}
               {s.curb && <Row k="Curb" v={`${wallName(s.curb.wall, rect).replace(/^the /, '')}, top ${riseText(s.curb.aboveDrain, system)} above the drain`} />}
+              {curb && <Row k="Curb tile" v={curbText(curb, system)} />}
               {s.ok && <Row k="Mortar" v={mortarText(s.volume, system).text} />}
-              {s.ok && <Row k="Also order" v={showerOrderText(s, joints ?? null, system)} />}
+              {s.ok && <Row k="Also order" v={showerOrderText(s, inTubes ? null : joints ?? null, system)} />}
               {shower?.suit && <Row k="Tile" v={suitabilityText(shower.suit, system).text} />}
               {s.flags.map((f, i) => (
                 <Row key={i} k={i === 0 ? 'Check' : ''} v={flagText(f, system, rect).text} />

@@ -112,6 +112,8 @@ export interface Room {
   anchor?: Extract<LayoutAnchor, { kind: 'point' }>;
   /** 016 — this floor is a shower pan: its drain, slope and curb. Absent = a flat floor. */
   shower?: ShowerFloor;
+  /** 039 — tile on the shower's curb. Beside `shower`, whose stored shape is closed. */
+  curbTile?: CurbTile;
   /** 017 — a border and/or rug: the field is laid round them */
   mix?: RoomMix;
   /**
@@ -120,6 +122,8 @@ export interface Room {
    * plan room with a mix and a tiled doorway; absent = the outline itself.
    */
   wallLine?: Polygon;
+  /** 041 — a tile baseboard, resolved to the walls it runs along */
+  base?: RoomBase;
 }
 
 // ─── Tile Configuration ───────────────────────────────────────────────────────
@@ -279,6 +283,10 @@ export interface PlanRoom {
   mix?: RoomMix;
   /** 031 — this room is a shower pan. Ignored while the room is in a pattern group. */
   shower?: PlanShower;
+  /** 041 — a tile baseboard */
+  baseboard?: Baseboard<WallRef>;
+  /** 039 — tile on that shower's curb */
+  curbTile?: CurbTile;
 }
 
 /**
@@ -448,6 +456,8 @@ export interface DerivedRoom {
   tileBoundary?: Polygon;
   /** Free-standing walls inside the room + hand-drawn holes, at tile level */
   holes: Polygon[];
+  /** 039 — where benches of linked wall runs stand, plan space; absent with none. Apart from `holes`, whose order anchors count on. */
+  benches?: Polygon[];
   /** Which wall each tile-boundary edge came from, or null */
   edgeWalls: (string | null)[];
   /** A comfortable point inside the floor, for the room's label */
@@ -456,6 +466,8 @@ export interface DerivedRoom {
   wallLine?: Polygon;
   /** 031 — for a shower room: every wall whose face each tile-boundary edge runs along */
   edgeWallIds?: string[][];
+  /** 041 — its tile baseboard, plan space, when it is on */
+  base?: RoomBase;
 }
 
 // ─── Wall tiling (014) ────────────────────────────────────────────────────────
@@ -507,6 +519,29 @@ export interface WallPanel {
   continuity?: 'wrap' | 'restart';
   /** Width and openings come from this plan wall, seen from this room */
   source?: { wallId: string; roomId: string };
+  /** 039 — a bench against this wall. Absent: never had one. */
+  bench?: WallBench;
+}
+
+/** 039 — a box standing against a wall, tiled on its faces. Turning `on` off keeps the rest. */
+export interface WallBench {
+  on: boolean;
+  /** Which end of the wall it is measured from, as you face it */
+  side: 'left' | 'right';
+  /** From that end to the bench, mm; 0 = in the corner */
+  offset: number;
+  /** Along the wall, mm; absent = all of it */
+  width?: number;
+  /** Finished height above the panel bottom, the top's tile or slab included, mm */
+  height: number;
+  /** Out from the wall, mm */
+  depth: number;
+  /** The top is one slab this thick, mm, so it has no tile */
+  slab?: number;
+  /** Its own tile; absent = the run's */
+  tile?: TileConfig;
+  /** Ends at the end of the run that meet a wall which is not in it: not tiled */
+  against?: { left?: boolean; right?: boolean };
 }
 
 /**
@@ -643,6 +678,34 @@ export interface NicheLayout {
   issues: string[];
 }
 
+export type BenchFaceKind = 'top' | 'front' | 'left' | 'right';
+
+/** 039 — one face of a bench, laid. Its own coordinates: x right, y down as you look at it; the top's y runs out from the wall. */
+export interface BenchFace {
+  id: BenchFaceKind;
+  width: number;
+  height: number;
+  result: LayoutResult;
+}
+
+/** 039 — a bench, laid. Derived, never stored. */
+export interface BenchLayout {
+  panelId: string;
+  /** What stands in front of its wall, panel coordinates (y down); the slab included */
+  box: Rect;
+  depth: number;
+  /** Thickness of a slab top, mm */
+  slab?: number;
+  tileConfig: TileConfig;
+  /** A different product from the run's tile */
+  ownTile: boolean;
+  faces: BenchFace[];
+  /** Counts and area over the faces; `tiles` is empty */
+  total: LayoutResult;
+  /** A height near by that leaves the wall's course above it whole, when it is not */
+  lineUp?: number;
+}
+
 /** A laid run. Derived, never stored. */
 export interface RunLayout {
   runId: string;
@@ -663,6 +726,8 @@ export interface RunLayout {
   interiors?: NicheLayout[];
   /** 038 — absent without one. Not in `total`, which is the field's: field + band is what the walls have tiled. */
   band?: BandLayout;
+  /** 039 — absent without one. Not in `total`: `runProducts` adds them up. */
+  benches?: BenchLayout[];
   /** With a start height: the ledger and the cut height of the course below it */
   ledger?: { height: number; bottomCourse: number };
   issues: RunIssue[];
@@ -733,8 +798,118 @@ export interface LayoutResult {
   partCounts?: { full: number; cut: number }[];
   /** 017 — the border, rug and frame laid with the field (single room with a mix) */
   regions?: RegionLayout[];
+  /** 039 — the shower's curb, tiled; absent without. Not floor: `floorArea` leaves it out. */
+  curb?: CurbLayout;
   /** 017 — with regions: the whole floor's area (the field's `roomArea` excludes them) */
   floorArea?: number;
+  /** 041 — the tile baseboard; not part of the floor's counts or area above */
+  base?: BaseLayout;
+}
+
+// ─── Tile baseboards (041) ────────────────────────────────────────────────────
+
+/**
+ * A row of tile along the bottom of a room's walls, as saved. `W` names a wall:
+ * an edge of the single room's outline, or a `WallRef` in a floor plan.
+ */
+export interface Baseboard<W = number> {
+  on: boolean;
+  /** Of the strips cut from the floor tile, mm (its own tile has its own) */
+  height: number;
+  source: 'floor' | 'own';
+  /** Its own tile: `width` along the wall, `height` up it, mm */
+  tile?: { width: number; height: number };
+  /** Outside corners; inside corners are always butted */
+  corner: 'mitre' | 'butt';
+  /** Cut from the floor tile: use the strips from its middle too, a cut edge up */
+  cutEdges?: boolean;
+  /** Round cut-outs and free-standing walls too */
+  islands?: boolean;
+  /** Walls without one */
+  skip?: W[];
+  openings?: BaseGap<W>[];
+}
+
+/** A stretch of wall without a baseboard: a door, a vanity. */
+export interface BaseGap<W = number> {
+  wall: W;
+  width: number;
+  /** From the wall's left end as you face it, mm; absent = in its middle */
+  at?: number;
+}
+
+/** One edge of the outline, from its left end to its right as you face the wall. */
+export interface BaseEdge {
+  a: Vec2;
+  b: Vec2;
+  /** Index of the edge in its outline */
+  wall: number;
+  /** In a plan: the wall it lies along */
+  ref?: WallRef;
+  skip?: true;
+  /** From `a`, mm */
+  gaps: [number, number][];
+}
+
+/** A baseboard resolved to lines: what the engine lays. */
+export interface RoomBase extends Omit<Baseboard, 'on' | 'skip' | 'openings' | 'islands'> {
+  /** The room's walls, then (when asked for) each cut-out's and free-standing wall's sides */
+  rings: { island?: true; edges: BaseEdge[] }[];
+  /** In a plan: how many of its left-out walls and gaps are on walls that are gone */
+  lost?: number;
+}
+
+export interface BasePiece {
+  /** Along the wall from its left end, mm: past the ends where an outside corner is mitred or lapped */
+  from: number;
+  to: number;
+  /** Mitred at that end; the length is to the long point */
+  mitre?: 'left' | 'right' | 'both';
+  /** Laid as it comes out of the box */
+  full: boolean;
+}
+
+/** An unbroken stretch of baseboard on one wall. */
+export interface BaseRun {
+  from: number;
+  to: number;
+  /** Joints on the floor's; full pieces from one end; one piece */
+  setOut: 'floor' | 'own' | 'single';
+  /** With 'own': the floor's joints could be met, but only by leaving a sliver */
+  sliver?: true;
+  pieces: BasePiece[];
+}
+
+export interface BaseWall {
+  /** The edges it is made of (more than one where they lie in one line) */
+  walls: number[];
+  island?: number;
+  a: Vec2;
+  b: Vec2;
+  /** Finish face to finish face, mm */
+  length: number;
+  runs: BaseRun[];
+}
+
+/** Why a floor tile cannot give the strips. */
+export type BaseIssue = 'pattern' | 'height';
+
+export interface BaseLayout {
+  source: 'floor' | 'own';
+  issue?: BaseIssue;
+  /** The tile it is bought as: the floor's, or its own */
+  tileConfig: TileConfig;
+  /** Piece length and height, mm */
+  piece: { width: number; height: number };
+  /** Off the wall, mm */
+  thickness: number;
+  /** Strips out of one tile; 1 for its own tile */
+  perTile: number;
+  /** Total laid, mm */
+  length: number;
+  walls: BaseWall[];
+  /** Counts in tiles bought, areas of the baseboard; `tiles` are its pieces, laid down on the floor at their wall */
+  result: LayoutResult;
 }
 
 // ─── Borders and rugs (017) ───────────────────────────────────────────────────
@@ -771,7 +946,8 @@ export interface RoomMix {
   inlay?: InlaySpec;
 }
 
-export type RegionId = 'border' | 'inlay' | 'frame';
+/** 'curb' (039) is a product like these, but not on the floor: `LayoutResult.curb`, never in `regions` */
+export type RegionId = 'border' | 'inlay' | 'frame' | 'curb';
 
 /** A part of the floor laid apart from the field, with its own product. Derived, never stored. */
 export interface RegionLayout {
@@ -782,6 +958,32 @@ export interface RegionLayout {
   outline: Polygon[];
   /** Border/frame corners, for the default overage */
   corners?: 'mitre' | 'butt';
+}
+
+export interface CurbFace {
+  id: 'outside' | 'top' | 'inside';
+  /** Where it starts on the unfolded curb, mm */
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * 039 — a tiled curb. `result` and `outline` are the curb unfolded as seen from
+ * inside the shower, y down: the outside face, the top, the inside face.
+ * `curbPoint` puts a point of it back. Strips share tiles, so its count is less
+ * than its `pieces`. Derived, never stored.
+ */
+export interface CurbLayout extends RegionLayout {
+  id: 'curb';
+  /** Cut pieces in all */
+  pieces: number;
+  length: number;
+  height: number;
+  width: number;
+  faces: CurbFace[];
+  /** Its left end on the pan's edge as you face out, room coordinates, and unit vectors along it and out */
+  at: { a: Vec2; along: Vec2; out: Vec2 };
 }
 
 // ─── Optimization ─────────────────────────────────────────────────────────────
@@ -992,6 +1194,17 @@ export type ShowerDrain =
       /** Channel (grate) width, mm */
       width: number;
     };
+
+/** 039 — how the curb is tiled. Its wall and height are the shower's. Turning `on` off keeps the rest. */
+export interface CurbTile {
+  on: boolean;
+  /** Its thickness: how wide the top is, mm */
+  width: number;
+  /** Shorter than its wall, mm; absent = all of it */
+  length?: number;
+  /** Absent = the floor's tile */
+  tile?: TileConfig;
+}
 
 export interface ShowerFloor {
   drain: ShowerDrain;

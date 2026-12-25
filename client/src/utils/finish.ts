@@ -242,15 +242,15 @@ export function finishesPayload(state: FinishState): FinishState | null {
   return Object.keys(state.tiles).length ? prune(state) : null;
 }
 
-/** 031 — the looks of a floor's border, rug and frame, by region. */
-export function regionLooks(layout: Pick<LayoutResult, 'regions'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
-  return new Map((layout?.regions ?? []).map((r) => [r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor'))]));
+/** 031 — the looks of a floor's border, rug, frame and curb (039), by region. */
+export function regionLooks(layout: Pick<LayoutResult, 'regions' | 'curb'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
+  return new Map([...(layout?.regions ?? []), ...(layout?.curb ? [layout.curb] : [])].map((r) => [r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor'))]));
 }
 
-/** 032 — the looks of a run's niches that have a tile of their own, and of its band (038), by finish key. */
-export function nicheLooks(layout: Pick<RunLayout, 'interiors' | 'band'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
+/** 032 — the looks of a run's niches that have a tile of their own, of its band (038) and of its benches (039), by finish key. */
+export function nicheLooks(layout: Pick<RunLayout, 'interiors' | 'band' | 'benches'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
   const out = new Map<string, ResolvedFinish>();
-  for (const n of layout?.interiors ?? []) {
+  for (const n of [...(layout?.interiors ?? []), ...(layout?.benches ?? [])]) {
     const key = finishKey(n.tileConfig, 'wall');
     if (n.ownTile) out.set(key, resolveFinish(finishes, key));
   }
