@@ -3,7 +3,7 @@ import type { TileConfig, WallBench, WallPanel, WallRun } from '@tileflow/geomet
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { MM_PER_INCH } from '@tileflow/geometry';
-import { partWidth, slabThickness } from '../../store/wallRuns';
+import { benchStrip, partWidth, slabThickness } from '../../store/wallRuns';
 import { formatArea, formatWithUnit, type FieldDisplay, type MeasurementSystem } from '../../utils/measurements';
 import Unfolded, { benchNet } from '../Unfolded';
 import DimensionField from './DimensionField';
@@ -35,6 +35,7 @@ export default function BenchControls({ run, panel, index, display }: { run: Wal
     <DimensionField label={label} mm={mm} unit={display.unit} imperialFormat={display.imperialFormat} minMM={1} onChangeMM={change} title={title} className="coarse:[&_input]:min-h-12" />
   );
   const note = 'text-[10px] leading-snug text-ink-muted';
+  const strip = laid ? benchStrip(laid, run.tileConfig) : null;
   const part = bench?.width !== undefined;
   const at = !part ? 'full' : bench!.side;
   const w = Math.min(bench?.width ?? width, width);
@@ -68,7 +69,7 @@ export default function BenchControls({ run, panel, index, display }: { run: Wal
           </div>
           {laid?.lineUp !== undefined && (
             <p className="rounded bg-amber-50 px-2 py-1 text-[11px] text-amber-800" data-testid="bench-line-up">
-              The wall’s course above it is cut.{' '}
+              {strip !== null ? `A thin strip, ${f(strip)} high, is left along its top edge.` : 'The wall’s course above it is cut.'}{' '}
               <button className="font-medium underline coarse:min-h-12" onClick={() => set({ height: laid.lineUp! })}>
                 Line up with the joint at {f(laid.lineUp)}
               </button>

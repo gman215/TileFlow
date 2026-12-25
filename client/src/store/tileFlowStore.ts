@@ -2022,8 +2022,8 @@ export const useTileFlowStore = create<TileFlowState>()(
       if (!run.band && !finishes.tiles[key] && key !== finishKey(run.tileConfig, 'wall')) set({ finishes: setFinishIn(finishes, key, { color: BAND_COLOUR }) });
     },
     setBench: (runId, panelId, patch) => {
-      const { system } = get();
-      editRun(runId, (r) => mapPanel(r, panelId, (p) => ({ ...p, bench: withBench(p.bench ?? newBench(r, p, system), patch) })));
+      const { system, runLayouts } = get();
+      editRun(runId, (r) => mapPanel(r, panelId, (p) => ({ ...p, bench: withBench(p.bench ?? newBench(r, p, system, runLayouts[runId]), patch) })));
     },
     setStartHeight: (runId, mm) =>
       editRun(runId, (r) => {

@@ -9,6 +9,7 @@ import { EMPTY_BUSINESS, EMPTY_DRAFT, SurfaceSchema } from '../src/components/Pr
 import { EMPTY_PRICE_LIST } from '../src/components/Proposal/priceList';
 import { wallTotals } from '../src/store/planHelpers';
 import { bufferOf, EMPTY_ORDER } from '../src/store/orderStore';
+import { benchStrip } from '../src/store/wallRuns';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { materialLines } from '../src/utils/materials';
 import { rowOrders } from '../src/utils/order';
@@ -136,6 +137,22 @@ describe('the store', () => {
     expect(store.getState().shapePast).toHaveLength(past + 1);
     store.getState().undoShape();
     expect('bench' in run().panels[i]).toBe(false);
+  });
+
+  it('starts on a joint near by, so no thin strip is left along its top; one set by hand off it says how thin', () => {
+    store.getState().addRun('shower');
+    const at = run().panels[1].id;
+    // 12 in courses with a joint 17 7/8 in up: 18 in would leave a 1/8 in strip.
+    store.setState({ wallRuns: [{ ...run(), tileConfig: { width: 609.6, height: 304.8, grout: 1.5875, pattern: 'grid' }, startHeight: 17.875 * 25.4 - 306.3875 }] });
+    const lay = () => layoutRun(run(), C);
+    store.setState({ runLayouts: { [run().id]: lay() } });
+    store.getState().setBench(run().id, at, { on: true });
+    expect(run().panels[1].bench!.height).toBeCloseTo(17.875 * 25.4, 6);
+    const front = () => lay().benches![0].faces.find((f) => f.id === 'front')!.result;
+    expect(Math.min(...front().tiles.map((t) => Math.max(...t.clipped.vertices.map((v) => v.y)) - Math.min(...t.clipped.vertices.map((v) => v.y))))).toBeGreaterThan(100);
+    expect(benchStrip(lay().benches![0], run().tileConfig)).toBeNull();
+    store.getState().setBench(run().id, at, { height: 18 * 25.4 });
+    expect(benchStrip(lay().benches![0], run().tileConfig)).toBeCloseTo(25.4 / 8, 6);
   });
 
   it('keeps its settings while off; a size that is none is refused; nothing undefined is kept', () => {
