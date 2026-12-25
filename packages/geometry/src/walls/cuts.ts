@@ -20,12 +20,17 @@ export interface RunHoleRow extends RunHole {
   label: string;
 }
 
+/** 038 — a cut in the band, with the wall it is on. */
+export type BandCutGroup = Omit<CutGroup, 'pieces'> & { pieces: RunCutPiece[] };
+
 export interface RunCutList {
   pieces: RunCutPiece[];
   groups: (Omit<CutGroup, 'pieces'> & { pieces: RunCutPiece[] })[];
   holes: RunHoleRow[];
   /** 032 — each niche's inside, lettered on from one another ("nA", "nB" …); empty without any */
   niches: NicheCutList[];
+  /** 038 — the band's cuts, "b1", "b2" …; empty without a band */
+  band: BandCutGroup[];
 }
 
 /** Every cut piece in the run, grouped to `stepMM`, and the drilled holes. */
@@ -38,7 +43,15 @@ export function runCutList(layout: RunLayout, tile: TileConfig, stepMM: number):
   const holes = [...layout.holes]
     .sort((a, b) => (order.get(a.panelId) ?? 0) - (order.get(b.panelId) ?? 0))
     .map((h, i) => ({ ...h, label: `Hole ${i + 1}` }));
-  return { pieces, groups, holes, niches: nicheCuts(layout, stepMM) };
+  return { pieces, groups, holes, niches: nicheCuts(layout, stepMM), band: bandCuts(layout, stepMM) };
+}
+
+/** The band's cuts over all the walls: a size is one cut however many walls want it. */
+export function bandCuts(layout: Pick<RunLayout, 'band'>, stepMM: number): BandCutGroup[] {
+  const b = layout.band;
+  if (!b) return [];
+  const pieces: RunCutPiece[] = b.panels.flatMap((p) => cutPieces(p.result, b.tileConfig).map((piece) => ({ ...piece, panelId: p.panelId })));
+  return (groupCuts(pieces, stepMM) as BandCutGroup[]).map((g, i) => ({ ...g, label: `b${i + 1}` }));
 }
 
 export interface PlumbLine {

@@ -5,7 +5,7 @@ import type { ProjectDTO } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
 import { useOrderStore, orderSettingsOf, parseOrderSettings, SINGLE_ROOM } from '../store/orderStore';
 import { finishesPayload, validFinishes } from '../utils/finish';
-import { parseDraft, proposalPayload, useProposalStore } from '../store/proposalStore';
+import { loadSavedProposal, savedProposal, useProposalStore } from '../store/proposalStore';
 import { validShower } from '../utils/shower';
 
 // ─── 018 D12 — one payload, one loader ───────────────────────────────────────
@@ -52,8 +52,8 @@ export function projectPayload() {
     ordering: prunedOrdering(plan?.rooms.map((r) => r.id) ?? [SINGLE_ROOM], wallRuns.map((r) => r.id)),
     // 019 — tile looks; null clears looks the project used to have.
     finishes: finishesPayload(finishes),
-    // 022 — the proposal's options, prices and terms; null for none.
-    proposal: proposalPayload(useProposalStore.getState()),
+    // 022 — the proposal's options, prices and terms; null for none. 036: one this version cannot read, as it is.
+    proposal: savedProposal(),
     // 017 — a single room's border, rug, angle and shuffle (a plan's rooms keep theirs in the plan); null for none.
     mix: plan ? null : mixPayload(tileConfig, mix),
   };
@@ -91,14 +91,14 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
       // Only once the plan was accepted (AC-5.4).
       useTileFlowStore.setState({ mix: null });
       useOrderStore.getState().load(parseOrderSettings(latest.ordering));
-      useProposalStore.getState().load(parseDraft(latest.proposal));
+      loadSavedProposal(latest.proposal);
       return { ok: true };
     }
     store0.setProjectId(project.projectId);
     store0.setProjectName(project.projectName);
     useTileFlowStore.setState({ boxSizes: project.boxSizes, finishes: project.finishes });
     useOrderStore.getState().load(parseOrderSettings(latest.ordering));
-    useProposalStore.getState().load(parseDraft(latest.proposal));
+    loadSavedProposal(latest.proposal);
     // 029 R4 — an offer already made with the floor in it keeps it: leaving it out now
     // would call that option out of date.
     const quotedFloor = useProposalStore.getState().options.some((o) => o.surfaces.some((x) => x.kind === 'floor'));

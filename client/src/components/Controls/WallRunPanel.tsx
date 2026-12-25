@@ -8,6 +8,7 @@ import type { FieldDisplay, MeasurementSystem } from '../../utils/measurements';
 import { formatWithUnit } from '../../utils/measurements';
 import DimensionField from './DimensionField';
 import InfoTip from './InfoTip';
+import BandControls from './BandControls';
 import NicheInside from './NicheInside';
 
 /** Walls are measured in inches (to 1/16″) or millimetres — how installers mark them. */
@@ -151,6 +152,7 @@ function RunEditor({ run }: { run: WallRun }) {
         </p>
       </div>
 
+      <BandControls run={run} layout={layout} display={d} />
       <SetOutPicker />
       <RunNotes layout={layout} display={d} />
     </div>

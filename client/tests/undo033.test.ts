@@ -142,6 +142,7 @@ const cases: Record<keyof typeof STEPS & string, [() => void, () => void] | null
   addFeature: [run, () => s().addFeature(run0().id, panel(1).id, 'niche')],
   updateFeature: [niche, () => s().updateFeature(run0().id, panel(1).features[0].id, { width: 400 })],
   deleteFeature: [niche, () => s().deleteFeature(run0().id, panel(1).features[0].id)],
+  setBand: [run, () => s().setBand(run0().id, { on: true })],
   setStartHeight: [run, () => s().setStartHeight(run0().id, 450)],
   setRunAnchor: [run, () => s().setRunAnchor(run0().id, { kind: 'panel-centre', panelId: panel(1).id } as never)],
   applyRunChange: [run, () => s().applyRunChange(run0().id, { alignment: run0().alignment === 'center-tile' ? 'center-grout' : 'center-tile' } as never)],

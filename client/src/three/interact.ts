@@ -18,15 +18,17 @@ export interface TileHit {
   label: string | null;
   text: string;
   interior?: MeshTile['interior'];
+  band?: true;
 }
 
-/** A piece's key; inside a niche (032) its face is part of it, since tile ids start again on each. */
-const key = (t: MeshTile) => `${t.panelId}:${t.interior ? `${t.interior.featureId}:${t.interior.faceId}:` : ''}${t.tileId}:${t.piece}`;
+/** A piece's key; inside a niche (032) its face is part of it, since tile ids start again on each; the band's (038) are its own too. */
+const key = (t: MeshTile) => `${t.panelId}:${t.band ? 'band:' : ''}${t.interior ? `${t.interior.featureId}:${t.interior.faceId}:` : ''}${t.tileId}:${t.piece}`;
 
 /** piece key → its cut group's letter, from the run's cut list. */
 export function labelIndex(cuts: RunCutList): Map<string, string> {
   const m = new Map<string, string>();
   for (const g of cuts.groups) for (const p of g.pieces) m.set(key(p), g.label);
+  for (const g of cuts.band) for (const p of g.pieces) m.set(key({ ...p, band: true }), g.label);
   for (const n of cuts.niches) for (const g of n.groups) for (const p of g.pieces) m.set(key({ ...p, panelId: n.panelId, interior: { featureId: n.featureId, faceId: p.faceId } }), g.label);
   return m;
 }
@@ -56,21 +58,22 @@ export function describeHit(
     if (!g) return { ...ref, label: null, text: `Full tile · ${where}` };
     return { ...ref, label, text: `${label} — ${cutLength(g.width, system)} × ${cutLength(g.height, system)} ${unit}, ${cutKindText(g, system).toLowerCase()} · ${g.count} ${g.count === 1 ? 'piece' : 'pieces'} (${nicheFaces(g)}) · niche · ${wall}` };
   }
-  const hole = cuts.holes.find((h) => h.panelId === ref.panelId && h.tileId === ref.tileId);
+  const hole = cuts.holes.find((h) => h.panelId === ref.panelId && h.tileId === ref.tileId && h.band === ref.band);
+  const where = ref.band ? `band · ${wall}` : wall;
   if (hole) {
     const size = hole.round ? `⌀ ${cutLength(hole.width, system)} ${unit}` : `${cutLength(hole.width, system)} × ${cutLength(hole.height, system)} ${unit}`;
-    return { ...ref, label: null, text: `${hole.label} — ${size}, centre ${cutLength(hole.fromLeft, system)} / ${cutLength(hole.fromBottom, system)} · ${wall}` };
+    return { ...ref, label: null, text: `${hole.label} — ${size}, centre ${cutLength(hole.fromLeft, system)} / ${cutLength(hole.fromBottom, system)} · ${where}` };
   }
   const label = labels.get(key(ref)) ?? null;
   if (!label) {
-    const tile = layout.panels.find((p) => p.panelId === ref.panelId)?.result.tiles.find((t) => t.id === ref.tileId);
-    return { ...ref, label: null, text: tile?.isFull ? `Full tile · ${wall}` : `Cut · ${wall}` };
+    const tile = (ref.band ? layout.band?.panels : layout.panels)?.find((p) => p.panelId === ref.panelId)?.result.tiles.find((t) => t.id === ref.tileId);
+    return { ...ref, label: null, text: tile?.isFull ? `Full tile · ${where}` : `Cut · ${where}` };
   }
-  const g = cuts.groups.find((x) => x.label === label)!;
+  const g = (ref.band ? cuts.band : cuts.groups).find((x) => x.label === label)!;
   return {
     ...ref,
     label,
-    text: `${label} — ${cutLength(g.width, system)} × ${cutLength(g.height, system)} ${unit}, ${cutKindText(g, system).toLowerCase()} · ${g.count} ${g.count === 1 ? 'piece' : 'pieces'} · ${wall}`,
+    text: `${label} — ${cutLength(g.width, system)} × ${cutLength(g.height, system)} ${unit}, ${cutKindText(g, system).toLowerCase()} · ${g.count} ${g.count === 1 ? 'piece' : 'pieces'} · ${where}`,
   };
 }
 

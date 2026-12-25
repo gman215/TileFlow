@@ -7,6 +7,7 @@ import { ticksKey, useTicks } from './ticks';
 import CutRows from './CutRows';
 import MarksView from './MarksView';
 import PhoneSheet from './PhoneSheet';
+import PartBoundary from '../Shell/PartBoundary';
 import { openProposal } from '../Proposal/ProposalButton';
 import type { MeasurementSystem } from '../../utils/measurements';
 
@@ -24,7 +25,7 @@ const TABS: { id: Tab; label: string }[] = [
  * a tablet. Three tabs — the cuts to tick off, the joint marks for a story
  * pole, and the set-out essentials. Every figure is the engine's.
  */
-export default function JobMode({ scope, onClose }: { scope: JobScope; onClose: () => void }) {
+function JobModeView({ scope, onClose }: { scope: JobScope; onClose: () => void }) {
   const job = useJobData(scope);
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const isComputing = useTileFlowStore((s) => s.isComputing);
@@ -149,5 +150,14 @@ export default function JobMode({ scope, onClose }: { scope: JobScope; onClose: 
       </main>
     </div>,
     document.body
+  );
+}
+
+/** 036 — on its own: if it fails, the app under it goes on. */
+export default function JobMode(props: { scope: JobScope; onClose: () => void }) {
+  return (
+    <PartBoundary what="Job mode" onClose={props.onClose} overlay>
+      <JobModeView {...props} />
+    </PartBoundary>
   );
 }

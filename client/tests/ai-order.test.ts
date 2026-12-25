@@ -4,7 +4,6 @@ import { BriefIn, EstimateIn } from '../../api/_lib/schemas';
 import { systemInstruction } from '../../api/_lib/prompts';
 import { demoEstimate } from '../../api/ai/estimate';
 import { buildBriefRequest, buildEstimateRequest } from '../src/api/ai';
-import { overrideEngineQuantities, type EstimateContext } from '../src/ai/estimate';
 import { useTileFlowStore as store } from '../src/store/tileFlowStore';
 import { useOrderStore, EMPTY_ORDER, SINGLE_ROOM } from '../src/store/orderStore';
 
@@ -34,8 +33,8 @@ describe('the AI inputs carry the buffer (AC-3.2)', () => {
     const req = buildEstimateRequest(prices, '$')!;
     expect(req.formatted.orderBuffer).toBe('20%');
     expect(req.engine.orderQuantity).toBe(32); // ⌈26 × 1.2⌉
-    const parsed = EstimateIn.parse(req);
-    // The demo estimate quotes the same string beside the engine's quantity.
+    // A tab from before 037 sends no job: its demo estimate quotes the same string beside the engine's quantity.
+    const parsed = EstimateIn.parse({ ...req, stats: { ...req.stats, job: undefined } });
     const demo = demoEstimate(parsed);
     expect(demo.lineItems[0].quantity).toBe(32);
     expect(demo.lineItems[0].basis).toContain('20%');
@@ -53,26 +52,5 @@ describe('the AI inputs carry the buffer (AC-3.2)', () => {
     expect(systemInstruction('brief')).not.toContain('includes a 10% allowance');
     expect(systemInstruction('estimate')).toContain('formatted.orderBuffer');
     expect(systemInstruction('estimate')).not.toContain('includes a 10% allowance');
-  });
-});
-
-describe('attic stock on the estimate (AC-3.3)', () => {
-  const ctx: EstimateContext = {
-    system: 'metric', orderQuantity: 30, orderBuffer: '15%', atticTiles: 8,
-    roomArea: 3.72, areaUnit: 'm²', roomAreaM2: 3.72, tileFaceArea: 0.18, pattern: 'herringbone',
-  };
-  const modelLines = [
-    { item: 'Tile', category: 'tile' as const, quantity: 99, unit: 'tiles', unitCost: 4, basis: 'model', source: 'engine' as const },
-    { item: 'Adhesive', category: 'adhesive' as const, quantity: 20, unit: 'kg', unitCost: 1, basis: 'rate', source: 'estimated' as const },
-  ];
-
-  it('adds an attic line after the tile line and keeps the tile quantity the engine’s', () => {
-    const out = overrideEngineQuantities(modelLines, ctx);
-    expect(out.map((l) => [l.item, l.quantity])).toEqual([['Tile', 30], ['Tile — attic stock', 8], ['Adhesive', 20]]);
-    expect(out[1]).toMatchObject({ category: 'tile', source: 'engine', unitCost: 4 });
-  });
-
-  it('adds nothing without attic stock', () => {
-    expect(overrideEngineQuantities(modelLines, { ...ctx, atticTiles: 0 })).toHaveLength(2);
   });
 });

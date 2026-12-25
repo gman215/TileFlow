@@ -45,6 +45,7 @@ import {
   tileDisplay,
   type MeasurementSystem,
 } from '../../utils/measurements';
+import PartBoundary from '../Shell/PartBoundary';
 import { Markdown } from '../AI/markdown';
 import { sheetLetters, type SheetLetter } from './cutLetters';
 import WallRunPage, { useSheetRuns } from './WallRunPage';
@@ -988,7 +989,7 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   );
 }
 
-export default function SetOutSheet({ onClose }: { onClose: () => void }) {
+function SetOutSheetView({ onClose }: { onClose: () => void }) {
   const system = useTileFlowStore((s) => s.system) as MeasurementSystem;
   const { rooms: allRooms, projectName, isPlan } = useSheetRooms();
   // 029 R4 — a walls-only job prints no page for the floor nobody is tiling.
@@ -1060,5 +1061,14 @@ export default function SetOutSheet({ onClose }: { onClose: () => void }) {
       </SheetFinishContext.Provider>
     </div>,
     document.body
+  );
+}
+
+/** 036 — on its own: if it fails, the app under it goes on. */
+export default function SetOutSheet(props: { onClose: () => void }) {
+  return (
+    <PartBoundary what="The set-out sheet" onClose={props.onClose} overlay>
+      <SetOutSheetView {...props} />
+    </PartBoundary>
   );
 }

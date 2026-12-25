@@ -53,8 +53,13 @@ const BASE = '/api/ai';
 // The order figure lives in `utils/order.ts` (pure, shared with the plan
 // helpers); re-exported here where the AI code and older callers look for it.
 export { orderQuantity, layoutOrder } from '../utils/order';
-import { layoutOrder } from '../utils/order';
+import { bufferLabel, layoutOrder } from '../utils/order';
 import { currentScreenBuffer } from '../hooks/useOrder';
+import { estimateJob, floorDisplay, laidRun, roomJob, runJob, type EstimateJob } from '../ai/job';
+import type { OptionSurface } from '../components/Proposal/types';
+import { captureSurfaces } from '../components/Proposal/capture';
+import { captureStateNow } from '../components/Proposal/useCapture';
+import { useOrderStore } from '../store/orderStore';
 
 // ─── Errors ───────────────────────────────────────────────────────────────────
 
@@ -245,15 +250,68 @@ export function sliverRisk(stats: LayoutStatsDTO): boolean {
 }
 
 /**
- * The whole brief request for the layout on screen, or null when there is
- * none to describe (AC-4.1) — the button is disabled in that case anyway.
+ * 037 — the required figures for a run or a whole job. Only a route from before
+ * 037 reads them (a newer one reads `stats.job`), so what does not add up over
+ * several surfaces is "not given" rather than one surface's.
  */
-export function buildBriefRequest(): BriefRequestDTO | null {
+function scopeStats(surfaces: OptionSurface[], alignment: string, counts?: { full: number; cut: number; waste: number; smallest: number }): LayoutStatsDTO {
+  const system = useTileFlowStore.getState().system as MeasurementSystem;
+  const most = surfaces.reduce((a, s) => (s.areaMm2 > a.areaMm2 ? s : a));
+  const area = surfaces.reduce((a, s) => a + s.areaMm2, 0);
+  const placed = surfaces.reduce((a, s) => a + s.placed, 0);
+  const order = surfaces.reduce((a, s) => a + s.orders.reduce((b, n) => b + n, 0), 0);
+  const tile_ = tileDisplay(system);
+  const none = 'not given';
+  return {
+    system,
+    room: { widthMm: 0, heightMm: 0, areaMm2: area, perimeterMm: 0, wallCount: 0, holeCount: 0, referenceWall: null, anchor: null, isDrawn: false },
+    tile: { widthMm: most.tile.width, heightMm: most.tile.height, groutMm: most.tile.grout, pattern: most.tile.pattern, alignment },
+    layout: {
+      fullTileCount: counts?.full ?? 0,
+      cutTileCount: counts?.cut ?? 0,
+      totalTiles: placed,
+      wastePercentage: counts?.waste ?? 0,
+      smallestCutPieceMm2: counts?.smallest ?? 0,
+      roomAreaMm2: area,
+      orderQuantity: order,
+    },
+    display: {
+      roomSize: none,
+      area: formatArea(area, system),
+      tileSize: `${formatWithUnit(most.tile.width, tile_)} × ${formatWithUnit(most.tile.height, tile_)}`,
+      grout: formatWithUnit(most.tile.grout, groutDisplay(system)),
+      orderQuantity: String(order),
+      orderBuffer: bufferLabel([...new Set(surfaces.map((s) => s.bufferPct ?? 0))]).replace(' %', '%'),
+      waste: counts ? formatWaste(counts.waste) : none,
+      fullTiles: counts ? String(counts.full) : none,
+      cutTiles: counts ? String(counts.cut) : none,
+      totalTiles: String(placed),
+    },
+  };
+}
+const notGiven = (f: BriefFormattedDTO): BriefFormattedDTO => ({ ...f, perimeter: 'not given', wallCount: 'not given', holeCount: 'not given', smallestCut: 'not given' });
+
+/**
+ * The whole brief request for the floor on screen, or for a wall run (037), or
+ * null when there is none to describe (AC-4.1) — the button is disabled then anyway.
+ */
+export function buildBriefRequest(runId?: string): BriefRequestDTO | null {
+  if (runId) {
+    const job = runJob(runId);
+    const laid = laidRun(runId);
+    const surfaces = captureSurfaces(captureStateNow(), useOrderStore.getState()).surfaces.filter((s) => s.id === runId || s.id.startsWith(`${runId}:`));
+    if (!job || !laid || !surfaces.length) return null;
+    const { total } = laid.layout;
+    const stats = scopeStats(surfaces, laid.run.alignment, { full: total.fullTileCount, cut: total.cutTileCount, waste: total.wastePercentage, smallest: total.smallestCutPiece });
+    return { stats: { ...stats, job }, formatted: notGiven(formatForBrief(stats)), sliverRisk: false, sliverThreshold: 'not given', system: stats.system };
+  }
   const stats = statsDto();
   if (!stats) return null;
+  const formatted = formatForBrief(stats);
+  const job = roomJob(stats, formatted);
   return {
-    stats,
-    formatted: formatForBrief(stats),
+    stats: { ...stats, ...(job ? { job } : {}) },
+    formatted,
     sliverRisk: sliverRisk(stats),
     sliverThreshold: formatSmallArea(tileFaceArea({ width: stats.tile.widthMm, height: stats.tile.heightMm, pattern: stats.tile.pattern as PatternType }) * SLIVER_FRACTION, stats.system),
     system: stats.system,
@@ -261,23 +319,26 @@ export function buildBriefRequest(): BriefRequestDTO | null {
 }
 
 /**
- * 005 — the estimate request for the layout on screen, or null without one.
+ * 005 — the estimate request for the whole job (037), or null when nothing is laid.
  *
- * `engine` carries the two quantities the engine owns as plain numbers in the
- * user's units. The area uses exactly the stats card's rounding (`formatArea`),
- * so the area a line is echoed and overridden with is the area the user reads.
+ * `stats.job` carries the app's own lines. `engine` and `formatted` hold the
+ * job's totals for a route from before 037, which judges the labour by them.
  */
-export function buildEstimateRequest(prices: EstimatePricesDTO, currency: string): EstimateRequestDTO | null {
-  const stats = statsDto();
-  if (!stats) return null;
-  const imperial = stats.system === 'imperial';
+export function buildEstimateRequest(prices: EstimatePricesDTO, currency: string, est: EstimateJob | null = estimateJob()): EstimateRequestDTO | null {
+  if (!est) return null;
+  const { surfaces, job } = est;
+  const { plan } = useTileFlowStore.getState();
+  const floorOnly = !plan && surfaces.every((s) => s.kind === 'floor') ? statsDto() : null;
+  const stats = floorOnly ?? scopeStats(surfaces, 'optimize');
+  const formatted = formatForBrief(stats);
   return {
-    stats,
-    formatted: formatForBrief(stats),
+    stats: { ...stats, job },
+    formatted: floorOnly ? formatted : notGiven(formatted),
     engine: {
       orderQuantity: stats.layout.orderQuantity,
+      // The stats card's rounding, so the area quoted is the area read.
       roomArea: Number(formatArea(stats.layout.roomAreaMm2, stats.system).split(' ')[0]),
-      areaUnit: imperial ? 'ft²' : 'm²',
+      areaUnit: stats.system === 'imperial' ? 'ft²' : 'm²',
     },
     prices,
     currency,
@@ -319,6 +380,11 @@ export const ai = {
    */
   brief: (body: BriefRequestDTO, signal?: AbortSignal, onDemo?: () => void): AsyncIterable<string> =>
     streamText('/brief', body, signal, (res) => {
+      // 037 — a route from before it would describe these walls as a floor.
+      if (body.stats.job?.scope === 'run' && res.headers.get('X-Brief-Scope') !== 'run') {
+        void res.body?.cancel();
+        throw new AiError('upstream', 'The server does not write briefs for walls yet.');
+      }
       if (res.headers.get('X-Demo-Mode') === 'true') onDemo?.();
     }),
 
@@ -383,7 +449,7 @@ export function statsDto(): LayoutStatsDTO | null {
   const totalTiles = fullTiles + cutTiles;
   // Per colour for a checkerboard, so the brief quotes the card's figure.
   // 015 — the room's buffer, from the same resolver as the card (AC-3.1).
-  const bufferPct = currentScreenBuffer().pct;
+  const { id: floorId, pct: bufferPct } = currentScreenBuffer();
   const orderQty = layoutOrder(layout, bufferPct);
   const sys = system as MeasurementSystem;
   const room_ = roomDisplay(sys);
@@ -433,6 +499,7 @@ export function statsDto(): LayoutStatsDTO | null {
       fullTiles: String(fullTiles),
       cutTiles: String(cutTiles),
       totalTiles: String(totalTiles),
+      ...floorDisplay(layout, floorId),
     },
   };
 }

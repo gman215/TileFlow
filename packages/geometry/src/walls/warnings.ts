@@ -7,6 +7,7 @@
 
 import type { RunLayout, TileConfig, WallFeature, WallRun } from '../types';
 import { basketweaveBlock } from '../patterns';
+import { nicheAbove } from './band';
 import { coursesOf } from './layout';
 import { runSurfaces, type RunSurfaces } from './surface';
 
@@ -79,7 +80,9 @@ export function nicheSnap(
   // Joint centre lines in panel elevation coordinates. In run engine space a
   // course's bottom edge is at F.y + offY + bottom (+ k·pitch), its joint g/2
   // below that; elevation y = H − engine y, and the panel's left is at x0.
-  const rowPhase = H - (entry.setOut.y + entry.offset.y + courses.bottom + g / 2);
+  // Above the band (038) the courses start again.
+  const offsetY = (entry.above && layout.band && nicheAbove(layout.band, f) ? entry.above : entry.offset).y;
+  const rowPhase = H - (entry.setOut.y + offsetY + courses.bottom + g / 2);
   const colP = columnPitch(tile);
   // The lattice-origin tile's left edge is F.x + offX; its joint is g/2 left.
   const colPhase = colP === null ? 0 : entry.setOut.x + entry.offset.x - g / 2 - entry.x0;

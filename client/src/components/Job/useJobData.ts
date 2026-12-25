@@ -13,6 +13,8 @@ import {
   type PanelMarks,
   type Polygon,
   type RegionId,
+  type RunCutList,
+  type RunCutPiece,
   type RunLayout,
   type RunSetOut,
   type RunSurfaces,
@@ -72,10 +74,10 @@ export interface JobRow {
   pieces: JobPiece[];
 }
 
-/** 034 — a border's, rug's or frame's cuts: a product of its own, ticked apart from the field. */
+/** 034 — a border's, rug's or frame's cuts, or a run's band's (038): a product of its own, ticked apart from the field. */
 export interface JobRegion {
-  id: RegionId;
-  /** "Border", "Rug", "Rug frame" */
+  id: RegionId | 'band';
+  /** "Border", "Rug", "Rug frame", "Band" */
   name: string;
   tileConfig: TileConfig;
   rows: JobRow[];
@@ -117,7 +119,7 @@ export interface JobData {
   tileConfig: TileConfig;
   /** The field's cuts, or the run's */
   rows: JobRow[];
-  /** 034 — then each region's; none on a run */
+  /** 034 — then each region's; on a run, its band's (038) */
   regions: JobRegion[];
   drawing: JobDrawing;
   order: JobOrder;
@@ -128,8 +130,8 @@ export interface JobData {
 }
 
 /** Every product with cuts to make, in order. The field is named only beside others. */
-export const jobSections = (job: JobData): { id: 'field' | RegionId; name: string; tileConfig: TileConfig; rows: JobRow[] }[] => [
-  { id: 'field', name: job.regions.length ? 'Field' : '', tileConfig: job.tileConfig, rows: job.rows },
+export const jobSections = (job: JobData): { id: 'field' | JobRegion['id']; name: string; tileConfig: TileConfig; rows: JobRow[] }[] => [
+  { id: 'field', name: !job.regions.length ? '' : job.scope === 'run' ? 'Walls' : 'Field', tileConfig: job.tileConfig, rows: job.rows },
   ...job.regions,
 ];
 
@@ -175,7 +177,7 @@ function orderOf(l: LayoutResult, perBox: number | undefined, bufferPct: number,
   };
 }
 
-/** 032 — a run's order: its tile with the niche insides in it, then the niches' own tiles. */
+/** 032 — a run's order: its tile with the niche insides in it, then the niches' own tiles and the band's (038). */
 function runOrderOf(run: WallRun, layout: RunLayout, boxSizes: Record<string, number>, bufferPct: number): JobOrder {
   const [wall, ...rest] = runLines(run, layout, bufferPct);
   const o = orderOf(wall.counts, boxSizes[wall.key], bufferPct, run.tileConfig);
@@ -235,23 +237,26 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
   const origin = new Map(surfaces.panels.map((p) => [p.panelId, p.origin]));
   const pieceIn = new Map(layout.panels.map((p) => [p.panelId, pieceOf(p.result)]));
   const tileIn = new Map(layout.panels.map((p) => [p.panelId, new Map(p.result.tiles.map((t) => [t.id, t]))]));
+  const bandTiles = new Map((layout.band?.panels ?? []).flatMap((p) => p.result.tiles.map((t) => [t.id, t] as const)));
   const at = (panelId: string) => origin.get(panelId) ?? { x: 0, y: 0 };
 
-  const rows: JobRow[] = list.groups.map((g) => ({
-    id: g.label,
-    kind: g.kind,
-    ...(g.variant !== undefined ? { variant: g.variant } : {}),
-    width: g.width,
-    height: g.height,
-    ...(g.notch ? { notch: g.notch } : {}),
-    count: g.count,
-    walls: panelNames(run, g.pieces.map((p) => p.panelId)),
-    pieces: g.pieces.flatMap((p) => {
-      const poly = pieceIn.get(p.panelId)?.(p.tileId, p.piece);
-      const d = at(p.panelId);
-      return poly ? [{ poly: shift(poly, d), labelAt: { x: p.labelAt.x + d.x, y: p.labelAt.y + d.y } }] : [];
-    }),
-  }));
+  const onWalls = (groups: RunCutList['groups'], piece: (p: RunCutPiece) => Polygon | null | undefined, sized?: true): JobRow[] =>
+    groups.map((g) => ({
+      id: g.label,
+      kind: g.kind,
+      ...(g.variant !== undefined ? { variant: g.variant } : {}),
+      width: g.width,
+      height: g.height,
+      ...(g.notch ? { notch: g.notch } : {}),
+      count: g.count,
+      walls: panelNames(run, g.pieces.map((p) => p.panelId)),
+      pieces: g.pieces.flatMap((p) => {
+        const poly = piece(p);
+        const d = at(p.panelId);
+        return poly ? [{ poly: shift(poly, d), labelAt: { x: p.labelAt.x + d.x, y: p.labelAt.y + d.y }, ...(sized ? { labelSize: p.labelSize } : {}) }] : [];
+      }),
+    }));
+  const rows = onWalls(list.groups, (p) => pieceIn.get(p.panelId)?.(p.tileId, p.piece));
   // 032 — inside the niches. The back is drawn in its opening; the rest has no place on the walls.
   for (const n of list.niches) {
     const laid = layout.interiors!.find((x) => x.featureId === n.featureId)!;
@@ -278,7 +283,7 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
   }
   // Drilled holes: a different tool, but still a piece of work to tick off.
   for (const h of list.holes) {
-    const t = tileIn.get(h.panelId)?.get(h.tileId);
+    const t = h.band ? bandTiles.get(h.tileId) : tileIn.get(h.panelId)?.get(h.tileId);
     const d = at(h.panelId);
     const poly = t ? shift(t.original, d) : null;
     rows.push({
@@ -289,7 +294,7 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
       round: h.round,
       holeAt: { fromLeft: h.fromLeft, fromBottom: h.fromBottom },
       count: 1,
-      walls: panelNames(run, [h.panelId]),
+      walls: `${panelNames(run, [h.panelId])}${h.band ? ', in the band' : ''}`,
       pieces: poly ? [{ poly, labelAt: polygonCentroid(poly) }] : [],
     });
   }
@@ -299,12 +304,30 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
     title: run.name,
     tileConfig: run.tileConfig,
     rows,
-    regions: [],
+    regions: layout.band
+      ? [
+          {
+            id: 'band',
+            name: 'Band',
+            tileConfig: layout.band.tileConfig,
+            rows: onWalls(
+              list.band,
+              (p) => {
+                const t = bandTiles.get(p.tileId);
+                return t?.pieces?.[p.piece] ?? t?.clipped;
+              },
+              true
+            ),
+            box: { minX: 0, maxX: surfaces.width, minY: surfaces.height - layout.band.bottom - layout.band.height, maxY: surfaces.height - layout.band.bottom },
+          },
+        ]
+      : [],
     drawing: {
       outlines: surfaces.panels.map((p) => rect(p.origin.x, p.origin.y, p.width, p.height)),
       holes: surfaces.panels.flatMap((p) => (p.room.shape?.holes ?? []).map((h) => shift(h, p.origin))),
       tiles: [
         ...layout.panels.flatMap((p) => allPieces(p.result, at(p.panelId))),
+        ...(layout.band?.panels ?? []).flatMap((p) => allPieces(p.result, at(p.panelId))),
         ...(layout.interiors ?? []).flatMap((n) => n.faces.filter((x) => x.kind === 'back').flatMap((x) => allPieces(x.result, { x: at(n.panelId).x + x.at.x, y: at(n.panelId).y + x.at.y }))),
       ],
     },

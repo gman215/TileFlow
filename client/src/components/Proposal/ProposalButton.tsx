@@ -1,8 +1,9 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import { create } from 'zustand';
+import PartBoundary, { lazyPart } from '../Shell/PartBoundary';
 
 // The panel, its pictures and its document load on first open, not with the app.
-const ProposalPanel = lazy(() => import('./ProposalPanel'));
+const ProposalPanel = lazyPart(() => import('./ProposalPanel'));
 
 /**
  * Whether the proposal panel is open. Kept outside the button: 018 swaps the
@@ -42,8 +43,16 @@ export function ProposalHost() {
   const setOpen = usePanel((s) => s.setOpen);
   if (!open) return null;
   return (
-    <Suspense fallback={null}>
-      <ProposalPanel onClose={() => setOpen(false)} initialTab={tab} />
-    </Suspense>
+    <PartBoundary what="The proposal" onClose={() => setOpen(false)} overlay>
+      <Suspense
+        fallback={
+          <div className="fixed left-1/2 top-20 z-[100] -translate-x-1/2 rounded-full bg-white px-4 py-2 text-[13px] text-ink shadow-xl" data-testid="loading-proposal">
+            Loading the proposal…
+          </div>
+        }
+      >
+        <ProposalPanel onClose={() => setOpen(false)} initialTab={tab} />
+      </Suspense>
+    </PartBoundary>
   );
 }

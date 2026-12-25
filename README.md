@@ -78,11 +78,13 @@ The line under the toolbar always says what to do next, and **?** shows every sh
   changes made through the same store actions the buttons call, each shown as a chip, all undone by
   one **Undo AI change**
 - **Installation brief** — a **Brief** button on the stats card streams a setting-out brief for the
-  installer: where to strike the first line, the cut list, sliver and herringbone warnings, and the
-  overage the order includes. Every figure in it is the stats card's
-- **Cost estimate** — a materials and labour takeoff where the model supplies quantities and rates
-  with a stated basis, and the app does every multiplication; edit a price and the total updates
-  with no new request
+  installer, for a floor or a run of walls: where to strike the first line, the cut list, sliver and
+  herringbone warnings, and the overage the order includes. It warns if it contains a number the app
+  did not supply
+- **Cost estimate** — for the whole job. Tile, sheets, thinset, grout, trim and shower materials are
+  TileFlow's own quantities; the model adds only labour, sundries and placeholder prices, each with a
+  stated basis, and the app does every multiplication; edit a price and the total updates with no new
+  request
 - **Degrades to a working app** — With no API key, no budget, or an unreachable model, the planner
   is completely unaffected and the AI panel explains itself in one line
 
@@ -181,6 +183,8 @@ The line under the toolbar always says what to do next, and **?** shows every sh
 - **Effort Scales to the Room** — The offset search is sized to a fixed clipping budget, and dragging a corner re-clips at the last offset instead of re-searching, so reshaping a busy floor stays live
 - **Live Statistics** — A floating stats card on the canvas leads with two hero figures — **Order to buy (incl. N %)**, where N is the room's overage and **Waste %** (green ≤ 10%, red > 10%) — backed by a quiet secondary row of full / cut / total tile counts, room area, and compute time
 - **Projects** — every project you change is kept in this browser and listed under **Projects**: open, rename, save a copy, delete, export to a file, import on another device. With the Express API running, **Save** also stores it in PostgreSQL and the list shows the server's projects; without it, Save says the project is on this device only. If a project or file is rejected, the open project stays as it was. Opening a project starts a fresh undo history.
+- **Accent bands on walls** — run a level band of another tile round a shower or backsplash. Set its height and rows, or line it up with the nearest joint so the course below stays full. TileFlow cuts the wall tile around it, and counts, orders and prices the band separately.
+- **Safe updates** — a tab left open across a release keeps working. When a newer version is installed a small note offers Reload; the app never reloads by itself, and your work is written to this device first. If part of the app cannot load, it says so in its place and the rest goes on.
 - **Undo and redo everywhere** — every design change (size, tile, pattern, border, colour, walls, niches) is one step back, with buttons in the floor, wall and 3D views and Ctrl/⌘+Z. A project reopens on the view you were working in.
 - **Borders and rugs on site** — every cut border, rug and frame piece has its own letter (b1, r1, f1) on the set-out drawing, in the cut list and CSV, and in Job mode, where you tick it off and tap it to see where it goes. Each product keeps its own ticks, so changing the rug tile does not clear the field's.
 - **Mosaic sheets** — mark a small tile as sold on sheets and TileFlow orders it that way: enough sheets for every piece and for the area with its overage, counted once for the whole job even when the same mosaic is on the floor and in a niche. Sheets show on the stats cards, takeoff, set-out sheet, supplier order and proposals, and can be priced per sheet.

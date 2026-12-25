@@ -118,7 +118,10 @@ function PanelCard({ pm, index, ledger, system }: { pm: PanelMarks; index: numbe
                 const onLedger = m.fromLedger !== undefined && Math.abs(m.fromLedger) < 0.05;
                 return (
                   <tr key={i} className={onLedger ? 'bg-red-50 font-bold' : i % 2 ? 'bg-neutral-50' : ''}>
-                    <td className={td}>{f(m.height)}</td>
+                    <td className={td}>
+                      {f(m.height)}
+                      {m.band && <span className="block font-sans text-[13px] font-semibold text-neutral-700">{m.band === 'bottom' ? 'Band, bottom edge' : 'First course on the band'}</span>}
+                    </td>
                     {ledger !== undefined && (
                       <td className={td}>{onLedger ? <span className="font-sans text-red-700">Ledger</span> : `${m.fromLedger! > 0 ? '+' : '−'}${f(Math.abs(m.fromLedger!))}`}</td>
                     )}

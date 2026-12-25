@@ -16,6 +16,7 @@ import { registerServiceWorker } from './offline/registerSW';
 import { useLocalAutosave } from './offline/useLocalAutosave';
 import SaveBadge from './components/Shell/SaveBadge';
 import Announcer from './components/Shell/Announcer';
+import AppBoundary from './components/Shell/AppBoundary';
 
 // 018 R5 — the app shell and every chunk cached for offline use (production builds only).
 registerServiceWorker();
@@ -25,7 +26,10 @@ export default function App() {
   return (
     <>
       <Announcer />
-      <AppShell />
+      {/* 036 — in this file, so that the client's page (main.tsx) does not load it. */}
+      <AppBoundary>
+        <AppShell />
+      </AppBoundary>
     </>
   );
 }

@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import { Stage, Layer, Rect, Line, Text, Group, Circle } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { Polygon, WallFeature } from '@tileflow/geometry';
-import { runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import { bandOpenings, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { formatWithUnit } from '../../utils/measurements';
@@ -12,10 +12,11 @@ import { hasWebGL } from '../../utils/webgl';
 import { finishKey, resolveFinish } from '../../utils/finish';
 import { useTextureImages } from '../../hooks/useTextureImages';
 import UndoRedo from './UndoRedo';
+import PartBoundary, { lazyPart } from '../Shell/PartBoundary';
 import { finishPaint, patternProps, MAX_TEXTURED_TILES, TEXTURE_MIN_PX } from './tilePaint';
 
 // 020 — three.js and the 3D view are their own chunk, fetched the first time 3D is opened (AC-1.3).
-const WallRun3D = lazy(() => import('../../three/WallRun3D'));
+const WallRun3D = lazyPart(() => import('../../three/WallRun3D'));
 
 // The floor canvas's palette (TileCanvas), so a wall reads like a floor.
 const BG = '#1B1A18';
@@ -30,6 +31,7 @@ const MUTED = 'rgba(255,255,255,0.45)';
 const FEATURE = '#F59E0B';
 const BAD = '#F87171';
 const LEDGER = '#34D399';
+const BAND = '#E9D5FF';
 const PAD = 64;
 
 /**
@@ -97,6 +99,8 @@ export default function WallRunView() {
     () => new Map(look === 'finish' ? (layout?.interiors ?? []).filter((n) => n.ownTile).map((n) => [n.featureId, resolveFinish(finishes, finishKey(n.tileConfig, 'wall'))]) : []),
     [layout, look, finishes]
   );
+  const bandLook = useMemo(() => (layout?.band && look === 'finish' ? resolveFinish(finishes, finishKey(layout.band.tileConfig, 'wall')) : null), [layout, look, finishes]);
+  const bandImages = useTextureImages(bandLook ? [bandLook.light.image, bandLook.dark.image] : []);
   if (!run || !surfaces) return null;
 
   const d = wallDisplay(system);
@@ -169,9 +173,9 @@ export default function WallRunView() {
       <div ref={boxRef} className="relative flex-1">
         {show3d ? (
           layout ? (
-            <Suspense fallback={<p className="p-4 text-[12px] text-white/60" data-testid="loading-3d">Loading 3D…</p>}>
+            <PartBoundary what="The 3D view" onClose={() => useTileFlowStore.getState().setWallView('flat')} closeLabel="Flat view" dark><Suspense fallback={<p className="p-4 text-[12px] text-white/60" data-testid="loading-3d">Loading 3D…</p>}>
               <WallRun3D run={run} layout={layout} />
-            </Suspense>
+            </Suspense></PartBoundary>
           ) : (
             <p className="p-4 text-[12px] text-white/60">Laying out the walls…</p>
           )
@@ -205,6 +209,41 @@ export default function WallRunView() {
                     />
                   ));
                 });
+              })}
+
+              {/* 038 — the accent band, outlined so it reads as one in the cut colours too */}
+              {layout?.band?.panels.map((b) => {
+                const s = surfaces.panels.find((q) => q.panelId === b.panelId);
+                if (!s) return null;
+                const tc = layout.band!.tileConfig;
+                const own = bandLook ? finishPaint(bandLook, bandImages, Math.min(tc.width, tc.height) * scale >= TEXTURE_MIN_PX && tileCount <= MAX_TEXTURED_TILES) : null;
+                const [x, y] = [X(s.origin.x), Y(s.origin.y)];
+                return (
+                  <Group key={`band-${b.panelId}`} listening={false}>
+                    <Rect x={x} y={y + b.top * scale} width={s.width * scale} height={(b.bottom - b.top) * scale} fill={own ? own.grout : PANEL_FILL} />
+                    {b.result.tiles.flatMap((t) => {
+                      const p = own ? (t.variant === 1 ? own.dark : own.light) : null;
+                      return (t.pieces.length ? t.pieces : [t.clipped]).map((piece, k) => (
+                        <Line
+                          key={`${t.id}-${k}`}
+                          points={pts(piece, s.origin.x, s.origin.y)}
+                          closed
+                          fill={p ? p.color : t.isFull ? (t.variant === 1 ? FULL_DARK : FULL) : t.variant === 1 ? CUT_DARK : CUT}
+                          {...(p?.image ? patternProps(t.original, p.image, scale, x, y) : {})}
+                          stroke={p ? undefined : TILE_EDGE}
+                          strokeWidth={p ? 0 : 0.5}
+                          strokeEnabled={!p}
+                          perfectDrawEnabled={false}
+                        />
+                      ));
+                    })}
+                    {!own && <Line points={[x, y + b.top * scale, x + s.width * scale, y + b.top * scale]} stroke={BAND} strokeWidth={1.5} />}
+                    {!own && <Line points={[x, y + b.bottom * scale, x + s.width * scale, y + b.bottom * scale]} stroke={BAND} strokeWidth={1.5} />}
+                    {bandOpenings(s, b).map((r, i) => (
+                      <Rect key={`o${i}`} x={x + r.x * scale} y={y + r.y * scale - 1} width={r.width * scale} height={r.height * scale + 2} fill={paint ? paint.grout : PANEL_FILL} />
+                    ))}
+                  </Group>
+                );
               })}
 
               {/* 032 — a niche's back in its opening, and its shelves' front edges, as you face it */}
@@ -248,6 +287,11 @@ export default function WallRunView() {
                   />
                 </Group>
               ))}
+
+              {/* 038 — how high the band's bottom edge is, in the right margin */}
+              {layout?.band && (
+                <Text x={X(W) + 6} y={Y(H - layout.band.bottom) - font} width={PAD - 8} text={`band\n↑ ${fmt(layout.band.bottom)}`} fontSize={font - 1} fill={BAND} listening={false} />
+              )}
 
               {/* Ledger */}
               {ledger !== undefined && ledger > 0 && (

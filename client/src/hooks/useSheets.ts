@@ -1,9 +1,17 @@
 import { useMemo } from 'react';
 import { captureSurfaces } from '../components/Proposal/capture';
+import type { OptionSurface } from '../components/Proposal/types';
 import { captureStateNow, useCurrentCapture } from '../components/Proposal/useCapture';
 import { useOrderStore } from '../store/orderStore';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { sheetBoxSizes, sheetLines } from '../utils/sheets';
+
+/** The surfaces a room's or run's own card counts with: the job's, or its floor alone when 029 R4 leaves it out. */
+export function cardSurfaces(job: OptionSurface[], only: string): OptionSurface[] {
+  return job.some((s) => s.id === only || s.id.startsWith(`${only}:`))
+    ? job
+    : captureSurfaces({ ...captureStateNow(), floorOff: false, wallRuns: [] }, useOrderStore.getState()).surfaces;
+}
 
 /**
  * 035 — the job's sheets, or those of one room or run (its border, rug and
@@ -16,9 +24,7 @@ export function useSheets(only?: string) {
   return useMemo(() => {
     const mine = (id: string) => only === undefined || id === only || id.startsWith(`${only}:`);
     // 029 R4 — a floor left out of the job still has its own card.
-    const surfaces = job.some((s) => mine(s.id)) || !Object.keys(settings ?? {}).length
-      ? job
-      : captureSurfaces({ ...captureStateNow(), floorOff: false, wallRuns: [] }, useOrderStore.getState()).surfaces;
+    const surfaces = only === undefined || !Object.keys(settings ?? {}).length ? job : cardSurfaces(job, only);
     const own = surfaces.filter((s) => mine(s.id));
     return {
       lines: sheetLines(surfaces, mine),

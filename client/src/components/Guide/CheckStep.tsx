@@ -15,6 +15,7 @@ import EstimatePanel from '../AI/EstimatePanel';
 import MaterialsPanel from '../Controls/MaterialsPanel';
 import TakeoffPanel from '../Controls/TakeoffPanel';
 import AssistantPanel from '../AI/AssistantPanel';
+import PartBoundary from '../Shell/PartBoundary';
 import ProjectPanel from '../Controls/ProjectPanel';
 import type { SpaceKind } from '../../utils/guide';
 
@@ -32,9 +33,13 @@ export default function CheckStep({ kind }: { kind: SpaceKind }) {
       {kind !== 'walls' && <ShowerCheck />}
       <JobActions walls={kind === 'walls'} />
       <MaterialsPanel />
-      <EstimatePanel />
+      <PartBoundary what="The cost estimate">
+        <EstimatePanel />
+      </PartBoundary>
       {kind === 'plan' && <TakeoffPanel />}
-      <AssistantPanel />
+      <PartBoundary what="The assistant">
+        <AssistantPanel />
+      </PartBoundary>
       <ProjectPanel />
     </>
   );

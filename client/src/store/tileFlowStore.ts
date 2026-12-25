@@ -23,6 +23,7 @@ import type {
   WallRun,
   WallPanel,
   WallFeature,
+  WallBand,
   WallFeatureKind,
   RunAnchor,
   RunLayout,
@@ -72,7 +73,7 @@ import {
   applyRunChange as changeRun,
 } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
-import { EMPTY_FINISHES, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
+import { EMPTY_FINISHES, finishKey, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
 import { setRunBase } from '../utils/prefs3d';
 import { buildTemplate, type TemplateId } from './templates';
 import { useOrderStore } from './orderStore';
@@ -90,6 +91,9 @@ import {
 } from './planHelpers';
 import {
   buildRun,
+  BAND_COLOUR,
+  newBand,
+  withBand,
   nextRunName,
   defaultFeature,
   mapRun,
@@ -482,6 +486,8 @@ export interface TileFlowState {
   addFeature: (runId: string, panelId: string, kind: WallFeatureKind) => string | null;
   updateFeature: (runId: string, featureId: string, patch: Partial<Omit<WallFeature, 'id'>>) => void;
   deleteFeature: (runId: string, featureId: string) => void;
+  /** 038 — change the run's accent band; the first change makes one */
+  setBand: (runId: string, patch: Partial<WallBand>) => void;
   /** null clears the ledger */
   setStartHeight: (runId: string, mm: number | null) => void;
   setRunAnchor: (runId: string, anchor: RunAnchor | null) => void;
@@ -1950,6 +1956,15 @@ export const useTileFlowStore = create<TileFlowState>()(
       const p = run && panelOfFeature(run, featureId);
       if (!p) return;
       editRun(runId, (r) => mapPanel(r, p.id, (q) => ({ ...q, features: q.features.filter((f) => f.id !== featureId) })));
+    },
+    setBand: (runId, patch) => {
+      const { wallRuns, runLayouts, system, finishes } = get();
+      const run = wallRuns.find((r) => r.id === runId);
+      if (!run) return;
+      const band = withBand(run.band ?? newBand(run, runLayouts[runId], system), patch);
+      editRun(runId, (r) => ({ ...r, band }));
+      const key = finishKey(band.tile, 'wall');
+      if (!run.band && !finishes.tiles[key] && key !== finishKey(run.tileConfig, 'wall')) set({ finishes: setFinishIn(finishes, key, { color: BAND_COLOUR }) });
     },
     setStartHeight: (runId, mm) =>
       editRun(runId, (r) => {

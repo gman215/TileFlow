@@ -32,6 +32,11 @@ export interface MaterialLine {
   how: string;
   /** From the layout, or from the installer's own coverage in My prices */
   source: 'computed' | 'list';
+  kind: 'thinset' | 'grout' | 'membrane' | 'other';
+  /** 037 — a computed bag's weight, lb or kg */
+  bag?: number;
+  /** 037 — My prices' price for one, 0 when it has none */
+  price?: number;
 }
 
 type Surface = Pick<OptionSurface, 'kind' | 'name' | 'areaMm2' | 'tile' | 'product' | 'look'>;
@@ -62,6 +67,8 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       need: `${about(n.bags)} bags of ${size} ${system === 'imperial' ? 'lb' : 'kg'}`,
       how: n.notches.map((x) => notchName(x, system)).join(' and '),
       source: 'computed',
+      kind: 'thinset',
+      bag: size,
     };
   });
   const colours = groutNeeds(left('grout'), settings);
@@ -75,6 +82,8 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       need: `${about(b.need)} ${system === 'imperial' ? 'lb' : 'kg'}`,
       how: 'incl. 10 % waste',
       source: 'computed',
+      kind: 'grout',
+      bag: b.size,
     };
   });
   const own = typed
@@ -88,6 +97,8 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       need: `${about(surfaces.filter((s) => m.on === 'all' || s.kind === m.on).reduce((a, s) => a + areaQty(s.areaMm2, list!.unit), 0) / m.coverage)} ${m.unit.trim() || 'unit'}`,
       how: `your coverage in My prices, ${m.coverage} ${list!.unit === 'm2' ? 'm²' : 'ft²'} each`,
       source: 'list',
+      kind: m.kind,
+      price: m.price,
     }));
   return [...own, ...thinset, ...grout];
 }
