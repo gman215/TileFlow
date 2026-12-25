@@ -24,6 +24,7 @@ import type {
   WallPanel,
   WallFeature,
   WallBand,
+  WallBench,
   WallFeatureKind,
   RunAnchor,
   RunLayout,
@@ -93,7 +94,9 @@ import {
   buildRun,
   BAND_COLOUR,
   newBand,
+  newBench,
   withBand,
+  withBench,
   nextRunName,
   defaultFeature,
   mapRun,
@@ -488,6 +491,8 @@ export interface TileFlowState {
   deleteFeature: (runId: string, featureId: string) => void;
   /** 038 — change the run's accent band; the first change makes one */
   setBand: (runId: string, patch: Partial<WallBand>) => void;
+  /** 039 — change the bench on a wall; the first change makes one */
+  setBench: (runId: string, panelId: string, patch: Partial<WallBench>) => void;
   /** null clears the ledger */
   setStartHeight: (runId: string, mm: number | null) => void;
   setRunAnchor: (runId: string, anchor: RunAnchor | null) => void;
@@ -1965,6 +1970,10 @@ export const useTileFlowStore = create<TileFlowState>()(
       editRun(runId, (r) => ({ ...r, band }));
       const key = finishKey(band.tile, 'wall');
       if (!run.band && !finishes.tiles[key] && key !== finishKey(run.tileConfig, 'wall')) set({ finishes: setFinishIn(finishes, key, { color: BAND_COLOUR }) });
+    },
+    setBench: (runId, panelId, patch) => {
+      const { system } = get();
+      editRun(runId, (r) => mapPanel(r, panelId, (p) => ({ ...p, bench: withBench(p.bench ?? newBench(r, p, system), patch) })));
     },
     setStartHeight: (runId, mm) =>
       editRun(runId, (r) => {

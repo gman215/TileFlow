@@ -294,7 +294,7 @@ export function layoutNiche(
 
 /** One tile product of a run: what is laid in it, on the walls and inside the niches. */
 export interface RunProduct {
-  /** 'wall': the run's tile, with the insides laid in it. 'niche': another tile, inside niches only. 'band': 038's. 'bench': another tile, on benches only (039). */
+  /** 'wall': the run's tile, with the insides laid in it. 'niche': another tile, inside niches only. 'band': 038's. 'bench': another tile, on benches only (039); a bench in a niche's or the band's tile is in that one. */
   kind: 'wall' | 'niche' | 'band' | 'bench';
   tileConfig: TileConfig;
   /** Counts and areas, insides included; `tiles` is empty. The run's tile keeps the walls' waste. */
@@ -348,7 +348,12 @@ export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLa
   for (const g of others) out.push({ kind: 'niche', tileConfig: g[0].tileConfig, result: addUp(g.map((n) => n.total), g[0].tileConfig), niches: refs(g) });
   // Last, so the niches' own lines stay where they were.
   if (layout.band) out.push({ kind: 'band', tileConfig: layout.band.tileConfig, result: layout.band.total, niches: [] });
-  for (const g of benchesByTile(layout.benches?.filter((b) => b.ownTile))) out.push({ kind: 'bench', tileConfig: g[0].tileConfig, result: addUp(g.map((b) => b.total), g[0].tileConfig), niches: [], ...benchRefs(g) });
+  for (const g of benchesByTile(layout.benches?.filter((b) => b.ownTile))) {
+    // In a niche's or the band's tile it is more of that product, rounded up with it once.
+    const same = out.find((p, i) => i > 0 && sameTile(p.tileConfig, g[0].tileConfig));
+    if (same) Object.assign(same, { result: addUp([same.result, ...g.map((b) => b.total)], same.tileConfig), ...benchRefs(g) });
+    else out.push({ kind: 'bench', tileConfig: g[0].tileConfig, result: addUp(g.map((b) => b.total), g[0].tileConfig), niches: [], ...benchRefs(g) });
+  }
   return out;
 }
 

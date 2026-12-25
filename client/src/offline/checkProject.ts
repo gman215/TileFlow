@@ -80,6 +80,12 @@ function problem(p: ProjectPayload): string | null {
     count(r.panels.reduce((sum, x) => sum + x.width * x.height, 0), r.tileConfig);
     // 038 — an accent band round the walls.
     if (r.band?.on) count(r.panels.reduce((sum, x) => sum + x.width, 0) * r.band.rows * r.band.tile.height, r.band.tile);
+    // 039 — a bench: its top, front and two ends.
+    for (const x of r.panels) {
+      const b = x.bench;
+      const w = Math.min(b?.width ?? x.width, x.width);
+      if (b?.on) count(w * b.depth + (w + 2 * b.depth) * b.height, b.tile ?? r.tileConfig);
+    }
     // 032 — a niche's back and returns, and both faces of each shelf.
     for (const f of r.panels.flatMap((x) => x.features)) {
       const n = f.interior;

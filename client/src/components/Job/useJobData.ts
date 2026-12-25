@@ -26,7 +26,7 @@ import {
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { useSheetRooms, type SheetRoom } from '../Print/SetOutSheet';
-import { buildRunCutList, nicheFaces, nicheTitle, panelNames } from '../Controls/RunStatsPanel';
+import { benchFaces, buildRunCutList, nicheFaces, nicheTitle, panelNames } from '../Controls/RunStatsPanel';
 import { colourOrders as colourOrdersOf, layoutOrder, lineNames, productLines } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
 import { useBufferOf } from '../../store/orderStore';
@@ -74,10 +74,10 @@ export interface JobRow {
   pieces: JobPiece[];
 }
 
-/** 034 — a border's, rug's or frame's cuts, or a run's band's (038): a product of its own, ticked apart from the field. */
+/** 034 — a border's, rug's or frame's cuts, or a run's band's (038) or benches' (039): a product of its own, ticked apart from the field. */
 export interface JobRegion {
-  id: RegionId | 'band';
-  /** "Border", "Rug", "Rug frame", "Band" */
+  id: RegionId | 'band' | `bench${number | ''}`;
+  /** "Border", "Rug", "Rug frame", "Curb", "Band", "Bench" */
   name: string;
   tileConfig: TileConfig;
   rows: JobRow[];
@@ -119,7 +119,7 @@ export interface JobData {
   tileConfig: TileConfig;
   /** The field's cuts, or the run's */
   rows: JobRow[];
-  /** 034 — then each region's; on a run, its band's (038) */
+  /** 034 — then each region's; on a run, its band's (038) and benches' (039) */
   regions: JobRegion[];
   drawing: JobDrawing;
   order: JobOrder;
@@ -298,16 +298,44 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
       pieces: poly ? [{ poly, labelAt: polygonCentroid(poly) }] : [],
     });
   }
+  // 039 — the benches. Their fronts are drawn in place; tops and ends have no place on the walls.
+  const boxes = (layout.benches ?? []).map((b) => ({ b, d: { x: at(b.panelId).x + b.box.x, y: at(b.panelId).y + b.box.y + (b.slab ?? 0) } }));
+  const benchRegions: JobRegion[] = list.bench.map((x, i) => {
+    const mine = boxes.filter(({ b }) => x.panelIds.includes(b.panelId));
+    return {
+      id: i === 0 ? 'bench' : `bench${i + 1}`,
+      name: list.bench.length > 1 ? `Bench, ${panelNames(run, x.panelIds).toLowerCase()}` : 'Bench',
+      tileConfig: x.tileConfig,
+      rows: x.groups.map((g) => ({
+        id: g.label,
+        kind: g.kind,
+        ...(g.variant !== undefined ? { variant: g.variant } : {}),
+        width: g.width,
+        height: g.height,
+        ...(g.notch ? { notch: g.notch } : {}),
+        count: g.count,
+        walls: `Bench on ${benchFaces(run, g).toLowerCase()}`,
+        pieces: g.pieces.flatMap((p) => {
+          if (p.faceId !== 'front') return [];
+          const { b, d } = mine.find((m) => m.b.panelId === p.panelId)!;
+          const t = b.faces.find((f) => f.id === 'front')!.result.tiles.find((q) => q.id === p.tileId)!;
+          return [{ poly: shift(t.pieces?.[p.piece] ?? t.clipped, d), labelAt: { x: p.labelAt.x + d.x, y: p.labelAt.y + d.y }, labelSize: p.labelSize }];
+        }),
+      })),
+      box: boundingBox({ vertices: mine.flatMap(({ b, d }) => rect(d.x, d.y, b.box.width, b.box.height - (b.slab ?? 0)).vertices) }),
+    };
+  });
   return {
     scope: 'run',
     scopeKey: `run:${run.id}`,
     title: run.name,
     tileConfig: run.tileConfig,
     rows,
-    regions: layout.band
+    regions: [
+      ...(layout.band
       ? [
           {
-            id: 'band',
+            id: 'band' as const,
             name: 'Band',
             tileConfig: layout.band.tileConfig,
             rows: onWalls(
@@ -321,13 +349,20 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
             box: { minX: 0, maxX: surfaces.width, minY: surfaces.height - layout.band.bottom - layout.band.height, maxY: surfaces.height - layout.band.bottom },
           },
         ]
-      : [],
+      : []),
+      ...benchRegions,
+    ],
     drawing: {
       outlines: surfaces.panels.map((p) => rect(p.origin.x, p.origin.y, p.width, p.height)),
-      holes: surfaces.panels.flatMap((p) => (p.room.shape?.holes ?? []).map((h) => shift(h, p.origin))),
+      holes: surfaces.panels.flatMap((p) => [
+        ...(p.room.shape?.holes ?? []).map((h) => shift(h, p.origin)),
+        // 039 — where a bench's end stands against the next wall.
+        ...(p.covered ?? []).filter((c) => c.bench !== p.panelId).map((c) => shift(rect(c.x, c.y, c.width, c.height), p.origin)),
+      ]),
       tiles: [
         ...layout.panels.flatMap((p) => allPieces(p.result, at(p.panelId))),
         ...(layout.band?.panels ?? []).flatMap((p) => allPieces(p.result, at(p.panelId))),
+        ...boxes.flatMap(({ b, d }) => b.faces.filter((f) => f.id === 'front').flatMap((f) => allPieces(f.result, d))),
         ...(layout.interiors ?? []).flatMap((n) => n.faces.filter((x) => x.kind === 'back').flatMap((x) => allPieces(x.result, { x: at(n.panelId).x + x.at.x, y: at(n.panelId).y + x.at.y }))),
       ],
     },

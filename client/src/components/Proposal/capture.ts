@@ -125,9 +125,9 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
       continue;
     }
     // 032 — niche insides: in the run's own surface when they are its tile, else a surface each product.
-    runLines(run, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern)).forEach((l, i) => {
+    runLines(run, layout, bufferOf(order, 'run', run.id, run.tileConfig.pattern)).forEach((l) => {
       const wall = l.id === 'wall';
-      const name = wall ? run.name : `${run.name.slice(0, 88)} — ${l.id === 'band' ? 'band' : `niche${i > 1 ? ` ${i}` : ''}`}`;
+      const name = wall ? run.name : `${run.name.slice(0, 88)} — ${l.id.replace(/\d+$/, ' $&')}`;
       surfaces.push({
         ...surfaceOf(wall ? run.id : `${run.id}:${l.id}`, 'wall', name, l.tile, l.counts, l.pct, s),
         areaMm2: l.areaMm2,
@@ -180,8 +180,8 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
     .join('|');
 }
 
-/** 017 — a region surface's id is its room's plus this; 032, 038 — a niche's own tile and the band, their run's. */
-export const REGION_SUFFIX = /:(border|inlay|frame|niche\d*|band)$/;
+/** 017 — a region surface's id is its room's plus this; 032, 038, 039 — a niche's or bench's own tile and the band, their run's; a curb, its floor's. */
+export const REGION_SUFFIX = /:(border|inlay|frame|curb|niche\d*|band|bench\d*)$/;
 
 /**
  * JSON with object keys sorted, so equal data is equal text. With `round`,

@@ -88,7 +88,7 @@ export default function LocateThumb({ job, row }: { job: JobData; row: JobRow })
       <figcaption className="mt-1 text-[15px]">
         <b>{row.id}</b> — {row.count} {row.count === 1 ? 'piece' : 'pieces'}
         {/* 032 — a niche's sides, sill and shelves have no place on the unfolded walls */}
-        {row.pieces.length === 0 ? `: ${row.walls ?? 'not on this drawing'}. The set-out sheet draws the inside unfolded.` : `, in orange${job.scope === 'run' ? ' (walls unfolded, left to right)' : ''}${row.pieces.length < row.count ? '; the rest are not face on' : ''}.`}
+        {row.pieces.length === 0 ? `: ${row.walls ?? 'not on this drawing'}. The set-out sheet draws the ${row.walls?.startsWith('Bench') ? 'bench' : row.walls?.startsWith('Curb') ? 'curb' : 'inside'} unfolded.` : `, in orange${job.scope === 'run' ? ' (walls unfolded, left to right)' : ''}${row.pieces.length < row.count ? '; the rest are not face on' : ''}.`}
       </figcaption>
     </figure>
   );

@@ -363,6 +363,21 @@ const WallFeatureSchema = z
   })
   .refine((f) => !f.interior || f.kind === 'niche', { path: ['interior'], message: 'Only a niche has an inside' });
 
+/** 039 — a bench against a wall: its full width without one. */
+const WallBenchSchema = z
+  .object({
+    on: z.boolean(),
+    side: z.enum(['left', 'right']),
+    offset: Pos,
+    width: Len.optional(),
+    height: Len,
+    depth: Len,
+    slab: z.number().finite().min(1).max(200).optional(),
+    tile: PlanTileSchema.strict().optional(),
+    against: z.object({ left: z.boolean().optional(), right: z.boolean().optional() }).strict().optional(),
+  })
+  .strict();
+
 const WallPanelSchema = z.object({
   id: Id,
   width: Len,
@@ -371,6 +386,7 @@ const WallPanelSchema = z.object({
   corner: z.enum(['inside', 'outside']).optional(),
   continuity: z.enum(['wrap', 'restart']).optional(),
   source: z.object({ wallId: Id, roomId: Id }).optional(),
+  bench: WallBenchSchema.optional(),
 });
 
 const RunAnchorSchema = z.discriminatedUnion('kind', [

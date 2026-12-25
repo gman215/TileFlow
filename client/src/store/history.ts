@@ -129,6 +129,7 @@ export const STEPS: { [K in keyof Actions]?: true | Key<Actions[K]> } = {
   updateFeature: (_run, id, patch) => `feature:${id}:${fields(patch)}`,
   deleteFeature: true,
   setBand: (id, patch) => `band:${id}:${fields(patch)}`,
+  setBench: (id, panel, patch) => `bench:${id}:${panel}:${fields(patch)}`,
   setStartHeight: (id) => `ledger:${id}`,
   setRunAnchor: true,
   applyRunChange: true,

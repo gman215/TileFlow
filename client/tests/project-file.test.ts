@@ -115,6 +115,24 @@ it('brings an accent band back exactly, on or off, and counts its tiles (038)', 
   }
 });
 
+it('brings a bench back exactly, on or off, and counts its tiles (039)', async () => {
+  waveSix();
+  const { id, panels } = s().wallRuns[0];
+  s().setBench(id, panels[1].id, { on: true });
+  s().setBench(id, panels[1].id, { side: 'right', offset: 12.5, width: 700, slab: 20, against: { right: true }, tile: { width: 50, height: 50, grout: 2, pattern: 'hexagon' } });
+  for (const on of [true, false]) {
+    s().setBench(id, panels[1].id, { on });
+    const payload = JSON.parse(JSON.stringify(projectPayload()));
+    expect(payload.walls[0].panels[1].bench).toMatchObject({ on, side: 'right', offset: 12.5, width: 700, slab: 20, against: { right: true } });
+    expect(await parseFile(toFile(payload))).toEqual({ ok: true, payload });
+    expect(await importFile(file(toFile(payload)))).toBe(true);
+    expect(JSON.parse(JSON.stringify(projectPayload())).walls).toEqual(payload.walls);
+    Object.assign(payload.walls[0].panels[1].bench.tile, { width: 0.01 });
+    // Off, it lays nothing.
+    expect((await parseFile(toFile(payload))).ok).toBe(!on);
+  }
+});
+
 it('brings a mosaic on sheets, and an option counted in them, back exactly (035)', async () => {
   waveSix();
   const sheets = { '50x50': { pieces: 36, width: 300, height: 300, perBox: 11 }, '100x100': { pieces: 9 } };

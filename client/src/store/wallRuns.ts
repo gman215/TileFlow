@@ -1,4 +1,4 @@
-import type { NicheInterior, OptimizationWeights, RunLayout, TileConfig, WallBand, WallFeature, WallFeatureKind, WallPanel, WallRun } from '@tileflow/geometry';
+import type { NicheInterior, OptimizationWeights, RunLayout, TileConfig, WallBand, WallBench, WallFeature, WallFeatureKind, WallPanel, WallRun } from '@tileflow/geometry';
 import { bandHeight, bandStart, DEFAULT_NICHE_DEPTH, MAX_BAND_ROWS, MM_PER_INCH, newId } from '@tileflow/geometry';
 
 /**
@@ -125,6 +125,40 @@ export function withBand(b: WallBand, patch: Partial<WallBand>): WallBand {
   next.bottom = next.bottom >= 0 ? Math.min(next.bottom, 20_000) : b.bottom;
   next.rows = Math.max(1, Math.min(MAX_BAND_ROWS, Math.round(next.rows) || b.rows));
   if (!(next.tile.width > 0) || !(next.tile.height > 0)) next.tile = b.tile;
+  return next;
+}
+
+/** 039 — a wall's first bench: all of it, 18 × 15 in, no deeper than the walls it meets. Alone in its run, it stands between two others. */
+export function newBench(run: WallRun, p: WallPanel, system: System): WallBench {
+  const i = run.panels.indexOf(p);
+  const beside = [run.panels[i - 1]?.corner !== 'outside' ? run.panels[i - 1] : undefined, p.corner !== 'outside' ? run.panels[i + 1] : undefined];
+  const depth = Math.min(L(system, 15, 380), ...beside.flatMap((q) => (q ? [q.width] : [])));
+  const height = p.height > L(system, 30, 750) ? L(system, 18, 450) : p.height / 2;
+  return { on: true, side: 'left', offset: 0, height, depth, ...(run.panels.length === 1 ? { against: { left: true, right: true } } : {}) };
+}
+
+/** 039 — a new slab top's thickness. */
+export const slabThickness = (system: System): number => L(system, 0.75, 20);
+/** 039 — a bench's width when it stops being its wall's: half of it. */
+export const partWidth = (p: Pick<WallPanel, 'width'>, system: System): number => Math.max(L(system, 1, 25), Math.round(p.width / 2 / L(system, 1, 10)) * L(system, 1, 10));
+
+/** 039 — a bench with a change made to it; a size that is not one is left as it was. */
+export function withBench(b: WallBench, patch: Partial<WallBench>): WallBench {
+  const next = { ...b, ...patch };
+  if (!(next.height > 0)) next.height = b.height;
+  if (!(next.depth > 0)) next.depth = b.depth;
+  if (!(next.offset >= 0)) next.offset = b.offset;
+  if (next.width !== undefined && !(next.width > 0)) next.width = b.width;
+  if (next.slab !== undefined && !(next.slab >= 1 && next.slab <= 200)) next.slab = b.slab;
+  // Absent, not undefined: what is saved is what is compared and laid.
+  if (next.width === undefined) delete next.width;
+  if (next.slab === undefined) delete next.slab;
+  if (!next.tile) delete next.tile;
+  if (next.against) {
+    const { left, right } = next.against;
+    if (left || right) next.against = { ...(left ? { left } : {}), ...(right ? { right } : {}) };
+    else delete next.against;
+  } else delete next.against;
   return next;
 }
 

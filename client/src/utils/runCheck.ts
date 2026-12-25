@@ -9,12 +9,13 @@ import { formatCut, type Tone } from './guide';
  * formats lengths in the user's units.
  */
 
-const FEATURE_WORD: Record<WallFeatureKind, string> = {
+const FEATURE_WORD: Record<WallFeatureKind | 'bench', string> = {
   niche: 'niche',
   valve: 'valve',
   window: 'window',
   outlet: 'outlet',
   'cut-out': 'cut-out',
+  bench: 'bench',
 };
 
 const wall = (panel: number) => `wall ${panel + 1}`;
