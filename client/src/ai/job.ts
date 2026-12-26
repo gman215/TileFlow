@@ -65,7 +65,7 @@ import { runRows } from '../utils/runCheck';
 import { benchEdges, capEdges, nicheEdges, runLines } from '../utils/runOrder';
 import { rowText, sheetBoxSizes, sheetLines, buyText, type SheetLine } from '../utils/sheets';
 import { heatedRooms, heatText, roomHeat } from '../utils/heat';
-import { roomStrips, stripsText } from '../utils/strips';
+import { jobStrips, roomStrips, stripsText } from '../utils/strips';
 import { curbText, jointsNote, lengthText, mortarText, showerCheckRows, showerOrderText } from '../utils/shower';
 
 const store = () => useTileFlowStore.getState();
@@ -556,7 +556,7 @@ export function estimateJob(): EstimateJob | null {
   }
   const niches = surfaces.reduce((a, s) => a + (s.niches ?? 0), 0);
   const names = [...places.values()];
-  const strips = stripsOf(store().strips, store().plan);
+  const strips = jobStrips(captureStateNow());
   const heated = heatedRooms(captureStateNow()).filter((r) => r.plan.picks.length > 0);
   const job = bounded({
     scope: 'job',

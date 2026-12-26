@@ -1,5 +1,5 @@
 /** 045 — doorway strips in words: their names, which doors they are at, and what the job buys. */
-import { stripNeeds, stripsOf, type DerivedFloors, type DoorStrip, type Opening, type Plan, type StripKind, type StripNeed } from '@tileflow/geometry';
+import { STRIP_KINDS, stripNeeds, stripsOf, type DerivedFloors, type DoorStrip, type Opening, type Plan, type StripKind, type StripNeed } from '@tileflow/geometry';
 import { formatWithUnit, type MeasurementSystem } from './measurements';
 
 export const STRIP_NAMES: Record<StripKind, string> = {
@@ -52,6 +52,9 @@ function touches(plan: Plan, ring: { x: number; y: number }[], o: Opening): bool
 
 export const doorName = (s: WithPlan, o: Opening) => doorRooms(s, o).map((r) => r.name).join(' – ') || 'Door';
 
+/** The strips the job buys: none for a single floor that is not counted (029), whose doorways they are. */
+export const jobStrips = (s: { strips?: DoorStrip[]; plan: Plan | null; floorOff?: boolean }) => (s.floorOff && !s.plan ? [] : stripsOf(s.strips ?? [], s.plan));
+
 /** The strips at the doors of one plan room. */
 export function roomStrips(s: WithPlan & { strips: DoorStrip[] }, roomId: string) {
   return stripsOf(s.strips, s.plan).filter((x) => {
@@ -60,18 +63,25 @@ export function roomStrips(s: WithPlan & { strips: DoorStrip[] }, roomId: string
   });
 }
 
-/** "T-bar strip 32 in; Stone threshold 30 in" */
-export const stripsText = (list: { kind: StripKind; length: number }[], system: MeasurementSystem) => list.map((x) => `${STRIP_NAMES[x.kind]} ${stripLength(x.length, system)}`).join('; ');
+/** Lengths in words, each width once: "3 × 32 in", "30 in" */
+function each(lengths: number[], system: MeasurementSystem): string[] {
+  const n = new Map<string, number>();
+  for (const l of lengths) n.set(stripLength(l, system), (n.get(stripLength(l, system)) ?? 0) + 1);
+  return [...n].map(([l, c]) => (c > 1 ? `${c} × ${l}` : l));
+}
+
+/** "T-bar strip 32 in; Stone threshold 2 × 30 in" */
+export const stripsText = (list: { kind: StripKind; length: number }[], system: MeasurementSystem) =>
+  STRIP_KINDS.filter((k) => list.some((x) => x.kind === k)).map((k) => `${STRIP_NAMES[k]} ${each(list.filter((x) => x.kind === k).map((x) => x.length), system).join(', ')}`).join('; ');
 
 /** What a material line says of one kind. */
 export function stripWords(n: StripNeed, system: MeasurementSystem) {
-  const each = n.lengths.length > 6 ? `${n.lengths.length} doorways` : n.lengths.map((l) => stripLength(l, system)).join(' + ');
   if (n.kind === 'stone')
     return { name: STRIP_NAMES.stone, unit: `${n.qty === 1 ? 'piece' : 'pieces'} (${stripLength(n.size, system)})`, need: n.lengths.length > 1 ? `one for each of ${n.lengths.length} doorways` : 'one doorway', how: 'that long or longer, and cut to fit' };
   return {
     name: STRIP_NAMES[n.kind],
     unit: `${n.qty === 1 ? 'length' : 'lengths'} (${system === 'imperial' ? '8 ft 2 1/2 in' : '2.5 m'})`,
-    need: each,
+    need: each(n.lengths, system).join(' + '),
     how: n.joined ? 'a doorway is wider than one length, so its strip has a joint' : 'each doorway in one piece',
   };
 }

@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { stripsOf } from '@tileflow/geometry';
 import { captureStateNow, useCurrentCapture } from '../components/Proposal/useCapture';
 import type { OptionSurface } from '../components/Proposal/types';
 import { effectiveList, usePriceListStore } from '../store/priceListStore';
@@ -10,6 +9,7 @@ import { useTileFlowStore } from '../store/tileFlowStore';
 import { captureSurfaces, geometrySig, REGION_SUFFIX } from '../components/Proposal/capture';
 import { materialLines, type JobExtras } from '../utils/materials';
 import { heatedRooms } from '../utils/heat';
+import { jobStrips } from '../utils/strips';
 import { needsPlaces, settingPlaces } from '../utils/setting';
 
 /**
@@ -22,7 +22,7 @@ export function jobExtras(option?: OptionSurface[]): JobExtras | null {
   const setting = order.setting ?? {};
   const now = captureStateNow();
   const heat = heatedRooms(now);
-  const strips = stripsOf(now.strips ?? [], now.plan);
+  const strips = jobStrips(now);
   if (!Object.keys(setting).length && !heat.length && !strips.length) return null;
   const same = !option || geometrySig(option) === geometrySig(captureSurfaces(now, order).surfaces);
   return {

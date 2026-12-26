@@ -10,7 +10,9 @@ forgotten stops the job. The app knows the doors of a plan and nothing about the
 - **AC-2** THE user SHALL add a doorway by its width alone, with a plan or without.
 - **AC-3** Metal strips are counted in 2.5 m (8 ft 2 1/2 in) lengths, each doorway in one piece, 3 mm lost a cut. One
   wider than a length is joined, and the line says so. Stone is counted by the piece, with the least length to buy.
-- **AC-4** The strips are on the materials list, order, estimate, printed sheet, Job mode and brief. Something in My prices
+- **AC-4** The strips are on the materials list, order, estimate, printed sheet, Job mode and brief. On a plan, one added
+  by its width belongs to no room: it is on the materials list, not on a room's sheet. A single floor that is not counted
+  (029) has none bought; a strip makes the floor the app opened with one to count. Something in My prices
   that is plainly a doorway strip and priced by area is not bought as well.
 - **AC-5** A strip at a plan's door is drawn there. When the door goes, its strip goes; undo brings back both.
 - **AC-6** Each edit is one undo step, kept through save, reopen, export and import.

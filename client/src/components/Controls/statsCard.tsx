@@ -21,10 +21,21 @@ const subscribe = (f: () => void) => {
   return () => void listeners.delete(f);
 };
 
+/** A phone on its side is as wide as a small tablet, but has as little room for a card. */
+const LOW = '(pointer: coarse) and (max-height: 500px)';
+const media = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(LOW) : null);
+const low = () => media()?.matches ?? false;
+const onLow = (f: () => void) => {
+  const m = media();
+  m?.addEventListener('change', f);
+  return () => m?.removeEventListener('change', f);
+};
+
 /** Whether the floor's, walls' and stairs' figures are down to one line: one choice for the three. */
 export function useStatsCollapsed(): [boolean, () => void] {
-  const phone = useShell().mode === 'phone';
-  const open = useSyncExternalStore(subscribe, () => phoneOpen);
+  const small = useShell().mode === 'phone';
+  const phone = useSyncExternalStore(onLow, low, () => false) || small;
+  const open = useSyncExternalStore(subscribe, () => phoneOpen, () => phoneOpen);
   const [saved, setSaved] = useState(readCollapsed);
   if (phone) {
     return [
@@ -48,8 +59,8 @@ export function useStatsCollapsed(): [boolean, () => void] {
   ];
 }
 
-/** An opened card leaves at least part of the drawing in view, and scrolls. */
-export const CARD_FIT = 'max-w-[calc(100%-24px)] max-h-[calc(100%-150px)] overflow-y-auto';
+/** An opened card leaves at least part of the drawing in view, and scrolls; a phone on its side is too low for that, so there it may cover it. */
+export const CARD_FIT = 'max-w-[calc(100%-24px)] max-h-[max(calc(100%-150px),min(220px,calc(100%-24px)))] overflow-y-auto';
 
 /** The card as one line; a tap opens it. */
 export function StatsLine({ onOpen, waste, wasteColor, children }: { onOpen: () => void; waste: string; wasteColor: string; children: ReactNode }) {

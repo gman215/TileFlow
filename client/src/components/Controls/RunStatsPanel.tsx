@@ -191,7 +191,7 @@ export default function RunStatsPanel() {
 
   return (
     <>
-      <div className={`absolute bottom-3 left-3 z-10 rounded-xl p-4 text-white ${CARD_FIT}`} style={CARD_STYLE} data-testid="run-stats">
+      <div className={`absolute bottom-3 left-3 z-10 rounded-xl p-4 pr-9 text-white coarse:pr-12 sun-stats-card ${CARD_FIT}`} style={CARD_STYLE} data-testid="run-stats">
         <CollapseButton onClick={toggle} />
         <div className="flex gap-8 pr-5 coarse:pr-8">
           <div>

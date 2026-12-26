@@ -1,6 +1,8 @@
 import type { DoorStrip } from '@tileflow/geometry';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
+import { BriefIn, EstimateIn } from '../../api/_lib/schemas';
 import { appCounts } from '../src/ai/estimate';
+import { buildBriefRequest, buildEstimateRequest } from '../src/api/ai';
 import { estimateJob, jobNow } from '../src/ai/job';
 import { captureSurfaces } from '../src/components/Proposal/capture';
 import { fillOption } from '../src/components/Proposal/fill';
@@ -113,6 +115,51 @@ describe('what is bought', () => {
     expect(leftOutNote(jobExtras(surfaces))).toContain('doorway strips');
   });
   it.each([['Marble saddle', true], ['T-molding', true], ['Carpet strip', true], ['Schluter RENO-T transition', true], ['Edge trim', false], ['Backer board', false], ['Tack strips', false], ['T-square', false]])('%s: %s', (n, want) => expect(isStrip(n)).toBe(want));
+});
+
+describe('a floor that is not counted', () => {
+  it('a strip on the floor the app opened with makes it one to count, beside walls or stairs', () => {
+    for (const add of [() => s().addRun('shower'), () => s().addStair()]) {
+      reset();
+      s().addStrip({ length: 800 });
+      add();
+      layAll();
+      expect(captureStateNow().floorOff).toBe(false);
+      expect(lines()).toHaveLength(1);
+    }
+  });
+  it('left out by hand: its strips are not bought, nor in the estimate', () => {
+    plain();
+    s().addStrip({ length: 800 });
+    s().addRun('shower');
+    layAll();
+    expect(lines()).toHaveLength(1);
+    useOrderStore.getState().setFloor(false);
+    expect(lines()).toEqual([]);
+    expect(JSON.stringify(estimateJob())).not.toMatch(/strip/i);
+    useOrderStore.getState().setFloor(true);
+    expect(lines()).toHaveLength(1);
+  });
+});
+
+it('thirty doorways: every length is on the list, and the AI’s requests fit, with no length cut short', () => {
+  plain();
+  for (let i = 0; i < MAX_STRIPS; i++) s().addStrip({ length: (90 + i / 16) * IN });
+  layAll();
+  expect(lines()[0].need.split(' + ')).toHaveLength(MAX_STRIPS);
+  const { job } = estimateJob()!;
+  const sent = (x: unknown) => JSON.parse(JSON.stringify(x));
+  expect(EstimateIn.safeParse(sent(buildEstimateRequest({ tile: 4, tileUnit: 'tile', adhesive: 0.6, grout: 2, labour: 55 }, '$'))).error?.issues ?? []).toEqual([]);
+  expect(BriefIn.safeParse(sent(buildBriefRequest())).error?.issues ?? []).toEqual([]);
+  const said = job.facts.find((f) => f.label === 'Doorway strips')!.value;
+  expect(said.match(/ in\b/g)).toHaveLength(MAX_STRIPS);
+  expect(said).toMatch(/ in$/);
+});
+it('doorways of one width are said once', () => {
+  plain();
+  for (const w of [32, 32, 32, 30]) s().addStrip({ length: w * IN });
+  layAll();
+  expect(short()[0][3]).toBe('3 × 32 in + 30 in');
 });
 
 describe('at a plan’s door', () => {

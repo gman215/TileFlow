@@ -67,7 +67,7 @@ export default function StairStatsPanel() {
   const small = 'mt-0.5 max-w-[250px] text-[11px] text-white/80';
   return (
     <>
-      <div className={`absolute bottom-3 left-3 z-10 rounded-xl p-4 text-white ${CARD_FIT}`} style={CARD_STYLE} data-testid="stair-stats">
+      <div className={`absolute bottom-3 left-3 z-10 rounded-xl p-4 pr-9 text-white coarse:pr-12 sun-stats-card ${CARD_FIT}`} style={CARD_STYLE} data-testid="stair-stats">
         <CollapseButton onClick={toggle} />
         <div className="flex gap-8 pr-5 coarse:pr-8">
           <div>

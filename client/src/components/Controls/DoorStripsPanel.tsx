@@ -104,7 +104,7 @@ export default function DoorStripsPanel() {
       ))}
       {inUse.size > 0 && (
         <p className={muted}>
-          Measure between the door jambs{doors.length > 0 && '; the opening in the plan is a little wider'}. What to buy is in Materials.{typed.length > 0 && ' A doorway added by its width is counted but not drawn.'}
+          Measure between the door jambs{doors.length > 0 && '; the opening in the plan is a little wider'}. What to buy is in Materials.{typed.length > 0 && (plan ? ' A doorway added by its width is counted there, but not drawn or on a room’s sheet.' : ' It is counted there, not drawn.')}
         </p>
       )}
     </section>
