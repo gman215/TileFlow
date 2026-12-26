@@ -169,6 +169,32 @@ const baseboardSchema = <W extends z.ZodTypeAny>(wall: W) =>
     .strict()
     .refine((b) => b.source !== 'own' || b.tile, 'A baseboard in its own tile needs its size');
 
+/** 042 — one straight flight of stairs; sizes in mm, as the engine's `StairFlight`. */
+const StairSchema = z
+  .object({
+    id: Id,
+    name: z.string().min(1).max(60),
+    width: z.number().min(300).max(6000),
+    risers: z.number().int().min(1).max(30),
+    rise: z.number().min(50).max(400),
+    firstRise: z.number().min(50).max(400).optional(),
+    run: z.number().min(100).max(1000),
+    nosing: z.number().min(0).max(100),
+    thickness: z.number().min(0).max(60),
+    top: z.enum(['floor', 'tread']),
+    treads: z.boolean(),
+    faces: z.boolean(),
+    tileConfig: PlanTileSchema,
+    riserTile: PlanTileSchema.optional(),
+    left: z.enum(['wall', 'open']),
+    right: z.enum(['wall', 'open']),
+    edge: z.enum(['trim', 'tile']),
+    align: z.enum(['auto', 'tile', 'joint']),
+    shift: z.number().min(-6000).max(6000).optional(),
+  })
+  .strict()
+  .refine((f) => f.treads || f.faces, 'Stairs need their treads or their risers tiled');
+
 /**
  * A single room's border and rug, and its field tile's angle and shuffle (the
  * TileConfig table has no columns for them). Null: none — every project saved
@@ -195,11 +221,13 @@ export const MixSchema = z
       })
       .optional(),
     baseboard: baseboardSchema(z.number().int().min(0).max(10000)).optional(),
+    // 042 — the job's stairs, a plan's too: they are no part of any room.
+    stairs: z.array(StairSchema).min(1).max(5).optional(),
   })
   .strict();
 
 /** 031 — a plan room's border and rug (its tile's angle and shuffle are in its tileConfig); the rug's x/y are plan space. */
-const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true, baseboard: true })
+const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true, baseboard: true, stairs: true })
   .extend({ inlay: MixSchema.shape.inlay.unwrap().extend(PointSchema.shape).optional() })
   .strict();
 

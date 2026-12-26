@@ -5,13 +5,15 @@
  * malformed is dropped (the room opens without it) rather than trusted.
  */
 import { parseBaseboard } from '../store/baseboard';
-import type { BandSpec, Baseboard, BorderSpec, InlaySpec, PatternType, RoomMix, TileConfig } from '@tileflow/geometry';
+import type { BandSpec, Baseboard, BorderSpec, InlaySpec, PatternType, RoomMix, StairFlight, TileConfig } from '@tileflow/geometry';
 
 export interface MixPayload extends RoomMix {
   angle?: number;
   seed?: number;
   /** 041 — the single room's tile baseboard */
   baseboard?: Baseboard;
+  /** 042 — the job's stairs: the one part of this that a plan has too */
+  stairs?: StairFlight[];
 }
 
 const PATTERNS: PatternType[] = [
@@ -36,6 +38,12 @@ function options(v: Record<string, unknown>): { angle?: number; seed?: number } 
     ...(num(v.angle, 20, 70) ? { angle: v.angle } : {}),
     ...(Number.isInteger(v.seed) && num(v.seed, 0, 1_000_000) ? { seed: v.seed as number } : {}),
   };
+}
+
+/** 042 — a whole saved tile, or null. */
+export function validTile(t: unknown): TileConfig | null {
+  if (!obj(t) || !pos(t.width, 10000) || !pos(t.height, 10000) || !num(t.grout, 0, 100) || !PATTERNS.includes(t.pattern as PatternType)) return null;
+  return { width: t.width, height: t.height, grout: t.grout, pattern: t.pattern as PatternType, ...options(t) };
 }
 
 /** A saved mix, checked; null for none or nothing usable. `reach`: how far from 0,0 a rug may be (a plan is larger than a room). */

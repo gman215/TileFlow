@@ -117,6 +117,8 @@ import {
   MAX_PANELS,
   type RunPresetId,
 } from './wallRuns';
+import { MAX_FLIGHTS, type StairFlight } from '@tileflow/geometry';
+import { activeStair, ALIGN, newFlight, nextFlightName, onRiserTile, stairTile, withStair } from './stairs';
 import { applyShower, curbDoorway, defaultShower, effectiveSetOut, newCurbTile, showerSize, withCurbTile } from './shower';
 import { canRedo, createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
 import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
@@ -231,7 +233,7 @@ export interface ShapeProposal {
 /** Ring 0 is the room outline; 1.. are the cut-outs, in order. */
 export type RingIndex = number;
 
-type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'> & Partial<Pick<TileFlowState, 'finishes'>>;
+type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'> & Partial<Pick<TileFlowState, 'finishes' | 'stairs'>>;
 
 export interface TileFlowState {
   // Room — all dimensions stored and set in mm
@@ -485,10 +487,24 @@ export interface TileFlowState {
   wallRuns: WallRun[];
   activeRunId: string | null;
   /** What the canvas shows: the floor, or the active run's elevation */
-  view: 'floor' | 'walls';
+  view: 'floor' | 'walls' | 'stairs';
   /** Last layout per run id, from the worker; never persisted */
   runLayouts: Record<string, RunLayout>;
-  setView: (view: 'floor' | 'walls') => void;
+  setView: (view: 'floor' | 'walls' | 'stairs') => void;
+
+  // ── Stairs (042) ──
+  stairs: StairFlight[];
+  activeStairId: string | null;
+  /** With a tile each: the one the Tile panel edits */
+  stairPart: 'tread' | 'riser';
+  setStairPart: (part: 'tread' | 'riser') => void;
+  /** Flat drawing or 3D */
+  stairView: 'flat' | '3d';
+  setStairView: (v: 'flat' | '3d') => void;
+  addStair: () => boolean;
+  setStair: (id: string, patch: Partial<StairFlight>) => void;
+  deleteStair: (id: string) => void;
+  setActiveStair: (id: string | null) => void;
   setActiveRun: (id: string | null) => void;
   /** Add a run from a preset and show it; false at the 20-run limit */
   addRun: (preset: RunPresetId) => boolean;
@@ -552,7 +568,7 @@ export interface TileFlowState {
 
 /** A new project (an example, an empty plan): no wall runs, and nothing of the last one to go back to (033). */
 const NEW_PROJECT = {
-  wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {},
+  wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {}, stairs: [] as StairFlight[], activeStairId: null, stairPart: 'tread' as const,
   mix: null, baseboard: null, baseNotice: null, shapePast: [] as Design[], shapeFuture: [] as Design[], aiSnapshot: null, shapeProposal: null, manualOffsets: {}, interacting: false,
 };
 
@@ -715,6 +731,9 @@ export const useTileFlowStore = create<TileFlowState>()(
           manualOffsets: {},
           interacting: false,
           activeRunId: opts.project.wallRuns[0]?.id ?? null,
+          stairs: opts.project.stairs ?? [],
+          activeStairId: opts.project.stairs?.[0]?.id ?? null,
+          stairPart: 'tread' as const,
           view: 'floor' as const,
           runLayouts: {},
           roomLayouts,
@@ -829,6 +848,8 @@ export const useTileFlowStore = create<TileFlowState>()(
       const was = get();
       const runs = entry.wallRuns;
       const activeRunId = runs.some((r) => r.id === was.activeRunId) ? was.activeRunId : runs[0]?.id ?? null;
+      const flights = entry.stairs;
+      const activeStairId = flights.some((f) => f.id === was.activeStairId) ? was.activeStairId : flights[0]?.id ?? null;
       // A wall that is no longer there cannot stay selected.
       const gone = (id: string | null, list?: { id: string }[]) => Boolean(id && !list?.some((x) => x.id === id));
       set({
@@ -836,9 +857,10 @@ export const useTileFlowStore = create<TileFlowState>()(
         baseNotice: null,
         plan: was.plan,
         activeRunId,
+        activeStairId,
         // The Wall tool stays ready for the next wall.
         draft: entry.plan && was.planTool === 'wall' ? { kind: 'walls' as const, points: [] } : null,
-        ...(activeRunId ? {} : { view: 'floor' as const }),
+        ...((was.view === 'walls' && !activeRunId) || (was.view === 'stairs' && !activeStairId) ? { view: 'floor' as const } : {}),
         ...(gone(was.selectedWallId, entry.plan?.walls) ? { selectedWallId: null } : {}),
         ...(gone(was.elevationWallId, entry.plan?.walls) ? { elevationWallId: null } : {}),
         ...(gone(was.selectedNodeId, entry.plan?.nodes) ? { selectedNodeId: null } : {}),
@@ -873,11 +895,18 @@ export const useTileFlowStore = create<TileFlowState>()(
       const runs = !same(was.wallRuns, s.wallRuns);
       const looks = Object.keys({ ...was.finishes.tiles, ...s.finishes.tiles }).filter((k) => !same(was.finishes.tiles[k], s.finishes.tiles[k]));
       if (looks.length > 0) s.setLook('finish');
+      // 042 — a flight's change shows on the flight; a look it uses is seen there already.
+      const flight = s.stairs.find((f) => !same(f, was.stairs.find((x) => x.id === f.id)));
+      if (!same(was.stairs, s.stairs)) {
+        if (!floor && !runs && flight && (s.view !== 'stairs' || s.activeStairId !== flight.id)) s.setActiveStair(flight.id);
+        return;
+      }
+      if (s.view === 'stairs' && !floor && !runs) return;
       const onFloor = floor || looks.some((k) => !k.startsWith('w:'));
       const onWalls = runs || looks.some((k) => k.startsWith('w:'));
       if (onFloor === onWalls) return;
       if (onFloor) {
-        if (s.view === 'walls') s.setView('floor');
+        if (s.view !== 'floor') s.setView('floor');
         return;
       }
       // The run that changed; a run that went away leaves the view where it is.
@@ -891,7 +920,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       return s.view === 'walls' ? s.wallRuns.find((r) => r.id === s.activeRunId) : undefined;
     };
     /** The tile the setters are editing — a run's, or the floor's. */
-    const targetTile = (): TileConfig => targetRun()?.tileConfig ?? get().tileConfig;
+    const targetTile = (): TileConfig => stairTile(get()) ?? targetRun()?.tileConfig ?? get().tileConfig;
 
     const editRuns = (fn: (runs: WallRun[]) => WallRun[]) => set({ wallRuns: fn(get().wallRuns) });
     const editRun = (runId: string, fn: (r: WallRun) => WallRun) =>
@@ -914,9 +943,21 @@ export const useTileFlowStore = create<TileFlowState>()(
       return true;
     };
 
-    /** Settings setters write through to the active run, else the active room (or its group). */
+    /** 042 — likewise the open flight's: its tile, or its risers' own. */
+    const patchStair = (patch: SettingsPatch): boolean => {
+      const f = activeStair(get());
+      if (!f) return false;
+      const { stairs } = get();
+      const own = onRiserTile(get(), f);
+      const tile = patch.tileConfig ? { ...(own ? f.riserTile! : f.tileConfig), ...patch.tileConfig } : null;
+      const next = withStair(f, { ...(tile ? (own ? { riserTile: tile } : { tileConfig: tile }) : {}), ...(patch.alignment ? { align: ALIGN[patch.alignment] } : {}) });
+      set({ stairs: stairs.map((x) => (x.id === f.id ? next : x)) });
+      return true;
+    };
+
+    /** Settings setters write through to the open flight or run, else the active room (or its group). */
     const patchActive = (patch: SettingsPatch): boolean => {
-      if (patchRun(patch)) return true;
+      if (patchStair(patch) || patchRun(patch)) return true;
       const { plan, activeRoomId } = get();
       if (!plan) return false;
       if (activeRoomId) commitPlan(patchSettings(plan, activeRoomId, patch));
@@ -1919,11 +1960,44 @@ export const useTileFlowStore = create<TileFlowState>()(
     setView: (view) => {
       const s = get();
       if (view === 'walls' && !s.wallRuns.some((r) => r.id === s.activeRunId)) return;
+      if (view === 'stairs' && !s.stairs.some((f) => f.id === s.activeStairId)) return;
       set({ view, editMode: false, draft: null });
     },
     setActiveRun: (id) => {
       if (id === null) return set({ activeRunId: null, view: 'floor' });
       if (get().wallRuns.some((r) => r.id === id)) set({ activeRunId: id, view: 'walls', editMode: false, draft: null });
+    },
+    // ── Stairs (042) ──
+    stairs: [],
+    activeStairId: null,
+    stairPart: 'tread',
+    setStairPart: (stairPart) => set({ stairPart }),
+    stairView: 'flat',
+    setStairView: (stairView) => set({ stairView }),
+    addStair: () => {
+      const s = get();
+      if (s.stairs.length >= MAX_FLIGHTS) return false;
+      const f = newFlight(newId('st'), nextFlightName(s.stairs), s.system);
+      set({ stairs: [...s.stairs, f], activeStairId: f.id, stairPart: 'tread', view: 'stairs', editMode: false, draft: null });
+      return true;
+    },
+    setStair: (id, patch) => {
+      const { stairs } = get();
+      const f = stairs.find((x) => x.id === id);
+      if (!f) return;
+      const next = withStair(f, patch);
+      if (!same(f, next)) set({ stairs: stairs.map((x) => (x.id === id ? next : x)) });
+    },
+    deleteStair: (id) => {
+      const s = get();
+      const stairs = s.stairs.filter((f) => f.id !== id);
+      if (stairs.length === s.stairs.length) return;
+      const next = s.activeStairId === id ? stairs[0]?.id ?? null : s.activeStairId;
+      set({ stairs, activeStairId: next, ...(s.view === 'stairs' && !next ? { view: 'floor' as const } : {}) });
+    },
+    setActiveStair: (id) => {
+      if (id === null) return set({ view: 'floor' });
+      if (get().stairs.some((f) => f.id === id)) set({ activeStairId: id, stairPart: 'tread', view: 'stairs', editMode: false, draft: null });
     },
     addRun: (preset) => {
       const s = get();

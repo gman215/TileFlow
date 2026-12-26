@@ -1,6 +1,7 @@
-import type { Unit } from '@tileflow/geometry';
+import { STAIR_PART, type StairFlight, type Unit } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
-import { mixPayload, parseMix } from '../utils/mix';
+import { mixPayload, parseMix, type MixPayload } from '../utils/mix';
+import { parseStairs } from '../store/stairs';
 import type { ProjectDTO } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
 import { useOrderStore, orderSettingsOf, parseOrderSettings, prunedSetting, SINGLE_ROOM } from '../store/orderStore';
@@ -15,7 +16,7 @@ import { validCurbTile, validShower } from '../utils/shower';
 
 /** The open project, as it is saved — to the server or to this device. */
 export function projectPayload() {
-  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes, mix, baseboard } =
+  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes, mix, baseboard, stairs } =
     useTileFlowStore.getState();
   return {
     name: projectName,
@@ -51,15 +52,17 @@ export function projectPayload() {
     // 014 — wall runs; null clears runs the project used to have.
     walls: wallRuns.length > 0 ? wallRuns : null,
     // 015 — always an object, so a project saved now is never read as pre-015.
-    ordering: prunedOrdering(plan?.rooms.map((r) => r.id) ?? [SINGLE_ROOM], wallRuns.map((r) => r.id)),
+    ordering: prunedOrdering(plan?.rooms.map((r) => r.id) ?? [SINGLE_ROOM], [...wallRuns, ...stairs].map((r) => r.id)),
     // 019 — tile looks; null clears looks the project used to have.
     finishes: finishesPayload(finishes),
     // 022 — the proposal's options, prices and terms; null for none. 036: one this version cannot read, as it is.
     proposal: savedProposal(),
-    // 017 — a single room's border, rug, angle and shuffle (a plan's rooms keep theirs in the plan); null for none.
-    mix: plan ? null : mixPayload(tileConfig, mix, baseboard),
+    // 017 — a single room's border, rug, angle and shuffle (a plan's rooms keep theirs in the plan), and 042 the job's stairs, with a plan or without; null for none.
+    mix: withStairs(plan ? null : mixPayload(tileConfig, mix, baseboard), stairs),
   };
 }
+
+const withStairs = (mix: MixPayload | null, stairs: StairFlight[]): MixPayload | null => (stairs.length ? { ...mix, stairs } : mix);
 
 export type ProjectPayload = ReturnType<typeof projectPayload>;
 
@@ -82,6 +85,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
       projectName: latest.name,
       boxSizes: validBoxes(latest.boxes),
       wallRuns: Array.isArray(latest.walls) ? latest.walls : [],
+      stairs: parseStairs((latest.mix as { stairs?: unknown } | null | undefined)?.stairs),
       // A project saved before 019 has no looks: the defaults (AC-5.2).
       finishes: validFinishes(latest.finishes),
       system: latest.room ? systemForUnit(latest.room.unit as Unit) : store0.system,
@@ -103,9 +107,10 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
     loadSavedProposal(latest.proposal);
     // 029 R4 — an offer already made with the floor in it keeps it: leaving it out now
     // would call that option out of date.
-    const quotedFloor = useProposalStore.getState().options.some((o) => o.surfaces.some((x) => x.kind === 'floor'));
+    const quotedFloor = useProposalStore.getState().options.some((o) => o.surfaces.some((x) => x.kind === 'floor' && !STAIR_PART.test(x.id)));
     if (quotedFloor && useOrderStore.getState().floor === undefined) useOrderStore.getState().setFloor(true);
     store0.loadWallRuns(project.wallRuns);
+    useTileFlowStore.setState({ stairs: project.stairs, activeStairId: project.stairs[0]?.id ?? null, stairPart: 'tread' });
 
     // A single-room project: leave any open plan first.
     if (store0.plan) useTileFlowStore.setState({ plan: null, derived: null, activeRoomId: null, roomLayouts: {}, roomOrigins: {} });
@@ -177,7 +182,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
     return { ok: true };
 }
 
-/** 015 — the order settings to save, without overrides for rooms or runs that are gone. */
+/** 015 — the order settings to save, without overrides for rooms, runs or flights that are gone. */
 function prunedOrdering(roomIds: string[], runIds: string[]) {
   const s = orderSettingsOf(useOrderStore.getState());
   const keep = (rec: Record<string, number>, ids: string[]) => Object.fromEntries(Object.entries(rec).filter(([k]) => ids.includes(k)));

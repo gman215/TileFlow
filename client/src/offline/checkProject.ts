@@ -1,4 +1,4 @@
-import { deriveFloors, roomBase, toLayoutRoom, type CurbTile, type Room, type RoomBase, type RoomMix, type TileConfig } from '@tileflow/geometry';
+import { deriveFloors, roomBase, stairTileCount, toLayoutRoom, type CurbTile, type Room, type RoomBase, type RoomMix, type StairFlight, type TileConfig } from '@tileflow/geometry';
 import { settingsOf } from '../store/planHelpers';
 import type { ProjectPayload } from '../hooks/useProjectActions';
 // The server's own rules, not a copy: a copy would silently strip the next field
@@ -108,6 +108,10 @@ function problem(p: ProjectPayload): string | null {
       if (n?.tiled) count(f.width * f.height + 2 * (f.width + f.height) * n.depth + 2 * (n.shelves?.length ?? 0) * f.width * n.depth, n.tile ?? r.tileConfig);
     }
   }
+  // 042 — flights of stairs, every step of them.
+  const flights: StairFlight[] = p.mix?.stairs ?? [];
+  found ??= unique('stairs', [...runs, ...flights].map((f) => f.id));
+  for (const f of flights) total += stairTileCount(f);
   return found ?? (total > MAX_TILES ? 'it has too many tiles to lay out' : null);
 }
 
