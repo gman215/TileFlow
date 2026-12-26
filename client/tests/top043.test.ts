@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_OPTIMIZATION_CONFIG as C, layoutRun, polygonArea, type WallPanel, type WallRun, type WallTop } from '@tileflow/geometry';
+import { DEFAULT_OPTIMIZATION_CONFIG as C, layoutRun, polygonArea, smallestRunCut, type WallPanel, type WallRun, type WallTop } from '@tileflow/geometry';
 import { ProposalSnapshotSchema } from '../../server/src/proposalSchemas';
 import { buildRunCutList } from '../src/components/Controls/RunStatsPanel';
 import { runJob } from '../src/components/Job/useJobData';
@@ -84,5 +84,16 @@ describe('a sloped wall in every list', () => {
       '12 ft wide, 5 ft high at the left end and 7 ft at the right, peak 9 ft at 4 ft from the left',
     ]);
     expect(wallSizeText(wall('e', 10, 8, { kind: 'slope', low: 'left', to: 0, flat: 3 * FT }), f)).toBe('10 ft wide, 0 ft high at the left end and 8 ft at the right, level for 3 ft from the high end');
+  });
+
+  it('the smallest cut told to the AI is never a point of the slope; a level run’s is what it was', () => {
+    // Every cut of this wall is on the slope.
+    expect(layoutRun(lean, C).total.smallestCutPiece).toBeGreaterThan(0);
+    expect(smallestRunCut(layoutRun(lean, C))).toBe(0);
+    // A foot and a half more on the level: half tiles, 6 × 12 in, beside points smaller than they are.
+    const l = layoutRun(run([wall('a', 10.5, 8, { kind: 'slope', low: 'right', to: 4 * FT }), wall('b', 6, 8)]), C);
+    expect(l.total.smallestCutPiece).toBeLessThan(smallestRunCut(l));
+    const level = layoutRun(run([wall('a', 10.5, 8)]), C);
+    expect(smallestRunCut(level)).toBe(level.total.smallestCutPiece);
   });
 });

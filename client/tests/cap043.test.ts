@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_OPTIMIZATION_CONFIG as C, foldRun, layoutRun, runMeshData, runSurfaces, type WallCap, type WallRun } from '@tileflow/geometry';
+import { DEFAULT_OPTIMIZATION_CONFIG as C, foldRun, groutNeeds, layoutRun, runMeshData, runSurfaces, thinsetNeeds, type MaterialSurface, type WallCap, type WallRun } from '@tileflow/geometry';
 import { ProposalSnapshotSchema } from '../../server/src/proposalSchemas';
 import { UpdateProjectSchema } from '../../server/src/validation';
 import { buildRunCutList, capTexts, trimText } from '../src/components/Controls/RunStatsPanel';
@@ -15,6 +15,8 @@ import { checkProject } from '../src/offline/checkProject';
 import { parseFile, toFile } from '../src/offline/projectFile';
 import { projectPayload } from '../src/hooks/useProjectActions';
 import { captureOf, IN, mosaicOf } from './helpers038';
+import { needsOf } from './helpers043';
+import { nextGesture } from '../src/store/history';
 import { reset } from './helpers037';
 
 // 043 — a half wall's cap in every list, saved and undone.
@@ -75,6 +77,51 @@ describe('a cap in every list', () => {
   });
 });
 
+describe('setting materials for a cap, each row of the table', () => {
+  // 24 × 12 in tile, so clips are counted. 60 × 42 in is 17.5 sq ft; 60 × 5 in is 25/12 sq ft more.
+  const big = (r: WallRun): WallRun => ({ ...r, tileConfig: { width: 24 * IN, height: 12 * IN, grout: IN / 8, pattern: 'grid' } });
+  const c = { ...cap, against: { left: true } };
+  const [none, field, other] = [big(half()), big(half(c)), big(half({ ...c, tile: mosaicOf('imperial') }))];
+  const [W, T] = [17.5, 25 / 12];
+  const need = (r: WallRun, item: string, more = {}) => needsOf(r, 'imperial', more).find((n) => n.item === item)!;
+  const FT = 12 * IN;
+
+  it('board, sheet membrane and primer: its area, once, in either tile', () => {
+    for (const r of [field, other]) for (const item of ['board', 'membrane', 'primer']) expect(need(r, item).need / need(none, item).need, item).toBeCloseTo((W + T) / W, 5);
+    expect(need(field, 'board').need / FT / FT).toBeCloseTo((W + T) * 1.1, 3);
+    expect(need(other, 'board').places).toEqual(['r']);
+  });
+  it('liquid membrane: its area, and the end that meets a wall', () => {
+    const liquid = { membrane: { places: ['r'], kind: 'liquid' as const } };
+    for (const r of [field, other]) expect(need(r, 'membrane', liquid).need).toBeCloseTo((W + T) / 40 + (5 + 5 / 12) / 80, 5);
+  });
+  it('corner tape and sealant: 5 in more, for that end', () => {
+    for (const r of [field, other]) for (const item of ['corner-tape', 'sealant']) expect((need(r, item).length! - need(none, item).length!) / IN, item).toBeCloseTo(5, 6);
+  });
+  it('spacers and clips: the tiles laid; small mosaic takes no clips', () => {
+    const more = runLines(field, layoutRun(field, C), 10)[0].placed / runLines(none, layoutRun(none, C), 10)[0].placed;
+    expect(more).toBeGreaterThan(1);
+    for (const item of ['spacers', 'clips']) expect(need(field, item).need / need(none, item).need, item).toBeCloseTo(more, 6);
+    expect(need(other, 'clips').need).toBe(need(none, 'clips').need);
+    expect(need(other, 'spacers').need).toBeGreaterThan(need(none, 'spacers').need);
+  });
+  it('trim: its back and free end; its front is the wall’s own top, once', () => {
+    expect(need(none, 'trim').length! / IN).toBeCloseTo(60, 1);
+    for (const r of [field, other]) expect(need(r, 'trim').length! / IN).toBeCloseTo(60 + 60 + 5, 1);
+  });
+  it('thinset and grout: its area', () => {
+    const surfaces = (r: WallRun): MaterialSurface[] => captureOf(r).map((s) => ({ name: s.name, areaMm2: s.areaMm2, tile: s.tile as MaterialSurface['tile'], product: s.id, groutColour: '' }));
+    const bags = (r: MaterialSurface[]) => thinsetNeeds(r, {}).reduce((a, n) => a + n.bags, 0);
+    const kg = (r: MaterialSurface[]) => groutNeeds(r, {}).reduce((a, n) => a + n.kg, 0);
+    const [a, b, o] = [surfaces(none), surfaces(field), surfaces(other)];
+    expect(bags(b) / bags(a)).toBeCloseTo((W + T) / W, 4);
+    expect(kg(b) / kg(a)).toBeCloseTo((W + T) / W, 4);
+    expect(o.map((s) => +(s.areaMm2 / FT / FT).toFixed(3))).toEqual([W, +T.toFixed(3)]);
+    expect(bags(o)).toBeCloseTo(bags(a) + bags([o[1]]), 6);
+    expect(kg(o)).toBeCloseTo(kg(a) + kg([o[1]]), 6);
+  });
+});
+
 describe('a cap in the store', () => {
   const run = () => store.getState().wallRuns[0];
   const set = (patch: Partial<WallCap>) => store.getState().updatePanel(run().id, run().panels[0].id, withCap(run().panels[0], patch, 'imperial'));
@@ -122,5 +169,25 @@ describe('a cap in the store', () => {
       payload.walls[0].panels[0].cap = bad;
       expect(UpdateProjectSchema.safeParse(payload).success).toBe(false);
     }
+  });
+
+  it('one control after another is a step each, however quick; typing on in one is one', () => {
+    const steps = () => store.getState().shapePast.length;
+    const top = (patch: object) => store.getState().updatePanel(run().id, run().panels[0].id, { top: { kind: 'peak', left: 500, right: 500, ...patch } });
+    const before = steps();
+    for (const edit of [() => set({ on: true }), () => set({ tile: mosaicOf('imperial') }), () => top({}), () => top({ left: 600 }), () => top({ left: 600, right: 700 })]) {
+      nextGesture();
+      edit();
+    }
+    expect(steps() - before).toBe(5);
+    store.getState().undoShape();
+    expect(run().panels[0].top).toMatchObject({ left: 600, right: 500 });
+    store.getState().undoShape();
+    expect(run().panels[0].top).toMatchObject({ left: 500, right: 500 });
+    nextGesture();
+    set({ depth: 130 });
+    const typed = steps();
+    set({ depth: 140 });
+    expect(steps()).toBe(typed);
   });
 });

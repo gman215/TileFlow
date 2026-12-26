@@ -3,7 +3,7 @@
  * installer marks them. A layout says where its walls slope (`slopes`), so the
  * readers of a layout need nothing else. Panel coordinates, y down.
  */
-import type { LayoutResult, PlacedTile, Polygon, Slope, TileConfig, Vec2 } from '../types';
+import type { RunLayout, LayoutResult, PlacedTile, Polygon, Slope, TileConfig, Vec2 } from '../types';
 import { cutPieces, type CutPiece, type Slant } from '../cuts';
 import { polygonArea } from '../utils/math';
 import { slopeEdges } from './slope-edges';
@@ -82,4 +82,11 @@ export function smallestOffSlope(result: LayoutResult, slopes: Slope[]): number 
     for (const poly of t.pieces?.length ? t.pieces : [t.clipped]) if (!slantEdges(t, poly, slopes).length) min = Math.min(min, polygonArea(poly));
   }
   return min;
+}
+
+/** A run's smallest cut to judge it by, mm²: its total's, or where a top slopes, that of the pieces not on the slope; 0 when there is none. */
+export function smallestRunCut(layout: Pick<RunLayout, 'panels' | 'total'>): number {
+  if (!layout.panels.some((p) => p.slopes)) return layout.total.smallestCutPiece;
+  const min = Math.min(...layout.panels.map((p) => smallestOffSlope(p.result, p.slopes ?? [])));
+  return min === Infinity ? 0 : min;
 }

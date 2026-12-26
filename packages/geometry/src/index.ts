@@ -114,6 +114,7 @@ export { endHeights, heightAt, highestOver, isSloped, levelHeight, lineAt, lowes
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 // Accent bands (038)
 export { capEdges } from './walls/cap';
+export { smallestRunCut } from './walls/slant';
 export { benchCuts, benchPoint, benchSpan, type BenchCutGroup, type BenchCutList, type BenchCutPiece, type PlannedBench } from './walls/bench';
 export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandOutline, bandStart, levelCourses } from './walls/band';
 // Niche interiors (032)

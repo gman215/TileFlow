@@ -14,7 +14,7 @@
 
 ## What was run at the gate (T9)
 
-- Geometry 987, client 794, server 143 tests; types, `typecheck:api`, all builds, leak check (nothing).
+- Geometry 987, client 802, server 143 tests; types, `typecheck:api`, all builds, leak check (nothing).
 - The live version, be79d56, run on a project saved here (10 ft wall sloping 8 → 4 ft, and a half wall with a cap): its
   server schema, device check and project file all accept it, dropping `top` and `cap` without a word. It lays the
   sloped wall level at its tallest, 80 sq ft for 60: high, never short. **The cap is not counted there at all**, and
