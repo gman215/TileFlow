@@ -7,6 +7,8 @@ import { formatWaste } from '../../utils/measurements';
 import { anchorOf, cardText, chooseFixes, matchVariant, type Fix } from './setout';
 import { applyVariant, TONE_TEXT } from './SetOutStep';
 import RunCheck from './RunCheck';
+import StairCheck from '../Stairs/StairCheck';
+import type { JobScope } from '../Job/useJobData';
 import ShowerCheck from './ShowerCheck';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
@@ -29,9 +31,9 @@ const DOT: Record<CheckRow['tone'], string> = { good: 'bg-green-600', warn: 'bg-
 export default function CheckStep({ kind }: { kind: SpaceKind }) {
   return (
     <>
-      {kind !== 'walls' ? <QualityCheck /> : <RunCheck />}
-      {kind !== 'walls' && <ShowerCheck />}
-      <JobActions walls={kind === 'walls'} />
+      {kind === 'stairs' ? <StairCheck /> : kind === 'walls' ? <RunCheck /> : <QualityCheck />}
+      {kind !== 'walls' && kind !== 'stairs' && <ShowerCheck />}
+      <JobActions scope={kind === 'stairs' ? 'stair' : kind === 'walls' ? 'run' : 'floor'} />
       <MaterialsPanel />
       <PartBoundary what="The cost estimate">
         <EstimatePanel />
@@ -117,8 +119,8 @@ function FixButton({ fix, system, islands, until }: { fix: Fix; system: 'imperia
   );
 }
 
-function JobActions({ walls }: { walls: boolean }) {
-  const hasLayout = useTileFlowStore((s) => (walls ? true : s.layout !== null));
+function JobActions({ scope }: { scope: JobScope }) {
+  const hasLayout = useTileFlowStore((s) => (scope !== 'floor' || s.layout !== null));
   const isComputing = useTileFlowStore((s) => s.isComputing);
   const [sheet, setSheet] = useState(false);
   const [job, setJob] = useState(false);
@@ -140,7 +142,7 @@ function JobActions({ walls }: { walls: boolean }) {
       {action('Job mode', 'On your phone at the saw: tick off each cut, joint marks from the start lines.', () => setJob(true), 'job-mode', !hasLayout)}
       {action('Customer proposal', 'Options, prices and a page your client can accept.', openProposal, 'job-proposal')}
       {sheet && <SetOutSheet onClose={() => setSheet(false)} />}
-      {job && <JobMode scope={walls ? 'run' : 'floor'} onClose={() => setJob(false)} />}
+      {job && <JobMode scope={scope} onClose={() => setJob(false)} />}
     </section>
   );
 }

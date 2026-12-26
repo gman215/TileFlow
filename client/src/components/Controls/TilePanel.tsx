@@ -16,7 +16,8 @@ import MixPanel from './MixPanel';
 import BaseboardPanel from './BaseboardPanel';
 import SheetField from './SheetField';
 import { CHEVRON_ANGLES, DEFAULT_CHEVRON_ANGLE, patternParts, plankStagger } from '@tileflow/geometry';
-import { selectWallsView } from '../../store/tileTarget';
+import { selectActiveStair, selectWallsView } from '../../store/tileTarget';
+import { StairTiles } from '../Stairs/StairPanel';
 import { productKey, parseBoxSize, boxArea } from '../../utils/boxes';
 import { atticInput, atticText, parseAttic } from '../../utils/order';
 import { useOrderStore } from '../../store/orderStore';
@@ -201,7 +202,8 @@ export default function TilePanel() {
   const noPlan = useTileFlowStore((s) => !s.plan);
   const onWalls = useTileFlowStore(selectWallsView);
   const roomLaid = useTileFlowStore((s) => Boolean(s.activeRoomId && s.roomOrigins[s.activeRoomId]));
-  const ownFloor = (noPlan || roomLaid) && !onWalls;
+  const flight = useTileFlowStore(selectActiveStair);
+  const ownFloor = (noPlan || roomLaid) && !onWalls && !flight;
   const windmillBad = windmillMismatch(tileConfig);
   const weaveMismatch = basketweaveMismatch(tileConfig);
   const longTile = overOffsetWarning(tileConfig);
@@ -214,6 +216,9 @@ export default function TilePanel() {
         </h3>
         <span className="text-[10px] text-ink-muted">sizes in {presetUnitLabel}</span>
       </div>
+
+      {/* 042 — which of the stairs' tiles this is */}
+      {flight && <StairTiles f={flight} />}
 
       {/* Quick size presets */}
       <div className="flex flex-wrap gap-1">

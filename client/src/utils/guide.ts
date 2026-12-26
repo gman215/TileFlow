@@ -7,8 +7,8 @@ import { formatWaste, formatWithUnit, type MeasurementSystem } from './measureme
  * (`layoutQuality`, Constitution I).
  */
 export type StepId = 1 | 2 | 3 | 4 | 5;
-/** What the steps are about: one floor, a floor plan, or a wall run. */
-export type SpaceKind = 'room' | 'plan' | 'walls';
+/** What the steps are about: one floor, a floor plan, a wall run, or a flight of stairs (042). */
+export type SpaceKind = 'room' | 'plan' | 'walls' | 'stairs';
 
 export const STEP_IDS: StepId[] = [1, 2, 3, 4, 5];
 
@@ -17,7 +17,7 @@ export function stepTitle(step: StepId, kind: SpaceKind): string {
     case 1:
       return 'What are you tiling?';
     case 2:
-      return kind === 'walls' ? 'The walls' : kind === 'plan' ? 'The floor plan' : 'The space';
+      return kind === 'stairs' ? 'The stairs' : kind === 'walls' ? 'The walls' : kind === 'plan' ? 'The floor plan' : 'The space';
     case 3:
       return 'The tile';
     case 4:
@@ -29,15 +29,16 @@ export function stepTitle(step: StepId, kind: SpaceKind): string {
 
 /** One word per step for the rail. */
 export function stepShort(step: StepId, kind: SpaceKind): string {
-  return ['What', kind === 'walls' ? 'Walls' : kind === 'plan' ? 'Plan' : 'Space', 'Tile', 'Start', 'Check'][step - 1];
+  return ['What', kind === 'stairs' ? 'Stairs' : kind === 'walls' ? 'Walls' : kind === 'plan' ? 'Plan' : 'Space', 'Tile', 'Start', 'Check'][step - 1];
 }
 
 /** The one sentence at the top of a step: what to do here. */
 export function stepDo(step: StepId, kind: SpaceKind, touch: boolean): string {
   switch (step) {
     case 1:
-      return 'Pick what you are tiling — one room, several rooms, walls, or an example to change.';
+      return 'Pick what you are tiling — one room, several rooms, walls, stairs, or an example to change.';
     case 2:
+      if (kind === 'stairs') return 'Set the width, how many risers, and the size of one step. Every step is the same.';
       if (kind === 'walls') return 'Set each wall’s width and height, and add any window, niche or valve.';
       if (kind === 'plan')
         return touch
@@ -50,6 +51,7 @@ export function stepDo(step: StepId, kind: SpaceKind, touch: boolean): string {
     case 3:
       return 'Pick the tile size, the grout joint and the pattern.';
     case 4:
+      if (kind === 'stairs') return 'Pick what goes in the middle of each step. Each picture is one step of this flight, worked out tile by tile.';
       return kind === 'walls'
         ? 'Pick how the tiles line up along the walls and where the rows start. Each picture is these walls, worked out tile by tile.'
         : 'Pick where the first full tile goes. Each picture is this room, worked out tile by tile.';
@@ -65,6 +67,7 @@ export function stepLine(step: StepId, kind: SpaceKind, touch: boolean, shaped =
       case 1:
         return 'pick what you are tiling';
       case 2:
+        if (kind === 'stairs') return 'set the size of the steps';
         if (kind === 'walls') return 'set each wall’s size';
         if (kind === 'plan') return touch ? 'drag to add a room' : 'R and drag to add a room';
         // Once the outline is drawn, the next thing is a cut-out or the tile.

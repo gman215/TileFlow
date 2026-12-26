@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesOfPlane, frontStock, layoutStair, MM_PER_INCH as IN, settingNeeds, stairAt, stairCuts, stairPlace, stairRise, stairTrim, type SettingSurface, type StairFlight, type TileConfig } from '..';
+import { changesOfPlane, frontStock, layoutStair, MM_PER_INCH as IN, settingNeeds, stairAt, stairCuts, stairJoints, stairPlace, stairRise, stairTrim, type SettingSurface, type StairFlight, type TileConfig } from '..';
 
 const flat: TileConfig = { width: 24 * IN, height: 12 * IN, grout: IN / 8, pattern: 'grid' };
 const mosaic: TileConfig = { width: 2 * IN, height: 2 * IN, grout: IN / 8, pattern: 'grid' };
@@ -176,5 +176,27 @@ describe('setting materials, a row of the table each', () => {
   it('trim: nothing for the tile’s own edge', () => {
     const plain = surfaces.map((s) => ({ ...s, trimMm: 0 }));
     expect(settingNeeds(plain, [stairPlace({ ...F, edge: 'tile' }, l)], { trim: { stock: 'short' } }, 'imperial')).toEqual([]);
+  });
+});
+
+describe('marks for a story pole', () => {
+  it('one joint in the middle, 18 in from the side; slid an inch, 19', () => {
+    const at = (f: StairFlight) => layoutStair(f).faces.map((x) => stairJoints(x)!.across.map((m) => Math.round((m.fromLeft / IN) * 1000) / 1000));
+    expect(at(F)).toEqual([[18], [18]]);
+    expect(at({ ...F, shift: IN })).toEqual([[19], [19]]);
+    expect(stairJoints(layoutStair(F).faces[0])!.deep).toEqual([]);
+  });
+  it('a mosaic riser from the top: joints at 2 1/16, 4 3/16, 6 5/16 in', () => {
+    const l = layoutStair({ ...F, riserTile: mosaic });
+    const j = stairJoints(l.faces[1])!;
+    expect(j.deep.map((x) => Math.round((x / IN) * 1e4) / 1e4)).toEqual([2.0625, 4.1875, 6.3125]);
+    expect(j.staggered).toBe(false);
+  });
+  it('a tread two courses deep from its nose; a brick bond says it is staggered; none for herringbone', () => {
+    const six: TileConfig = { width: 12 * IN, height: 6 * IN, grout: IN / 8, pattern: 'offset-1/2' };
+    const j = stairJoints(layoutStair({ ...F, tileConfig: six }).faces[0])!;
+    expect(j.deep.map((x) => x / IN)).toEqual([expect.closeTo(6.0625)]);
+    expect(j.staggered).toBe(true);
+    expect(stairJoints(layoutStair({ ...F, tileConfig: { ...six, pattern: 'herringbone' } }).faces[0])).toBeNull();
   });
 });

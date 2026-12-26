@@ -7,7 +7,7 @@ import { useOrderStore } from '../../store/orderStore';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { tileSize } from '../Proposal/format';
 import { notchName, type MaterialLine } from '../../utils/materials';
-import { selectWallsView } from '../../store/tileTarget';
+import { selectActiveStair, selectWallsView } from '../../store/tileTarget';
 
 /** Usual tile thicknesses, mm, with the inch size they are sold as. */
 const THICKNESS: [number, string][] = [
@@ -48,9 +48,9 @@ function Lines({ lines, testId }: { lines: MaterialLine[]; testId: string }) {
  */
 export default function MaterialsPanel() {
   const { lines, surfaces, skipped, several } = useMaterialLines();
-  // An open wall run shows its own first, then the job's.
-  const walls = useTileFlowStore(selectWallsView);
-  const runId = useTileFlowStore((s) => s.activeRunId);
+  // An open wall run or flight of stairs shows its own first, then the job's.
+  const runId = useTileFlowStore((s) => (selectWallsView(s) ? s.activeRunId : selectActiveStair(s)?.id ?? null));
+  const walls = runId !== null;
   const own = useMaterialLines(runId ?? '');
   const system = useTileFlowStore((s) => s.system);
   const settings = useOrderStore((s) => s.materials);

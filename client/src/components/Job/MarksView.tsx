@@ -1,6 +1,7 @@
 import React from 'react';
 import type { LineMarks, PanelMarks, SetOutLine } from '@tileflow/geometry';
 import type { JobData } from './useJobData';
+import StairMarks from '../Stairs/StairMarks';
 import { setOutLength, sideWord } from '../Print/SetOutSheet';
 import { wallDisplay } from '../Controls/WallRunPanel';
 import { formatWithUnit, type MeasurementSystem } from '../../utils/measurements';
@@ -202,6 +203,7 @@ export default function MarksView({ job, system }: { job: JobData; system: Measu
       </div>
     );
   }
+  if (job.stair) return <StairMarks f={job.stair.flight} l={job.stair.layout} system={system} />;
   if (job.run) {
     const { run, setOut, marks } = job.run;
     return (

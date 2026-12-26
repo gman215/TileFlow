@@ -231,7 +231,7 @@ export function layoutStair(f: StairFlight): StairLayout {
     faces,
     tread: sum('tread', f.tileConfig),
     riser: sum('riser', riserTile),
-    oneTile: sameTile(f.tileConfig, riserTile),
+    oneTile: !f.riserTile,
     lined: tread && f.faces ? lined : null,
     fronts: { count: f.risers, length: f.risers * f.width },
     openSides: sides('open') * alongSide,
@@ -280,4 +280,39 @@ export function stairAt(f: StairFlight, face: 'tread' | 'riser', i: number): { z
 export function stairTileCount(f: StairFlight): number {
   const of = (tile: TileConfig, h: number) => (f.width * h) / Math.max(1, tileFaceArea(tile));
   return (f.treads ? stairTreads(f) * of(f.tileConfig, f.run + f.nosing) : 0) + (f.faces ? of(f.riserTile ?? f.tileConfig, stairRise(f)) : 0);
+}
+
+export interface StairJoints {
+  /** Joint centres across the course at the front, from the left edge and from the middle of the width (left is negative) */
+  across: { fromLeft: number; fromMiddle: number }[];
+  /** Level joints, from the front: a tread's nose, a riser's top */
+  deep: number[];
+  /** Other courses have their joints elsewhere */
+  staggered: boolean;
+}
+
+/** Where to mark a face's joints; null where the pattern has no straight courses. */
+export function stairJoints(face: Pick<StairFace, 'result' | 'tileConfig' | 'width' | 'height' | 'kind'>): StairJoints | null {
+  if (!ROWS.has(face.tileConfig.pattern)) return null;
+  const laid = face.result.tiles.filter((t) => !t.isOutside).map((t) => box(t.original));
+  const from = (b: { y0: number; y1: number }) => (face.kind === 'tread' ? [face.height - b.y1, face.height - b.y0] : [b.y0, b.y1]);
+  const rows = new Map<number, typeof laid>();
+  for (const b of laid) {
+    const at = Math.round(from(b)[0] * 10) / 10;
+    rows.set(at, [...(rows.get(at) ?? []), b]);
+  }
+  const order = [...rows.keys()].sort((a, b) => a - b);
+  const joints = (list: typeof laid) => {
+    const s = [...list].sort((a, b) => a.x0 - b.x0);
+    return s.slice(1).map((b, i) => (s[i].x1 + b.x0) / 2);
+  };
+  const front = joints(rows.get(order[0]) ?? []);
+  return {
+    across: front.map((x) => ({ fromLeft: x, fromMiddle: x - face.width / 2 })),
+    deep: order.slice(1).map((at, i) => (from(rows.get(order[i])![0])[1] + from(rows.get(at)![0])[0]) / 2),
+    staggered: order.slice(1).some((at) => {
+      const other = joints(rows.get(at)!);
+      return other.length !== front.length || other.some((x, i) => Math.abs(x - front[i]) > 0.5);
+    }),
+  };
 }

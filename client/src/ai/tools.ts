@@ -320,6 +320,9 @@ export function runToolCall(call: AssistantCallDTO): ToolOutcome {
     };
   }
 
+  // 042 — a flight opened while it was thinking: the floor behind it is not what the user is looking at.
+  if (store().view === 'stairs') return { callId, name, applied: false, result: { ok: false, reason: 'stairs_open' } };
+
   // 014 AC-7.1: the assistant's tools act on the floor. With a wall run open
   // the tile setters would write to the run, so the call runs with the floor
   // as the target and the walls view comes back after it.

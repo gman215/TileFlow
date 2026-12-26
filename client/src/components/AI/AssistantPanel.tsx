@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
+import { selectStairsView } from '../../store/tileTarget';
 import { useAssistant, type AssistantTurn } from '../../hooks/useAssistant';
 import { useAiAvailability } from '../../hooks/useAiAvailability';
 import { AiError } from '../../api/ai';
@@ -92,6 +93,8 @@ function rejectionReason(o: ToolOutcome): string {
   if (typeof r.message === 'string') return r.message;
   if (Array.isArray(r.issues)) return `Rejected: ${r.issues.join('; ')}`;
   switch (r.reason) {
+    case 'stairs_open':
+      return 'Not done: stairs are open, and the assistant only works on the floor.';
     case 'unknown_tool':
       return 'The assistant asked for an action this app does not support.';
     case 'no_layout':
@@ -282,6 +285,8 @@ export default function AssistantPanel() {
   const wallsOpen = useTileFlowStore((s) => s.view === 'walls');
   const aiSnapshot = useTileFlowStore((s) => s.aiSnapshot);
   const undoAiChange = useTileFlowStore((s) => s.undoAiChange);
+  // 042 — nor stairs: with a flight open there is nothing here it should touch.
+  const stairsOpen = useTileFlowStore(selectStairsView);
   const { turns, busy, send } = useAssistant();
   const { configured, demoMode, loading, reason } = useAiAvailability();
   // Demo mode stays usable: the route answers with a labelled canned reply.
@@ -309,6 +314,8 @@ export default function AssistantPanel() {
     setDraft('');
     void send(text);
   }
+
+  if (stairsOpen) return null;
 
   return (
     <details open className="group px-4 py-4">

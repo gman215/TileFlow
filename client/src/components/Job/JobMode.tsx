@@ -95,7 +95,7 @@ function JobModeView({ scope, onClose }: { scope: JobScope; onClose: () => void 
           </button>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[18px] font-bold leading-tight">{job?.title ?? 'Job'}</div>
-            <div className="truncate text-[13px] text-neutral-700">Job mode{scope === 'run' ? ' · walls' : ''}</div>
+            <div className="truncate text-[13px] text-neutral-700">Job mode{scope === 'run' ? ' · walls' : scope === 'stair' ? ' · stairs' : ''}</div>
           </div>
           {/* 027 R3 — the supplier order for what is on screen, in the proposal panel */}
           <button

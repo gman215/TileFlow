@@ -18,7 +18,7 @@ const KEYS = /\b(press|[RDCVWEFA]\b|Ctrl|Esc|Enter|Shift)/;
 
 describe('steps and the hint line (023 R1, R2)', () => {
   it('every step line says which step, and the touch lines name no key', () => {
-    for (const kind of ['room', 'plan', 'walls'] as const) {
+    for (const kind of ['room', 'plan', 'walls', 'stairs'] as const) {
       for (const step of STEP_IDS) {
         const desk = stepLine(step, kind, false);
         const touch = stepLine(step, kind, true);
