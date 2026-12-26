@@ -66,7 +66,7 @@ length + 10 % is bought. A front longer than the stock is joined and counts its 
 Schluter lists its stair profiles at 8 ft 2½ in / 2.5 m (S3), the lengths 040 has.
 
 ## 6. Setting materials
-A flight is one place to tick. Test: `stairs042-setting.test.ts`, one per row.
+A flight is one place to tick. Tests: `packages/geometry/src/__tests__/stairs.test.ts` and `client/tests/stairs042-count.test.ts`.
 
 | | Treads | Risers | Both / edges |
 |---|---|---|---|
@@ -98,7 +98,14 @@ Bottom riser more than 6 mm (¼ in) from the others; riser over 200 mm or under 
 40 mm. Words: "Steeper than most stairs…", never "allowed" or "complies"; the user is told to check local rules.
 
 ## 9. Older app
-See tasks T9 for what was run.
+Run on be79d56's own code with two projects saved by this version (stairs alone; two rooms, a shower and stairs):
+
+- **Importing the file, and the server:** refused whole (`mix: Unrecognized key(s) in object: 'stairs'`). Nothing is changed.
+- **Opened from the device by a tab still on the old version:** opens without the stairs, and nothing is tiled as something else.
+  Its next save has no stairs: they are lost.
+- **Stairs alone, opened that way:** the old version always counts a floor when there are no wall runs, so it shows the
+  floor every new project has (8 × 10 ft, 88 tiles to order). No saved field stops it: `floorLeftOut` there reads the
+  choice only when there is a run.
 
 ## 10. Limits
 Straight flights; every step alike but the bottom riser; the tiled side of a closed stringer, skirting that follows the

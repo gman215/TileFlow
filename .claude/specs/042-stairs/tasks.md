@@ -9,6 +9,6 @@
 - [x] **T5 — Cut list, Job mode, print.**
 - [x] **T6 — Proposal and AI facts.**
 - [x] **T7 — 3D.**
-- [ ] **T8 — Browser** at 1280, 820, 360: make, edit, undo, reload, print, Job mode, hand sums.
-- [ ] **T9 — The live version (be79d56)** on a project with stairs: opened, saved again, imported.
-- [ ] **T10 — Gate.**
+- [x] **T8 — Browser** at 1280, 820, 360: make, edit, undo, reload, print, Job mode, hand sums.
+- [x] **T9 — The live version (be79d56)** on a project with stairs: opened, saved again, imported.
+- [x] **T10 — Gate.**
