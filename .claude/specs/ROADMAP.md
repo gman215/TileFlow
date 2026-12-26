@@ -81,7 +81,7 @@ other and can be built in any order; the order below is by demo impact.
 | 041 | [tile-baseboards](041-tile-baseboards/) | `feat/041-tile-baseboards` | **Complete** — a row of tile along a room's walls, cut from the floor tile or its own; walked wall by wall, bought with the floor's tile, with cuts (s1…), ticks and set-out pages. An older tab drops a single room's on save | — | — |
 | 042 | [stairs](042-stairs/) | `feat/042-stairs` | **Complete** — straight flights, treads and risers, in every count, list, sheet and picture; saved in `mix.stairs`. An older tab drops them on save, and opens a job of stairs alone as its default floor. Later: winders, tiled stringers | — | — |
 | 043 | [sloped-walls](043-sloped-walls/) | `feat/043-sloped-walls` | **Complete** — a wall's top level, sloped or a peak, angled cuts marked by length and angle; a tiled cap on a half wall. An older tab drops both on save: it orders a slope high and leaves a cap out | — | — |
-| 044 | [heated-floors](044-heated-floors/) | `feat/044-heated-floors` | **Complete** — electric cable and mats from makers' size tables that fit inside the zone; keep-outs, load, materials, sheet and Job mode. DITRA-HEAT's roll and sheet sizes still to be confirmed with the maker. Not covered: water heating, cable routes, circuits. An older tab drops a single room's on save | — | — |
+| 044 | [heated-floors](044-heated-floors/) | `feat/044-heated-floors` | **Complete** — electric cable and mats from makers' size tables that fit inside the zone; keep-outs, load, materials, sheet and Job mode. Not covered: water heating, cable routes, circuits. An older tab drops a single room's on save | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
 them.

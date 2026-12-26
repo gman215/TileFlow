@@ -34,7 +34,7 @@
 | Membrane bed: 50 lb per 100 ft²; tile on it: 50 lb per 30–40 ft² (1/2 × 1/2), 40–50 (1/4 × 3/8) | S p. 25; the Nuheat membrane's instructions say the same |
 | Mesh is covered with at least 1/4 in of latex-modified thinset | NI |
 | Movement joints with heating cable: 12–16 ft (3.7–4.9 m) each way, against 16–20 without | S p. 14 |
-| Membrane packs: roll 134.5 ft², sheet 8.4 ft² | Schluter's sizes as a dealer's spec sheet has them (DH512M, DH5MA); seen in search results, **not in S** |
+| Membrane packs: roll 134.5 ft² (DH512M), sheet 8.4 ft² (DH5MA) | Schluter's DITRA-HEAT data sheet, https://assets.schluter.com/asset/570120892212/document_i7jhe9f4912bp0afn39b9va25q/Ditra-Heat%20Data%20Sheet.pdf (read as a search extract; its 2017 handbook has the sheet at 8.6) |
 | Membrane packs: roll 150 ft², box of 10 sheets 71.8 ft² | WM |
 
 **Left out for want of a table:** a cut-and-turn mat at 240 V, WarmlyYours' sizes, Warmup's 2-3 peg spacing (its
