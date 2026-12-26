@@ -5,6 +5,7 @@
  * design.md. Needs stay unrounded and are rounded once per product. These are
  * quantities to buy: nothing here says that an area is waterproof.
  */
+import { sharedEdge } from '../walls/top';
 import type { DerivedFloors } from '../plan/derive';
 import { partsPerRepeat, patternParts } from '../patterns/p017';
 import { movementJoints } from '../shower/joints';
@@ -172,7 +173,7 @@ export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, der
   const out: SettingPlace = { id: run.id, kind: 'wall', edge: 0, onRooms: [], corners: 0, field: 0, sloped: false, boarded: 0, nicheEdge: 0 };
   run.panels.forEach((p, i) => {
     const next = run.panels[i + 1];
-    if (next && p.corner !== 'outside') out.corners += Math.min(p.height, next.height);
+    if (next && p.corner !== 'outside') out.corners += sharedEdge(p, next).both;
     // 039 — a bench's front stands where the wall's foot was; an end that shows adds its own foot.
     const bench = layout.benches?.find((b) => b.panelId === p.id);
     const ends = bench?.faces.filter((f) => f.id === 'left' || f.id === 'right') ?? [];

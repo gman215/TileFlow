@@ -10,7 +10,7 @@
  * maps to world as (x, 0, y).
  */
 
-import type { Plan, Vec2, WallPanel, WallRun } from '../types';
+import type { Plan, Vec2, WallPanel, WallTop, WallRun } from '../types';
 import type { DerivedFloors } from '../plan/derive';
 import type { RunSurfaces } from './surface';
 import { planFace } from './plan';
@@ -33,7 +33,12 @@ export interface PanelFrame {
   height: number;
   /** Stands on its plan wall (true) or was folded from its neighbours */
   fromPlan: boolean;
+  /** 043 — a sloped top; absent when level */
+  top?: WallTop;
 }
+
+type Dims = { id: string; width: number; height: number; top?: WallTop };
+const topOf = (d: { top?: WallTop }) => (d.top ? { top: d.top } : {});
 
 const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 const add = (a: Vec3, b: Vec3, s = 1): Vec3 => v3(a.x + b.x * s, a.y + b.y * s, a.z + b.z * s);
@@ -50,20 +55,20 @@ export function toWorld(f: PanelFrame, x: number, yDown: number, out = 0): Vec3 
 }
 
 /** The frame after `f` across its corner (014: inside turns toward the viewer). */
-function nextFrame(f: PanelFrame, corner: WallPanel['corner'], next: { id: string; width: number; height: number }): PanelFrame {
+function nextFrame(f: PanelFrame, corner: WallPanel['corner'], next: Dims): PanelFrame {
   const inside = corner !== 'outside';
   // Inside: the next wall runs the way this one faces, and faces back along it.
   const along = inside ? f.normal : neg(f.normal);
   const normal = inside ? neg(f.along) : f.along;
-  return { panelId: next.id, origin: add(f.origin, f.along, f.width), along, normal, width: next.width, height: next.height, fromPlan: false };
+  return { panelId: next.id, origin: add(f.origin, f.along, f.width), along, normal, width: next.width, height: next.height, ...topOf(next), fromPlan: false };
 }
 
 /** The frame before `f` — the same rule run backwards. */
-function prevFrame(f: PanelFrame, corner: WallPanel['corner'], prev: { id: string; width: number; height: number }): PanelFrame {
+function prevFrame(f: PanelFrame, corner: WallPanel['corner'], prev: Dims): PanelFrame {
   const inside = corner !== 'outside';
   const along = inside ? neg(f.normal) : f.normal;
   const normal = inside ? f.along : neg(f.along);
-  return { panelId: prev.id, origin: add(f.origin, along, -prev.width), along, normal, width: prev.width, height: prev.height, fromPlan: false };
+  return { panelId: prev.id, origin: add(f.origin, along, -prev.width), along, normal, width: prev.width, height: prev.height, ...topOf(prev), fromPlan: false };
 }
 
 function rotateY(p: Vec3, c: number, s: number): Vec3 {
@@ -80,7 +85,7 @@ function rotateY(p: Vec3, c: number, s: number): Vec3 {
  * `run` is the resolved run (014 `resolveRun`), whose widths are the laid ones.
  */
 export function foldRun(run: WallRun, surfaces: RunSurfaces, plan?: Plan | null, derived?: DerivedFloors | null): PanelFrame[] {
-  const dims = run.panels.map((p, i) => ({ id: p.id, width: surfaces.panels[i]?.width ?? p.width, height: p.height }));
+  const dims = run.panels.map((p, i) => ({ id: p.id, width: surfaces.panels[i]?.width ?? p.width, height: p.height, ...topOf(surfaces.panels[i] ?? {}) }));
   if (dims.length === 0) return [];
 
   const placed: (PanelFrame | null)[] = run.panels.map((p, i) => {
@@ -95,13 +100,13 @@ export function foldRun(run: WallRun, surfaces: RunSurfaces, plan?: Plan | null,
       const mid = { x: (face.start.x + face.end.x) / 2, y: (face.start.y + face.end.y) / 2 };
       if ((inside.x - mid.x) * normal.x + (inside.y - mid.y) * normal.z < 0) normal = neg(normal);
     }
-    return { panelId: p.id, origin: v3(face.start.x, 0, face.start.y), along, normal, width: dims[i].width, height: dims[i].height, fromPlan: true };
+    return { panelId: p.id, origin: v3(face.start.x, 0, face.start.y), along, normal, width: dims[i].width, height: dims[i].height, ...topOf(dims[i]), fromPlan: true };
   });
 
   const anchor = placed.findIndex((f) => f !== null);
   const frames: PanelFrame[] = new Array(dims.length);
   if (anchor < 0) {
-    frames[0] = { panelId: dims[0].id, origin: v3(0, 0, 0), along: v3(1, 0, 0), normal: v3(0, 0, 1), width: dims[0].width, height: dims[0].height, fromPlan: false };
+    frames[0] = { panelId: dims[0].id, origin: v3(0, 0, 0), along: v3(1, 0, 0), normal: v3(0, 0, 1), width: dims[0].width, height: dims[0].height, ...topOf(dims[0]), fromPlan: false };
   } else {
     frames[anchor] = placed[anchor]!;
     for (let i = anchor - 1; i >= 0; i--) frames[i] = prevFrame(frames[i + 1], run.panels[i].corner, dims[i]);

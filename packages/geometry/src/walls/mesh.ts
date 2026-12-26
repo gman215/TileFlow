@@ -5,6 +5,8 @@
  * cut list does not have (Constitution I).
  */
 
+import { bandOutline } from './band';
+import { panelOutline, spanAbove } from './top';
 import type { LayoutResult, NicheFaceKind, Polygon, RunLayout, TileConfig, WallFeatureKind, WallRun } from '../types';
 import type { RunSurfaces } from './surface';
 import { featureOutline } from './surface';
@@ -281,11 +283,11 @@ export function runMeshData(
   for (const s of surfaces.panels) {
     const f = frameOf.get(s.panelId);
     if (!f) continue;
-    const rect: Polygon = { vertices: [{ x: 0, y: 0 }, { x: s.width, y: 0 }, { x: s.width, y: s.height }, { x: 0, y: s.height }] };
+    const rect = panelOutline(s);
     const open = s.features.filter((x) => !drilledIds.has(x.id) || tiledInside.has(x.id)).map((x) => x.polygon);
     // 038 — the band is a set of its own, with its own grout behind it: the wall's stops for it.
     const b = layout.band?.panels.find((x) => x.panelId === s.panelId);
-    const strip = b && rectangle({ x: 0, y: b.top, width: s.width, height: b.bottom - b.top });
+    const strip = b && bandOutline(s, b);
     for (const part of bandsOf(rect, strip ? [...open, strip] : open)) backing.polygon(part, (x, y) => toWorld(f, x, y, g), f.normal);
     if (!b || !strip) continue;
     const own = { faces: newSet(), sides: newSet() };
@@ -434,8 +436,8 @@ export function runMeshData(
   if (layout.ledger) {
     const h = layout.ledger.height;
     for (const f of frames) {
-      if (f.height <= h) continue;
-      ledger.push([toWorld(f, 0, f.height - h, t + 0.5), toWorld(f, f.width, f.height - h, t + 0.5)]);
+      const on = spanAbove(f, h);
+      if (on) ledger.push([toWorld(f, on.x0, f.height - h, t + 0.5), toWorld(f, on.x1, f.height - h, t + 0.5)]);
     }
   }
 
