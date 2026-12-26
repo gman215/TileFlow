@@ -217,4 +217,4 @@ export * from './sheets';
 
 // 042 — tiled stairs
 export * from './stairs/layout';
-export { stairPlace, STAIR_PART } from './stairs/setting';
+export { stairPieces, stairPlace, STAIR_PART } from './stairs/setting';

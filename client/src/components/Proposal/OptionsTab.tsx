@@ -86,8 +86,9 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
       }
       const floors = surfaces.filter((s) => s.kind === 'floor' && !REGION_SUFFIX.test(s.id)).length;
       const runs = surfaces.filter((s) => s.kind === 'wall' && !REGION_SUFFIX.test(s.id)).length;
+      const flights = state.stairs?.length ?? 0;
       setNote(
-        `Captured ${[floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : '', runs ? `${runs} wall ${runs === 1 ? 'run' : 'runs'}` : ''].filter(Boolean).join(' and ')}` +
+        `Captured ${[floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : '', runs ? `${runs} wall ${runs === 1 ? 'run' : 'runs'}` : '', flights ? `${flights} ${flights === 1 ? 'flight' : 'flights'} of stairs` : ''].filter(Boolean).join(' and ')}` +
           (skipped ? ` — ${skipped} without a finished layout ${skipped === 1 ? 'was' : 'were'} left out.` : '.') +
           (state.wallRuns.length > 0 && pictures.walls.length === 0 ? ' No 3D picture: this browser has no WebGL.' : '') +
           (list ? ` Priced from My prices.${fillNotes.length ? ' ' + fillNotes.join(' ') : ''}` : '')

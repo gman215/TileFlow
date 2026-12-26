@@ -155,6 +155,13 @@ describe('setting materials, a row of the table each', () => {
     expect(need({ clips: {} })[0].places).toEqual(['st1']);
     expect(need({ clips: {} })[0].need).toBeGreaterThan(50 * 2);
   });
+  it('spacers and clips by the pieces, where two come out of a tile', () => {
+    const tall = { ...F, faces: false, tileConfig: { ...flat, width: 12 * IN, height: 24 * IN } };
+    const t = layoutStair(tall);
+    const one = [{ ...surfaces[0], tile: tall.tileConfig, placed: laid(t.tread) }];
+    expect([one[0].placed, settingNeeds(one, [stairPlace(tall, t)], { spacers: {} }, 'imperial')[0].need]).toEqual([18, expect.closeTo(36 * 1.1)]);
+    expect(settingNeeds(one, null, { spacers: {} }, 'imperial')[0].need).toBeCloseTo(18 * 1.1);
+  });
   it('sealant: 13 feet of a riser and both sides, once', () => {
     const hand = 13 * 36 * IN + 2 * (12 * 11 * IN + 13 * 180.5);
     expect(changesOfPlane([place], ['st1'])).toBeCloseTo(hand);

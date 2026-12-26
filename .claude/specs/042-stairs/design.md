@@ -74,7 +74,7 @@ A flight is one place to tick. Test: `stairs042-setting.test.ts`, one per row.
 | screws, board tape | 040's floor rate | 040's wall rate | |
 | membrane | only if the flight is ticked | same | the corners below, once |
 | primer | by area | by area | |
-| spacers | by tiles laid | by tiles laid | none for sheets |
+| spacers | by pieces set, not tiles bought | same | none for sheets |
 | clips | if the tread tile is large | if the riser tile is large | |
 | sealant | — | — | foot of each riser, and the sides against a wall |
 | trim | — | — | section 5 |

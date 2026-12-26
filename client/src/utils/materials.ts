@@ -149,7 +149,7 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       price: m.price,
     }));
   const more = extras ? settingNeeds(parts, extras.places, extras.setting, system, covered) : [];
-  const nameOf = (id: string) => surfaces.find((s) => s.id === id)?.name.replace(/ — field$/, '') ?? surfaces.find((s) => placeId(s.id) === id)?.name ?? '';
+  const nameOf = (id: string) => surfaces.find((s) => s.id === id)?.name.replace(/ — field$/, '') ?? surfaces.find((s) => placeId(s.id) === id)?.name.replace(/ — (treads|risers)$/, '') ?? '';
   const both = more.filter((n) => n.item === 'board').length > 1;
   return [...own, ...thinset, ...grout, ...more.map((n) => settingLine(n, { system, nameOf, both, setting: extras!.setting, ownMortar: (name) => beds.some((b) => b.name === name && has('thinset', b.kind)) }))];
 }
@@ -196,7 +196,7 @@ function settingLine(n: SettingNeed, c: { system: MeasurementSystem; nameOf: (id
     case 'sealant':
       return line('Sealant', pack('tube', 'tubes', imperial ? '10.1 oz' : '300 mL'), `${length(n.length!)} of joint`, at, `corners, edges and movement joints, ${imperial ? '1/4 in' : '6 mm'} bead, 10 % spare`);
     case 'trim':
-      return { ...line('Edge trim', pack('length', 'lengths', imperial ? `${n.size / 304.8} ft` : `${n.size / 1000} m`), length(n.length!), '10 % added for cuts and mitres'), lengthMm: n.length };
+      return { ...line('Edge trim', pack('length', 'lengths', imperial ? `${n.size / 304.8} ft` : `${n.size / 1000} m`), length(n.length!), '10 % added for cuts and mitres', n.need > n.length! * 1.1 + 1 && 'the edge of each step in one piece'), lengthMm: n.length };
   }
 }
 

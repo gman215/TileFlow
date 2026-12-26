@@ -134,6 +134,8 @@ export interface SettingPlace {
   nicheEdge: number;
   /** 042 — a flight's step fronts: trim that has to be in one piece each, inside its surfaces' `trimMm` */
   fronts?: { count: number; mm: number };
+  /** 042 — pieces set, by surface, where offcuts make them more than the tiles used */
+  laid?: Record<string, number>;
 }
 
 /** 039 — a tiled curb's two long edges, mm. */
@@ -326,6 +328,7 @@ export function settingNeeds(surfaces: SettingSurface[], places: SettingPlace[] 
     out.push({ ...rest, ...(Array.isArray(sizes) ? packFor(n.need, sizes) : { size: sizes, qty: wholeBags(n.need / sizes) }) });
   };
   const free = (item: SettingItem) => (s: SettingSurface) => !covered(item, s.kind);
+  const laid = (s: SettingSurface) => places?.find((p) => p.laid?.[s.id] !== undefined)?.laid![s.id] ?? s.placed;
   const planes = (item: SettingItem, ids: string[]) => changesOfPlane(counted, ids, (kind) => covered(item, kind));
   const counted = places?.filter((p) => surfaces.some((s) => placeId(s.id) === p.id)) ?? [];
 
@@ -363,11 +366,11 @@ export function settingNeeds(surfaces: SettingSurface[], places: SettingPlace[] 
 
   if (setting.spacers) {
     const list = surfaces.filter((s) => !s.onSheets && free('spacers')(s));
-    add({ item: 'spacers', need: plus(list.reduce((a, s) => a + s.placed * spacersPerTile(s.tile), 0)), sizes: setting.spacers.pack ?? DEFAULT_PACK.spacers, places: [] });
+    add({ item: 'spacers', need: plus(list.reduce((a, s) => a + laid(s) * spacersPerTile(s.tile), 0)), sizes: setting.spacers.pack ?? DEFAULT_PACK.spacers, places: [] });
   }
   if (setting.clips) {
     const list = surfaces.filter((s) => own(s) && !s.onSheets && isLargeTile(s.tile) && free('clips')(s));
-    add({ item: 'clips', need: plus(list.reduce((a, s) => a + s.placed * clipsPerTile(s.tile), 0)), sizes: setting.clips.pack ?? DEFAULT_PACK.clips, places: idsOf(list) });
+    add({ item: 'clips', need: plus(list.reduce((a, s) => a + laid(s) * clipsPerTile(s.tile), 0)), sizes: setting.clips.pack ?? DEFAULT_PACK.clips, places: idsOf(list) });
   }
 
   if (places && setting.sealant) {

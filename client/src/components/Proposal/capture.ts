@@ -8,11 +8,12 @@
  * Also the snapshot a client is sent, and the fingerprint that tells the
  * installer an acceptance was for an earlier version (AC-5.4). Pure.
  */
-import { resolveRun, type DerivedFloors, type LayoutResult, type Plan, type RunLayout, type TileConfig, type WallRun } from '@tileflow/geometry';
+import { resolveRun, type DerivedFloors, type LayoutResult, type Plan, type RunLayout, type StairFlight, type TileConfig, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
 import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
 import { colourOrders, lineBoxes, productLines } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
+import { stairBoxes, stairLines } from '../../utils/stairOrder';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { withSheets } from '../../utils/sheets';
 import { finishKey, resolveFinish, type FinishState, type Surface } from '../../utils/finish';
@@ -27,6 +28,8 @@ export interface CaptureState {
   roomLayouts: Record<string, LayoutResult>;
   wallRuns: WallRun[];
   runLayouts: Record<string, RunLayout>;
+  /** 042 — flights of stairs, laid as they are read */
+  stairs?: StairFlight[];
   boxSizes: Record<string, number>;
   finishes: FinishState;
   /** 029 R4 — a walls-only job: its single floor is not captured, nor called skipped */
@@ -40,7 +43,8 @@ function surfaceOf(
   tile: TileConfig,
   layout: LayoutResult,
   pct: number,
-  s: CaptureState
+  s: CaptureState,
+  look: Surface = kind
 ): OptionSurface {
   const orders = colourOrders(layout, pct);
   const product = productKey(tile);
@@ -48,7 +52,7 @@ function surfaceOf(
   // Windmill and Versailles are several sizes: no one box size counts them (017).
   const multiSize = orders.length > 1 && tile.pattern !== 'checkerboard' && tile.pattern !== 'chevron';
   const box = multiSize ? null : boxesForOrders(orders, perBox ?? undefined);
-  const f = resolveFinish(s.finishes, finishKey(tile, kind as Surface));
+  const f = resolveFinish(s.finishes, finishKey(tile, look));
   return {
     id,
     kind,
@@ -103,7 +107,7 @@ function floorSurfaces(id: string, name: string, layout: LayoutResult, tile: Til
 }
 
 /**
- * Every tiled floor and wall run with a finished layout. `skipped` counts the
+ * Every tiled floor, wall run and flight of stairs with a finished layout. `skipped` counts the
  * ones left out (a room still computing, a run with no layout) so the panel can
  * say so (AC-1.2).
  */
@@ -145,6 +149,19 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
         ...(l.nicheMm2 ? { nicheMm2: l.nicheMm2 } : {}),
       });
     });
+  }
+  // 042 — a flight's treads are floor and its risers wall, always apart; risers in the treads' tile look like them.
+  for (const f of s.stairs ?? []) {
+    const lines = stairLines(f, bufferOf(order, 'run', f.id, f.tileConfig.pattern));
+    for (const l of lines) {
+      const x = surfaceOf(`${f.id}:${l.id}`, l.kind, `${f.name} — ${l.name.toLowerCase()}`, l.tile, l.counts, l.pct, s, l.joined ? 'floor' : l.kind);
+      surfaces.push({
+        ...x,
+        orders: l.orders,
+        ...(l.joined && x.boxes !== null ? { boxes: stairBoxes(l, lines, x.perBox ?? undefined)!.boxes } : {}),
+        ...(l.kind === 'wall' || l.trimMm ? { trimMm: l.trimMm ?? 0, niches: 0 } : {}),
+      });
+    }
   }
   // 035 — whole sheets once per product over all of them.
   return { surfaces: withSheets(surfaces, order.sheets), skipped };
@@ -190,8 +207,8 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
     .join('|');
 }
 
-/** 017 — a region surface's id is its room's plus this; 032, 038, 039 — a niche's or bench's own tile and the band, their run's; a curb and a tile baseboard (041), their floor's. */
-export const REGION_SUFFIX = /:(border|inlay|frame|curb|niche\d*|band|bench\d*|base)$/;
+/** 017 — a region surface's id is its room's plus this; 032, 038, 039 — a niche's or bench's own tile and the band, their run's; a curb and a tile baseboard (041), their floor's; 042 — treads and risers, their flight's. */
+export const REGION_SUFFIX = /:(border|inlay|frame|curb|niche\d*|band|bench\d*|base|tread|riser)$/;
 
 /**
  * JSON with object keys sorted, so equal data is equal text. With `round`,

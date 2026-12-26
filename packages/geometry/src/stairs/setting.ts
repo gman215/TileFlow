@@ -9,9 +9,14 @@ export const STAIR_PART = /:(tread|riser)$/;
 export function stairPlace(f: StairFlight, l: StairLayout): SettingPlace {
   return {
     id: f.id, kind: l.tread ? 'floor' : 'wall', edge: 0, onRooms: [], corners: l.corners, field: 0, sloped: false, boarded: 0, nicheEdge: 0,
+    laid: { [`${f.id}:tread`]: stairPieces(l, 'tread'), [`${f.id}:riser`]: stairPieces(l, 'riser') },
     ...(f.edge === 'trim' ? { fronts: { count: l.fronts.count, mm: f.width } } : {}),
   };
 }
+
+/** Pieces set on the whole flight: two can be out of one tile. */
+export const stairPieces = (l: Pick<StairLayout, 'faces'>, kind: 'tread' | 'riser'): number =>
+  l.faces.reduce((a, x) => a + (x.kind === kind ? x.times * (x.result.fullTileCount + x.result.cutTileCount) : 0), 0);
 
 /** What whole pieces lose of the stock beyond their own length, mm. */
 export function frontsExtra(places: SettingPlace[], counted: Pick<SettingSurface, 'id' | 'trimMm'>[], stock: number): number {
