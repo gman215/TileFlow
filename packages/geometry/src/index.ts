@@ -224,3 +224,4 @@ export { stairScene, stairCamera, STAIR_VIEWS, type StairScene } from './stairs/
 
 // 044 — electric floor heating
 export * from './heat';
+export { STRIP_KINDS, STRIP_STOCK, stockFor, stripLine, stripNeeds, stripsOf, type DoorStrip, type StripKind, type StripNeed } from './strips';

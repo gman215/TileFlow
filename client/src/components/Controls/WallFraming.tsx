@@ -4,6 +4,7 @@ import { frameWalls, resolveJunctions, MM_PER_INCH } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatDisplayFromMM, roomDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
+import { DoorStripSelect } from './DoorStripsPanel';
 import InfoTip from './InfoTip';
 
 const SPACINGS_IMPERIAL = [16, 24].map((n) => ({ label: `${n}″ o.c.`, mm: n * MM_PER_INCH }));
@@ -208,6 +209,12 @@ export function WallFramingSection({ wallId }: { wallId: string }) {
                     <option value="right">{sideRooms.right}</option>
                   </select>
                 )}
+              </div>
+            )}
+            {o.kind !== 'window' && (
+              <div className="flex items-center gap-2 text-[11px] text-ink-muted">
+                <span className="w-20 shrink-0">Strip</span>
+                <DoorStripSelect openingId={o.id} label="Doorway strip" />
               </div>
             )}
             {issue && <p className="text-[10px] text-red-600">{issue.message}</p>}

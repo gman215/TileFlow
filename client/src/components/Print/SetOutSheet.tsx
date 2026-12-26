@@ -16,6 +16,7 @@ import {
   movementJoints,
   type MovementJoints,
   type HeatPlan,
+  stripsOf,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { baseTilesIn, settingsOf, tileTotals, stairTotals, wallTotals } from '../../store/planHelpers';
@@ -33,6 +34,7 @@ import type { WallNames } from '../../utils/shower';
 import { HeatRows, HeatSvg } from './HeatSheet';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
 import { roomHeat } from '../../utils/heat';
+import { roomStrips, stripsText } from '../../utils/strips';
 import { CurbPage } from './FacesPage';
 import StairPage from '../Stairs/StairPage';
 import CountFloor from '../Controls/CountFloor';
@@ -103,6 +105,8 @@ export interface SheetRoom {
   /** 041 — and its baseboard's walls, in a plan */
   baseNames?: WallNames;
   notes?: string[];
+  /** 045 — the strips at its doorways, in words */
+  strips?: string;
   /** 044 — its heating, when it is on */
   heat?: HeatPlan;
 }
@@ -130,7 +134,7 @@ const rectPoly = (w: number, h: number): Polygon => ({
 /** What the sheet reads of the store. */
 export type SheetState = Pick<
   ReturnType<typeof useTileFlowStore.getState>,
-  'system' | 'manualOffsets' | 'lastBrief' | 'plan' | 'derived' | 'layout' | 'room' | 'tileConfig' | 'alignment' | 'projectName' | 'roomLayouts' | 'activeRoomId'
+  'system' | 'manualOffsets' | 'lastBrief' | 'plan' | 'derived' | 'layout' | 'room' | 'tileConfig' | 'alignment' | 'projectName' | 'roomLayouts' | 'activeRoomId' | 'strips'
 >;
 
 /** Every floor the sheet and Job mode show, with its cuts, start lines and shower. Pure. */
@@ -147,6 +151,7 @@ export function sheetRooms(
     if (!s.layout) return { rooms: [], projectName: s.projectName, isPlan: false };
     const room = s.room;
     const heat = roomHeat({ ...s, plan: null }, room);
+    const strips = stripsOf(s.strips, null);
     const sv = room.shower ? showerView(room, s.tileConfig, s.layout) : null;
     return {
       projectName: s.projectName,
@@ -167,6 +172,7 @@ export function sheetRooms(
           ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
           joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, closerJoints(room))) : null,
           ...(heat ? { heat } : {}),
+          ...(strips.length ? { strips: stripsText(strips, sys) } : {}),
           anchorText: describeAnchor(room, sys, 0),
           referenceWall: room.shape?.referenceWall != null,
           grouped: false,
@@ -199,6 +205,7 @@ export function sheetRooms(
     const sv = lr.room.shower ? showerView(lr.room, settings.tileConfig, layout) : null;
     const door = showerDoorNote(plan, r, d);
     const heat = roomHeat(s, lr.room, r.id, lr.origin);
+    const strips = roomStrips(s, r.id);
     rooms.push({
       id: r.id,
       name: r.name,
@@ -216,6 +223,7 @@ export function sheetRooms(
       wallNames: planWallNames(plan, d),
       baseNames: baseNames(plan, d),
       ...(heat ? { heat } : {}),
+      ...(strips.length ? { strips: stripsText(strips, sys) } : {}),
       notes: [...mixNotes(plan, d, r), ...baseNotes(plan, derived, r.id), ...(door ? [door] : [])],
       anchorText: group ? null : describeAnchor(lr.room, sys, islands),
       referenceWall: group ? Boolean(group.referenceWallId) : lr.room.shape?.referenceWall != null,
@@ -242,9 +250,10 @@ export function useSheetRooms(): { rooms: SheetRoom[]; projectName: string; isPl
   const projectName = useTileFlowStore((s) => s.projectName);
   const roomLayouts = useTileFlowStore((s) => s.roomLayouts);
   const activeRoomId = useTileFlowStore((s) => s.activeRoomId);
+  const strips = useTileFlowStore((s) => s.strips);
   const jointsOn = useJointPrefs((s) => s.joints);
   const exposure = useJointPrefs((s) => s.exposure);
-  return useMemo(() => sheetRooms({ system, manualOffsets, lastBrief, plan: planSel, derived: derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId }, jointsOn, exposure), [system, manualOffsets, lastBrief, planSel, derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId, jointsOn, exposure]);
+  return useMemo(() => sheetRooms({ system, manualOffsets, lastBrief, plan: planSel, derived: derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId, strips }, jointsOn, exposure), [system, manualOffsets, lastBrief, planSel, derivedSel, layout, room, tileConfig, alignment, projectName, roomLayouts, activeRoomId, strips, jointsOn, exposure]);
 }
 
 // ─── Drawing ──────────────────────────────────────────────────────────────────
@@ -753,6 +762,7 @@ function RoomPage({
                 <Row k="Pattern" v={pattern} />
                 <Row k="Alignment" v={alignment} />
                 <Row k="Set out from" v={from} />
+                {r.strips && <Row k="Doorways" v={r.strips} />}
                 {r.notes?.map((t) => <Row key={t} k="Note" v={<b style={{ color: '#b45309' }}>{t}</b>} />)}
                 {longTile && (
                   <Row

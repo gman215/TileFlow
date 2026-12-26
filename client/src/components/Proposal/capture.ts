@@ -8,7 +8,7 @@
  * Also the snapshot a client is sent, and the fingerprint that tells the
  * installer an acceptance was for an earlier version (AC-5.4). Pure.
  */
-import { resolveRun, sharedEdge, topLength, type DerivedFloors, type LayoutResult, type Plan, type RunLayout, type StairFlight, type TileConfig, type WallRun } from '@tileflow/geometry';
+import { resolveRun, sharedEdge, topLength, type DerivedFloors, type DoorStrip, type LayoutResult, type Plan, type RunLayout, type StairFlight, type TileConfig, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
 import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
 import { colourOrders, lineBoxes, productLines } from '../../utils/order';
@@ -32,6 +32,8 @@ export interface CaptureState {
   runLayouts: Record<string, RunLayout>;
   /** 042 — flights of stairs, laid as they are read */
   stairs?: StairFlight[];
+  /** 045 — doorway strips: no surface, but on the order */
+  strips?: DoorStrip[];
   boxSizes: Record<string, number>;
   finishes: FinishState;
   /** 029 R4 — a walls-only job: its single floor is not captured, nor called skipped */

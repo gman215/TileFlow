@@ -144,6 +144,7 @@ export interface JobData {
   base?: { summary: string; rows: BaseRow[] };
   /** 044 — the heating under this floor */
   heat?: HeatText;
+  strips?: string;
   floor?: { room: SheetRoom; isPlan: boolean; marks: [LineMarks, LineMarks] };
   run?: { run: WallRun; layout: RunLayout; setOut: RunSetOut; surfaces: RunSurfaces; marks: PanelMarks[] };
   stair?: { flight: StairFlight; layout: StairLayout };
@@ -275,6 +276,7 @@ export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string,
     order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct, r.tileConfig),
     precision: r.cuts.precision,
     ...(r.heat && r.room.heat ? { heat: heatText(r.heat, r.room.heat, system) } : {}),
+    ...(r.strips ? { strips: r.strips } : {}),
     ...(base ? { base: { summary: baseSummary(base, system), rows: baseRows(base, system, names) } } : {}),
     floor: { room: r, isPlan, marks: jointMarks(r.setOut, r.layout, r.tileConfig) },
   };

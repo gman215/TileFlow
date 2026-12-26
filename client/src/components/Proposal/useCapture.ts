@@ -19,6 +19,7 @@ export function captureStateNow(): CaptureState & PictureState {
     wallRuns: s.wallRuns,
     runLayouts: s.runLayouts,
     stairs: s.stairs,
+    strips: s.strips,
     boxSizes: s.boxSizes,
     finishes: s.finishes,
     // 024 AC-7.3 — the floor room a 3D floor picture shows

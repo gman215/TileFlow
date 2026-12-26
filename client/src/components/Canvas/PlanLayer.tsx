@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { Line, Circle, Text, Group } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { Context } from 'konva/lib/Context';
-import type { Polygon, Vec2, WallSolid } from '@tileflow/geometry';
+import { stripLine, stripsOf, type Polygon, type Vec2, type WallSolid } from '@tileflow/geometry';
 import {
   layerBoundaries,
   polygonArea,
@@ -32,6 +32,8 @@ const HANDLE_FILL = '#D6D3CC';
 const HANDLE_STROKE = '#1B1A18';
 const WOOD = '#E3CFA3';
 const WOOD_EDGE = 'rgba(27,26,24,0.55)';
+/** 045 — a doorway strip */
+const STRIP = '#FACC15';
 const GLASS = '#BFD9EE';
 
 /**
@@ -176,6 +178,7 @@ export default function PlanLayer({ scale, interactive }: Props) {
 
   const showLayers = scale * 12.7 >= LAYER_LINES_MIN_PX;
 
+  const strips = useTileFlowStore((s) => s.strips);
   // Framing is derived from the plan, like the rooms.
   const framed = useMemo(() => (plan ? frameWalls(plan) : []), [plan]);
   const footprints = useMemo(() => (plan ? openingFootprints(plan) : []), [plan]);
@@ -344,6 +347,13 @@ export default function PlanLayer({ scale, interactive }: Props) {
             perfectDrawEnabled={false}
           />
         ))}
+
+      {/* 045 — doorway strips, on the line the two floors meet at */}
+      {stripsOf(strips, plan).map((s) => {
+        const o = plan.openings.find((x) => x.id === s.openingId);
+        const l = o && stripLine(plan, o);
+        return l && <Line key={s.id} points={l.flatMap((p) => [p.x, p.y])} stroke={STRIP} strokeWidth={Math.max(4 / scale, 25)} listening={false} perfectDrawEnabled={false} />;
+      })}
 
       {/* Selected wall */}
       {selectedWallId &&

@@ -82,6 +82,7 @@ other and can be built in any order; the order below is by demo impact.
 | 042 | [stairs](042-stairs/) | `feat/042-stairs` | **Complete** — straight flights, treads and risers, in every count, list, sheet and picture; saved in `mix.stairs`. An older tab drops them on save, and opens a job of stairs alone as its default floor. Later: winders, tiled stringers | — | — |
 | 043 | [sloped-walls](043-sloped-walls/) | `feat/043-sloped-walls` | **Complete** — a wall's top level, sloped or a peak, angled cuts marked by length and angle; a tiled cap on a half wall. An older tab drops both on save: it orders a slope high and leaves a cap out | — | — |
 | 044 | [heated-floors](044-heated-floors/) | `feat/044-heated-floors` | **Complete** — electric cable and mats from makers' size tables that fit inside the zone; keep-outs, load, materials, sheet and Job mode. Not covered: water heating, cable routes, circuits. An older tab drops a single room's on save | — | — |
+| 045 | [doorway-strips](045-doorway-strips/) | `feat/045-doorway-strips` | **Complete** — a strip at each door of a plan, or by its width; four kinds, counted in 2.5 m lengths or stone by the piece; materials, sheet, Job mode. An older tab drops them on save | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
 them.

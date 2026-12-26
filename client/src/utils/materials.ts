@@ -25,6 +25,7 @@ import {
   type NotchId,
   type PatternType,
   type SettingItem,
+  type StripKind,
   type SettingNeed,
   type SettingPlace,
   type SettingSurface,
@@ -35,6 +36,7 @@ import type { ListMaterial, PriceList } from '../components/Proposal/priceList';
 import type { OptionSurface } from '../components/Proposal/types';
 import { heatWords, isHeater, isHeatMembrane } from './heat';
 import type { MeasurementSystem } from './measurements';
+import { isStrip, stripLines } from './strips';
 
 export interface MaterialLine {
   /** 'Thinset', 'Grout bags' (a sheet has a 'Grout' row for the joint), or the product's name — for a narrow column */
@@ -54,7 +56,7 @@ export interface MaterialLine {
   /** 037 — My prices' price for one, 0 when it has none */
   price?: number;
   /** 040 — which of the job's other items it is; absent for thinset, grout and My prices' own */
-  item?: SettingItem | 'heating';
+  item?: SettingItem | 'heating' | 'strip';
   /** 040 — trim: the length to do, which a price per length is for, mm */
   lengthMm?: number;
 }
@@ -67,6 +69,8 @@ export interface JobExtras {
   places: SettingPlace[] | null;
   /** 044 — its heated rooms; null when an option's are not the rooms it was captured with */
   heat?: HeatedRoom[] | null;
+  /** 045 — its doorway strips; null as `heat` */
+  strips?: { kind: StripKind; length: number }[] | null;
 }
 
 /** 040 — an item by its usual names, the more particular first: in My prices, and in an AI estimate. */
@@ -104,7 +108,9 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
   const floors = new Set(surfaces.filter((s) => s.kind === 'floor').map((s) => placeId(s.id)));
   const heated = (extras?.heat ?? []).filter((r) => floors.has(r.id) && r.plan.picks.length > 0);
   // A cable or mat bought by coverage is rounded up, and one that does not fit cannot be cut: ours is the one listed.
-  const typed = (list?.materials ?? []).filter((m) => !(heated.length && isHeater(m.name)));
+  // Nor does a doorway strip go by the floor's area (045).
+  const strips = extras?.strips ?? [];
+  const typed = (list?.materials ?? []).filter((m) => !(heated.length && isHeater(m.name)) && !(strips.length && isStrip(m.name)));
   const has = (kind: ListMaterial['kind'], on: 'floor' | 'wall') => typed.some((m) => m.kind === kind && (m.on === 'all' || m.on === on));
   const covered: Covered = (item, on) => typed.some((m) => (m.on === 'all' || m.on === on) && listItem(m) === item);
   const parts: SettingSurface[] = extras ? surfaces.map((s) => ({ id: s.id, kind: s.kind, name: s.name, areaMm2: s.areaMm2, tile: { ...s.tile, pattern: s.tile.pattern as PatternType }, placed: s.placed, onSheets: Boolean(s.sheets), trimMm: s.trimMm ?? 0 })) : [];
@@ -168,7 +174,7 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
   const other = more.map((n) => withHeatNote(settingLine(n, { system, nameOf, both, setting: extras!.setting, ownMortar }), n, heated));
   // The installer's own membrane for the cable is instead of ours.
   const needs = heatNeeds(heated).filter((n) => n.item !== 'heat-membrane' || !typed.some((m) => m.on !== 'wall' && isHeatMembrane(m.name)));
-  return [...own, ...thinset, ...grout, ...other, ...needs.map((n) => heatLine(n, system, nameOf, has('thinset', 'floor')))];
+  return [...own, ...thinset, ...grout, ...other, ...needs.map((n) => heatLine(n, system, nameOf, has('thinset', 'floor'))), ...stripLines(strips, system).map((s): MaterialLine => ({ ...s, short: s.name, source: 'computed', kind: 'other', item: 'strip' }))];
 }
 
 /** The first few: the list itself says what the whole job is. */
@@ -249,6 +255,7 @@ const ITEM_WORDS: Record<string, string> = { board: 'backer board', membrane: 'w
 export function leftOutNote(x: JobExtras | null | undefined): string | null {
   const out = !x || x.places ? [] : Object.keys(ITEM_WORDS).filter((k) => x.setting[k as keyof JobSetting]).map((k) => ITEM_WORDS[k]);
   if (x?.heat === null) out.push('floor heating');
+  if (x?.strips === null) out.push('doorway strips');
   return out.length ? `Not counted: ${out.join(', ')}. The rooms or walls have changed since this option was captured; capture it again to count them.` : null;
 }
 

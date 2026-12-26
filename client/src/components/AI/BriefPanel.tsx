@@ -56,7 +56,7 @@ let was = useTileFlowStore.getState();
 onFigures(() => {
   const s = useTileFlowStore.getState();
   // A change in another store leaves this one as it was; here, only some of it counts.
-  const counts = s === was || s.boxSizes !== was.boxSizes || s.roomLayouts !== was.roomLayouts || s.runLayouts !== was.runLayouts || s.wallRuns !== was.wallRuns || s.stairs !== was.stairs || s.system !== was.system;
+  const counts = s === was || s.boxSizes !== was.boxSizes || s.roomLayouts !== was.roomLayouts || s.runLayouts !== was.runLayouts || s.wallRuns !== was.wallRuns || s.stairs !== was.stairs || s.strips !== was.strips || s.system !== was.system;
   was = s;
   if (counts && s.lastBrief) s.setLastBrief(null);
 });

@@ -254,11 +254,22 @@ export const MixSchema = z
     heat: heatSchema(100000).optional(),
     // 042 — the job's stairs, a plan's too: they are no part of any room.
     stairs: z.array(StairSchema).min(1).max(5).optional(),
+    // 045 — the job's doorway strips, a plan's too; one on a plan's door is as wide as it unless it says.
+    strips: z
+      .array(
+        z
+          .object({ id: Id, kind: z.enum(['flat', 'reducer', 't-bar', 'stone']), length: z.number().min(100).max(10000).optional(), openingId: Id.optional() })
+          .strict()
+          .refine((s) => s.length !== undefined || s.openingId !== undefined, 'A doorway strip needs a length or a door')
+      )
+      .min(1)
+      .max(30)
+      .optional(),
   })
   .strict();
 
 /** 031 — a plan room's border and rug (its tile's angle and shuffle are in its tileConfig); the rug's x/y are plan space. */
-const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true, baseboard: true, stairs: true, heat: true })
+const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true, baseboard: true, stairs: true, heat: true, strips: true })
   .extend({ inlay: MixSchema.shape.inlay.unwrap().extend(PointSchema.shape).optional() })
   .strict();
 

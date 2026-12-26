@@ -28,6 +28,7 @@ import {
   type StairFlight,
   type TileConfig,
   type WallRun,
+  stripsOf,
 } from '@tileflow/geometry';
 import type { BriefFormattedDTO, EstimateCategory, FactDTO, JobDTO, JobLineDTO, LayoutStatsDTO } from '@api/_lib/types';
 import { ALIGNMENTS } from '../components/Controls/OptimizationPanel';
@@ -64,6 +65,7 @@ import { runRows } from '../utils/runCheck';
 import { benchEdges, capEdges, nicheEdges, runLines } from '../utils/runOrder';
 import { rowText, sheetBoxSizes, sheetLines, buyText, type SheetLine } from '../utils/sheets';
 import { heatedRooms, heatText, roomHeat } from '../utils/heat';
+import { roomStrips, stripsText } from '../utils/strips';
 import { curbText, jointsNote, lengthText, mortarText, showerCheckRows, showerOrderText } from '../utils/shower';
 
 const store = () => useTileFlowStore.getState();
@@ -236,6 +238,9 @@ export function roomJob(stats: LayoutStatsDTO, figures: BriefFormattedDTO): JobD
     if (t.heated) facts.push(fact('Electric floor heating', `${t.heated}; ${t.load}, for the electrician`));
     checks.push(...t.notes.map((n) => `Floor heating: ${n}`));
   }
+  // 045
+  const strips = plan ? roomStrips(store(), id) : stripsOf(store().strips, null);
+  if (strips.length) facts.push(fact('Doorway strips', stripsText(strips, system)));
 
   return bounded({ scope: 'room', name, covers: [name], note: scopeNote(id, plan ? name : 'the floor'), facts, products, checks });
 }
@@ -411,7 +416,7 @@ export interface AppLine {
   basis: string;
   price: LinePrice;
   /** What the app counts here, so the model's own line for it is left out */
-  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | 'heating' | SettingItem;
+  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | 'heating' | 'strip' | SettingItem;
 }
 
 export interface EstimateJob {
@@ -551,6 +556,7 @@ export function estimateJob(): EstimateJob | null {
   }
   const niches = surfaces.reduce((a, s) => a + (s.niches ?? 0), 0);
   const names = [...places.values()];
+  const strips = stripsOf(store().strips, store().plan);
   const heated = heatedRooms(captureStateNow()).filter((r) => r.plan.picks.length > 0);
   const job = bounded({
     scope: 'job',
@@ -566,6 +572,7 @@ export function estimateJob(): EstimateJob | null {
       ...(niches ? [fact('Niches', String(niches))] : []),
       ...(showers.length ? [fact('Sloped shower floors', showers.map((s) => s.name).join(', '))] : []),
       ...(heated.length ? [fact('Electric floor heating', `under ${heated.map((r) => places.get(r.id) ?? 'Floor').join(', ')}, ${formatArea(heated.reduce((a, r) => a + r.plan.heatedMm2, 0), system)} heated`)] : []),
+      ...(strips.length ? [fact('Doorway strips', stripsText(strips, system))] : []),
     ],
     products: [...groups.values()].map((g) => ({
       name: `${tileSize(g[0].tile, system)}, ${whatOf(g[0])}`,

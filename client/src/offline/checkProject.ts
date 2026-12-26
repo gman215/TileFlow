@@ -113,6 +113,7 @@ function problem(p: ProjectPayload): string | null {
   // 042 — flights of stairs, every step of them.
   const flights: StairFlight[] = p.mix?.stairs ?? [];
   found ??= unique('stairs', [...runs, ...flights].map((f) => f.id));
+  found ??= unique('doorway strips', (p.mix?.strips ?? []).map((s) => s.id));
   for (const f of flights) total += stairTileCount(f);
   return found ?? (total > MAX_TILES ? 'it has too many tiles to lay out' : null);
 }

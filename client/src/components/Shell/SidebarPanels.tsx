@@ -2,6 +2,7 @@ import RoomPanel from '../Controls/RoomPanel';
 import ShapePanel from '../Controls/ShapePanel';
 import ShowerFloorPanel, { ShowerSlot } from '../Controls/ShowerFloorPanel';
 import HeatPanel from '../Controls/HeatPanel';
+import DoorStripsPanel from '../Controls/DoorStripsPanel';
 import PlanPanel from '../Controls/PlanPanel';
 import WallPanel from '../Controls/WallPanel';
 import { NodePanel } from '../Controls/WallFraming';
@@ -55,6 +56,7 @@ function AllPanels() {
           <PlanPanel />
           <ShowerFloorPanel />
           <HeatPanel />
+          <DoorStripsPanel />
         </>
       ) : (
         <>
@@ -63,6 +65,7 @@ function AllPanels() {
           <ShapePanel />
           <ShowerSlot where="bottom" />
           <HeatPanel />
+          <DoorStripsPanel />
         </>
       )}
       <TilePanel />

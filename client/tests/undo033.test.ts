@@ -152,6 +152,9 @@ const cases: Record<keyof typeof STEPS & string, [() => void, () => void] | null
   applyRunChange: [run, () => s().applyRunChange(run0().id, { alignment: run0().alignment === 'center-tile' ? 'center-grout' : 'center-tile' } as never)],
   addStair: [() => {}, () => s().addStair()],
   setStair: [() => s().addStair(), () => s().setStair(s().stairs[0].id, { width: 1200 })],
+  addStrip: [() => {}, () => s().addStrip({ length: 800 })],
+  setStrip: [() => s().addStrip({ length: 800 }), () => s().setStrip(s().strips[0].id, { kind: 'stone' })],
+  deleteStrip: [() => s().addStrip({ length: 800 }), () => s().deleteStrip(s().strips[0].id)],
   deleteStair: [() => s().addStair(), () => s().deleteStair(s().stairs[0].id)],
 };
 

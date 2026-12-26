@@ -1,4 +1,4 @@
-import type { AlignmentMode, Baseboard, OptimizationConfig, Plan, Room, RoomMix, StairFlight, TileConfig, WallRun } from '@tileflow/geometry';
+import type { AlignmentMode, Baseboard, DoorStrip, OptimizationConfig, Plan, Room, RoomMix, StairFlight, TileConfig, WallRun } from '@tileflow/geometry';
 import type { FinishState } from '../utils/finish';
 import type { TileFlowState } from './tileFlowStore';
 
@@ -16,6 +16,8 @@ export interface Design {
   baseboard: Baseboard | null;
   /** 042 — the job's flights of stairs, with a plan or without */
   stairs: StairFlight[];
+  /** 045 — the job's doorway strips, with a plan or without */
+  strips: DoorStrip[];
   tileConfig: TileConfig;
   alignment: AlignmentMode;
   optimizationConfig: OptimizationConfig;
@@ -26,8 +28,8 @@ export interface Design {
 export const HISTORY_LIMIT = 50;
 
 export function designOf(s: Design): Design {
-  const { room, plan, wallRuns, mix, baseboard, stairs, tileConfig, alignment, optimizationConfig, finishes } = s;
-  return { room, plan, wallRuns, mix, baseboard, stairs, tileConfig, alignment, optimizationConfig, finishes };
+  const { room, plan, wallRuns, mix, baseboard, stairs, strips, tileConfig, alignment, optimizationConfig, finishes } = s;
+  return { room, plan, wallRuns, mix, baseboard, stairs, strips, tileConfig, alignment, optimizationConfig, finishes };
 }
 
 export const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -38,7 +40,7 @@ export function sameFloor(a: Design, b: Design): boolean {
   return same(a.room, b.room) && same(a.mix, b.mix) && same(a.baseboard, b.baseboard) && same(a.tileConfig, b.tileConfig) && a.alignment === b.alignment && same(a.optimizationConfig, b.optimizationConfig);
 }
 
-export const sameDesign = (a: Design, b: Design): boolean => sameFloor(a, b) && same(a.wallRuns, b.wallRuns) && same(a.stairs, b.stairs) && same(a.finishes, b.finishes) && same(a.mix, b.mix) && same(a.baseboard, b.baseboard);
+export const sameDesign = (a: Design, b: Design): boolean => sameFloor(a, b) && same(a.wallRuns, b.wallRuns) && same(a.stairs, b.stairs) && same(a.strips, b.strips) && same(a.finishes, b.finishes) && same(a.mix, b.mix) && same(a.baseboard, b.baseboard);
 
 // ─── What is one action ──────────────────────────────────────────────────────
 
@@ -144,6 +146,10 @@ export const STEPS: { [K in keyof Actions]?: true | Key<Actions[K]> } = {
   addStair: true,
   setStair: (id, patch) => `stair:${id}:${fields(patch)}`,
   deleteStair: true,
+  // Doorway strips
+  addStrip: true,
+  setStrip: (id, patch) => `strip:${id}:${fields(patch)}`,
+  deleteStrip: true,
 };
 
 const drawing = (s: TileFlowState): boolean => (s.draft?.points.length ?? 0) > 0;
