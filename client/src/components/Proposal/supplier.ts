@@ -4,6 +4,7 @@
  * overage, boxes by 015's resolver), plus the project's attic stock and the
  * materials from My prices. Plain text, CSV and a `mailto:` draft. Pure.
  */
+import { boughtWith } from '../../utils/stairOrder';
 import { type PatternType } from '@tileflow/geometry';
 import { boxesFor, orderFaces } from '../../utils/boxes';
 import { lineNames, projectAttic, type AtticStock } from '../../utils/order';
@@ -63,7 +64,8 @@ export function supplierOrder(
     }
     s.orders.forEach((n, i) => {
       const colour = s.orders.length > 1 ? i : null;
-      const id = `${s.product}|${s.kind}|${colour ?? ''}`;
+      // 042 — risers in their treads' tile are more of it: one line, one lot of boxes.
+      const id = `${s.product}|${boughtWith(s, surfaces)?.kind ?? s.kind}|${colour ?? ''}`;
       const a = acc.get(id) ?? { s, colour, pieces: 0 };
       a.pieces += n;
       acc.set(id, a);

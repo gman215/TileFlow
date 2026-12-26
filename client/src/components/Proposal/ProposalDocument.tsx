@@ -38,6 +38,8 @@ function Swatch({ color }: { color: string }) {
 function OptionCard({ o, s, cost, selected, onSelect }: { o: SnapshotOption; s: ProposalSnapshot; cost: OptionCost; selected: boolean; onSelect?: () => void }) {
   const fig = optionFigures(o.surfaces);
   const Tag = onSelect ? 'button' : 'div';
+  // 042 — stairs alone: their own picture is the picture, with no empty place for a floor's.
+  const stairsOnly = o.pictures.walls.length > 0 && o.surfaces.every((x) => /:(tread|riser)$/.test(x.id));
   return (
     <Tag
       {...(onSelect ? { type: 'button' as const, onClick: onSelect, 'aria-pressed': selected } : {})}
@@ -45,7 +47,7 @@ function OptionCard({ o, s, cost, selected, onSelect }: { o: SnapshotOption; s: 
       data-testid={`doc-option-${o.label}`}
     >
       <div className="relative bg-[#F4F3F0]">
-        {o.pictures.plan ? <img src={o.pictures.plan} alt={`Option ${o.label}: the floor`} className="aspect-[4/3] w-full object-contain" /> : <div className="aspect-[4/3] w-full" />}
+        {o.pictures.plan ? <img src={o.pictures.plan} alt={`Option ${o.label}: the floor`} className="aspect-[4/3] w-full object-contain" /> : <div className={stairsOnly ? 'h-10' : 'aspect-[4/3] w-full'} />}
         <span className="absolute left-2 top-2 rounded-md bg-[#1B1B19] px-2 py-0.5 text-[13px] font-bold text-white" style={sw('#1B1B19')}>
           {o.label}
         </span>
@@ -79,7 +81,7 @@ function OptionCard({ o, s, cost, selected, onSelect }: { o: SnapshotOption; s: 
               </span>
               <span>
                 <b className="font-medium">{x.name}</b>
-                {x.kind === 'wall' && ' (walls)'}: {tileSize(x.tile, s.system)}, {patternName(x.tile.pattern).toLowerCase()}, {groutWidth(x.tile.grout, s.system)} grout
+                {x.kind === 'wall' && !x.id.endsWith(':riser') && ' (walls)'}: {tileSize(x.tile, s.system)}, {patternName(x.tile.pattern).toLowerCase()}, {groutWidth(x.tile.grout, s.system)} grout
                 <span className="inline-flex items-center gap-1"> <Swatch color={x.look.grout} /></span>
               </span>
             </li>

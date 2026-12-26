@@ -6,6 +6,9 @@ import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { wallDisplay } from '../Controls/WallRunPanel';
 import { rowFrom, rowKind, rowSize } from './CutRows';
 import { tileSize } from '../Proposal/format';
+import { trimOf } from '../../store/stairs';
+import { edgeText, offcutText } from '../Stairs/stairOrders';
+import { faceText, FACE_NAME, stairCount, stairFeet, stairLength } from '../../utils/stairText';
 import { bandText, benchTexts, capTexts } from '../Controls/RunStatsPanel';
 import { curbText } from '../../utils/shower';
 import { COLOUR_NAMES } from '../../utils/order';
@@ -46,6 +49,7 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
 
   const room = job.floor?.room;
   const run = job.run;
+  const stair = job.stair;
   const alignment = room?.alignment ?? run?.run.alignment;
   const herring = room ? room.setOut.lines.every((l) => !l.onJoint) : false;
 
@@ -67,6 +71,19 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
           </>
         )}
         {run && <Item k="Tiled">{formatArea(run.layout.total.roomArea + (run.layout.band?.total.roomArea ?? 0), system)}</Item>}
+        {stair && (
+          <>
+            <Item k="Steps">{stairCount(stair.layout)}{stair.flight.top === 'floor' ? '; the top step is the upper floor' : '; the top step is tiled too'}</Item>
+            {stair.layout.faces.map((x) => (
+              <Item key={x.id} k={FACE_NAME[x.id]}>{faceText(x, system).replace(/^[^·]+· /, '')}</Item>
+            ))}
+            <Item k="Set out from">
+              {stair.layout.faces[0].on === 'tile' ? 'a tile' : 'a joint'} {stair.flight.shift ? `${stairLength(Math.abs(stair.flight.shift), system)} ${stair.flight.shift < 0 ? 'left' : 'right'} of` : 'on'} the middle of the step; the tile’s own edge at the nose
+            </Item>
+            <Item k="Tiled">{formatArea((stair.layout.tread?.roomArea ?? 0) + (stair.layout.riser?.roomArea ?? 0), system)}</Item>
+            <Item k={edgeText(stair.flight)}>{stairFeet(stair.flight.edge === 'trim' ? trimOf(stair.flight) : stair.layout.fronts.length + stair.layout.openSides, system)}</Item>
+          </>
+        )}
         {run && benchTexts(run.run, run.layout, system).map((b) => <Item key={b} k="Bench">{b}</Item>)}
         {run && capTexts(run.run, run.layout, system).map((b) => <Item key={b} k="Cap">{b}</Item>)}
       </Section>
@@ -212,7 +229,7 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
             </div>
           ))
         )}
-        <p className="mt-2 text-[14px] text-neutral-700">Sizes along the tile’s width × height, to the nearest {job.precision}. Each {job.base ? 'floor ' : ''}cut uses a whole tile.</p>
+        <p className="mt-2 text-[14px] text-neutral-700">Sizes along the tile’s width × height, to the nearest {job.precision}. {stair ? offcutText(stair.layout) ?? 'Each cut uses a whole tile.' : `Each ${job.base ? 'floor ' : ''}cut uses a whole tile.`}</p>
       </Section>
 
       <p className="border-t-2 border-black pt-3 text-[14px] text-neutral-700">

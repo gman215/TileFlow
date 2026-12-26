@@ -1,11 +1,11 @@
-import type { Plan, Room, RoomMix, TileConfig, WallRun } from '@tileflow/geometry';
+import type { Plan, Room, RoomMix, StairFlight, TileConfig, WallRun } from '@tileflow/geometry';
 import { DEFAULT_ROOM, DEFAULT_TILE } from './defaults';
 import { useOrderStore } from './orderStore';
 import { useTileFlowStore } from './tileFlowStore';
 
 /**
  * 029 R4 — a single-room project always has a floor, even when only walls are
- * being tiled. With wall runs in the job, the floor the app opened with is not
+ * being tiled. With wall runs or stairs in the job, the floor the app opened with is not
  * counted until it is changed or asked for; the user's choice wins either way.
  */
 export interface FloorState {
@@ -14,6 +14,7 @@ export interface FloorState {
   tileConfig: TileConfig;
   mix: RoomMix | null;
   wallRuns: WallRun[];
+  stairs: StairFlight[];
 }
 
 const same = (a: number, b: number) => Math.abs(a - b) < 0.01;
@@ -29,7 +30,7 @@ export function floorUntouched({ room, tileConfig: t, mix }: Pick<FloorState, 'r
 }
 
 export function floorLeftOut(s: FloorState, choice: boolean | undefined): boolean {
-  if (s.plan || s.wallRuns.length === 0) return false;
+  if (s.plan || (s.wallRuns.length === 0 && s.stairs.length === 0)) return false;
   return choice !== undefined ? !choice : floorUntouched(s);
 }
 

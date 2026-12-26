@@ -10,7 +10,7 @@ import { sheetBoxSizes, sheetLines } from '../utils/sheets';
 export function cardSurfaces(job: OptionSurface[], only: string): OptionSurface[] {
   return job.some((s) => s.id === only || s.id.startsWith(`${only}:`))
     ? job
-    : captureSurfaces({ ...captureStateNow(), floorOff: false, wallRuns: [] }, useOrderStore.getState()).surfaces;
+    : captureSurfaces({ ...captureStateNow(), floorOff: false, wallRuns: [], stairs: [] }, useOrderStore.getState()).surfaces;
 }
 
 /**

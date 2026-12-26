@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { WallRun, ResolvedRun } from '@tileflow/geometry';
 import { resolveRun } from '@tileflow/geometry';
+import { activeStair, alignmentOf, stairKind, stairTile } from './stairs';
 import { useTileFlowStore, type TileFlowState } from './tileFlowStore';
 
 /**
@@ -15,11 +16,19 @@ import { useTileFlowStore, type TileFlowState } from './tileFlowStore';
 const activeRun = (s: TileFlowState) =>
   s.view === 'walls' ? s.wallRuns.find((r) => r.id === s.activeRunId) : undefined;
 
-export const selectTile = (s: TileFlowState) => activeRun(s)?.tileConfig ?? s.tileConfig;
-export const selectAlignment = (s: TileFlowState) => activeRun(s)?.alignment ?? s.alignment;
+export const selectTile = (s: TileFlowState) => stairTile(s) ?? activeRun(s)?.tileConfig ?? s.tileConfig;
+export const selectAlignment = (s: TileFlowState) => {
+  const f = activeStair(s);
+  return f ? alignmentOf(f) : activeRun(s)?.alignment ?? s.alignment;
+};
 export const selectWeights = (s: TileFlowState) => activeRun(s)?.weights ?? s.optimizationConfig.weights;
 export const selectWallsView = (s: TileFlowState) => s.view === 'walls' && Boolean(activeRun(s));
 export const selectActiveRun = activeRun;
+/** 042 — the open flight of stairs. */
+export const selectActiveStair = activeStair;
+export const selectStairsView = (s: TileFlowState) => Boolean(activeStair(s));
+/** Which looks the tile on screen has: a wall's or a floor's (019). */
+export const selectSurface = (s: TileFlowState): 'floor' | 'wall' => (activeStair(s) ? stairKind(s) : selectWallsView(s) ? 'wall' : 'floor');
 
 /**
  * 014 R5 — the open run as the engine lays it: linked panels take their width

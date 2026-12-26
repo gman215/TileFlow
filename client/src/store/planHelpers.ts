@@ -11,9 +11,11 @@ import type {
   Vec2,
   WallRun,
   RunLayout,
+  StairFlight,
 } from '@tileflow/geometry';
 import { boundingBoxOf } from '@tileflow/geometry';
 import { layoutUnits, productLines, rowOrders } from '../utils/order';
+import { stairLines } from '../utils/stairOrder';
 import { runLines } from '../utils/runOrder';
 import type { BufferOf } from './orderStore';
 
@@ -272,6 +274,32 @@ export function wallTotals(runs: WallRun[], runLayouts: Record<string, RunLayout
       row.cuts += layout.cutTileCount;
       row.area += layout.roomArea;
       if (!row.rooms.includes(run.name)) row.rooms.push(run.name);
+      rows.set(key, row);
+    }
+  }
+  return [...rows.values()];
+}
+
+/** 042 — stair tile per product: treads as a floor's, with the risers in the same tile; risers in their own as a wall's. */
+export function stairTotals(stairs: StairFlight[], bufferOf: BufferOf): TileTotal[] {
+  const rows = new Map<string, TileTotal>();
+  for (const f of stairs) {
+    const lines = stairLines(f, bufferOf('run', f.id, f.tileConfig.pattern));
+    for (const line of lines) {
+      const { tile: t, counts } = line;
+      const walls = line.kind === 'wall' && !line.joined;
+      const region = walls ? 'Risers' : lines.some((l) => l.joined) ? 'Treads and risers' : 'Treads';
+      const key = `stairs|${region}|${t.width.toFixed(3)}×${t.height.toFixed(3)}|${t.pattern}`;
+      const row = rows.get(key) ?? { key, tileConfig: t, tiles: 0, cuts: 0, area: 0, rooms: [], region, ...(walls ? { walls: true } : {}), units: [], buffers: [] };
+      row.tiles += line.placed;
+      addOrder(row, counts, line.pct);
+      if (counts.variantCounts) {
+        const add = counts.variantCounts.map((c) => c.full + c.cut);
+        row.colours = row.colours ? row.colours.map((n, i) => n + add[i]) : add;
+      }
+      row.cuts += counts.cutTileCount;
+      row.area += counts.roomArea;
+      if (!row.rooms.includes(f.name)) row.rooms.push(f.name);
       rows.set(key, row);
     }
   }

@@ -13,7 +13,9 @@ import AssistantPanel from '../AI/AssistantPanel';
 import EstimatePanel from '../AI/EstimatePanel';
 import ProjectPanel from '../Controls/ProjectPanel';
 import WallRunPanel from '../Controls/WallRunPanel';
-import { selectWallsView } from '../../store/tileTarget';
+import StairPanel from '../Stairs/StairPanel';
+import StairSetOut from '../Stairs/StairSetOut';
+import { selectStairsView, selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useGuideStore } from '../../store/guideStore';
 import PartBoundary from './PartBoundary';
@@ -37,11 +39,14 @@ function AllPanels() {
   const nodeSelected = useTileFlowStore((s) => s.selectedNodeId !== null);
   // 014: a wall run is open — the canvas shows its elevation, the sidebar its steps.
   const walls = useTileFlowStore(selectWallsView);
+  const stairs = useTileFlowStore(selectStairsView);
 
   return (
     <>
       <AllControlsBar />
-      {walls ? (
+      {stairs ? (
+        <StairPanel />
+      ) : walls ? (
         <WallRunPanel />
       ) : inPlan ? (
         <>
@@ -59,8 +64,9 @@ function AllPanels() {
         </>
       )}
       <TilePanel />
-      <OptimizationPanel />
-      {!walls && <WallRunPanel />}
+      {stairs ? <StairSetOut /> : <OptimizationPanel />}
+      {!walls && !stairs && <WallRunPanel />}
+      {!stairs && <StairPanel />}
       <PartBoundary what="The assistant">
         <AssistantPanel />
       </PartBoundary>

@@ -5,6 +5,8 @@ import { RUN_PRESETS, MAX_RUNS } from '../../store/wallRuns';
 import { useOrderStore } from '../../store/orderStore';
 import { useGuideStore } from '../../store/guideStore';
 import { startNew } from '../../offline/projects';
+import { MAX_FLIGHTS } from '@tileflow/geometry';
+import SpaceSwitch from '../Stairs/SpaceSwitch';
 import { openProjects } from '../Projects/ProjectsHost';
 
 /**
@@ -15,13 +17,12 @@ import { openProjects } from '../Projects/ProjectsHost';
 export default function StartChoices({ inCard = false, onPicked }: { inCard?: boolean; onPicked?: () => void }) {
   const inPlan = useTileFlowStore((s) => s.plan !== null);
   const runs = useTileFlowStore((s) => s.wallRuns);
-  const view = useTileFlowStore((s) => s.view);
-  const activeRunId = useTileFlowStore((s) => s.activeRunId);
+  const flights = useTileFlowStore((s) => s.stairs.length);
+  const addStair = useTileFlowStore((s) => s.addStair);
   const loadTemplate = useTileFlowStore((s) => s.loadTemplate);
   const startEmptyPlan = useTileFlowStore((s) => s.startEmptyPlan);
   const addRun = useTileFlowStore((s) => s.addRun);
   const setView = useTileFlowStore((s) => s.setView);
-  const setActiveRun = useTileFlowStore((s) => s.setActiveRun);
   const [wallsOpen, setWallsOpen] = useState(false);
 
   const pick = (action: () => void) => {
@@ -37,7 +38,7 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
   };
   // Nothing is replaced: the floor on screen is the room (010's "Tile one room").
   const oneRoom = () => {
-    if (useTileFlowStore.getState().view === 'walls') setView('floor');
+    if (useTileFlowStore.getState().view !== 'floor') setView('floor');
     // 029 R4 — asked for by name, so it counts even at the size the app opened with.
     useOrderStore.getState().setFloor(true);
     // The size fields are the first thing step 2 shows: put the cursor in the
@@ -57,11 +58,12 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
     window.requestAnimationFrame(focusWidth);
   };
 
-  const choice = (title: string, body: string, onClick: () => void, accent = false, testId?: string) => (
+  const choice = (title: string, body: string, onClick: () => void, accent = false, testId?: string, disabled = false) => (
     <button
       onClick={onClick}
+      disabled={disabled}
       data-testid={testId}
-      className={`flex-1 rounded-xl border text-left transition-colors coarse:min-h-12 ${inCard ? 'p-4' : 'px-3 py-2.5'} ${
+      className={`flex-1 rounded-xl border text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 coarse:min-h-12 ${inCard ? 'p-4 sm:min-w-[30%]' : 'px-3 py-2.5'} ${
         accent ? 'border-ink bg-ink text-white hover:bg-[#333230]' : 'border-hairline bg-white hover:bg-[#F7F6F3]'
       }`}
     >
@@ -91,30 +93,9 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
   return (
     <div className="space-y-4">
       {/* What is open now, when there is more than the floor to choose from (step 1 only). */}
-      {!inCard && runs.length > 0 && (
-        <div className="space-y-1">
-          <div className="text-[11px] text-ink-muted">Now tiling</div>
-          <div className="flex flex-wrap gap-1">
-            <button
-              onClick={() => setActiveRun(null)}
-              className={`seg px-2.5 py-1 text-[11px] coarse:min-h-12 ${view !== 'walls' || !activeRunId ? 'seg-active' : 'seg-idle'}`}
-            >
-              Floor
-            </button>
-            {runs.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => setActiveRun(r.id)}
-                className={`seg px-2.5 py-1 text-[11px] coarse:min-h-12 ${view === 'walls' && activeRunId === r.id ? 'seg-active' : 'seg-idle'}`}
-              >
-                {r.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {!inCard && <SpaceSwitch />}
 
-      <div className={`flex flex-col gap-2 ${inCard ? 'sm:flex-row sm:gap-3' : ''}`}>
+      <div className={`flex flex-col gap-2 ${inCard ? 'sm:flex-row sm:flex-wrap sm:gap-3' : ''}`}>
         {(inCard || !inPlan) &&
           choice(
             inCard ? 'Tile one room' : 'Tile the floor',
@@ -138,13 +119,22 @@ export default function StartChoices({ inCard = false, onPicked }: { inCard?: bo
             'Shower floor',
             'A sloped shower pan: centre or linear drain, ¼ in per ft, the cuts to the drain and the curb.',
             () => pick(() => {
-              if (useTileFlowStore.getState().view === 'walls') setView('floor');
+              if (useTileFlowStore.getState().view !== 'floor') setView('floor');
               useTileFlowStore.getState().makeShowerFloor();
             }),
             false,
             'start-shower'
           )}
         {choice('Tile walls', 'A shower, a tub surround or a backsplash: the walls laid out flat, on their own or with the floor.', () => setWallsOpen((v) => !v), false, 'start-walls')}
+        {/* 042 */}
+        {choice(
+          'Stairs',
+          flights >= MAX_FLIGHTS ? `${MAX_FLIGHTS} flights is the most in one project.` : 'A straight flight: treads and risers, every cut and the edge trim, on its own or with the floor.',
+          () => pick(() => addStair()),
+          false,
+          'start-stairs',
+          flights >= MAX_FLIGHTS
+        )}
       </div>
 
       {wallsOpen && (

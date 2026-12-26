@@ -92,10 +92,11 @@ export default function SettingItems({ surfaces, lines }: { surfaces: OptionSurf
   const plan = useTileFlowStore((s) => s.plan);
   const room = useTileFlowStore((s) => s.room);
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
+  const stairs = useTileFlowStore((s) => s.stairs);
   const imperial = useTileFlowStore((s) => s.system) === 'imperial';
   const setting: JobSetting = useOrderStore((s) => s.setting) ?? {};
   const set = useOrderStore((s) => s.setSetting);
-  const choices = settingChoices(surfaces, { plan, room, wallRuns });
+  const choices = settingChoices(surfaces, { plan, room, wallRuns, stairs });
   const listed = effectiveList()?.materials ?? [];
   const several = choices.length > 1;
   const sheetNames: [string, string][] = imperial ? [['small', '3 × 5 ft'], ['large', '4 × 8 ft']] : [['small', '900 × 1500 mm'], ['large', '1200 × 2400 mm']];

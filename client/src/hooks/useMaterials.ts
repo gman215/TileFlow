@@ -21,7 +21,7 @@ export function jobExtras(option?: OptionSurface[]): JobExtras | null {
   if (!setting || !Object.keys(setting).length) return null;
   const now = captureStateNow();
   const same = !option || geometrySig(option) === geometrySig(captureSurfaces(now, order).surfaces);
-  return { setting, places: !needsPlaces(setting) ? [] : same ? settingPlaces(now, useJointPrefs.getState().exposure) : null };
+  return { setting, places: !needsPlaces(setting) && !now.stairs?.length ? [] : same ? settingPlaces(now, useJointPrefs.getState().exposure) : null };
 }
 
 /** `jobExtras`, kept up to date. */

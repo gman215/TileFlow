@@ -17,7 +17,7 @@ import {
   type MovementJoints,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { baseTilesIn, settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
+import { baseTilesIn, settingsOf, tileTotals, stairTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
 import { atticLine, bufferLabel, colourOrders as colourOrdersOf, lineName, productLines, projectAttic, roomBoxes, rowOrders, COLOUR_NAMES, type ProductLine } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
@@ -31,6 +31,7 @@ import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeature
 import type { WallNames } from '../../utils/shower';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
 import { CurbPage } from './FacesPage';
+import StairPage from '../Stairs/StairPage';
 import CountFloor from '../Controls/CountFloor';
 import { useFloorLeftOut } from '../../store/floorCount';
 import { useMaterialLines, useSealantCounted } from '../../hooks/useMaterials';
@@ -885,12 +886,13 @@ function JobMaterials() {
 
 /** A floor with wall runs has no project page: its bags are added up here. */
 function JobMaterialsPage({ paper, projectName, isPlan }: { paper: { w: number; h: number }; projectName: string; isPlan: boolean }) {
+  const stairs = useTileFlowStore((s) => s.stairs.length > 0);
   const { several, lines } = useMaterialLines();
   // 040 — a room's or run's own page has thinset and grout only; a plan's project page has the room for those alone.
   if (!lines.some((l) => l.item) && (isPlan || !several)) return null;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
-      <Header title="Job materials" projectName={projectName} page={several && !isPlan ? 'Floor and walls' : 'Whole job'} />
+      <Header title="Job materials" projectName={projectName} page={several && !isPlan && !stairs ? 'Floor and walls' : 'Whole job'} />
       <JobMaterials />
     </section>
   );
@@ -906,12 +908,13 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const boxSizes = sheets.boxes.order;
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const stairs = useTileFlowStore((s) => s.stairs);
   const bufferOf = useBufferOf();
   const atticStock = useOrderStore((s) => s.attic);
   if (!plan) return null;
   const tile = tileDisplay(system);
   // 014 AC-6.4 — wall runs are rows of their own, boxed apart from the floor.
-  const rows = [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf)];
+  const rows = [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf), ...stairTotals(stairs, bufferOf)];
   const boxesOf = (walls: boolean) =>
     productBoxes(rows.filter((t) => Boolean(t.walls) === walls).map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })), boxSizes).map((b) => ({ ...b, walls }));
   const boxes = [...boxesOf(false), ...boxesOf(true)];
@@ -1018,8 +1021,10 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
   // 029 R4 — a walls-only job prints no page for the floor nobody is tiling.
   const floorOff = useFloorLeftOut();
   const rooms = floorOff ? [] : allRooms;
-  // 014 AC-6.3 — a page per wall run, after the floor's pages.
+  // 014 AC-6.3 — a page per wall run, after the floor's pages; 042 — then one per flight of stairs.
   const runs = useSheetRuns();
+  const stairs = useTileFlowStore((s) => s.stairs);
+  const nothing = rooms.length === 0 && runs.length === 0 && stairs.length === 0;
   const paper = PAPER[system];
   // 019 AC-4.1 — print the drawings as they will look; on when the canvas is in Finish.
   const [finishLook, setFinishLook] = useState(() => useTileFlowStore.getState().look === 'finish');
@@ -1046,7 +1051,8 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
         <span className="text-[13px] font-semibold">Set-out sheet</span>
         <span className="text-[11px] text-white/55">
           {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
-          {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
+          {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`}
+          {stairs.length > 0 && ` · ${stairs.length} ${stairs.length === 1 ? 'flight' : 'flights'} of stairs`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
         </span>
         <span className="ml-auto" />
         <CountFloor className="text-[12px] text-white/80" />
@@ -1056,7 +1062,7 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
         </label>
         <button
           onClick={() => window.print()}
-          disabled={rooms.length === 0 && runs.length === 0}
+          disabled={nothing}
           className="rounded-md bg-white px-3 py-1 text-[12px] font-semibold text-[#18181b] hover:bg-white/90 disabled:opacity-40"
         >
           Print / Save PDF
@@ -1067,7 +1073,7 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
       </div>
       <SheetFinishContext.Provider value={finishLook}>
       <div className="sheet-stack flex flex-col items-center gap-6 p-6">
-        {rooms.length === 0 && runs.length === 0 ? (
+        {nothing ? (
           <p className="text-white/70">No tiled room to print yet.</p>
         ) : (
           <>
@@ -1079,6 +1085,9 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
             ))}
             {runs.map(({ run, layout }) => (
               <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />
+            ))}
+            {stairs.map((f) => (
+              <StairPage key={f.id} f={f} system={system} paper={paper} projectName={projectName} />
             ))}
             {isPlan && <ProjectOrderPage paper={paper} projectName={projectName} system={system} />}
             <JobMaterialsPage paper={paper} projectName={projectName} isPlan={isPlan} />

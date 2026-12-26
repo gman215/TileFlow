@@ -86,10 +86,11 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
       }
       const floors = surfaces.filter((s) => s.kind === 'floor' && !REGION_SUFFIX.test(s.id)).length;
       const runs = surfaces.filter((s) => s.kind === 'wall' && !REGION_SUFFIX.test(s.id)).length;
+      const flights = state.stairs?.length ?? 0;
       setNote(
-        `Captured ${[floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : '', runs ? `${runs} wall ${runs === 1 ? 'run' : 'runs'}` : ''].filter(Boolean).join(' and ')}` +
+        `Captured ${[floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : '', runs ? `${runs} wall ${runs === 1 ? 'run' : 'runs'}` : '', flights ? `${flights} ${flights === 1 ? 'flight' : 'flights'} of stairs` : ''].filter(Boolean).join(' and ')}` +
           (skipped ? ` — ${skipped} without a finished layout ${skipped === 1 ? 'was' : 'were'} left out.` : '.') +
-          (state.wallRuns.length > 0 && pictures.walls.length === 0 ? ' No 3D picture: this browser has no WebGL.' : '') +
+          (state.wallRuns.length + flights > 0 && pictures.walls.length === 0 ? ' No 3D picture: this browser has no WebGL.' : '') +
           (list ? ` Priced from My prices.${fillNotes.length ? ' ' + fillNotes.join(' ') : ''}` : '')
       );
     } finally {
@@ -102,7 +103,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
     <div className="space-y-4">
       <div className="rounded-lg border border-hairline bg-white p-4">
         <p className="text-[12px] text-ink-secondary">
-          An option is the design as it is now: every tiled floor and wall run with the engine’s counts and a Finish picture. Change the pattern, tile or colours on the canvas, then capture the next one. Up to {MAX_OPTIONS}.
+          An option is the design as it is now: every tiled floor, wall run and flight of stairs with the engine’s counts and a Finish picture. Change the pattern, tile or colours on the canvas, then capture the next one. Up to {MAX_OPTIONS}.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
@@ -140,7 +141,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
                 {o.pictures.walls.length > 0 && (
                   <div className="flex gap-1 border-b border-hairline p-1">
                     {o.pictures.walls.map((w) => (
-                      <img key={w.name} src={w.url} alt={`${w.name} in 3D`} title={w.name} className="h-14 flex-1 rounded object-cover" />
+                      <img key={w.name} src={w.url} alt={`${w.name} in 3D`} title={w.name} className="h-14 flex-1 rounded object-contain" />
                     ))}
                   </div>
                 )}

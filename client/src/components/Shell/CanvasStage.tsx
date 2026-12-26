@@ -8,7 +8,9 @@ import { hasWebGL } from '../../utils/webgl';
 import StartCard from '../StartCard';
 import StatsPanel from '../Controls/StatsPanel';
 import RunStatsPanel from '../Controls/RunStatsPanel';
-import { selectWallsView } from '../../store/tileTarget';
+import StairView from '../Stairs/StairView';
+import StairStatsPanel from '../Stairs/StairStatsPanel';
+import { selectStairsView, selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import RestoredNotice from './RestoredNotice';
 import PartBoundary from './PartBoundary';
@@ -21,18 +23,19 @@ export default function CanvasStage() {
   const inPlan = useTileFlowStore((s) => s.plan !== null);
   const elevationOpen = useTileFlowStore((s) => s.elevationWallId !== null);
   const walls = useTileFlowStore(selectWallsView);
+  const stairs = useTileFlowStore(selectStairsView);
   // 024 — the floor standing in its room; flat when the browser cannot draw 3D.
   const floor3d = useTileFlowStore((s) => s.floorView === '3d') && hasWebGL();
   return (
     <>
       {/* A wall run replaces the floor canvas: its toolbar, legend and tools are the floor's. */}
       {/* 036 — by view, so that one failing is over when another is chosen. */}
-      <PartBoundary key={walls ? 'walls' : floor3d ? '3d' : 'flat'} what="The drawing" dark>
-        {walls ? <WallRunView /> : floor3d ? <FloorView3D /> : <TileCanvas />}
+      <PartBoundary key={stairs ? 'stairs' : walls ? 'walls' : floor3d ? '3d' : 'flat'} what="The drawing" dark>
+        {stairs ? <StairView /> : walls ? <WallRunView /> : floor3d ? <FloorView3D /> : <TileCanvas />}
       </PartBoundary>
       {/* Floating stats card (bottom-left over the stage): the floor's, or the open run's */}
-      {walls ? <RunStatsPanel /> : <StatsPanel />}
-      {inPlan && elevationOpen && !walls && !floor3d && <ElevationView />}
+      {stairs ? <StairStatsPanel /> : walls ? <RunStatsPanel /> : <StatsPanel />}
+      {inPlan && elevationOpen && !walls && !stairs && !floor3d && <ElevationView />}
       <StartCard />
       <RestoredNotice />
       <UpdateNotice />

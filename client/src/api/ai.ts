@@ -56,6 +56,8 @@ const BASE = '/api/ai';
 export { orderQuantity, layoutOrder } from '../utils/order';
 import { laidWith, bufferLabel, layoutOrder } from '../utils/order';
 import { currentScreenBuffer } from '../hooks/useOrder';
+import { alignmentOf, stairLayout } from '../store/stairs';
+import { stairWaste } from '../utils/stairText';
 import { estimateJob, floorDisplay, laidRun, roomJob, runJob, type EstimateJob } from '../ai/job';
 import type { OptionSurface } from '../components/Proposal/types';
 import { captureSurfaces } from '../components/Proposal/capture';
@@ -299,9 +301,18 @@ const notGiven = (f: BriefFormattedDTO): BriefFormattedDTO => ({ ...f, perimeter
 export function buildBriefRequest(runId?: string): BriefRequestDTO | null {
   if (runId) {
     const job = runJob(runId);
+    const flight = useTileFlowStore.getState().stairs.find((f) => f.id === runId);
     const laid = laidRun(runId);
     const surfaces = captureSurfaces(captureStateNow(), useOrderStore.getState()).surfaces.filter((s) => s.id === runId || s.id.startsWith(`${runId}:`));
-    if (!job || !laid || !surfaces.length) return null;
+    if (!job || (!laid && !flight) || !surfaces.length) return null;
+    // 042 — a flight goes as a run does: the same request, its own facts.
+    if (flight) {
+      const l = stairLayout(flight);
+      const n = (k: 'fullTileCount' | 'cutTileCount') => (l.tread?.[k] ?? 0) + (l.riser?.[k] ?? 0);
+      const own = scopeStats(surfaces, alignmentOf(flight), { full: n('fullTileCount'), cut: n('cutTileCount'), waste: stairWaste(flight, l), smallest: (l.tread ?? l.riser)!.smallestCutPiece });
+      return { stats: { ...own, job }, formatted: notGiven(formatForBrief(own)), sliverRisk: false, sliverThreshold: 'not given', system: own.system };
+    }
+    if (!laid) return null;
     const { total } = laid.layout;
     const stats = scopeStats(surfaces, laid.run.alignment, { full: total.fullTileCount, cut: total.cutTileCount, waste: total.wastePercentage, smallest: smallestRunCut(laid.layout) });
     return { stats: { ...stats, job }, formatted: notGiven(formatForBrief(stats)), sliverRisk: false, sliverThreshold: 'not given', system: stats.system };

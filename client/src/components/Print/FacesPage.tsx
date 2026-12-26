@@ -19,7 +19,7 @@ const MORE = 26;
 export const BENCH_SLOPE = 'Slope the top toward the drain, about 1/4 in per ft (2 %), so no water stands on it (ANSI A108.01, 3.8.2: seats, thresholds and ledges slope to the drain). The slope is not in these sizes.';
 export const CURB_SLOPE = 'Slope the top into the shower: about 1/8 in from outside to inside on a 5 in curb (3 mm on 125 mm; ANSI A108.01, 3.8.2, as the CTEF explains it). The slope is not in these sizes.';
 
-type Group = Pick<CutGroup, 'width' | 'height' | 'kind' | 'notch' | 'count' | 'variant'> & { label: string; where: string; colour: string };
+type Group = Pick<CutGroup, 'width' | 'height' | 'kind' | 'notch' | 'count' | 'variant'> & { label: string; where: string; colour: string; /** 042 — on one step, and how many have it */ each?: number; times?: number };
 interface Props {
   title: string;
   /** Under the page's name in the header */
@@ -28,6 +28,10 @@ interface Props {
   rows: [string, React.ReactNode][];
   net: Net;
   look: ResolvedFinish | null;
+  /** 042 — one for each of the net's faces, where they differ */
+  looks?: ResolvedFinish[];
+  /** 042 — a picture over the net */
+  above?: React.ReactNode;
   pieces: number;
   groups: Group[];
   foot: string;
@@ -38,7 +42,7 @@ interface Props {
 }
 
 /** One bench or curb folded out flat, every cut lettered, beside its sizes and its cut list. */
-function FacesPage({ title, page, heading, rows: facts, net, look, pieces, groups, foot, system, paper, projectName, testid }: Props) {
+export function FacesPage({ title, page, heading, rows: facts, net, look, looks, above, pieces, groups, foot, system, paper, projectName, testid }: Props) {
   const side = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState(ROWS);
   useLayoutEffect(() => setRows(ROWS), [groups]);
@@ -52,13 +56,15 @@ function FacesPage({ title, page, heading, rows: facts, net, look, pieces, group
   const style: React.CSSProperties = { width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' };
   const bodyH = paper.h - 2 * PAD - 12 - 9;
   const drawW = paper.w - 2 * PAD - SIDE - 5;
+  const aboveH = above ? bodyH * 0.42 : 0;
   return (
     <>
       <section className="sheet-page" style={style} data-testid={testid}>
         <Header title={title} projectName={projectName} page={page} />
         <div style={{ display: 'flex', gap: '5mm', height: `${bodyH}mm` }}>
-          <div style={{ width: `${drawW}mm`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Unfolded net={net} look={look} box={{ w: drawW, h: bodyH }} label={`${heading} folded out flat`} />
+          <div style={{ width: `${drawW}mm`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            {above && <div style={{ width: '100%', height: `${aboveH - 3}mm`, marginBottom: '3mm' }}>{above}</div>}
+            <Unfolded net={net} look={look} looks={looks} box={{ w: drawW, h: bodyH - aboveH }} label={`${heading} folded out flat`} />
           </div>
           <div ref={side} style={{ width: `${SIDE}mm`, fontSize: '8pt', height: `${bodyH}mm`, overflow: 'hidden' }}>
             <div style={{ ...h3, marginTop: 0 }}>{heading}</div>
@@ -116,7 +122,7 @@ function Cuts({ groups, system }: { groups: Group[]; system: MeasurementSystem }
               {cutLength(g.width, system)} × {cutLength(g.height, system)}
             </td>
             <td style={{ ...td, color: '#57534e' }}>{cutKindText(g, system)}</td>
-            <td style={{ ...td, ...mono, textAlign: 'right' }}>{g.count}</td>
+            <td style={{ ...td, ...mono, textAlign: 'right', whiteSpace: 'nowrap' }}>{g.times && g.times > 1 ? `${g.each} × ${g.times} = ${g.count}` : g.count}</td>
           </tr>
         ))}
       </tbody>

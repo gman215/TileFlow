@@ -9,13 +9,14 @@ import { formatWaste } from '../../utils/measurements';
 import { anchorOf, cardText, matchVariant, sameAnchor, type SetOutVariant } from './setout';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import RunCards from './RunCards';
+import { TONE_TEXT } from './tones';
 
 const FULL = '#8FB3D9';
 const CUT = '#E0A074';
 const THIN = '#E25646';
 const FLOOR = '#26241F';
 
-export const TONE_TEXT: Record<Tone, string> = { good: 'text-green-700', warn: 'text-amber-700', bad: 'text-red-700' };
+export { TONE_TEXT };
 
 /** Apply a card through the store's own actions (design D5): alignment first, then the anchor. One undo step (033). */
 export const applyVariant = (v: SetOutVariant) => useTileFlowStore.getState().asOneStep(() => apply(v));
