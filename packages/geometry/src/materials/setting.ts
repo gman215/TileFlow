@@ -5,6 +5,7 @@
  * design.md. Needs stay unrounded and are rounded once per product. These are
  * quantities to buy: nothing here says that an area is waterproof.
  */
+import { capEdges, capJoints } from '../walls/cap';
 import { sharedEdge } from '../walls/top';
 import type { DerivedFloors } from '../plan/derive';
 import { partsPerRepeat, patternParts } from '../patterns/p017';
@@ -196,7 +197,8 @@ export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, der
     out.nicheEdge += round;
     out.corners += round + 4 * n.depth;
   }
-  out.nicheEdge += benchEdges(layout);
+  out.nicheEdge += benchEdges(layout) + capEdges(layout);
+  out.corners += capJoints(layout);
   return out;
 }
 

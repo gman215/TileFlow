@@ -10,6 +10,7 @@ import DimensionField from './DimensionField';
 import InfoTip from './InfoTip';
 import BandControls from './BandControls';
 import BenchControls from './BenchControls';
+import CapControls from './CapControls';
 import NicheInside from './NicheInside';
 import WallSize from './TopControls';
 
@@ -234,6 +235,7 @@ function PanelRow({ run, panel, index, display }: { run: WallRun; panel: WallPan
           </option>
         ))}
       </select>
+      <CapControls run={run} panel={panel} index={index} display={display} />
       <BenchControls run={run} panel={panel} index={index} display={display} />
     </div>
   );

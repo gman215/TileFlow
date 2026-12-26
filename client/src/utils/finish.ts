@@ -247,10 +247,10 @@ export function regionLooks(layout: Pick<LayoutResult, 'regions' | 'curb'> | und
   return new Map([...(layout?.regions ?? []), ...(layout?.curb ? [layout.curb] : [])].map((r) => [r.id, resolveFinish(finishes, finishKey(r.tileConfig, 'floor'))]));
 }
 
-/** 032 — the looks of a run's niches that have a tile of their own, of its band (038) and of its benches (039), by finish key. */
-export function nicheLooks(layout: Pick<RunLayout, 'interiors' | 'band' | 'benches'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
+/** 032 — the looks of a run's niches that have a tile of their own, of its band (038) of its benches (039) and caps (043), by finish key. */
+export function nicheLooks(layout: Pick<RunLayout, 'interiors' | 'band' | 'benches' | 'caps'> | undefined, finishes: FinishState): Map<string, ResolvedFinish> {
   const out = new Map<string, ResolvedFinish>();
-  for (const n of [...(layout?.interiors ?? []), ...(layout?.benches ?? [])]) {
+  for (const n of [...(layout?.interiors ?? []), ...(layout?.benches ?? []), ...(layout?.caps ?? [])]) {
     const key = finishKey(n.tileConfig, 'wall');
     if (n.ownTile) out.set(key, resolveFinish(finishes, key));
   }

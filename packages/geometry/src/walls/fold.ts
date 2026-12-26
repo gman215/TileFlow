@@ -35,10 +35,12 @@ export interface PanelFrame {
   fromPlan: boolean;
   /** 043 — a sloped top; absent when level */
   top?: WallTop;
+  /** 043 — a half wall with a tiled cap: nothing stands on it */
+  capped?: true;
 }
 
-type Dims = { id: string; width: number; height: number; top?: WallTop };
-const topOf = (d: { top?: WallTop }) => (d.top ? { top: d.top } : {});
+type Dims = { id: string; width: number; height: number; top?: WallTop; capped?: true };
+const topOf = (d: { top?: WallTop; capped?: true }) => (d.top ? { top: d.top } : d.capped ? { capped: d.capped } : {});
 
 const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 const add = (a: Vec3, b: Vec3, s = 1): Vec3 => v3(a.x + b.x * s, a.y + b.y * s, a.z + b.z * s);
@@ -85,7 +87,7 @@ function rotateY(p: Vec3, c: number, s: number): Vec3 {
  * `run` is the resolved run (014 `resolveRun`), whose widths are the laid ones.
  */
 export function foldRun(run: WallRun, surfaces: RunSurfaces, plan?: Plan | null, derived?: DerivedFloors | null): PanelFrame[] {
-  const dims = run.panels.map((p, i) => ({ id: p.id, width: surfaces.panels[i]?.width ?? p.width, height: p.height, ...topOf(surfaces.panels[i] ?? {}) }));
+  const dims = run.panels.map((p, i) => ({ id: p.id, width: surfaces.panels[i]?.width ?? p.width, height: p.height, ...topOf({ ...surfaces.panels[i], ...(p.cap?.on ? { capped: true } : {}) }) }));
   if (dims.length === 0) return [];
 
   const placed: (PanelFrame | null)[] = run.panels.map((p, i) => {

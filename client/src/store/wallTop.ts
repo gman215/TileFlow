@@ -1,4 +1,4 @@
-import type { WallPanel, WallTop } from '@tileflow/geometry';
+import type { WallCap, WallPanel, WallTop } from '@tileflow/geometry';
 import { endHeights, MM_PER_INCH, topProblem } from '@tileflow/geometry';
 
 /**
@@ -53,6 +53,16 @@ export function withEnd(p: WallPanel, side: 'left' | 'right', mm: number): Panel
   const ends = { left: t.low === 'left' ? t.to : p.height, right: t.low === 'right' ? t.to : p.height, [side]: mm };
   const low = ends.left === ends.right ? t.low : ends.left < ends.right ? 'left' : 'right';
   return { height: Math.max(ends.left, ends.right), top: { ...t, low, to: Math.min(ends.left, ends.right) } };
+}
+
+/** A wall's cap with a change made to it; the first change makes one. A size that is not one is left as it was. */
+export function withCap(p: Pick<WallPanel, 'cap'>, patch: Partial<WallCap>, system: 'imperial' | 'metric'): PanelPatch {
+  const now: WallCap = p.cap ?? { on: false, depth: system === 'metric' ? 125 : 5 * MM_PER_INCH };
+  const next = { ...now, ...patch };
+  if (!(next.depth > 0)) next.depth = now.depth;
+  if (!next.tile) delete next.tile;
+  if (!next.plainBack) delete next.plainBack;
+  return { cap: next };
 }
 
 /** How far a slope is level from its high end; none is no field at all. */

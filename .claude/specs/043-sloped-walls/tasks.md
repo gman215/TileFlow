@@ -7,7 +7,7 @@
 - [x] **T3 — Edges and materials.** `runEdges`, corners, a test for each row of the table.
 - [x] **T4 — 3D and camera.**
 - [x] **T5 — Store, saving, undo.** Schema, import check, round trips.
-- [ ] **T6 — Controls, flat view, cards.**
-- [ ] **T7 — Cut lists, sheet, Job mode, AI facts.**
-- [ ] **T8 — The cap.**
+- [x] **T6 — Controls, flat view, cards.**
+- [x] **T7 — Cut lists, sheet, Job mode, AI facts.**
+- [x] **T8 — The cap.**
 - [ ] **T9 — Gate.** All tests, types, builds, leak check, the live version, browser at 1280, 820, 360.

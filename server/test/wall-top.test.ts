@@ -36,3 +36,17 @@ const bad: [string, unknown][] = [
   ['an unknown field', { ...slope, price: 5 }],
 ];
 for (const [what, t] of bad) test(`refuses ${what}`, () => assert.equal(parse(t).success, false));
+
+const withCap = (cap: unknown) => {
+  const r = run();
+  return { ...r, panels: [{ ...r.panels[0], cap }] };
+};
+const cap = { on: true, depth: 127, tile: { width: 50, height: 50, grout: 3, pattern: 'grid' }, against: { left: true, right: false }, plainBack: true };
+test('keeps every field of a half wall’s cap, and refuses what is not one', () => {
+  for (const c of [cap, { on: false, depth: 125 }]) {
+    const r = UpdateProjectSchema.safeParse({ walls: [withCap(c)] });
+    assert.equal(r.success, true);
+    assert.deepEqual(r.data!.walls, [withCap(c)]);
+  }
+  for (const c of [{ ...cap, depth: 0 }, { on: true }, { ...cap, price: 1 }, { ...cap, against: { back: true } }]) assert.equal(UpdateProjectSchema.safeParse({ walls: [withCap(c)] }).success, false);
+});

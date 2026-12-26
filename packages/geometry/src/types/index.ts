@@ -516,6 +516,8 @@ export interface WallPanel {
   height: number;
   /** 043 — a top edge that is not level. Absent: level at `height`. */
   top?: WallTop;
+  /** 043 — tile on top of a half wall that is level. Absent: never had one. */
+  cap?: WallCap;
   features: WallFeature[];
   /** Corner with the NEXT panel; absent on the last */
   corner?: 'inside' | 'outside';
@@ -549,6 +551,40 @@ export type WallTop =
       /** The peak from the left end, mm; absent = in the middle */
       at?: number;
     };
+
+/** 043 — the tiled top of a half wall. Turning `on` off keeps the rest. */
+export interface WallCap {
+  on: boolean;
+  /** Front to back, mm */
+  depth: number;
+  /** Its own tile; absent = the run's */
+  tile?: TileConfig;
+  /** Ends at the end of the run that meet a wall which is not in it: sealed, not finished */
+  against?: { left?: boolean; right?: boolean };
+  /** Its back edge needs no trim (it meets a wall, or is finished another way) */
+  plainBack?: boolean;
+}
+
+/** 043 — a cap, laid as one strip seen from above: x along the wall, y from its back edge (0) to its front. Derived, never stored. */
+export interface CapLayout {
+  panelId: string;
+  /** Where it starts, from the panel's left end, mm: past the last wall's cap at an outside corner */
+  x: number;
+  width: number;
+  depth: number;
+  tileConfig: TileConfig;
+  /** A different product from the run's tile */
+  ownTile: boolean;
+  result: LayoutResult;
+  /** Counts and area; `tiles` is empty. Strips cut from one tile are one tile. */
+  total: LayoutResult;
+  /** Cut pieces, before strips share tiles */
+  pieces: number;
+  /** Edges to finish, mm: its back and free ends. Its front is the wall's own top edge. */
+  trim: number;
+  /** Ends that meet a wall, mm */
+  joints: number;
+}
 
 /** 043 — a sloping stretch of a wall's top, left to right */
 export type Slope = [Vec2, Vec2];
@@ -760,6 +796,8 @@ export interface RunLayout {
   band?: BandLayout;
   /** 039 — absent without one. Not in `total`: `runProducts` adds them up. */
   benches?: BenchLayout[];
+  /** 043 — the tiled tops of half walls; absent without one. Not in `total`: `runProducts` adds them up. */
+  caps?: CapLayout[];
   /** With a start height: the ledger and the cut height of the course below it */
   ledger?: { height: number; bottomCourse: number };
   issues: RunIssue[];

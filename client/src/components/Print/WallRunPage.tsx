@@ -18,8 +18,8 @@ import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type Measurement
 import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { FEATURE_NAMES, wallDisplay } from '../Controls/WallRunPanel';
-import { bandText, benchTexts, buildRunCutList, otherOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
-import { BenchPage } from './FacesPage';
+import { bandText, benchTexts, buildRunCutList, capTexts, otherOrderText, panelNames, trimText } from '../Controls/RunStatsPanel';
+import { BenchPage, CapPage } from './FacesPage';
 import NichePage, { useNicheLook } from './NichePage';
 import { CutTable, Header, Row, th, td, mono, h3, PAD, SIDE, FIRST_PAGE_ROWS, MORE_ROWS } from './SetOutSheet';
 import { sheetLetters } from './cutLetters';
@@ -147,7 +147,7 @@ export default function WallRunPage({
     if (!el || el.scrollHeight <= el.clientHeight + 1) return;
     if (cuts.band.length && bandBeside) setBandBeside(false);
     else if (firstRows > (cuts.holes.length ? -1 : 0)) setFirstRows((n) => n - 1);
-    else if ((layout.band || layout.benches) && !orderOver) {
+    else if ((layout.band || layout.benches || layout.caps) && !orderOver) {
       // It leaves room for the cuts again.
       setOrderOver(true);
       setFirstRows(FIRST_PAGE_ROWS);
@@ -293,7 +293,7 @@ export default function WallRunPage({
               </tbody>
             </table>
 
-            <div style={h3}>{layout.band || layout.benches ? `Ledger, ${[layout.benches ? 'bench' : '', layout.band ? 'band' : ''].filter(Boolean).join(', ')} and plumb lines` : 'Ledger and plumb lines'}</div>
+            <div style={h3}>{layout.band || layout.benches || layout.caps ? `Ledger, ${[layout.benches ? 'bench' : '', layout.caps ? 'cap' : '', layout.band ? 'band' : ''].filter(Boolean).join(', ')} and plumb lines` : 'Ledger and plumb lines'}</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row
@@ -310,6 +310,7 @@ export default function WallRunPage({
                   }
                 />
                 {benchTexts(run, layout, system).map((t) => <Row key={t} k="Bench" v={<span data-testid="sheet-bench">{t}</span>} />)}
+                {capTexts(run, layout, system).map((t) => <Row key={t} k="Cap" v={<span data-testid="sheet-cap">{t}</span>} />)}
                 {layout.band && <Row k="Band" v={<span data-testid="sheet-band">{bandText(layout, system)}</span>} />}
                 {setOut.plumbs.map((p, i) => (
                   <Row
@@ -402,6 +403,9 @@ export default function WallRunPage({
       ))}
       {layout.benches?.map((b) => (
         <BenchPage key={b.panelId} run={run} bench={b} cuts={cuts.bench.find((x) => x.panelIds.includes(b.panelId))!} look={look} system={system} paper={paper} projectName={projectName} />
+      ))}
+      {layout.caps?.map((c) => (
+        <CapPage key={`cap-${c.panelId}`} run={run} cap={c} cuts={cuts.caps!.find((x) => x.panelIds.includes(c.panelId))!} look={look} system={system} paper={paper} projectName={projectName} />
       ))}
     </>
   );
@@ -546,6 +550,10 @@ function Elevation({
   const look = useSheetFinish(run.tileConfig, 'wall');
   const band = layout.band;
   const sloped = surfaces.panels.some((p) => p.top);
+  const capOf = (id: string) => {
+    const c = layout.caps?.find((x) => x.panelId === id);
+    return c ? ` · cap ${fmt(c.depth)} deep` : '';
+  };
   return (
     <svg viewBox={`${-m} ${-m} ${vbW} ${vbH}`} width={`${vbW * k}mm`} height={`${vbH * k}mm`} style={{ display: 'block', margin: '0 auto' }} aria-label={`${run.name} elevation`}>
       <defs>
@@ -572,6 +580,11 @@ function Elevation({
       })}
       {band && <BandFront b={band} look={look} surfaces={surfaces} holes={new Set(layout.holes.filter((h) => h.band).map((h) => h.tileId))} hair={hair} />}
       {layout.interiors?.map((n) => <NicheFront key={n.featureId} n={n} at={origin.get(n.panelId)!} look={look} hair={hair} />)}
+      {/* 043 — a half wall's cap is seen edge on */}
+      {layout.caps?.map((c) => {
+        const s = surfaces.panels.find((q) => q.panelId === c.panelId)!;
+        return <line key={`cap-${c.panelId}`} data-testid="sheet-cap-edge" x1={s.x0 + c.x} x2={s.x0 + Math.min(s.width, c.x + c.width)} y1={s.origin.y - hair * 3} y2={s.origin.y - hair * 3} stroke="#0f766e" strokeWidth={hair * 7} />;
+      })}
       {layout.benches?.map((b) => <BenchFront key={b.panelId} b={b} surfaces={surfaces} look={look} hatch={`url(#whatch-${run.id})`} hair={hair} fs={fs} fmt={fmt} />)}
       {/* Features: hatched where there is no tile; drilled ones outlined only */}
       {surfaces.panels.flatMap((p) =>
@@ -665,7 +678,7 @@ function Elevation({
       {surfaces.panels.map((p, i) => (
         <g key={`d${p.panelId}`}>
           <text x={p.x0 + p.width / 2} y={p.origin.y - fs * (sloped ? 1.7 : 0.6)} fontSize={fs} textAnchor="middle" fill="#44403c">
-            Wall {i + 1} · {fmt(p.width)}{p.top?.kind === 'peak' && ` · peak ${fmt(p.height)}`}
+            Wall {i + 1} · {fmt(p.width)}{p.top?.kind === 'peak' && ` · peak ${fmt(p.height)}`}{capOf(p.panelId)}
           </text>
           {/* 043 — with a slope in the run, each wall's end heights stand over its own corners, clear of the top */}
           {sloped && (p.top ? (['left', 'right'] as const) : (['left'] as const)).map((side) => {

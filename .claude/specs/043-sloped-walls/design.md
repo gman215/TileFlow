@@ -65,6 +65,20 @@ the four packages, then by reading everything that draws `width × (bottom − t
 | Trim | slant length of the top; steps and outside corners at the shared edge | its back edge and free ends where finished; the front is the wall's own top edge, counted once |
 | Thinset, grout | true area | its area |
 
+## The cap, as built
+
+`WallPanel.cap` (`WallCap`), laid by `walls/cap.ts` into `RunLayout.caps`; it changes nothing of the walls' own layout.
+Straight strips, sharing tiles as in 032; the wall's joints carry on unless a tile on end takes fewer. Where two capped
+walls of one height meet, the first runs through and the second butts it: at an outside corner the second starts past
+the first; at an inside corner the first runs on by the second's depth, so the corner is laid once either way. An end is
+sealed where the user says it meets a wall, or beside a higher wall of the run; otherwise it is finished. Cuts are
+lettered t1, t2 …. Both faces of a half wall in one run: the cap is turned on for one of them (the control says so).
+
+## Small pieces along a slope
+
+The layout leaves out pieces under 1 % of a tile. Along a slope that was a hole 3 × 2 in on a 24 × 12 tile, so there
+(`slope-edges.ts`, `Room.slopes`) only pieces under 100 mm² are left to the joint. Level walls and floors are as before.
+
 Cutting waste on board and membrane is 040's 10 % (ours), slope or not.
 
 ## Older versions (be79d56)

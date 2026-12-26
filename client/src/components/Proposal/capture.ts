@@ -193,7 +193,7 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
 }
 
 /** 017 — a region surface's id is its room's plus this; 032, 038, 039 — a niche's or bench's own tile and the band, their run's; a curb and a tile baseboard (041), their floor's. */
-export const REGION_SUFFIX = /:(border|inlay|frame|curb|niche\d*|band|bench\d*|base)$/;
+export const REGION_SUFFIX = /:(border|inlay|frame|curb|niche\d*|band|bench\d*|cap\d*|base)$/;
 
 /**
  * JSON with object keys sorted, so equal data is equal text. With `round`,

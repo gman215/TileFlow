@@ -31,6 +31,7 @@ import type { LayoutRoom } from '../plan/adapter';
 import { boundingBox, pointInPolygon, polygonCentroid } from '../utils/math';
 import { bandLayer, describeBand, nicheAbove, offsetAbove, partAt, planBand, tilesIn } from './band';
 import { layoutBench } from './bench';
+import { layoutCaps } from './cap';
 import { lowestOver, slopes } from './top';
 import { smallestOffSlope } from './slant';
 import { layoutNiche } from './niche';
@@ -433,6 +434,8 @@ export function layoutRun(
     const own = panels[p.index];
     return layoutBench(b, run.panels[p.index].bench!, p.height, tile, weights, { frame: localFrame(placed.get(b.panelId)!.frame, p.origin), offset: own.offset }, lowestOver(p, b.box.x, b.box.x + b.box.width));
   });
+  // 043 — the caps of half walls. The course at the top is the band's field above it, where there is one.
+  const caps = layoutCaps({ ...run, panels: run.panels.map((p, i) => ({ ...p, width: surfaces.panels[i].width })) }, panels, weights);
   const laid = final.panels.flatMap((p) => (strips.has(p.panelId) ? [{ panelId: p.panelId, result: strips.get(p.panelId)! }] : []));
   return {
     runId: run.id,
@@ -441,6 +444,7 @@ export function layoutRun(
     ...(interiors.length ? { interiors } : {}),
     ...(plan ? { band: describeBand(plan, run, surfaces, laid, placed.get(surfaces.panels[0].panelId)!) } : {}),
     ...(benches.length ? { benches } : {}),
+    ...(caps.length ? { caps } : {}),
     total: totalOf(panels.map((p) => p.result), tile, weights, firstOffset),
     ...(ledger ? { ledger } : {}),
     issues,

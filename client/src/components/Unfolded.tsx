@@ -1,5 +1,5 @@
 import React from 'react';
-import type { BenchCutList, BenchLayout, CurbLayout, LayoutResult, Vec2 } from '@tileflow/geometry';
+import type { BenchCutList, BenchLayout, CapLayout, CurbLayout, LayoutResult, Vec2 } from '@tileflow/geometry';
 import type { RegionCutList } from '../hooks/useCutList';
 import type { ResolvedFinish } from '../utils/finish';
 import { sheetTileFill } from './Print/sheetLook';
@@ -22,6 +22,15 @@ export function benchNet(b: BenchLayout, cuts: BenchCutList | undefined, fmt: (m
     letters: (cuts?.groups ?? []).flatMap((g) =>
       g.pieces.filter((p) => p.panelId === b.panelId).map((p) => ({ key: `${p.faceId}:${p.tileId}:${p.piece}`, label: g.label, at: { x: p.labelAt.x + at(p.faceId).x, y: p.labelAt.y + at(p.faceId).y }, size: p.labelSize }))
     ),
+  };
+}
+
+/** 043 — a cap from above, its front edge at the bottom. */
+export function capNet(c: CapLayout, cuts: BenchCutList | undefined, fmt: (mm: number) => string): Net {
+  return {
+    laid: [{ at: { x: 0, y: 0 }, result: c.result }],
+    faces: [{ id: 'cap', name: `Front edge · ${fmt(c.width)} × ${fmt(c.depth)} deep`, x: 0, y: 0, width: c.width, height: c.depth, side: 'bottom' }],
+    letters: (cuts?.groups ?? []).flatMap((g) => g.pieces.filter((p) => p.panelId === c.panelId).map((p) => ({ key: `${p.tileId}:${p.piece}`, label: g.label, at: p.labelAt, size: p.labelSize }))),
   };
 }
 

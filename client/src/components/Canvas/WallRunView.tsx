@@ -131,6 +131,10 @@ export default function WallRunView() {
   const font = 11;
   const ledger = run.startHeight;
   const sloped = surfaces.panels.some((p) => p.top);
+  const capOf = (id: string) => {
+    const c = layout?.caps?.find((x) => x.panelId === id);
+    return c ? ` · cap ${fmt(c.depth)} deep` : '';
+  };
   const tileCount = layout?.panels.reduce((n, lp) => n + lp.result.tiles.length, 0) ?? 0;
   const paint = resolvedLook
     ? finishPaint(resolvedLook, images, Math.min(run.tileConfig.width, run.tileConfig.height) * scale >= TEXTURE_MIN_PX && tileCount <= MAX_TEXTURED_TILES)
@@ -292,6 +296,11 @@ export default function WallRunView() {
               })}
 
               {/* 039 — a bench's front where it stands, as you face it; hatched where its end hides the next wall */}
+              {/* 043 — a half wall's cap is seen edge on */}
+              {layout?.caps?.map((c) => {
+                const s = surfaces.panels.find((q) => q.panelId === c.panelId);
+                return s && <Line key={`cap-${c.panelId}`} name="cap" listening={false} points={[X(s.origin.x + c.x), Y(s.origin.y) - 2, X(s.origin.x + Math.min(s.width, c.x + c.width)), Y(s.origin.y) - 2]} stroke={BAND} strokeWidth={4} />;
+              })}
               {layout?.benches?.map((b) => {
                 const s = surfaces.panels.find((q) => q.panelId === b.panelId);
                 const front = b.faces.find((x) => x.id === 'front');
@@ -441,7 +450,7 @@ export default function WallRunView() {
               {/* Each wall's width above it, height beside the first and any taller or shorter one */}
               {surfaces.panels.map((p, i) => (
                 <Group key={`dim-${p.panelId}`} listening={false}>
-                  <Text x={X(p.x0)} y={Y(p.origin.y) - font - 8 - (sloped ? font + 4 : 0)} width={p.width * scale} align="center" text={`Wall ${i + 1} · ${fmt(p.width)}${p.top?.kind === 'peak' ? ` · peak ${fmt(p.height)}` : ''}`} fontSize={font} fill={LABEL} />
+                  <Text x={X(p.x0)} y={Y(p.origin.y) - font - 8 - (sloped ? font + 4 : 0)} width={p.width * scale} align="center" text={`Wall ${i + 1} · ${fmt(p.width)}${p.top?.kind === 'peak' ? ` · peak ${fmt(p.height)}` : ''}${capOf(p.panelId)}`} fontSize={font} fill={LABEL} />
                   {/* 043 — with a slope in the run, each wall's end heights stand over its own corners, clear of the top */}
                   {sloped && (p.top ? (['left', 'right'] as const) : (['left'] as const)).map((side) => {
                     const h = endHeights(p)[side];

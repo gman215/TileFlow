@@ -102,6 +102,8 @@ function problem(p: ProjectPayload): string | null {
       const w = Math.min(b?.width ?? x.width, x.width);
       if (b?.on) count(w * b.depth + (w + 2 * b.depth) * b.height, b.tile ?? r.tileConfig);
     }
+    // 043 — a half wall's cap.
+    for (const x of r.panels) if (x.cap?.on) count(x.width * x.cap.depth, x.cap.tile ?? r.tileConfig);
     // 032 — a niche's back and returns, and both faces of each shelf.
     for (const f of r.panels.flatMap((x) => x.features)) {
       const n = f.interior;
