@@ -26,7 +26,7 @@ import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { buildCutList, cutLength, cutKindText, cutTileName, floorCutLists, type CutList } from '../../hooks/useCutList';
 import { showerView, type ShowerView } from '../../hooks/useShower';
-import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
+import { closerJoints, exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
 import type { WallNames } from '../../utils/shower';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
@@ -158,7 +158,7 @@ export function sheetRooms(
             ? { ...buildCutList(sv.split.layout, s.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
             : buildCutList(s.layout, s.tileConfig, sys),
           ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
-          joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, !!room.shower)) : null,
+          joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, closerJoints(room))) : null,
           anchorText: describeAnchor(room, sys, 0),
           referenceWall: room.shape?.referenceWall != null,
           grouped: false,
@@ -203,7 +203,7 @@ export function sheetRooms(
         ? { ...buildCutList(sv.split.layout, settings.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
         : buildCutList(layout, settings.tileConfig, sys),
       ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
-      joints: jointsOn && !group ? movementJoints(lr.room, layout, settings.tileConfig, exposureFor(exposure, !!lr.room.shower)) : null,
+      joints: jointsOn && !group ? movementJoints(lr.room, layout, settings.tileConfig, exposureFor(exposure, closerJoints(lr.room))) : null,
       wallNames: planWallNames(plan, d),
       baseNames: baseNames(plan, d),
       notes: [...mixNotes(plan, d, r), ...baseNotes(plan, derived, r.id), ...(door ? [door] : [])],

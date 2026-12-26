@@ -6,7 +6,7 @@
 import { floorPlace, isLargeTile, NEEDS_GEOMETRY, placeId, resolveRun, runPlace, toLayoutRoom, type Exposure, type JobSetting, type PatternType, type Room, type SettingKey, type SettingPlace } from '@tileflow/geometry';
 import { SINGLE_ROOM } from '../store/orderStore';
 import { settingsOf } from '../store/planHelpers';
-import { exposureFor } from '../store/showerPrefs';
+import { closerJoints, exposureFor } from '../store/showerPrefs';
 import type { CaptureState } from '../components/Proposal/capture';
 import type { OptionSurface } from '../components/Proposal/types';
 
@@ -21,9 +21,9 @@ export function settingPlaces(s: State, exposure: Exposure | null): SettingPlace
     for (const r of s.plan.rooms) {
       const d = s.derived?.rooms.get(r.id);
       const lr = d && toLayoutRoom(d, r);
-      if (lr && s.roomLayouts[r.id]) out.push(floorPlace(r.id, lr.room, s.roomLayouts[r.id], settingsOf(s.plan, r).tileConfig, exposureFor(exposure, Boolean(lr.room.shower))));
+      if (lr && s.roomLayouts[r.id]) out.push(floorPlace(r.id, lr.room, s.roomLayouts[r.id], settingsOf(s.plan, r).tileConfig, exposureFor(exposure, closerJoints(lr.room))));
     }
-  } else if (!s.floorOff && s.layout) out.push(floorPlace(SINGLE_ROOM, s.room, s.layout, s.tileConfig, exposureFor(exposure, Boolean(s.room.shower))));
+  } else if (!s.floorOff && s.layout) out.push(floorPlace(SINGLE_ROOM, s.room, s.layout, s.tileConfig, exposureFor(exposure, closerJoints(s.room))));
   for (const run of s.wallRuns) {
     const layout = s.runLayouts[run.id];
     if (layout?.total) out.push(runPlace(resolveRun(run, s.plan, s.derived).run, layout, s.plan, s.derived));

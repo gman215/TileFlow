@@ -15,8 +15,8 @@ export interface HeatedRoom {
 }
 
 export type HeatNeed = { places: string[]; system: HeatSystem } & (
-  | { item: 'heater'; qty: number; size: HeatSize; volts: HeatVolts }
-  | { item: 'thermostat'; qty: number; volts: HeatVolts }
+  | { item: 'heater'; qty: number; size: HeatSize; volts: HeatVolts; heatedMm2: number }
+  | { item: 'thermostat'; qty: number; volts: HeatVolts; watts: number; sensors: HeatSystem['sensor'][] }
   /** `spare`: only the spares; the others come in a box already counted */
   | { item: 'sensor'; qty: number; spare: boolean }
   | { item: 'heat-membrane'; qty: number; pack: 'large' | 'small' | null; needMm2: number }
@@ -39,19 +39,19 @@ export function heatNeeds(rooms: HeatedRoom[]): HeatNeed[] {
   for (const same of by((r) => `${r.system.id}|${r.volts}`)) {
     const { system, volts } = same[0];
     // The same model covers more or less by its spacing, so a line is a model.
-    const sizes = new Map<string, { size: HeatSize; qty: number; places: string[] }>();
+    const sizes = new Map<string, { size: HeatSize; qty: number; heatedMm2: number; places: string[] }>();
     for (const r of same) {
       for (const p of r.plan.picks) {
         const key = p.size.model || `${p.size.areaMm2}|${p.size.watts}`;
-        const had = sizes.get(key) ?? { size: p.size, qty: 0, places: [] };
-        sizes.set(key, { size: had.size, qty: had.qty + p.count, places: [...new Set([...had.places, r.id])] });
+        const had = sizes.get(key) ?? { size: p.size, qty: 0, heatedMm2: 0, places: [] };
+        sizes.set(key, { size: had.size, qty: had.qty + p.count, heatedMm2: had.heatedMm2 + p.count * p.size.areaMm2, places: [...new Set([...had.places, r.id])] });
       }
     }
     for (const s of [...sizes.values()].sort((a, b) => b.size.watts - a.size.watts)) out.push({ item: 'heater', system, volts, ...s });
   }
   for (const same of by((r) => r.volts)) {
     // One system's name on the line only when there is one.
-    out.push({ item: 'thermostat', system: same[0].system, volts: same[0].volts, qty: same.reduce((a, r) => a + r.plan.thermostats, 0), places: same.map((r) => r.id) });
+    out.push({ item: 'thermostat', system: same[0].system, volts: same[0].volts, watts: same.reduce((a, r) => a + r.plan.watts, 0), sensors: [...new Set(same.map((r) => r.system.sensor))], qty: same.reduce((a, r) => a + r.plan.thermostats, 0), places: same.map((r) => r.id) });
   }
   const sensors = (list: typeof on, spare: boolean) => {
     if (list.length) out.push({ item: 'sensor', system: list[0].system, spare, qty: list.reduce((a, r) => a + r.plan.thermostats, 0), places: list.map((r) => r.id) });

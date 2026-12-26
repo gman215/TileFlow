@@ -7,6 +7,9 @@ import {
   BOARD_SHEETS,
   groutBags,
   groutNeeds,
+  heatBeds,
+  heatNeeds,
+  heatSystem,
   NOTCHES,
   placeId,
   settingBeds,
@@ -14,6 +17,8 @@ import {
   thinsetNeeds,
   wholeBags,
   type Covered,
+  type HeatedRoom,
+  type HeatNeed,
   type JobSetting,
   type MaterialSetting,
   type MaterialSurface,
@@ -28,6 +33,7 @@ import { materialItem } from '../components/Proposal/fill';
 import { AREA_LABEL, areaQty, LENGTH_UNIT, lenQty } from '../components/Proposal/math';
 import type { ListMaterial, PriceList } from '../components/Proposal/priceList';
 import type { OptionSurface } from '../components/Proposal/types';
+import { heatWords, isHeater, isHeatMembrane } from './heat';
 import type { MeasurementSystem } from './measurements';
 
 export interface MaterialLine {
@@ -48,7 +54,7 @@ export interface MaterialLine {
   /** 037 — My prices' price for one, 0 when it has none */
   price?: number;
   /** 040 — which of the job's other items it is; absent for thinset, grout and My prices' own */
-  item?: SettingItem;
+  item?: SettingItem | 'heating';
   /** 040 — trim: the length to do, which a price per length is for, mm */
   lengthMm?: number;
 }
@@ -59,6 +65,8 @@ type Surface = Pick<OptionSurface, 'id' | 'kind' | 'name' | 'areaMm2' | 'tile' |
 export interface JobExtras {
   setting: JobSetting;
   places: SettingPlace[] | null;
+  /** 044 — its heated rooms; null when an option's are not the rooms it was captured with */
+  heat?: HeatedRoom[] | null;
 }
 
 /** 040 — an item by its usual names, the more particular first: in My prices, and in an AI estimate. */
@@ -92,18 +100,23 @@ const about = (n: number) => (n < 0.1 ? 'under 0.1' : n.toFixed(1));
 const where = (names: string[]) => [...new Set(names)].join(', ');
 
 export function materialLines(surfaces: Surface[], settings: Record<string, MaterialSetting>, list: PriceList | null, system: MeasurementSystem, extras?: JobExtras | null): MaterialLine[] {
-  const typed = list?.materials ?? [];
+  // 044 — of the rooms these surfaces are: a room's own list has its own.
+  const floors = new Set(surfaces.filter((s) => s.kind === 'floor').map((s) => placeId(s.id)));
+  const heated = (extras?.heat ?? []).filter((r) => floors.has(r.id) && r.plan.picks.length > 0);
+  // A cable or mat bought by coverage is rounded up, and one that does not fit cannot be cut: ours is the one listed.
+  const typed = (list?.materials ?? []).filter((m) => !(heated.length && isHeater(m.name)));
   const has = (kind: ListMaterial['kind'], on: 'floor' | 'wall') => typed.some((m) => m.kind === kind && (m.on === 'all' || m.on === on));
   const covered: Covered = (item, on) => typed.some((m) => (m.on === 'all' || m.on === on) && listItem(m) === item);
   const parts: SettingSurface[] = extras ? surfaces.map((s) => ({ id: s.id, kind: s.kind, name: s.name, areaMm2: s.areaMm2, tile: { ...s.tile, pattern: s.tile.pattern as PatternType }, placed: s.placed, onSheets: Boolean(s.sheets), trimMm: s.trimMm ?? 0 })) : [];
   // 040 — board on a floor and a sheet membrane are set in mortar: one more bed for the same bags.
-  const beds = extras ? settingBeds(parts, extras.places, extras.setting) : [];
+  const beds = [...(extras ? settingBeds(parts, extras.places, extras.setting) : []), ...heatBeds(heated)];
   // Counted once: where My prices has one, that is the one bought.
   const left = (kind: 'thinset' | 'grout'): MaterialSurface[] =>
     surfaces
       .filter((s) => !has(kind, s.kind))
       .map((s) => ({ name: s.name, areaMm2: s.areaMm2, product: s.product, groutColour: s.look.grout, tile: { ...s.tile, pattern: s.tile.pattern as PatternType } }));
 
+  const heatBedNames = new Set(heatBeds(heated).map((b) => b.name));
   const thinset = thinsetNeeds([...left('thinset'), ...beds.filter((b) => !has('thinset', b.kind))], settings).map((n): MaterialLine => {
     const qty = wholeBags(n.bags);
     const size = system === 'imperial' ? 50 : 20;
@@ -113,7 +126,7 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
       qty,
       unit: bags(qty, size, system),
       need: `${about(n.bags)} bags of ${size} ${system === 'imperial' ? 'lb' : 'kg'}`,
-      how: n.notches.map((x) => notchName(x, system)).join(' and '),
+      how: n.notches.map((x) => notchName(x, system)).join(' and ') + (n.surfaces.some((x) => heatBedNames.has(x)) ? '; with what the floor heating needs' : ''),
       source: 'computed',
       kind: 'thinset',
       bag: size,
@@ -151,7 +164,37 @@ export function materialLines(surfaces: Surface[], settings: Record<string, Mate
   const more = extras ? settingNeeds(parts, extras.places, extras.setting, system, covered) : [];
   const nameOf = (id: string) => surfaces.find((s) => s.id === id)?.name.replace(/ — field$/, '') ?? surfaces.find((s) => placeId(s.id) === id)?.name ?? '';
   const both = more.filter((n) => n.item === 'board').length > 1;
-  return [...own, ...thinset, ...grout, ...more.map((n) => settingLine(n, { system, nameOf, both, setting: extras!.setting, ownMortar: (name) => beds.some((b) => b.name === name && has('thinset', b.kind)) }))];
+  const ownMortar = (name: string) => beds.some((b) => b.name === name && has('thinset', b.kind));
+  const other = more.map((n) => withHeatNote(settingLine(n, { system, nameOf, both, setting: extras!.setting, ownMortar }), n, heated));
+  // The installer's own membrane for the cable is instead of ours.
+  const needs = heatNeeds(heated).filter((n) => n.item !== 'heat-membrane' || !typed.some((m) => m.on !== 'wall' && isHeatMembrane(m.name)));
+  return [...own, ...thinset, ...grout, ...other, ...needs.map((n) => heatLine(n, system, nameOf, has('thinset', 'floor')))];
+}
+
+/** The first few: the list itself says what the whole job is. */
+const forPlaces = (places: string[], nameOf: (id: string) => string) => {
+  const names = [...new Set(places.map(nameOf))];
+  return names.length ? `for ${names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')}` : '';
+};
+
+/** 044 */
+function heatLine(n: HeatNeed, system: MeasurementSystem, nameOf: (id: string) => string, ownThinset: boolean): MaterialLine {
+  const unit = system === 'imperial' ? 'ft2' : 'm2';
+  const w = heatWords(n, { imperial: system === 'imperial', at: forPlaces(n.places, nameOf), area: (mm2) => `${areaQty(mm2, unit).toFixed(1)} ${AREA_LABEL[unit]}` });
+  const mortar = ownThinset && (n.item === 'heater' ? n.system.kind === 'mat' : n.item === 'heat-membrane') && 'your thinset coverage may not include the mortar this needs';
+  return { short: w.name, name: w.name, qty: w.qty, unit: w.unit, need: w.need, how: [...w.how, mortar].filter(Boolean).join('; '), source: 'computed', kind: 'other', item: 'heating' };
+}
+
+/** 044 — what heating in the same room means for the board or the waterproofing the user ticked. */
+function withHeatNote(line: MaterialLine, n: SettingNeed, heated: HeatedRoom[]): MaterialLine {
+  const here = heated.filter((r) => n.places.includes(r.id));
+  const note =
+    n.item === 'membrane' && here.length
+      ? 'goes over the floor heating'
+      : n.item === 'board' && n.on === 'floor' && here.some((r) => heatSystem(r.spec.system).kind === 'cable')
+        ? 'the heating’s membrane can go straight on the subfloor, so check that you want board under it'
+        : null;
+  return note ? { ...line, how: `${line.how}; ${note}` } : line;
 }
 
 /** One of the job's other items, in words. */
@@ -163,9 +206,7 @@ function settingLine(n: SettingNeed, c: { system: MeasurementSystem; nameOf: (id
   const length = (mm: number) => `${about(lenQty(mm, unit))} ${LENGTH_UNIT[unit]}`;
   const liquid = (q: number) => `${about(q)} ${imperial ? 'gal' : 'L'}`;
   const pail = pack('pail', 'pails', `${imperial ? n.size : n.size.toFixed(1)} ${imperial ? 'gal' : 'L'}`);
-  // The first few: the list itself says what the whole job is.
-  const names = [...new Set(n.places.map(c.nameOf))];
-  const at = names.length ? `for ${names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')}` : '';
+  const at = forPlaces(n.places, c.nameOf);
   const line = (name: string, unit: string, need: string, ...how: (string | false | undefined)[]): MaterialLine => ({
     short: name, name, qty: n.qty, unit, need, how: how.filter(Boolean).join('; '), source: 'computed', kind: n.item === 'membrane' ? 'membrane' : 'other', item: n.item,
   });
@@ -207,6 +248,7 @@ const ITEM_WORDS: Record<string, string> = { board: 'backer board', membrane: 'w
 /** 040 AC-4.3 — for an option whose rooms have changed since: what its order leaves out. */
 export function leftOutNote(x: JobExtras | null | undefined): string | null {
   const out = !x || x.places ? [] : Object.keys(ITEM_WORDS).filter((k) => x.setting[k as keyof JobSetting]).map((k) => ITEM_WORDS[k]);
+  if (x?.heat === null) out.push('floor heating');
   return out.length ? `Not counted: ${out.join(', ')}. The rooms or walls have changed since this option was captured; capture it again to count them.` : null;
 }
 

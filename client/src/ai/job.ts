@@ -46,7 +46,7 @@ import { planWallNames } from '../store/planFeatures';
 import { settingsOf } from '../store/planHelpers';
 import { effectiveList } from '../store/priceListStore';
 import { effectiveSetOut } from '../store/shower';
-import { exposureFor, useJointPrefs } from '../store/showerPrefs';
+import { closerJoints, exposureFor, useJointPrefs } from '../store/showerPrefs';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { boxesForOrders, ordersArea, type BoxOrder } from '../utils/boxes';
 import { materialLines, materialNeed } from '../utils/materials';
@@ -247,7 +247,7 @@ const inTubes = (roomId: string) => Boolean(useOrderStore.getState().setting?.se
 /** The joints where the app is showing them (016): off, they are nobody's figure yet. */
 function jointsFor(room: Room, tile: TileConfig, layout: LayoutResult | null) {
   const { joints, exposure } = useJointPrefs.getState();
-  return joints ? movementJoints(room, layout, tile, exposureFor(exposure, !!room.shower)) : null;
+  return joints ? movementJoints(room, layout, tile, exposureFor(exposure, closerJoints(room))) : null;
 }
 
 /** A run as laid: linked walls take their size from the plan. */
@@ -346,7 +346,7 @@ export interface AppLine {
   basis: string;
   price: LinePrice;
   /** What the app counts here, so the model's own line for it is left out */
-  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | SettingItem;
+  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | 'heating' | SettingItem;
 }
 
 export interface EstimateJob {

@@ -12,6 +12,7 @@ import { withSheetBoxes } from '../../utils/sheets';
 import { areaQty, toCents, lenQty, LENGTH_UNIT, MM2_PER, MM_PER } from './math';
 import { LABOUR, MATERIAL_KINDS, type LabourKey, type ListMaterial, type ListProduct, type PriceList } from './priceList';
 import type { MaterialLine } from '../../utils/materials';
+import { isHeater } from '../../utils/heat';
 import { MAX_ITEMS, type AreaUnit, type OptionItem, type OptionSurface, type ProposalOption, type TilePrice } from './types';
 
 /** The product key a list row prices — 015's, so "12 × 24" on its side is the same tile. */
@@ -199,6 +200,8 @@ export function fillOption(
   for (const m of list.materials) {
     // A material without a price is for the supplier order only — never a $0 line.
     if (!(m.price > 0) || has(`material:${m.id}`, null)) continue;
+    // 044 — by coverage it would be rounded up; the heating that fits is in `lines`.
+    if (isHeater(m.name) && lines.some((l) => l.item === 'heating')) continue;
     const it = materialItem(m, surfaces, list);
     if (it) fresh.push(it);
   }
