@@ -153,3 +153,8 @@ export function runSpacing(spec: HeatSpec): number {
   const last = s[s.length - 1];
   return last ? last.areaMm2 / last.lengthMm! : 3 * MM_PER_INCH;
 }
+
+/** The heat with its keep-outs moved: plan space ↔ the layout room's own. */
+export function moveHeat(heat: HeatSpec, dx: number, dy: number): HeatSpec {
+  return heat.keepOuts?.length && (dx || dy) ? { ...heat, keepOuts: heat.keepOuts.map((k) => ({ ...k, x: k.x + dx, y: k.y + dy })) } : heat;
+}

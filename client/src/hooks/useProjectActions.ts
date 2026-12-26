@@ -57,7 +57,7 @@ export function projectPayload() {
     // 022 — the proposal's options, prices and terms; null for none. 036: one this version cannot read, as it is.
     proposal: savedProposal(),
     // 017 — a single room's border, rug, angle and shuffle (a plan's rooms keep theirs in the plan); null for none.
-    mix: plan ? null : mixPayload(tileConfig, mix, baseboard),
+    mix: plan ? null : mixPayload(tileConfig, mix, baseboard, room.heat),
   };
 }
 
@@ -144,6 +144,9 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
     }
     // 017 — a project saved before 017 has none: no border, no rug (AC-6.1).
     const mix = parseMix(latest.mix);
+    // 044 — the heating is saved with them; the setters above carried the last project's over.
+    const { heat: _oldHeat, ...unheated } = useTileFlowStore.getState().room;
+    useTileFlowStore.setState({ room: mix?.heat ? { ...unheated, heat: mix.heat } : unheated });
     useTileFlowStore.setState({ baseboard: mix?.baseboard ?? null, baseNotice: null, mix: mix?.border || mix?.inlay ? { ...(mix.border ? { border: mix.border } : {}), ...(mix.inlay ? { inlay: mix.inlay } : {}) } : null });
     if (latest.tileConfig) {
       const tc = latest.tileConfig;

@@ -79,6 +79,7 @@ export const STEPS: { [K in keyof Actions]?: true | Key<Actions[K]> } = {
   setFullTilesFromEdge: true,
   setShower: (shower) => `shower:${shower ? 'edit' : 'remove'}`,
   setCurbTile: (patch) => `curb:${fields(patch)}`,
+  setHeat: (patch) => `heat:${fields(patch)}`,
   moveDrain: () => 'drain',
   makeShowerFloor: true,
   setMix: () => 'mix',

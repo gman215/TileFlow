@@ -34,6 +34,7 @@ import type {
   RoomMix,
   Baseboard,
   WallRef,
+  HeatSpec,
 } from '@tileflow/geometry';
 import {
   DEFAULT_OPTIMIZATION_CONFIG,
@@ -70,6 +71,7 @@ import {
   wallLength,
   MM_PER_INCH,
   moveMix,
+  moveHeat,
   refreshShowerWalls,
   refreshBaseWalls,
   carryBaseWalls,
@@ -80,6 +82,7 @@ import {
   panelsFromPlan,
   applyRunChange as changeRun,
 } from '@tileflow/geometry';
+import { newHeat, withHeat } from './heat';
 import type { AnyBaseboard } from './baseboard';
 import type { MeasurementSystem } from '../utils/measurements';
 import { EMPTY_FINISHES, finishKey, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
@@ -542,6 +545,8 @@ export interface TileFlowState {
   setShower: (shower: ShowerFloor | null) => void;
   /** 039 — change how the shower's curb is tiled; the first change makes it */
   setCurbTile: (patch: Partial<CurbTile>) => void;
+  /** 044 — heating under the floor being edited, its keep-outs in that room's coordinates; the first call turns it on. */
+  setHeat: (patch: Partial<HeatSpec>) => void;
   /** Move a centre drain (a drag's end, "Centre the drain") — with its anchor, one undo step */
   moveDrain: (at: Vec2) => void;
   /** Step 1 "Shower floor": a 60 × 36 in floor (when it is a rectangle) with a centre drain — one undo step */
@@ -588,13 +593,13 @@ function roomFromShape(shape: RoomShape, prev?: Room): Room {
  */
 function keepShower(next: Room, prev?: Room, raw?: RoomShape): Room {
   const shower = prev?.shower;
+  const points = raw ? [raw.boundary, ...raw.holes].flatMap((p) => p.vertices) : [];
+  const dx = raw ? -Math.min(...points.map((v) => v.x)) : 0;
+  const dy = raw ? -Math.min(...points.map((v) => v.y)) : 0;
+  if (prev?.heat) next = { ...next, heat: moveHeat(prev.heat, dx, dy) }; // 044 — and the heating its keep-outs
   if (!shower) return next;
   if (prev.curbTile) next = { ...next, curbTile: prev.curbTile };
   if (shower.drain.kind !== 'centre' || !raw) return { ...next, shower };
-  const xs = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.x));
-  const ys = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.y));
-  const dx = -Math.min(...xs);
-  const dy = -Math.min(...ys);
   const at = { x: shower.drain.at.x + dx, y: shower.drain.at.y + dy };
   return { ...next, shower: { ...shower, drain: { ...shower.drain, at } } };
 }
@@ -629,7 +634,7 @@ function activeView(
   const room = roomById(plan, activeRoomId);
   // With no floor to show, the last room's stays for its size — without its features,
   // which would otherwise be drawn and edited as this room's (031).
-  const { mix: _m, shower: _s, curbTile: _c, wallLine: _w, base: _b, ...plain } = fallback.room;
+  const { mix: _m, shower: _s, curbTile: _c, wallLine: _w, base: _b, heat: _h, ...plain } = fallback.room;
   if (!room) return { layout: null, room: plain };
   const settings = settingsOf(plan, room);
   const d = derived.rooms.get(room.id);
@@ -2121,6 +2126,16 @@ export const useTileFlowStore = create<TileFlowState>()(
       const curbTile = withCurbTile(s.room.curbTile ?? newCurbTile(s.system, curbDoorway(s.plan, s.activeRoomId)), patch);
       if (!s.plan) set({ room: { ...s.room, curbTile } });
       else commitPlan({ ...s.plan, rooms: s.plan.rooms.map((r) => (r.id === s.activeRoomId ? { ...r, curbTile } : r)) });
+    },
+    setHeat: (patch) => {
+      const s = get();
+      const heat = withHeat(s.room.heat ?? newHeat(), patch);
+      if (!s.plan) {
+        set({ room: { ...s.room, heat } });
+        return;
+      }
+      const o = s.activeRoomId ? s.roomOrigins[s.activeRoomId] : undefined;
+      if (o) commitPlan({ ...s.plan, rooms: s.plan.rooms.map((r) => (r.id === s.activeRoomId ? { ...r, heat: moveHeat(heat, o.x, o.y) } : r)) });
     },
     moveDrain: (at) => {
       const { room, alignment } = get();
