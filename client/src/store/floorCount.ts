@@ -1,4 +1,4 @@
-import type { Plan, Room, RoomMix, StairFlight, TileConfig, WallRun } from '@tileflow/geometry';
+import type { DoorStrip, Plan, Room, RoomMix, StairFlight, TileConfig, WallRun } from '@tileflow/geometry';
 import { DEFAULT_ROOM, DEFAULT_TILE } from './defaults';
 import { useOrderStore } from './orderStore';
 import { useTileFlowStore } from './tileFlowStore';
@@ -15,14 +15,15 @@ export interface FloorState {
   mix: RoomMix | null;
   wallRuns: WallRun[];
   stairs: StairFlight[];
+  strips?: DoorStrip[];
 }
 
 const same = (a: number, b: number) => Math.abs(a - b) < 0.01;
 
 /** Still the floor the app opens with: nobody has sized, drawn or tiled it. */
-export function floorUntouched({ room, tileConfig: t, mix }: Pick<FloorState, 'room' | 'tileConfig' | 'mix'>): boolean {
+export function floorUntouched({ room, tileConfig: t, mix, strips }: Pick<FloorState, 'room' | 'tileConfig' | 'mix' | 'strips'>): boolean {
   return (
-    !room.shape && !room.shower && !room.heat && !room.anchor && !mix?.border && !mix?.inlay &&
+    !room.shape && !room.shower && !room.heat && !room.anchor && !mix?.border && !mix?.inlay && !strips?.length &&
     same(room.width, DEFAULT_ROOM.width) && same(room.height, DEFAULT_ROOM.height) &&
     same(t.width, DEFAULT_TILE.width) && same(t.height, DEFAULT_TILE.height) && same(t.grout, DEFAULT_TILE.grout) &&
     t.pattern === DEFAULT_TILE.pattern

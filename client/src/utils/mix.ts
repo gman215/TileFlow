@@ -6,7 +6,7 @@
  */
 import { parseBaseboard } from '../store/baseboard';
 import { parseHeat } from '../store/heat';
-import type { BandSpec, Baseboard, BorderSpec, HeatSpec, InlaySpec, PatternType, RoomMix, StairFlight, TileConfig } from '@tileflow/geometry';
+import type { BandSpec, Baseboard, BorderSpec, DoorStrip, HeatSpec, InlaySpec, PatternType, RoomMix, StairFlight, TileConfig } from '@tileflow/geometry';
 import { num, obj } from './parse';
 
 export interface MixPayload extends RoomMix {
@@ -16,8 +16,10 @@ export interface MixPayload extends RoomMix {
   baseboard?: Baseboard;
   /** 044 — the heating under the single room's floor */
   heat?: HeatSpec;
-  /** 042 — the job's stairs: the one part of this that a plan has too */
+  /** 042 — the job's stairs, which a plan has too */
   stairs?: StairFlight[];
+  /** 045 — the job's doorway strips; a plan has these too */
+  strips?: DoorStrip[];
 }
 
 const PATTERNS: PatternType[] = [

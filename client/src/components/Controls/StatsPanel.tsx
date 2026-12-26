@@ -14,6 +14,7 @@ import PartBoundary from '../Shell/PartBoundary';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { useSheets } from '../../hooks/useSheets';
 import { buyLabel, rowText, toBuyText } from '../../utils/sheets';
+import { CARD_FIT, CollapseButton, StatsLine, useStatsCollapsed } from './statsCard';
 
 
 // Shared translucent-dark surface for canvas-floating chrome (the brief drawer
@@ -31,28 +32,8 @@ export const CARD_STYLE: React.CSSProperties = {
   border: '1px solid var(--pill-border, rgba(255,255,255,.08))',
 };
 
-const COLLAPSE_KEY = 'tileflow.statsCollapsed';
-
-/** Per-browser preference; storage can be unavailable (private mode), so never required. */
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 export default function StatsPanel() {
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggle = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    try {
-      localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
-    } catch {
-      /* preference only */
-    }
-  };
+  const [collapsed, toggle] = useStatsCollapsed();
   const layout = useTileFlowStore((s) => s.layout);
   const system = useTileFlowStore((s) => s.system);
   const isComputing = useTileFlowStore((s) => s.isComputing);
@@ -211,25 +192,14 @@ export default function StatsPanel() {
   if (collapsed) {
     return (
       <>
-      <button
-        onClick={toggle}
-        title="Show the full stats"
-        className="absolute bottom-3 left-3 z-10 flex items-center gap-3 rounded-full px-3.5 py-1.5 text-[12px] text-white coarse:min-h-12"
-        style={CARD_STYLE}
-      >
-        <span>
-          <span className="font-mono font-medium">{buySheets ?? buyCount}</span> {buySheets !== null && (buySheets === 1 ? 'sheet ' : 'sheets ')}to buy
-          {box && (
-            <span className="text-white/60">
-              {' '}· <span className="font-mono">{box.boxes}</span> {box.boxes === 1 ? 'box' : 'boxes'}
-            </span>
-          )}
-        </span>
-        <span style={{ color: wasteColor }}>
-          <span className="font-mono">{formatWaste(waste)}</span> waste
-        </span>
-        <span className="text-white/50">▴</span>
-      </button>
+      <StatsLine onOpen={toggle} waste={formatWaste(waste)} wasteColor={wasteColor}>
+        <span className="font-mono font-medium">{buySheets ?? buyCount}</span> {buySheets !== null && (buySheets === 1 ? 'sheet ' : 'sheets ')}to buy
+        {box && (
+          <span className="text-white/60">
+            {' '}· <span className="font-mono">{box.boxes}</span> {box.boxes === 1 ? 'box' : 'boxes'}
+          </span>
+        )}
+      </StatsLine>
       {overlays}
       </>
     );
@@ -238,17 +208,10 @@ export default function StatsPanel() {
   return (
     <>
     <div
-      className="absolute bottom-3 left-3 z-10 rounded-xl p-4 text-white sun-stats-card"
+      className={`absolute bottom-3 left-3 z-10 rounded-xl p-4 pr-9 text-white coarse:pr-12 sun-stats-card ${CARD_FIT}`}
       style={CARD_STYLE}
     >
-      <button
-        onClick={toggle}
-        title="Shrink to one line"
-        aria-label="Collapse stats"
-        className="absolute right-2 top-2 rounded px-1.5 text-[12px] text-white/45 hover:text-white coarse:right-0 coarse:top-0 coarse:min-h-12 coarse:min-w-12"
-      >
-        ▾
-      </button>
+      <CollapseButton onClick={toggle} />
       {/* Hero stats */}
       <div className="flex gap-8">
         <div>

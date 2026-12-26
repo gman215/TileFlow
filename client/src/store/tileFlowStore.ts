@@ -35,6 +35,8 @@ import type {
   Baseboard,
   WallRef,
   HeatSpec,
+  DoorStrip,
+  StripKind,
 } from '@tileflow/geometry';
 import {
   DEFAULT_OPTIMIZATION_CONFIG,
@@ -84,6 +86,7 @@ import {
   polygonArea,
 } from '@tileflow/geometry';
 import { newHeat, unheated, withHeat } from './heat';
+import { MAX_STRIPS, withStrip } from './strips';
 import type { AnyBaseboard } from './baseboard';
 import type { MeasurementSystem } from '../utils/measurements';
 import { EMPTY_FINISHES, finishKey, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
@@ -238,7 +241,7 @@ export interface ShapeProposal {
 /** Ring 0 is the room outline; 1.. are the cut-outs, in order. */
 export type RingIndex = number;
 
-type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'> & Partial<Pick<TileFlowState, 'finishes' | 'stairs'>>;
+type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'> & Partial<Pick<TileFlowState, 'finishes' | 'stairs' | 'strips'>>;
 
 export interface TileFlowState {
   // Room — all dimensions stored and set in mm
@@ -498,6 +501,11 @@ export interface TileFlowState {
 
   // ── Stairs (042) ──
   stairs: StairFlight[];
+  /** 045 — strips at the doorways: a plan's doors, or widths typed in */
+  strips: DoorStrip[];
+  addStrip: (of: { openingId: string; kind: StripKind } | { length: number }) => boolean;
+  setStrip: (id: string, patch: Partial<Pick<DoorStrip, 'kind' | 'length'>>) => void;
+  deleteStrip: (id: string) => void;
   activeStairId: string | null;
   /** With a tile each: the one the Tile panel edits */
   stairPart: 'tread' | 'riser';
@@ -574,7 +582,7 @@ export interface TileFlowState {
 
 /** A new project (an example, an empty plan): no wall runs, and nothing of the last one to go back to (033). */
 const NEW_PROJECT = {
-  wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {}, stairs: [] as StairFlight[], activeStairId: null, stairPart: 'tread' as const,
+  wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {}, stairs: [] as StairFlight[], strips: [] as DoorStrip[], activeStairId: null, stairPart: 'tread' as const,
   mix: null, baseboard: null, baseNotice: null, shapePast: [] as Design[], shapeFuture: [] as Design[], aiSnapshot: null, shapeProposal: null, manualOffsets: {}, interacting: false,
 };
 
@@ -728,6 +736,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           interacting: false,
           activeRunId: opts.project.wallRuns[0]?.id ?? null,
           stairs: opts.project.stairs ?? [],
+          strips: opts.project.strips ?? [],
           activeStairId: opts.project.stairs?.[0]?.id ?? null,
           stairPart: 'tread' as const,
           view: 'floor' as const,
@@ -1993,6 +2002,24 @@ export const useTileFlowStore = create<TileFlowState>()(
     setActiveStair: (id) => {
       if (id === null) return set({ view: 'floor' });
       if (get().stairs.some((f) => f.id === id)) set({ activeStairId: id, stairPart: 'tread', view: 'stairs', editMode: false, draft: null });
+    },
+    // ── Doorway strips (045) ──
+    strips: [],
+    addStrip: (of) => {
+      const { strips, plan } = get();
+      if (strips.length >= MAX_STRIPS) return false;
+      if ('openingId' in of && (strips.some((x) => x.openingId === of.openingId) || !plan?.openings.some((o) => o.id === of.openingId && o.kind !== 'window'))) return false;
+      set({ strips: [...strips, withStrip({ id: newId('ds'), kind: 'flat', ...of }, {})] });
+      return true;
+    },
+    setStrip: (id, patch) => {
+      const { strips } = get();
+      const next = strips.map((x) => (x.id === id ? withStrip(x, patch) : x));
+      if (!same(next, strips)) set({ strips: next });
+    },
+    deleteStrip: (id) => {
+      const { strips } = get();
+      if (strips.some((x) => x.id === id)) set({ strips: strips.filter((x) => x.id !== id) });
     },
     addRun: (preset) => {
       const s = get();

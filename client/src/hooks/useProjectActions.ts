@@ -1,7 +1,8 @@
-import { STAIR_PART, type StairFlight, type Unit } from '@tileflow/geometry';
+import { STAIR_PART, stripsOf, type DoorStrip, type Plan, type StairFlight, type Unit } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { mixPayload, parseMix, type MixPayload } from '../utils/mix';
 import { parseStairs } from '../store/stairs';
+import { parseStrips } from '../store/strips';
 import type { ProjectDTO } from '../api/client';
 import { systemForUnit } from '../utils/measurements';
 import { useOrderStore, orderSettingsOf, parseOrderSettings, prunedSetting, SINGLE_ROOM } from '../store/orderStore';
@@ -16,7 +17,7 @@ import { validCurbTile, validShower } from '../utils/shower';
 
 /** The open project, as it is saved — to the server or to this device. */
 export function projectPayload() {
-  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes, mix, baseboard, stairs } =
+  const { projectName, room, system, tileConfig, optimizationConfig, alignment, plan, boxSizes, wallRuns, finishes, mix, baseboard, stairs, strips } =
     useTileFlowStore.getState();
   return {
     name: projectName,
@@ -57,12 +58,19 @@ export function projectPayload() {
     finishes: finishesPayload(finishes),
     // 022 — the proposal's options, prices and terms; null for none. 036: one this version cannot read, as it is.
     proposal: savedProposal(),
-    // 017 — a single room's border, rug, angle and shuffle (a plan's rooms keep theirs in the plan), and 042 the job's stairs, with a plan or without; null for none.
-    mix: withStairs(plan ? null : mixPayload(tileConfig, mix, baseboard, room.heat), stairs),
+    // 017 — a single room's border, rug, angle and shuffle (a plan's rooms keep theirs in the plan), and 042 the job's stairs and 045 its doorway strips, with a plan or without; null for none.
+    mix: withJob(plan ? null : mixPayload(tileConfig, mix, baseboard, room.heat), stairs, stripsToSave(strips, plan)),
   };
 }
 
-const withStairs = (mix: MixPayload | null, stairs: StairFlight[]): MixPayload | null => (stairs.length ? { ...mix, stairs } : mix);
+const withJob = (mix: MixPayload | null, stairs: StairFlight[], strips: DoorStrip[]): MixPayload | null =>
+  stairs.length || strips.length ? { ...mix, ...(stairs.length ? { stairs } : {}), ...(strips.length ? { strips } : {}) } : mix;
+
+/** A strip whose door is gone is kept while undo can bring the door back, but not saved. */
+const stripsToSave = (strips: DoorStrip[], plan: Plan | null) => {
+  const kept = new Set(stripsOf(strips, plan).map((s) => s.id));
+  return strips.filter((s) => kept.has(s.id));
+};
 
 export type ProjectPayload = ReturnType<typeof projectPayload>;
 
@@ -86,6 +94,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
       boxSizes: validBoxes(latest.boxes),
       wallRuns: Array.isArray(latest.walls) ? latest.walls : [],
       stairs: parseStairs((latest.mix as { stairs?: unknown } | null | undefined)?.stairs),
+      strips: parseStrips((latest.mix as { strips?: unknown } | null | undefined)?.strips),
       // A project saved before 019 has no looks: the defaults (AC-5.2).
       finishes: validFinishes(latest.finishes),
       system: latest.room ? systemForUnit(latest.room.unit as Unit) : store0.system,
@@ -110,7 +119,7 @@ export function applyProject(latest: LoadableProject): { ok: true } | { ok: fals
     const quotedFloor = useProposalStore.getState().options.some((o) => o.surfaces.some((x) => x.kind === 'floor' && !STAIR_PART.test(x.id)));
     if (quotedFloor && useOrderStore.getState().floor === undefined) useOrderStore.getState().setFloor(true);
     store0.loadWallRuns(project.wallRuns);
-    useTileFlowStore.setState({ stairs: project.stairs, activeStairId: project.stairs[0]?.id ?? null, stairPart: 'tread' });
+    useTileFlowStore.setState({ stairs: project.stairs, strips: project.strips, activeStairId: project.stairs[0]?.id ?? null, stairPart: 'tread' });
 
     // A single-room project: leave any open plan first.
     if (store0.plan) useTileFlowStore.setState({ plan: null, derived: null, activeRoomId: null, roomLayouts: {}, roomOrigins: {} });

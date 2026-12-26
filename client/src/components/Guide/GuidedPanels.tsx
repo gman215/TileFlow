@@ -3,6 +3,7 @@ import RoomPanel from '../Controls/RoomPanel';
 import ShapePanel from '../Controls/ShapePanel';
 import ShowerFloorPanel, { ShowerSlot } from '../Controls/ShowerFloorPanel';
 import HeatPanel from '../Controls/HeatPanel';
+import DoorStripsPanel from '../Controls/DoorStripsPanel';
 import PlanPanel from '../Controls/PlanPanel';
 import WallPanel from '../Controls/WallPanel';
 import { NodePanel } from '../Controls/WallFraming';
@@ -129,6 +130,7 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
           <PlanPanel />
           <ShowerFloorPanel />
           <HeatPanel />
+          <DoorStripsPanel />
         </>
       ) : (
         <>
@@ -137,6 +139,7 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
           <ShapePanel />
           <ShowerSlot where="bottom" />
           <HeatPanel />
+          <DoorStripsPanel />
         </>
       );
     case 3:

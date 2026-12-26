@@ -17,6 +17,7 @@ import RunBriefButton from '../AI/RunBriefButton';
 import BufferControl from '../Controls/BufferControl';
 import { otherOrderText } from '../Controls/RunStatsPanel';
 import { CARD_STYLE } from '../Controls/StatsPanel';
+import { CARD_FIT, CollapseButton, StatsLine, useStatsCollapsed } from '../Controls/statsCard';
 import JobMode from '../Job/JobMode';
 import SetOutSheet from '../Print/SetOutSheet';
 import { stairCutList } from './stairNet';
@@ -32,6 +33,7 @@ export default function StairStatsPanel() {
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [job, setJob] = useState(false);
+  const [collapsed, toggle] = useStatsCollapsed();
   if (!f) return null;
   const l = stairLayout(f);
   const { first, orders, order, names, other } = stairOrder(stairLines(f, buffer.pct));
@@ -42,14 +44,35 @@ export default function StairStatsPanel() {
   const waste = stairWaste(f, l);
   const sum = (k: 'fullTileCount' | 'cutTileCount' | 'roomArea') => (l.tread?.[k] ?? 0) + (l.riser?.[k] ?? 0);
   const button = 'rounded-md border border-white/15 px-2 py-0.5 text-[11px] font-medium text-white/85 hover:bg-white/10 coarse:min-h-12 coarse:px-3 coarse:text-[13px]';
+  const wasteColor = waste > 10 ? '#FBBF24' : '#4ADE80';
+  const buy = ownSheets.length ? ownSheets.reduce((a, x) => a + x.sheets, 0) : order;
+  const overlays = (
+    <>
+      {drawer && <StairCuts f={f} l={l} onClose={() => setDrawer(false)} />}
+      {sheet && <SetOutSheet onClose={() => setSheet(false)} />}
+      {job && <JobMode scope="stair" onClose={() => setJob(false)} />}
+    </>
+  );
+  if (collapsed) {
+    return (
+      <>
+        <StatsLine onOpen={toggle} waste={formatWaste(waste)} wasteColor={wasteColor}>
+          <span className="font-mono font-medium">{buy}</span> {ownSheets.length > 0 && (buy === 1 ? 'sheet ' : 'sheets ')}to buy
+          {other && <span className="text-white/60"> + risers</span>}
+        </StatsLine>
+        {overlays}
+      </>
+    );
+  }
   const small = 'mt-0.5 max-w-[250px] text-[11px] text-white/80';
   return (
     <>
-      <div className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-24px)] rounded-xl p-4 text-white" style={CARD_STYLE} data-testid="stair-stats">
-        <div className="flex gap-8">
+      <div className={`absolute bottom-3 left-3 z-10 rounded-xl p-4 pr-9 text-white coarse:pr-12 sun-stats-card ${CARD_FIT}`} style={CARD_STYLE} data-testid="stair-stats">
+        <CollapseButton onClick={toggle} />
+        <div className="flex gap-8 pr-5 coarse:pr-8">
           <div>
             <div className="font-mono text-[32px] font-medium leading-none" data-testid="stair-order">
-              {ownSheets.length ? ownSheets.reduce((a, x) => a + x.sheets, 0) : order}
+              {buy}
             </div>
             <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/60">
               {ownSheets.length ? buyLabel(ownSheets) : 'Order to buy, incl.'}
@@ -74,7 +97,7 @@ export default function StairStatsPanel() {
             )}
           </div>
           <div>
-            <div className="font-mono text-[32px] font-medium leading-none" style={{ color: waste > 10 ? '#FBBF24' : '#4ADE80' }}>
+            <div className="font-mono text-[32px] font-medium leading-none" style={{ color: wasteColor }}>
               {formatWaste(waste)}
             </div>
             <div className="mt-1.5 text-[11px] text-white/60">Waste</div>
@@ -110,9 +133,7 @@ export default function StairStatsPanel() {
           </button>
         </div>
       </div>
-      {drawer && <StairCuts f={f} l={l} onClose={() => setDrawer(false)} />}
-      {sheet && <SetOutSheet onClose={() => setSheet(false)} />}
-      {job && <JobMode scope="stair" onClose={() => setJob(false)} />}
+      {overlays}
     </>
   );
 }

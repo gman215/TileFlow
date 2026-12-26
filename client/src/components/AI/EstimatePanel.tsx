@@ -30,13 +30,14 @@ function useEstimateJob(): EstimateJob | null {
   const room = useTileFlowStore((s) => s.room);
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const stairs = useTileFlowStore((s) => s.stairs);
+  const strips = useTileFlowStore((s) => s.strips);
   const order = useOrderStore();
   const list = usePriceListStore((s) => s.list);
   const projectList = useProposalStore((s) => s.priceList);
   const joints = useJointPrefs((s) => s.joints);
   const exposure = useJointPrefs((s) => s.exposure);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => estimateJob(), [capture, system, room, wallRuns, stairs, order, list, projectList, joints, exposure]);
+  return useMemo(() => estimateJob(), [capture, system, room, wallRuns, stairs, strips, order, list, projectList, joints, exposure]);
 }
 
 /** Everything the estimate was given and counts: any change to it makes the estimate out of date. */

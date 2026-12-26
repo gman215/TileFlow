@@ -180,6 +180,12 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
         )}
       </Section>
 
+      {job.strips && (
+        <Section title="Doorway strips">
+          <p className="text-[16px] leading-snug" data-testid="phone-strips">{job.strips}. Cut each to its opening.</p>
+        </Section>
+      )}
+
       {job.heat && (
         <Section title="Floor heating">
           <div className="text-[16px] leading-snug" data-testid="phone-heat">
