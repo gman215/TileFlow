@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   boardedToward, changesOfPlane, clipsPerTile, computeLayout, floorPlace, isLargeTile, packFor, presetAssembly, screwsPerSheet, settingBeds, settingNeeds,
   spacersPerTile, thinsetNeeds, BOARD_SHEETS, type JobSetting, type MaterialTile, type PatternType, type Plan, type SettingPlace, type SettingSurface, type TileConfig,
-  benchEdges, curbEdges, layoutRun, runPlace, type LayoutResult, type Room, type WallBench, type WallRun,
+  benchEdges, curbEdges, layoutRun, runPlace, type DerivedFloors, type LayoutResult, type Room, type WallBench, type WallRun,
 } from '../index';
 
 const IN = 25.4;
@@ -216,14 +216,40 @@ describe('a bench and a curb in the joints and edges', () => {
       expect(layout.benches).toHaveLength(1);
       return runPlace(run, layout, null, null);
     };
+    const foot = (p: SettingPlace) => joints(p) - p.corners;
     // Wall to wall on the middle wall: its front is as long as the wall, and stands on 380 of each neighbour's foot.
-    expect(at({}, 1).edge).toBe(4500 - 760);
+    expect(foot(at({}, 1))).toBe(4500 - 760);
     // At the left corner only: the end that shows adds its own foot, the other covers 380 of wall a.
-    expect(at({ width: 700 }, 1).edge).toBe(4500 + 380 - 380);
+    expect(foot(at({ width: 700 }, 1))).toBe(4500 + 380 - 380);
     // Clear of both corners: nothing beside it is covered.
-    expect(at({ width: 700, offset: 200 }, 1).edge).toBe(4500 + 760);
+    expect(foot(at({ width: 700, offset: 200 }, 1))).toBe(4500 + 760);
     // On the first wall, its far end meets wall b and its near end has no neighbour.
-    expect(at({ side: 'right', width: 700 }, 0).edge).toBe(4500 + 380 - 380);
+    expect(foot(at({ side: 'right', width: 700 }, 0))).toBe(4500 + 380 - 380);
+  });
+
+  it('changes the foot by the same when the floor is counted with the walls, once', () => {
+    // A 1500 × 1500 shower, three of its walls tiled; the floor's edge is 6000.
+    const at = (bench: object | null, linked: boolean) => {
+      const panels = ['a', 'b', 'c'].map((id, i) => ({ id, width: 1500, height: 2000, features: [], corner: 'inside', ...(linked ? { source: { wallId: id, roomId: 'room' } } : {}), ...(i === 1 && bench ? { bench: { on: true, side: 'left', offset: 0, height: 450, depth: 380, ...bench } } : {}) }));
+      const run = { id: 'w', name: 'Shower', tileConfig: tile, weights: W, alignment: 'center-grout', panels } as unknown as WallRun;
+      const derived = { rooms: new Map([['room', { status: 'ok' }]]) } as unknown as DerivedFloors;
+      return runPlace(run, layoutRun(run, { weights: W } as never), null, linked ? derived : null);
+    };
+    const floor = { ...place().place, id: 'room', kind: 'floor' as const, edge: 6000, corners: 0, sloped: true };
+    for (const linked of [true, false])
+      for (const [bench, net] of [[{}, -760], [{ width: 700 }, 0], [{ width: 700, offset: 200 }, 760]] as const) {
+        const p = at(bench, linked);
+        const plain = at(null, linked);
+        const foot = (on: string[], q: SettingPlace, skip?: (k: 'floor' | 'wall') => boolean) => changesOfPlane([floor, q], on, skip) - (on.includes('w') && !skip?.('wall') ? q.corners : 0);
+        expect(foot(['room', 'w'], plain)).toBe(6000);
+        expect(foot(['room', 'w'], p)).toBe(6000 + net);
+        expect(foot(['w'], p)).toBe(4500 + net);
+        // The joint between the two is the floor's.
+        expect(foot(['room', 'w'], p, (k) => k === 'floor')).toBe(0);
+        expect(foot(['room', 'w'], p, (k) => k === 'wall')).toBe(6000 + net);
+      }
+    // More wall than the shower goes round: the bench still counts once.
+    expect(changesOfPlane([{ ...floor, edge: 3000 }, at({}, false)], ['room', 'w']) - at({}, false).corners).toBe(4500 - 760);
   });
 
   it('counts a tiled curb on its floor, and leaves it out with the floor', () => {

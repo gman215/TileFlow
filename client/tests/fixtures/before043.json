@@ -2453,13 +2453,14 @@
   "place": {
    "id": "run-1",
    "kind": "wall",
-   "edge": 2743.2,
+   "edge": 3352.8,
    "onRooms": [],
    "corners": 7010.4,
    "field": 0,
    "sloped": false,
    "boarded": 0,
-   "nicheEdge": 1524
+   "nicheEdge": 1524,
+   "benchFoot": -609.5999999999999
   },
   "needs": [
    [
@@ -2494,8 +2495,8 @@
     "corner-tape",
     "",
     3,
-    10728.96,
-    9753.599999999999
+    10728.960000000001,
+    9753.6
    ],
    [
     "primer",
@@ -2522,8 +2523,8 @@
     "sealant",
     "",
     2,
-    10728.96,
-    9753.599999999999
+    10728.960000000001,
+    9753.6
    ],
    [
     "trim",
@@ -2616,13 +2617,14 @@
   "place": {
    "id": "run-1",
    "kind": "wall",
-   "edge": 3352.7999999999997,
+   "edge": 3352.8,
    "onRooms": [],
    "corners": 8737.599999999999,
    "field": 0,
    "sloped": false,
    "boarded": 0,
-   "nicheEdge": 3505.2
+   "nicheEdge": 3505.2,
+   "benchFoot": 0
   },
   "needs": [
    [
@@ -5288,13 +5290,14 @@
   "place": {
    "id": "run-1",
    "kind": "wall",
-   "edge": 2700,
+   "edge": 3300,
    "onRooms": [],
    "corners": 6900,
    "field": 0,
    "sloped": false,
    "boarded": 0,
-   "nicheEdge": 1500
+   "nicheEdge": 1500,
+   "benchFoot": -600
   },
   "needs": [
    [
@@ -5457,7 +5460,8 @@
    "field": 0,
    "sloped": false,
    "boarded": 0,
-   "nicheEdge": 3450
+   "nicheEdge": 3450,
+   "benchFoot": 0
   },
   "needs": [
    [
