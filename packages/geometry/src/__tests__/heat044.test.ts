@@ -230,6 +230,8 @@ describe('the sizes', () => {
     expect(thermostatsFor([8, 7])).toEqual({ count: 2, over: false }); // 15 is not under 15
     expect(thermostatsFor([10, 10, 4, 4])).toEqual({ count: 2, over: false });
     expect(thermostatsFor([16])).toEqual({ count: 1, over: true });
+    // Schluter, p. 22: two cables on one at most.
+    expect([thermostatsFor([3, 3, 3]).count, thermostatsFor([3, 3, 3], 2).count]).toEqual([1, 2]);
     expect(thermostatsFor([])).toEqual({ count: 0, over: false });
   });
 });

@@ -20,6 +20,13 @@ export function withHeat(heat: HeatSpec, patch: Partial<HeatSpec>): HeatSpec {
   return next;
 }
 
+/**
+ * The room the tiles are laid on: the same with heating as without. The worker
+ * lays this, and undo clears a layout only when this changed: were they not to
+ * agree, a cleared layout would never come back.
+ */
+export const unheated = ({ heat: _heat, ...room }: Room): Room => room;
+
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const KINDS: KeepOutKind[] = ['vanity', 'toilet', 'tub', 'island', 'other'];

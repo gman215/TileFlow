@@ -82,7 +82,7 @@ import {
   panelsFromPlan,
   applyRunChange as changeRun,
 } from '@tileflow/geometry';
-import { newHeat, withHeat } from './heat';
+import { newHeat, unheated, withHeat } from './heat';
 import type { AnyBaseboard } from './baseboard';
 import type { MeasurementSystem } from '../utils/measurements';
 import { EMPTY_FINISHES, finishKey, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
@@ -861,7 +861,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           // Only a changed room invalidates the floor's layout. Undoing a wall
           // run edit (014) leaves the room as it was, and the worker — which
           // re-lays on a room change — would never put a cleared layout back.
-          ...(same(entry.room, was.room) && !was.plan ? {} : { layout: null }),
+          ...(same(unheated(entry.room), unheated(was.room)) && !was.plan ? {} : { layout: null }),
         });
       }
       show(was);

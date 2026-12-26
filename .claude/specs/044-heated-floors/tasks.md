@@ -8,4 +8,4 @@
 - [x] **T4 — Materials.** One path; a test for each row of the table; My prices; joints.
 - [x] **T5 — Panel and drawing.**
 - [x] **T6 — Printed sheet, Job mode, brief.**
-- [ ] **T7 — Gate.** All tests, types, builds, leak check, browser at 1280, 820, 360.
+- [x] **T7 — Gate.** All tests, types, builds, leak check, browser at 1280, 820, 360.

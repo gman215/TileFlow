@@ -51,13 +51,13 @@ export function largestFit(capMm2: number, sizes: HeatSize[], most?: number): He
 /** Under 15 A on one thermostat: Schluter's handbook p. 22, and Warmup's and WarmlyYours'. */
 export const THERMOSTAT_AMPS = 15;
 
-/** Thermostats for these loads, each whole on one: the largest first, wherever there is room. `over`: one alone is too much for any. */
-export function thermostatsFor(amps: number[]): { count: number; over: boolean } {
-  const on: number[] = [];
+/** Thermostats for these loads, each whole on one: the largest first, wherever there is room, `most` on one where the maker says. `over`: one alone is too much for any. */
+export function thermostatsFor(amps: number[], most = Infinity): { count: number; over: boolean } {
+  const on: { amps: number; n: number }[] = [];
   for (const a of [...amps].sort((x, y) => y - x)) {
-    const i = on.findIndex((t) => t + a < THERMOSTAT_AMPS);
-    if (i >= 0) on[i] += a;
-    else on.push(a);
+    const i = on.findIndex((t) => t.amps + a < THERMOSTAT_AMPS && t.n < most);
+    if (i >= 0) on[i] = { amps: on[i].amps + a, n: on[i].n + 1 };
+    else on.push({ amps: a, n: 1 });
   }
   return { count: on.length, over: amps.some((a) => a >= THERMOSTAT_AMPS) };
 }
@@ -102,7 +102,7 @@ export function heatPlan(room: Room, blocked: Polygon[] = []): HeatPlan | null {
   const singles = merge(one.flat());
   const several = !spec.one && fits.some((f) => f.reduce((a, p) => a + p.count, 0) > 1);
   const watts = picks.reduce((a, p) => a + p.size.watts * p.count, 0);
-  const t = thermostatsFor(picks.flatMap((p) => Array.from({ length: p.count }, () => p.size.watts / volts)));
+  const t = thermostatsFor(picks.flatMap((p) => Array.from({ length: p.count }, () => p.size.watts / volts)), system.perThermostat);
   return {
     zone, fits, picks,
     heatedMm2: area(picks),

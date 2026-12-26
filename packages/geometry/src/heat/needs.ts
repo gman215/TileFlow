@@ -16,7 +16,7 @@ export interface HeatedRoom {
 
 export type HeatNeed = { places: string[]; system: HeatSystem } & (
   | { item: 'heater'; qty: number; size: HeatSize; volts: HeatVolts; heatedMm2: number }
-  | { item: 'thermostat'; qty: number; volts: HeatVolts; watts: number; sensors: HeatSystem['sensor'][] }
+  | { item: 'thermostat'; qty: number; volts: HeatVolts; watts: number; /** One cable alone is more than a thermostat takes */ over: boolean; sensors: HeatSystem['sensor'][] }
   /** `spare`: only the spares; the others come in a box already counted */
   | { item: 'sensor'; qty: number; spare: boolean }
   | { item: 'heat-membrane'; qty: number; pack: 'large' | 'small' | null; needMm2: number }
@@ -51,7 +51,7 @@ export function heatNeeds(rooms: HeatedRoom[]): HeatNeed[] {
   }
   for (const same of by((r) => r.volts)) {
     // One system's name on the line only when there is one.
-    out.push({ item: 'thermostat', system: same[0].system, volts: same[0].volts, watts: same.reduce((a, r) => a + r.plan.watts, 0), sensors: [...new Set(same.map((r) => r.system.sensor))], qty: same.reduce((a, r) => a + r.plan.thermostats, 0), places: same.map((r) => r.id) });
+    out.push({ item: 'thermostat', system: same[0].system, volts: same[0].volts, over: same.some((r) => r.plan.over), watts: same.reduce((a, r) => a + r.plan.watts, 0), sensors: [...new Set(same.map((r) => r.system.sensor))], qty: same.reduce((a, r) => a + r.plan.thermostats, 0), places: same.map((r) => r.id) });
   }
   const sensors = (list: typeof on, spare: boolean) => {
     if (list.length) out.push({ item: 'sensor', system: list[0].system, spare, qty: list.reduce((a, r) => a + r.plan.thermostats, 0), places: list.map((r) => r.id) });

@@ -75,6 +75,7 @@ export default function HeatLayer({ scale, interactive }: { scale: number; inter
             name="heat-keep-out"
             x={k.x}
             y={k.y}
+            listening={interactive}
             draggable={interactive}
             onDragEnd={(e) => drop(i, e)}
             onMouseEnter={(e) => {

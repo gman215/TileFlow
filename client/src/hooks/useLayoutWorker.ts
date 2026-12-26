@@ -13,12 +13,10 @@ import type {
 import { toLayoutRoom, groupFrame, resolveRun } from '@tileflow/geometry';
 import { workerFailed } from '../offline/updates';
 import { useTileFlowStore, layoutRoom } from '../store/tileFlowStore';
+import { unheated } from '../store/heat';
 import { settingsOf } from '../store/planHelpers';
 
 let requestCounter = 0;
-
-/** 044 — the tiles are laid the same over heating: turning it on or moving a keep-out is not a new layout. */
-const unheated = ({ heat: _heat, ...room }: Room): Room => room;
 
 /** The single-room pipeline's key; plan jobs are keyed by room or group id. */
 const SINGLE = 'single';

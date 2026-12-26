@@ -1530,6 +1530,13 @@ export default function TileCanvas() {
                 <BaseLine key={`base-${r.id}`} base={roomLayouts[r.id]?.base} scale={scale} x={roomOrigins[r.id].x} y={roomOrigins[r.id].y} opacity={r.id === activeRoomId ? 1 : INACTIVE_ROOM_OPACITY} names={r.id === activeRoomId && !showCutLabels ? baseNames(plan, derived.rooms.get(r.id)) : undefined} />
               ))}
               <CutLabels scale={scale} />
+              {/* 044 — under the walls and handles, which stay in reach where a fixture stands against them */}
+              <OtherHeat scale={scale} />
+              {activeRoomId && roomOrigins[activeRoomId] && (
+                <Group x={roomOrigins[activeRoomId].x} y={roomOrigins[activeRoomId].y}>
+                  <HeatLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking && planTool !== 'room'} />
+                </Group>
+              )}
               <PlanLayer scale={scale} interactive={planEditing} />
             </>
           ) : (
@@ -1560,6 +1567,7 @@ export default function TileCanvas() {
           {regionElements}
           <BaseLine base={layout?.base} scale={scale} names={room.shape && !showCutLabels ? plainWall : undefined} />
           <CutLabels scale={scale} />
+          <HeatLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking} />
 
           {/* An outline proposed from an image — above everything, never hittable */}
           {shapeProposal && <ProposalGhost shape={shapeProposal.shape} scale={scale} />}
@@ -1733,14 +1741,12 @@ export default function TileCanvas() {
           })()}
 
           {/* 016 — movement joints and the shower floor, above the anchor so the drain takes the drag; in a plan, the active room's (031) */}
-          {plan && <OtherHeat scale={scale} />}
           {plan && <OtherShowers scale={scale} />}
           {(() => {
             const o = plan && activeRoomId ? roomOrigins[activeRoomId] : null;
             if (plan && !o) return null;
             return (
               <Group x={o?.x ?? 0} y={o?.y ?? 0}>
-                <HeatLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking && !(plan && planTool === 'room')} />
                 <MovementJointLayer scale={scale} />
                 <ShowerLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking && !(plan && planTool === 'room')} />
               </Group>

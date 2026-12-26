@@ -64,6 +64,8 @@ export interface HeatSystem {
   shower: boolean;
   /** Where the first floor sensor comes from */
   sensor: 'two-with-cable' | 'with-thermostat' | 'unknown';
+  /** Cables on one thermostat at most, where the maker says */
+  perThermostat?: number;
   /** The membrane it is laid in, as sold: [large, small], mm² */
   membrane?: { name: string; large: { name: [string, string]; areaMm2: number }; small: { name: [string, string]; areaMm2: number } };
 }
@@ -72,7 +74,7 @@ const IN2 = 2 * MM_PER_INCH;
 
 export const HEAT_SYSTEMS: HeatSystem[] = [
   {
-    id: 'cable-schluter', kind: 'cable', maker: 'Schluter DITRA-HEAT', volts: [120, 240], spacings: ['3', '3-2'], clearance: IN2, shower: true, sensor: 'two-with-cable',
+    id: 'cable-schluter', kind: 'cable', maker: 'Schluter DITRA-HEAT', volts: [120, 240], spacings: ['3', '3-2'], clearance: IN2, shower: true, sensor: 'two-with-cable', perThermostat: 2,
     membrane: { name: 'DITRA-HEAT', large: { name: ['roll', 'rolls'], areaMm2: 134.5 * FT2 }, small: { name: ['sheet', 'sheets'], areaMm2: 8.4 * FT2 } },
   },
   {

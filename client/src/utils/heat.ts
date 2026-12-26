@@ -92,7 +92,7 @@ export function heatWords(n: HeatNeed, w: Words): { name: string; qty: number; u
       };
     }
     case 'thermostat':
-      return { name: 'Floor heating thermostat', qty: n.qty, unit: `${many('thermostat', 'thermostats')} (${n.volts} V)`, need: `${n.qty} for ${Math.round(n.watts)} W`, how: [w.at, 'under 15 A on each', ...n.sensors.map((s) => SENSOR[s])] };
+      return { name: 'Floor heating thermostat', qty: n.qty, unit: `${many('thermostat', 'thermostats')} (${n.volts} V)`, need: `${n.qty} for ${Math.round(n.watts)} W`, how: [w.at, n.over ? 'one cable or mat takes 15 A or more, too much for one: ask the electrician' : 'under 15 A on each', ...n.sensors.map((s) => SENSOR[s])] };
     case 'sensor':
       return { name: n.spare ? 'Spare floor sensor' : 'Floor sensor', qty: n.qty, unit: many('sensor', 'sensors'), need: `${n.qty}`, how: [w.at, n.spare ? 'one more for each thermostat, laid now in case the first fails' : 'one for each thermostat, if none is in its box'] };
     case 'heat-membrane': {

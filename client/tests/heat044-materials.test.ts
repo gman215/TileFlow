@@ -14,7 +14,7 @@ import { useJointPrefs } from '../src/store/showerPrefs';
 import { heatedRooms, isHeater, isHeatMembrane } from '../src/utils/heat';
 import { leftOutNote, materialLines } from '../src/utils/materials';
 import { settingPlaces } from '../src/utils/setting';
-import { FT, IN, layAll, reset, s, store } from './helpers037';
+import { FT, IN, layAll, reset, s, setUp, store } from './helpers037';
 import { twoRooms } from './helpers041';
 
 // 044 — what heating buys, and what it does to each of 040's items: a test a row of design.md's table.
@@ -118,6 +118,15 @@ describe('the list', () => {
   });
 });
 
+it('one cable too big for a thermostat: the line does not say that it is under 15 A', () => {
+  bath({ system: 'own-cable', sizes: [{ areaMm2: 50 * FT * FT, watts: 2000 }] }); // 16.7 A
+  const t = () => mats().find((m) => m.name === 'Floor heating thermostat')!.how;
+  expect(t()).toContain('ask the electrician');
+  expect(t()).not.toContain('under 15 A');
+  bath({});
+  expect(t()).toContain('under 15 A on each');
+});
+
 describe('what it does to the other items', () => {
   const both = (key: string, value: object, heat: Partial<HeatSpec> = {}) => {
     const at = (h?: Partial<HeatSpec>) => {
@@ -149,12 +158,23 @@ describe('what it does to the other items', () => {
     expect([now[0].qty, now[0].need]).toEqual([was[0].qty, was[0].need]);
     expect(now[0].how).toContain('goes over the floor heating');
   });
-  it('primer, spacers, clips, trim: the same', () => {
-    for (const [k, v] of [['primer', { places }], ['spacers', {}], ['clips', {}], ['trim', { stock: 'short' }]] as const) {
+  it('primer, spacers, clips: the same', () => {
+    for (const [k, v] of [['primer', { places }], ['spacers', {}], ['clips', {}]] as const) {
       const [was, now] = both(k, v);
       expect(now).toEqual(was);
       if (k === 'primer' || k === 'spacers') expect(was.length).toBeGreaterThan(0);
     }
+  });
+  it('trim: the same where there is some', () => {
+    setUp('wall run with a niche and an accent band');
+    set('trim', { stock: 'short' });
+    const was = item('trim');
+    expect(was.length).toBeGreaterThan(0);
+    useOrderStore.getState().setFloor(true);
+    layAll();
+    s().setHeat({ system: 'cable-warmup' });
+    expect(item('heating').length).toBeGreaterThan(0);
+    expect(item('trim')).toEqual(was);
   });
   it('sealant: closer field joints on a big floor, unless the user has said', () => {
     const big = (heat: boolean) => {

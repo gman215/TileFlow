@@ -66,7 +66,8 @@ store. A plan room's is in the plan. `curbTile` was no model for this: it goes w
   A mesh counts as the larger of its stated area and its roll's own size.
 - **systems.ts** the tables. **needs.ts** what the job buys.
 
-Thermostats are counted by packing whole cables under 15 A, room by room: a cable is never split between two.
+Thermostats are counted by packing whole cables under 15 A, room by room, and two at most on one with Schluter (S p. 22):
+a cable is never split between two.
 
 ## Setting materials
 
@@ -107,3 +108,10 @@ The single room is as 041's baseboard was, which is in the same place. Checked b
 ## On the sheet
 
 The heating has a page of its own, as the baseboard has: beside the drawing it pushed the order off the page.
+
+## Found on the way
+
+- Undo cleared the tile layout when only the heating had changed, and the worker, which is given the room without it, never
+  laid it again. Both now compare the same room (`unheated`).
+- The heat is drawn under the room's handles and the plan's walls: over them, a vanity against a wall took their drags.
+- **Known limit:** the zone of a much curved outline is slow, about 0.2 s at 40 corners and 1 s at 100, on the main thread, once per change.
