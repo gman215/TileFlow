@@ -64,6 +64,9 @@ export function within(k: KeepOut, room: Pick<Room, 'width' | 'height'>): KeepOu
   return { ...k, x: to(k.x, k.width, room.width), y: to(k.y, k.height, room.height) };
 }
 
+/** Left behind by a room that was made smaller. */
+export const offFloor = (k: KeepOut, room: Pick<Room, 'width' | 'height'>): boolean => k.x >= room.width - 1 || k.y >= room.height - 1 || k.x + k.width <= 1 || k.y + k.height <= 1;
+
 /** A new keep-out of this kind: in the first free corner of the floor, or in the middle. */
 export function newKeepOut(kind: KeepOutKind, room: Room, system: 'imperial' | 'metric', others: KeepOut[] = []): KeepOut {
   const [w, h] = USUAL[system][kind];

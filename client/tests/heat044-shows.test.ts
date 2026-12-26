@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { estimateJob, jobNow } from '../src/ai/job';
 import { floorJob } from '../src/components/Job/useJobData';
 import { sheetRooms } from '../src/components/Print/SetOutSheet';
-import { newKeepOut, snap, within } from '../src/store/heat';
+import { newKeepOut, offFloor, snap, within } from '../src/store/heat';
 import { roomHeat, showerCondition } from '../src/utils/heat';
 import { defaultPlanShower } from '../src/store/planFeatures';
 import { FT, IN, L_ROOM, layAll, reset, s, twoRooms } from './helpers041';
@@ -83,5 +83,6 @@ it('a new keep-out goes to a free corner of the floor, and a dragged one takes h
   expect(got.map((k) => [Math.round(k.x / FT), Math.round(k.y / FT)])).not.toContainEqual([7, 8]);
   expect(snap({ ...v, x: 20, y: 500 }, room, [], 50)).toMatchObject({ x: 0, y: 500 });
   expect(snap({ ...v, width: 24 * IN, x: tub.width + 30, y: 10 }, room, [tub], 50)).toMatchObject({ x: tub.width, y: 0 });
+  expect([offFloor(v, room), offFloor(v, { width: 8 * FT, height: 6 * FT })]).toEqual([false, true]);
   expect(within({ ...v, x: -900, y: 99999 }, room)).toMatchObject({ x: 0, y: room.height - v.height });
 });

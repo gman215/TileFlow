@@ -1,9 +1,9 @@
 import React from 'react';
 import { Group, Line, Rect, Shape, Text } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { heatChoices, toLayoutRoom, type HeatPlan, type HeatSpec } from '@tileflow/geometry';
+import { heatChoices, toLayoutRoom, type HeatPlan, type HeatSpec, type KeepOut } from '@tileflow/geometry';
 import { useHeat } from '../../hooks/useHeat';
-import { MAX_KEEP_OUTS, snap } from '../../store/heat';
+import { MAX_KEEP_OUTS, offFloor, snap } from '../../store/heat';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { KEEP_OUT_NAMES, roomHeat } from '../../utils/heat';
 
@@ -50,6 +50,11 @@ export default function HeatLayer({ scale, interactive }: { scale: number; inter
   const keepOuts = (heat.keepOuts ?? []).slice(0, MAX_KEEP_OUTS);
   const { clearance } = heatChoices(heat);
   const px = (k: number) => k / scale;
+  /** The clearance round it, as far as the room's box; from its own corner. */
+  const clear = (k: KeepOut) => {
+    const [x, y] = [Math.max(0, k.x - clearance), Math.max(0, k.y - clearance)];
+    return { x: x - k.x, y: y - k.y, width: Math.min(room.width, k.x + k.width + clearance) - x, height: Math.min(room.height, k.y + k.height + clearance) - y };
+  };
 
   const drop = (i: number, e: KonvaEventObject<DragEvent>) => {
     const to = snap({ ...keepOuts[i], x: e.target.x(), y: e.target.y() }, room, keepOuts.filter((_, k) => k !== i), px(14));
@@ -81,7 +86,7 @@ export default function HeatLayer({ scale, interactive }: { scale: number; inter
               if (c) c.style.cursor = '';
             }}
           >
-            <Rect listening={false} x={-clearance} y={-clearance} width={k.width + 2 * clearance} height={k.height + 2 * clearance} stroke={HEAT} strokeWidth={px(1)} dash={[px(5), px(4)]} opacity={0.8} />
+            {!offFloor(k, room) && <Rect listening={false} {...clear(k)} stroke={HEAT} strokeWidth={px(1)} dash={[px(5), px(4)]} opacity={0.8} />}
             {/* 48 px to take hold of, however small it is drawn */}
             <Rect width={k.width} height={k.height} fill={KEEP} opacity={0.6} stroke="#F8FAFC" strokeWidth={px(1.5)} hitStrokeWidth={Math.max(px(1.5), px(48) - Math.min(k.width, k.height))} />
             <Line listening={false} points={[0, 0, k.width, k.height]} stroke="#F8FAFC" strokeWidth={px(1)} opacity={0.5} />

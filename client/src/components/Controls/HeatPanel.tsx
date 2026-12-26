@@ -1,7 +1,7 @@
 import React from 'react';
 import { FT2, HEAT_SYSTEMS, heatChoices, type HeatSpec, type HeatSystemId, type KeepOut, type KeepOutKind } from '@tileflow/geometry';
 import { useHeat } from '../../hooks/useHeat';
-import { MAX_KEEP_OUTS, MAX_SIZES, newKeepOut, within } from '../../store/heat';
+import { MAX_KEEP_OUTS, MAX_SIZES, newKeepOut, offFloor, within } from '../../store/heat';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { HEAT_DECIDES, HEAT_ZONE_NOTE, heatText, KEEP_OUT_NAMES, showerCondition, spacingName } from '../../utils/heat';
 import { formatArea, roomDisplay, tileDisplay } from '../../utils/measurements';
@@ -165,6 +165,7 @@ export default function HeatPanel() {
                 </span>
               </div>
               <div className="flex gap-1.5">{field('Wide', 'width', 'size across the drawing')}{field('Deep', 'height', 'size down the drawing')}</div>
+              {offFloor(k, room) && <p className={amber} data-testid="heat-off-floor">This is off the floor now. Drag it back, type where it is, or remove it.</p>}
               <div className="flex gap-1.5">{field('Left', 'x', 'from the left side of the room')}{field('Top', 'y', 'from the top of the room')}</div>
             </div>
           );

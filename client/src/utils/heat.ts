@@ -87,7 +87,7 @@ export function heatWords(n: HeatNeed, w: Words): { name: string; qty: number; u
         name: `Heating ${cable ? 'cable' : 'mat'}${maker ? ` — ${maker} ${n.size.model}` : ''}`,
         qty: n.qty,
         unit: `${cable ? many('cable', 'cables') : many('mat', 'mats')} (${n.size.watts} W, ${n.volts} V)`,
-        need: `${w.area(n.heatedMm2)} heated`,
+        need: `${w.area(n.heatedMm2)} of heated floor`,
         how: [w.at, 'a size that fits: it cannot be cut, so nothing is added'],
       };
     }

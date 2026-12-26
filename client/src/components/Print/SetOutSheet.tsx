@@ -673,10 +673,7 @@ function RoomPage({
   const title = isPlan ? `Set-out sheet — ${r.name}` : 'Set-out sheet';
   const wallsFrom = { x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) };
   const showerRows = (
-    <>
-      <ShowerRows shower={r.shower} curb={r.layout.curb} joints={r.joints} inTubes={inTubes} system={system} rect={r.wallNames ?? !r.room.shape} from={wallsFrom} Row={Row} h3={h3} />
-      {r.heat && <HeatRows heat={r.heat} room={r.room} from={wallsFrom} system={system} Row={Row} h3={h3} />}
-    </>
+    <ShowerRows shower={r.shower} curb={r.layout.curb} joints={r.joints} inTubes={inTubes} system={system} rect={r.wallNames ?? !r.room.shape} from={wallsFrom} Row={Row} h3={h3} />
   );
   const orderRows = (
     <>
@@ -805,6 +802,7 @@ function RoomPage({
             {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} tile={r.tileConfig} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
             {moved === 3 && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Order: on its own page.</p>}
+            {r.heat && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Floor heating (orange on the drawing): on its own page.</p>}
             {baseList && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Tile baseboard: wall by wall on its own page.</p>}
             {/* 017 AC-4.3 — the border's, rug's and frame's cuts, labelled b1, r1, f1 */}
             {regionsBeside
@@ -833,6 +831,14 @@ function RoomPage({
         <section className="sheet-page" style={pageStyle}>
           <Header title={`${title} — ${r.shower ? 'shower floor' : 'movement joints'}`} projectName={projectName} page={r.name} />
           <div style={{ width: '60%' }}>{showerRows}</div>
+        </section>
+      )}
+
+      {/* 044 */}
+      {r.heat && (
+        <section className="sheet-page" style={pageStyle}>
+          <Header title={`${title} — floor heating`} projectName={projectName} page={r.name} />
+          <div style={{ width: '70%' }}><HeatRows heat={r.heat} room={r.room} from={wallsFrom} system={system} Row={Row} h3={h3} /></div>
         </section>
       )}
 

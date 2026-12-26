@@ -92,3 +92,18 @@ With heating on, the engine's line is used instead, in the list and in the fille
 
 Heating is not tile: it is not in `captureSurfaces`, changes no count, and is not in an option's fingerprint. As 040's
 items, it is counted for an option only while its rooms are as they were.
+
+## What the version before (be79d56) does with a project saved here
+
+| | Single room | Floor plan |
+|---|---|---|
+| Opened on the device | Opens, without the heating | Opens; the heating is not shown but stays in the plan |
+| Saved again there | The heating is gone | On the device it is kept; the server drops it |
+| Imported from a file | Refused: "mix: Unrecognized key(s) in object: 'heat'" | Opens, without the heating |
+| Sent to an old server | Refused, for the same reason | Saved, without the heating |
+
+The single room is as 041's baseboard was, which is in the same place. Checked by running the old code on files saved here.
+
+## On the sheet
+
+The heating has a page of its own, as the baseboard has: beside the drawing it pushed the order off the page.

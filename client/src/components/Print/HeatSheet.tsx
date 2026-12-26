@@ -41,7 +41,7 @@ export function HeatRows({ heat, room, from, system, Row, h3 }: {
       <div style={h3}>Floor heating</div>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <tbody>
-          {t.heated && <Row k="Heated" v={t.heated} />}
+          {t.heated && <Row k="Area" v={t.heated} />}
           {t.picks.map((p, i) => <Row key={p} k={i === 0 ? 'Lay' : ''} v={p} />)}
           {t.load && <Row k="Load" v={`${t.load}, for the electrician`} />}
           <Row k="Clear by" v={`${formatWithUnit(clearance, tileDisplay(system))} from walls and fixtures`} />

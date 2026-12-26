@@ -189,6 +189,7 @@ export default function DimensionField({
           if (TOUCH) openKeypad(e.target);
         }}
         inputMode={TOUCH ? 'none' : undefined}
+        aria-label={keypadLabel || label || title || undefined}
         data-length-field=""
         data-typed={text !== formatted || undefined}
         placeholder={placeholder}
