@@ -9,7 +9,7 @@
 
 import polygonClipping from 'polygon-clipping';
 import type { MultiPolygon, Ring } from 'polygon-clipping';
-import { Polygon, Vec2, Room, RoomShape } from '../types';
+import { Slope, Polygon, Vec2, Room, RoomShape } from '../types';
 import {
   polygonArea,
   rectToPolygon,
@@ -179,6 +179,8 @@ export interface ClipShape {
   edgeBoxes: BBox[];
   /** 017 — the region's outlines when it is more than one (the field round a border) */
   parts?: RoomShape[];
+  /** 043 — a wall's sloped top: small pieces along it are laid */
+  slopes?: Slope[];
 }
 
 /** Grid resolution — enough to keep buckets small without a huge allocation. */
@@ -230,7 +232,9 @@ export function prepareClipShape(room: Room, grout = 0): ClipShape {
   const geom: MultiPolygon = [
     [polygonToRing(shape.boundary), ...shape.holes.map(polygonToRing)],
   ];
-  return buildClip(shape, geom, [shape.boundary, ...shape.holes], bbox, shapeArea(shape), isRect);
+  const cs = buildClip(shape, geom, [shape.boundary, ...shape.holes], bbox, shapeArea(shape), isRect);
+  if (room.slopes) cs.slopes = room.slopes;
+  return cs;
 }
 
 /**

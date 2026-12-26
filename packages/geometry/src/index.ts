@@ -87,6 +87,7 @@ export {
   setOutLines,
   type CutKind,
   type CutPiece,
+  type Slant,
   type CutGroup,
   type SetOut,
   type SetOutLine,
@@ -108,10 +109,14 @@ export {
   type PanelSurface,
   type RunSurfaces,
 } from './walls/surface';
+// 043 — walls with a sloped top
+export { endHeights, heightAt, highestOver, isSloped, levelHeight, lineAt, lowestOver, mirrorTop, panelOutline, sharedEdge, spanAbove, topLength, topLine, topProblem, type Topped } from './walls/top';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 // Accent bands (038)
+export { capEdges } from './walls/cap';
+export { smallestRunCut } from './walls/slant';
 export { benchCuts, benchPoint, benchSpan, type BenchCutGroup, type BenchCutList, type BenchCutPiece, type PlannedBench } from './walls/bench';
-export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandStart, levelCourses } from './walls/band';
+export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandOutline, bandStart, levelCourses } from './walls/band';
 // Niche interiors (032)
 export {
   layoutNiche,
@@ -156,7 +161,7 @@ export { runCutList, runSetOut, bandCuts, type BandCutGroup, type RunCutList, ty
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
 // Wall runs in 3D (020)
 export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';
-export { BENCH_MESH, runMeshData, floorMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type NicheMesh, type MeshTile, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
+export { BENCH_MESH, CAP_MESH, runMeshData, floorMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type NicheMesh, type MeshTile, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
 export { triangulate, bandsOf } from './walls/triangulate';
 export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPreset, type PresetId } from './walls/camera';
 // Tile photos on tiles (019)

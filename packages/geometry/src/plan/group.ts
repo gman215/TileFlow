@@ -69,23 +69,27 @@ export function localFrame(frame: PatternFrame, origin: Vec2): PatternFrame {
   return { origin: { x: frame.origin.x - origin.x, y: frame.origin.y - origin.y }, angle: frame.angle };
 }
 
+/** 043 — a member's smallest cut when some of its cuts are no choice of the search's; Infinity for none. mm² */
+export type SmallestCut = (layout: LayoutResult, member: number) => number;
+
 /**
  * One score for the whole group, by the same formula a single room uses:
  * waste over the summed floor, and the smallest cut anywhere in the group.
  */
-function groupScore(layouts: LayoutResult[], tileConfig: TileConfig, weights: OptimizationWeights): number {
+function groupScore(layouts: LayoutResult[], tileConfig: TileConfig, weights: OptimizationWeights, smallestCut?: SmallestCut): number {
   const tileArea = tileFaceArea(tileConfig);
   let count = 0;
   let cuts = 0;
   let covered = 0;
   let minCut = Infinity;
-  for (const l of layouts) {
+  layouts.forEach((l, i) => {
     count += l.fullTileCount + l.cutTileCount;
     cuts += l.cutTileCount;
     covered += l.totalTileArea;
-    if (l.cutTileCount > 0) minCut = Math.min(minCut, l.smallestCutPiece);
-  }
-  const normalizedMinCut = cuts === 0 ? 1 : tileArea > 0 ? minCut / tileArea : 0;
+    if (smallestCut) minCut = Math.min(minCut, smallestCut(l, i));
+    else if (l.cutTileCount > 0) minCut = Math.min(minCut, l.smallestCutPiece);
+  });
+  const normalizedMinCut = cuts === 0 || minCut === Infinity ? 1 : tileArea > 0 ? minCut / tileArea : 0;
   const waste = cuts > 0 && count > 0 ? 1 - covered / (count * tileArea) : 0;
   return weights.alpha * normalizedMinCut - weights.beta * Math.abs(waste);
 }
@@ -121,7 +125,8 @@ export function optimizeGroup(
   tileConfig: TileConfig,
   config: OptimizationConfig,
   alignment: AlignmentMode,
-  frame: PatternFrame
+  frame: PatternFrame,
+  smallestCut?: SmallestCut
 ): GroupLayoutResult {
   const { weights } = config;
   const prepared = members.map((m) => prepareClipShape(m.room, tileConfig.grout));
@@ -144,7 +149,7 @@ export function optimizeGroup(
   const tryOffset = (x: number, y: number) => {
     const layouts = layoutGroup(members, tileConfig, weights, frame, { x, y }, prepared);
     evaluated++;
-    const score = groupScore(layouts, tileConfig, weights);
+    const score = groupScore(layouts, tileConfig, weights, smallestCut);
     if (score > best.score) best = { score, offset: { x, y }, layouts };
   };
 

@@ -23,7 +23,7 @@ export function rowKind(row: JobRow, system: MeasurementSystem): string {
     const at = row.holeAt;
     return at ? `Drilled hole · centre ${cutLength(at.fromLeft, system)} from the tile’s left, ${cutLength(at.fromBottom, system)} from its bottom` : 'Drilled hole';
   }
-  return cutKindText({ kind: row.kind, notch: row.notch, mitre: row.mitre }, system);
+  return cutKindText({ kind: row.kind, notch: row.notch, mitre: row.mitre, slant: row.slant }, system);
 }
 
 const btn =

@@ -79,6 +79,7 @@ import {
   resolveRun,
   panelsFromPlan,
   applyRunChange as changeRun,
+  endHeights,
 } from '@tileflow/geometry';
 import type { AnyBaseboard } from './baseboard';
 import type { MeasurementSystem } from '../utils/measurements';
@@ -117,6 +118,7 @@ import {
   MAX_PANELS,
   type RunPresetId,
 } from './wallRuns';
+import { panelProblem, patchPanel } from './wallTop';
 import { applyShower, curbDoorway, defaultShower, effectiveSetOut, newCurbTile, showerSize, withCurbTile } from './shower';
 import { canRedo, createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
 import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
@@ -1953,7 +1955,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       const run = get().wallRuns.find((r) => r.id === runId);
       if (!run || run.panels.length >= MAX_PANELS) return false;
       const last = run.panels[run.panels.length - 1];
-      editRun(runId, (r) => ({ ...r, panels: [...r.panels, { id: newId('p'), width: last.width, height: last.height, features: [] }] }));
+      editRun(runId, (r) => ({ ...r, panels: [...r.panels, { id: newId('p'), width: last.width, height: endHeights(last).right >= 50 ? endHeights(last).right : last.height, features: [] }] }));
       return true;
     },
     removePanel: (runId, panelId) => {
@@ -1977,7 +1979,10 @@ export const useTileFlowStore = create<TileFlowState>()(
       const clean = { ...patch };
       if (clean.width !== undefined && !(clean.width > 0)) delete clean.width;
       if (clean.height !== undefined && !(clean.height > 0)) delete clean.height;
-      editRun(runId, (r) => mapPanel(r, panelId, (p) => ({ ...p, ...clean })));
+      const now = get().wallRuns.find((r) => r.id === runId)?.panels.find((p) => p.id === panelId);
+      // 043 — a top that cannot be is not taken; the panel says why. One made so by the plan can still be put right a size at a time.
+      if (!now || (panelProblem(patchPanel(now, clean)) && !panelProblem(now))) return;
+      editRun(runId, (r) => mapPanel(r, panelId, (p) => patchPanel(p, clean)));
     },
     addFeature: (runId, panelId, kind) => {
       const s = get();

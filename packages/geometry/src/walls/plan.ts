@@ -8,7 +8,8 @@
  * hands it a plain run.
  */
 
-import type { Plan, Vec2, WallFeature, WallPanel, WallRun } from '../types';
+import type { Plan, Vec2, WallFeature, WallPanel, WallTop, WallRun } from '../types';
+import { highestOver } from './top';
 import type { DerivedFloors } from '../plan/derive';
 import { edgeWallsFor } from '../plan/derive';
 
@@ -63,7 +64,7 @@ export function planFace(derived: DerivedFloors, wallId: string, roomId: string)
  * clipped to the panel: a window above a backsplash is left off; one running
  * past the top is cut at it. A door is a cut-out from the floor.
  */
-export function planFeatures(plan: Plan, face: PlanFace, wallId: string, panelHeight: number): WallFeature[] {
+export function planFeatures(plan: Plan, face: PlanFace, wallId: string, panelHeight: number, top?: WallTop): WallFeature[] {
   const wall = plan.walls.find((w) => w.id === wallId);
   const a = wall && plan.nodes.find((n) => n.id === wall.a)?.position;
   const b = wall && plan.nodes.find((n) => n.id === wall.b)?.position;
@@ -81,6 +82,8 @@ export function planFeatures(plan: Plan, face: PlanFace, wallId: string, panelHe
     const x1 = Math.min(face.length, cx + o.roughWidth / 2);
     const y1 = Math.min(panelHeight, o.roughHeight);
     if (x1 - x0 < 1 || y1 - bottom < 1 || bottom >= panelHeight) continue;
+    // 043 — wholly over the slope is over the wall. One that crosses it stays, for the layout to report.
+    if (top && bottom >= highestOver({ width: face.length, height: panelHeight, top }, x0, x1)) continue;
     out.push({
       id: `${PLAN_FEATURE}${o.id}`,
       kind: o.kind === 'window' ? 'window' : 'cut-out',
@@ -115,7 +118,7 @@ export function resolveRun(run: WallRun, plan: Plan | null, derived: DerivedFloo
       return p;
     }
     if (face.split) split.push(p.id);
-    return { ...p, width: face.length, features: [...p.features, ...planFeatures(plan, face, p.source.wallId, p.height)] };
+    return { ...p, width: face.length, features: [...p.features, ...planFeatures(plan, face, p.source.wallId, p.height, p.top)] };
   });
   return { run: { ...run, panels }, lost, split };
 }

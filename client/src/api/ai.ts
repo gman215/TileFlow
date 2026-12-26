@@ -17,6 +17,7 @@
  *    what the layout is.
  */
 
+import { smallestRunCut } from '@tileflow/geometry';
 import type {
   AiHealthDTO,
   BriefFormattedDTO,
@@ -302,7 +303,7 @@ export function buildBriefRequest(runId?: string): BriefRequestDTO | null {
     const surfaces = captureSurfaces(captureStateNow(), useOrderStore.getState()).surfaces.filter((s) => s.id === runId || s.id.startsWith(`${runId}:`));
     if (!job || !laid || !surfaces.length) return null;
     const { total } = laid.layout;
-    const stats = scopeStats(surfaces, laid.run.alignment, { full: total.fullTileCount, cut: total.cutTileCount, waste: total.wastePercentage, smallest: total.smallestCutPiece });
+    const stats = scopeStats(surfaces, laid.run.alignment, { full: total.fullTileCount, cut: total.cutTileCount, waste: total.wastePercentage, smallest: smallestRunCut(laid.layout) });
     return { stats: { ...stats, job }, formatted: notGiven(formatForBrief(stats)), sliverRisk: false, sliverThreshold: 'not given', system: stats.system };
   }
   const stats = statsDto();

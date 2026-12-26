@@ -32,6 +32,8 @@ const OVERHANG = 25;
 export function upperWall(frames: PanelFrame[], ceiling = CEILING, lift = 0): Solid {
   const b = new Builder();
   for (const f of frames) {
+    // 043 — over a slope is the ceiling, or nothing; over a capped half wall, the room behind it.
+    if (f.top || f.capped) continue;
     const top = f.height + lift;
     if (ceiling - top < 1) continue;
     const rect: Polygon = { vertices: [{ x: 0, y: 0 }, { x: f.width, y: 0 }, { x: f.width, y: ceiling - top }, { x: 0, y: ceiling - top }] };

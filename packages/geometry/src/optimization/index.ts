@@ -29,6 +29,7 @@ import { patternFrameFor } from '../shape';
 import { patternParts } from '../patterns/p017';
 import { prepareClipShape, clipTileToShape, type ClipShape } from '../clipping';
 import { polygonArea } from '../utils/math';
+import { isSlopePiece } from '../walls/slope-edges';
 
 // ─── Layout Computation ───────────────────────────────────────────────────────
 
@@ -104,7 +105,7 @@ export function layoutFromTiles(
     const coverageRatio = originalArea > 0 ? clippedArea / originalArea : 0;
 
     // Skip slivers that are too small to be useful (< 1% of tile)
-    if (!isFull && coverageRatio < 0.01) continue;
+    if (!isFull && coverageRatio < 0.01 && !isSlopePiece(pieces, clippedArea, clipShape.slopes)) continue;
 
     const tile: PlacedTile = {
       id: tiles.length,

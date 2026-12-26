@@ -8,7 +8,7 @@
  * Also the snapshot a client is sent, and the fingerprint that tells the
  * installer an acceptance was for an earlier version (AC-5.4). Pure.
  */
-import { resolveRun, type DerivedFloors, type LayoutResult, type Plan, type RunLayout, type TileConfig, type WallRun } from '@tileflow/geometry';
+import { resolveRun, sharedEdge, topLength, type DerivedFloors, type LayoutResult, type Plan, type RunLayout, type TileConfig, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
 import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
 import { colourOrders, lineBoxes, productLines } from '../../utils/order';
@@ -152,20 +152,22 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
 
 /**
  * 027 AC-2.3 — what a wall run needs in edge trim and how many niches it has.
- * Trim: the top edge of every panel, the step where two panels' heights
- * differ, and the lower panel's height at an outside corner. The run's two
+ * Trim: the top edge of every panel (043: along its slope), the step where two
+ * panels' heights differ at the edge they share, and the lower height there at
+ * an outside corner. The run's two
  * ends are taken to meet a wall. An estimate the installer can override.
  */
 export function runEdges(run: Pick<WallRun, 'panels'>): { trimMm: number; niches: number } {
   let trim = 0;
   let niches = 0;
   run.panels.forEach((p, i) => {
-    trim += p.width;
+    trim += topLength(p);
     niches += p.features.filter((f) => f.kind === 'niche').length;
     const next = run.panels[i + 1];
     if (!next) return;
-    trim += Math.abs(p.height - next.height);
-    if (p.corner === 'outside') trim += Math.min(p.height, next.height);
+    const { both, step } = sharedEdge(p, next);
+    trim += step;
+    if (p.corner === 'outside') trim += both;
   });
   return { trimMm: Math.round(trim), niches };
 }
@@ -191,7 +193,7 @@ export function geometrySig(surfaces: Pick<OptionSurface, 'id' | 'kind' | 'areaM
 }
 
 /** 017 — a region surface's id is its room's plus this; 032, 038, 039 — a niche's or bench's own tile and the band, their run's; a curb and a tile baseboard (041), their floor's. */
-export const REGION_SUFFIX = /:(border|inlay|frame|curb|niche\d*|band|bench\d*|base)$/;
+export const REGION_SUFFIX = /:(border|inlay|frame|curb|niche\d*|band|bench\d*|cap\d*|base)$/;
 
 /**
  * JSON with object keys sorted, so equal data is equal text. With `round`,

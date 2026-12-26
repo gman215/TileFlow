@@ -8,6 +8,7 @@
  * `materialLines`, `supplierOrder`); this file words them and gives them ids
  * (Constitution I). Products are whatever those lists hold.
  */
+import { wallSizeText } from '../utils/wallText';
 import {
   movementJoints,
   resolveRun,
@@ -27,7 +28,7 @@ import {
 } from '@tileflow/geometry';
 import type { BriefFormattedDTO, EstimateCategory, FactDTO, JobDTO, JobLineDTO, LayoutStatsDTO } from '@api/_lib/types';
 import { ALIGNMENTS } from '../components/Controls/OptimizationPanel';
-import { bandText, benchTexts, insideText, trimText } from '../components/Controls/RunStatsPanel';
+import { bandText, benchTexts, capTexts, insideText, trimText } from '../components/Controls/RunStatsPanel';
 import { PATTERNS } from '../components/Controls/TilePanel';
 import { FEATURE_NAMES, wallDisplay } from '../components/Controls/WallRunPanel';
 import { captureSurfaces } from '../components/Proposal/capture';
@@ -53,7 +54,7 @@ import { materialLines, materialNeed } from '../utils/materials';
 import { formatArea, formatWaste, formatWithUnit, type MeasurementSystem } from '../utils/measurements';
 import { atticLine, bufferLabel, lineBoxes, productLines } from '../utils/order';
 import { runRows } from '../utils/runCheck';
-import { benchEdges, nicheEdges, runLines } from '../utils/runOrder';
+import { benchEdges, capEdges, nicheEdges, runLines } from '../utils/runOrder';
 import { rowText, sheetBoxSizes, sheetLines, buyText, type SheetLine } from '../utils/sheets';
 import { curbText, jointsNote, lengthText, mortarText, showerCheckRows, showerOrderText } from '../utils/shower';
 
@@ -283,7 +284,7 @@ export function runJob(runId: string): JobDTO | null {
   const facts = [
     // 038 — the band is a product of its own, so its area is not in the field's.
     fact('Tiled area', formatArea(layout.total.roomArea + (layout.band?.total.roomArea ?? 0), system)),
-    fact('Walls', run.panels.map((p, i) => `wall ${i + 1}: ${f(p.width)} × ${f(p.height)}`).join('; ')),
+    fact('Walls', run.panels.map((p, i) => `wall ${i + 1}: ${wallSizeText(p, f)}`).join('; ')),
     ...(corners.length ? [fact('Corners', corners.join('; '))] : []),
     fact('Alignment', alignmentLabel(run.alignment)),
     ...(run.alignment === 'optimize' ? [] : [fact('Set out from', runFrom(run, run.anchor, f))]),
@@ -292,6 +293,7 @@ export function runJob(runId: string): JobDTO | null {
       : []),
     ...(layout.band ? [fact('Accent band', bandText(layout, system)!)] : []),
     ...(layout.benches ? [fact('Bench', benchTexts(run, layout, system).join(' '))] : []),
+    ...(layout.caps ? [fact('Cap', capTexts(run, layout, system).join(' '))] : []),
     fact('Plumb lines', setOut.plumbs.map((p) => `wall ${wallNo(p.panelId)}: ${f(p.fromLeft)} from the left, ${f(p.fromRight)} from the right`).join('; ')),
     fact('Waste', formatWaste(layout.total.wastePercentage)),
     ...rows.filter((r) => r.id === 'smallest' || (r.id === 'rows' && r.tone === 'good')).map((r) => fact(r.id === 'smallest' ? 'Smallest cut' : 'Rows', r.text)),
@@ -449,7 +451,7 @@ export function estimateJob(): EstimateJob | null {
   });
 
   const runs = store().wallRuns.map((r) => laidRun(r.id)).filter((r): r is NonNullable<typeof r> => r !== null);
-  const trim = surfaces.reduce((a, s) => a + (s.trimMm ?? 0), 0) + runs.reduce((a, r) => a + nicheEdges(r.layout) + benchEdges(r.layout), 0);
+  const trim = surfaces.reduce((a, s) => a + (s.trimMm ?? 0), 0) + runs.reduce((a, r) => a + nicheEdges(r.layout) + benchEdges(r.layout) + capEdges(r.layout), 0);
   // 040 — in stock lengths instead, when that is on.
   if (trim > 0 && !useOrderStore.getState().setting?.trim) {
     const qty = lenQty(trim, unit);

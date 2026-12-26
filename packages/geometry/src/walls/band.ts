@@ -7,12 +7,13 @@
 import polygonClipping from 'polygon-clipping';
 import type { MultiPolygon } from 'polygon-clipping';
 import type { BandLayout, LayoutResult, OptimizationWeights, PatternType, PlacedTile, Polygon, Room, RunIssue, RunLayout, TileConfig, Vec2, WallBand, WallRun } from '../types';
-import { prepareClipRegion, type ClipShape } from '../clipping';
+import { clipPolygon, prepareClipRegion, type ClipShape } from '../clipping';
 import { roomGeom } from '../mix/geometry';
 import { basketweaveBlock, computeAlignmentOffset, type PatternFrame } from '../patterns';
 import { layoutGroup } from '../plan/group';
 import { boundingBox } from '../utils/math';
 import { addUp } from './niche';
+import { lowestOver, panelOutline } from './top';
 import type { PanelSurface, RunSurfaces } from './surface';
 
 export const MAX_BAND_ROWS = 12;
@@ -88,7 +89,10 @@ function partsOf(b: PlannedBand, p: PanelSurface): Parts {
   const between = (y0: number, y1: number): ClipShape | null => {
     if (y1 - y0 < 1e-6) return null;
     const cut: MultiPolygon = polygonClipping.intersection(geom, [[[-1, y0], [p.width + 1, y0], [p.width + 1, y1], [-1, y1], [-1, y0]]]);
-    return cut.length ? prepareClipRegion(cut, box) : null;
+    if (!cut.length) return null;
+    const cs = prepareClipRegion(cut, box);
+    if (p.room.slopes) cs.slopes = p.room.slopes;
+    return cs;
   };
   return { above: between(-1, top - b.gap), below: between(bottom + b.gap, p.height + 1), band: between(top, bottom), area: prepareClipRegion(geom, box).area };
 }
@@ -158,6 +162,12 @@ export function bandOpenings(s: Pick<PanelSurface, 'features' | 'drilled'>, b: {
     .map((f) => boundingBox(f.polygon))
     .filter((r) => r.minY < b.bottom && r.maxY > b.top)
     .map((r) => ({ x: r.minX, y: Math.max(r.minY, b.top), width: r.maxX - r.minX, height: Math.min(r.maxY, b.bottom) - Math.max(r.minY, b.top) }));
+}
+
+/** 043 — the band's strip on a wall as drawn: a sloped top cuts its end. Panel coordinates (y down); more than one outline never. */
+export function bandOutline(s: Pick<PanelSurface, 'width' | 'height' | 'top'>, b: { top: number; bottom: number }): Polygon {
+  const strip: Polygon = { vertices: [{ x: 0, y: b.top }, { x: s.width, y: b.top }, { x: s.width, y: b.bottom }, { x: 0, y: b.bottom }] };
+  return s.top ? clipPolygon(strip, panelOutline(s)) : strip;
 }
 
 /** Which part of a banded panel something is wholly in, or null when it runs across an edge. */
@@ -249,6 +259,7 @@ export function describeBand(
     }
   }
   for (const p of surfaces.panels.filter((q) => b.on.has(q.panelId))) {
+    if (lowestOver(p) < b.bottom + b.height - NOTHING) out.notes.push(`The sloped top of wall ${p.index + 1} cuts the band.`);
     for (const f of run.panels[p.index].features) {
       if (f.kind !== 'niche' || !p.features.some((q) => q.id === f.id)) continue;
       const high = f.round ? f.width : f.height;

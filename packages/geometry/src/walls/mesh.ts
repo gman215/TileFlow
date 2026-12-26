@@ -5,6 +5,8 @@
  * cut list does not have (Constitution I).
  */
 
+import { bandOutline } from './band';
+import { panelOutline, spanAbove } from './top';
 import type { LayoutResult, NicheFaceKind, Polygon, RunLayout, TileConfig, WallFeatureKind, WallRun } from '../types';
 import type { RunSurfaces } from './surface';
 import { featureOutline } from './surface';
@@ -73,6 +75,8 @@ export interface MeshTile {
 
 /** 039 — the `featureId` of a bench's tiles: a wall has one bench at most */
 export const BENCH_MESH = 'bench';
+/** 043 — and that of a cap's */
+export const CAP_MESH = 'cap';
 
 /** A set of tiles in a look of its own: a niche's inside (032), one wall's band (038), or a bench (039). */
 export interface NicheMesh {
@@ -281,11 +285,11 @@ export function runMeshData(
   for (const s of surfaces.panels) {
     const f = frameOf.get(s.panelId);
     if (!f) continue;
-    const rect: Polygon = { vertices: [{ x: 0, y: 0 }, { x: s.width, y: 0 }, { x: s.width, y: s.height }, { x: 0, y: s.height }] };
+    const rect = panelOutline(s);
     const open = s.features.filter((x) => !drilledIds.has(x.id) || tiledInside.has(x.id)).map((x) => x.polygon);
     // 038 — the band is a set of its own, with its own grout behind it: the wall's stops for it.
     const b = layout.band?.panels.find((x) => x.panelId === s.panelId);
-    const strip = b && rectangle({ x: 0, y: b.top, width: s.width, height: b.bottom - b.top });
+    const strip = b && bandOutline(s, b);
     for (const part of bandsOf(rect, strip ? [...open, strip] : open)) backing.polygon(part, (x, y) => toWorld(f, x, y, g), f.normal);
     if (!b || !strip) continue;
     const own = { faces: newSet(), sides: newSet() };
@@ -378,6 +382,36 @@ export function runMeshData(
     if (n.ownTile) niches.push({ panelId: n.panelId, featureId: BENCH_MESH, tileConfig: n.tileConfig, faces: done(into.faces), sides: done(into.sides), backing: into.backing.solid() });
   }
 
+  // ── Caps (043): on the wall's top, back from its tiled face; the wall's plain ends and back under them ──
+  for (const c of layout.caps ?? []) {
+    const f = frameOf.get(c.panelId);
+    if (!f) continue;
+    const into = c.ownTile ? { faces: newSet(), sides: newSet(), backing: new Builder() } : { faces, sides, backing };
+    const at = (x: number, y: number, off: number): Vec3 => toWorld(f, c.x + x, -off, t + y - c.depth);
+    const up = sub(at(0, 0, 1), at(0, 0, 0));
+    for (const tile of c.result.tiles) {
+      const b = bucketOf(tile.isFull, tile.variant);
+      const tf = textureFrame(tile.original);
+      (tile.pieces?.length ? tile.pieces : [tile.clipped]).forEach((poly, piece) => {
+        if (poly.vertices.length < 3) return;
+        const tag = tiles.length;
+        if (!into.faces[b].polygon(poly, (x, y) => at(x, y, 0), up, tag, (x, y) => textureUV(tf, { x, y }), easeSize(tile.original, tf))) return;
+        tiles.push({ panelId: c.panelId, tileId: tile.id, piece, interior: { featureId: CAP_MESH, faceId: 'top' } });
+        poly.vertices.forEach((p, i) => {
+          const r = poly.vertices[(i + 1) % poly.vertices.length];
+          into.sides[b].quad(at(p.x, p.y, -opts.groutRecess), at(r.x, r.y, -opts.groutRecess), at(r.x, r.y, 0), at(p.x, p.y, 0), tag);
+        });
+      });
+    }
+    into.backing.polygon(rectangle({ x: 0, y: 0, width: c.width, height: c.depth }), (x, y) => at(x, y, -opts.groutRecess), up);
+    const low = f.height - opts.groutRecess;
+    const upright = (a: [number, number], b: [number, number]) => backing.quad(at(...a, -f.height), at(...b, -f.height), at(...b, low - f.height), at(...a, low - f.height));
+    upright([0, 0], [c.width, 0]);
+    upright([0, 0], [0, c.depth - t]);
+    upright([c.width, 0], [c.width, c.depth - t]);
+    if (c.ownTile) niches.push({ panelId: c.panelId, featureId: CAP_MESH, tileConfig: c.tileConfig, faces: done(into.faces), sides: done(into.sides), backing: into.backing.solid() });
+  }
+
   // ── Features ──
   const features: FeatureSolid[] = [];
   const refused = new Set((layout.issues ?? []).map((i) => i.featureId).filter(Boolean) as string[]);
@@ -434,8 +468,8 @@ export function runMeshData(
   if (layout.ledger) {
     const h = layout.ledger.height;
     for (const f of frames) {
-      if (f.height <= h) continue;
-      ledger.push([toWorld(f, 0, f.height - h, t + 0.5), toWorld(f, f.width, f.height - h, t + 0.5)]);
+      const on = spanAbove(f, h);
+      if (on) ledger.push([toWorld(f, on.x0, f.height - h, t + 0.5), toWorld(f, on.x1, f.height - h, t + 0.5)]);
     }
   }
 

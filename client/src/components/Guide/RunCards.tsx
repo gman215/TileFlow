@@ -5,6 +5,7 @@ import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useRunOptions } from '../../hooks/useRunOptions';
 import OptimizationPanel from '../Controls/OptimizationPanel';
 import { formatCut, type Tone } from '../../utils/guide';
+import { panelOutline } from '@tileflow/geometry';
 import { runCardText, spotWords } from '../../utils/runCheck';
 import { formatWaste, type MeasurementSystem } from '../../utils/measurements';
 import { TONE_TEXT } from './SetOutStep';
@@ -95,7 +96,7 @@ export default function RunCards() {
 function verdict(o: RunOption, system: MeasurementSystem): { tone: Tone; text: string } {
   const q = o.quality;
   if (q.thin.count > 0) return { tone: 'warn', text: `Thin cuts (${formatCut(q.thin.smallestMm, system)}) at ${spotWords(q.thin.at[0]).replace(/^round /, '')}` };
-  if (!q.smallestCut) return { tone: 'good', text: 'No cut tiles' };
+  if (!q.smallestCut) return { tone: 'good', text: q.slope?.count ? 'Only cuts along the slope' : 'No cut tiles' };
   return { tone: 'good', text: `Smallest cut ${formatCut(q.smallestCut.mm, system)} — fine` };
 }
 
@@ -157,7 +158,7 @@ const RunPreview = React.memo(function RunPreview({ run, option, pending }: { ru
   const H = Math.max(...run.panels.map((p) => p.height));
   let x0 = 0;
   const walls = run.panels.map((p) => {
-    const r = { x: x0, y: H - p.height, w: p.width, h: p.height, features: p.features };
+    const r = { x: x0, y: H - p.height, w: p.width, h: p.height, features: p.features, outline: p.top ? panelOutline(p).vertices.map((v) => `${x0 + v.x},${H - p.height + v.y}`).join(' ') : null };
     x0 += p.width;
     return r;
   });
@@ -167,7 +168,7 @@ const RunPreview = React.memo(function RunPreview({ run, option, pending }: { ru
   return (
     <svg viewBox={`${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}`} className="h-24 w-full rounded-md bg-[#1B1A18]" preserveAspectRatio="xMidYMid meet" aria-hidden>
       {walls.map((w, i) => (
-        <rect key={i} x={w.x} y={w.y} width={w.w} height={w.h} fill={WALL} />
+        w.outline ? <polygon key={i} points={w.outline} fill={WALL} /> : <rect key={i} x={w.x} y={w.y} width={w.w} height={w.h} fill={WALL} />
       ))}
       {option?.preview && (
         <g stroke="#3A3A36" strokeWidth={stroke}>
@@ -191,7 +192,7 @@ const RunPreview = React.memo(function RunPreview({ run, option, pending }: { ru
               <rect key={f.id} x={w.x + f.x} y={H - f.y - f.height} width={f.width} height={f.height} fill="#111" stroke="rgba(255,255,255,.5)" strokeWidth={stroke} />
             )
           )}
-          <rect x={w.x} y={w.y} width={w.w} height={w.h} fill="none" stroke="rgba(255,255,255,.5)" strokeWidth={stroke} />
+          {w.outline ? <polygon points={w.outline} fill="none" stroke="rgba(255,255,255,.5)" strokeWidth={stroke} /> : <rect x={w.x} y={w.y} width={w.w} height={w.h} fill="none" stroke="rgba(255,255,255,.5)" strokeWidth={stroke} />}
         </g>
       ))}
       {pending && (

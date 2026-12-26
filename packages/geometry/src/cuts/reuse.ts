@@ -16,6 +16,7 @@
  */
 import type { LayoutResult, PatternType, RunLayout, TileConfig } from '../types';
 import { cutPieces, type CutPiece } from './index';
+import { wallCutPieces } from '../walls/slant';
 
 /** A wet saw's blade plus a little for a clean edge. */
 export const DEFAULT_KERF_MM = 3;
@@ -163,7 +164,7 @@ export function layoutOffcutReuse(result: LayoutResult, tile: TileConfig, option
 /** One wall run's reuse, across its walls — one job, one product. */
 export function runOffcutReuse(layout: RunLayout, tile: TileConfig, options?: { kerf?: number }): OffcutReuse {
   return offcutReuse(
-    layout.panels.map((p) => cutPieces(p.result, tile)),
+    layout.panels.map((p) => wallCutPieces(p.result, tile, p.slopes)),
     tile,
     options
   );

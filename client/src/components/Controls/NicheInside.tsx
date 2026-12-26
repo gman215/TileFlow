@@ -109,7 +109,7 @@ export default function NicheInside({ run, feature: f, display }: { run: WallRun
 }
 
 /** What a tile of its own is on; a curb (039) is the floor's kind of surface, the rest are the walls'. */
-type OwnKind = 'niche' | 'band' | 'bench' | 'curb';
+type OwnKind = 'niche' | 'band' | 'bench' | 'curb' | 'cap';
 
 /** A tile of its own beside the walls' or floor's — a niche's, the band's (038), a bench's or curb's (039): size, joint, pattern, box and look. */
 export function OwnTile({ what, patterns, tile, runTile, onChange }: { what: OwnKind; patterns: [PatternType, string][]; tile: TileConfig; runTile: TileConfig; onChange: (t: TileConfig) => void }) {
