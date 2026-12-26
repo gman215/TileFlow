@@ -10,6 +10,7 @@ import { partsPerRepeat, patternParts } from '../patterns/p017';
 import { movementJoints } from '../shower/joints';
 import type { Exposure } from '../shower/rules';
 import { MM_PER_FOOT, MM_PER_INCH, type LayoutResult, type Plan, type Room, type RunLayout, type TileConfig, type WallRun } from '../types';
+import { frontsExtra, STAIR_PART } from '../stairs/setting';
 import { isLargeTile, wholeBags, type MaterialSurface, type MaterialTile } from './index';
 
 type System = 'imperial' | 'metric';
@@ -131,6 +132,8 @@ export interface SettingPlace {
   boarded: number;
   /** Edges that stand out: the niches' openings, the benches' and the curb's */
   nicheEdge: number;
+  /** 042 — a flight's step fronts: trim that has to be in one piece each, inside its surfaces' `trimMm` */
+  fronts?: { count: number; mm: number };
 }
 
 /** 039 — a tiled curb's two long edges, mm. */
@@ -257,7 +260,8 @@ export const placeId = (surfaceId: string) => surfaceId.split(':')[0];
 function ownKind(surfaces: SettingSurface[]): (s: SettingSurface) => boolean {
   const kinds = new Map<string, 'floor' | 'wall'>();
   for (const s of surfaces) if (s.id === placeId(s.id) || !kinds.has(placeId(s.id))) kinds.set(placeId(s.id), s.kind);
-  return (s) => kinds.get(placeId(s.id)) === s.kind && !s.id.endsWith(':base');
+  // 042 — a flight's treads and risers are both its own.
+  return (s) => STAIR_PART.test(s.id) || (kinds.get(placeId(s.id)) === s.kind && !s.id.endsWith(':base'));
 }
 
 /** What My prices has already: that item on that kind of surface is not counted here. What goes with it still is. */
@@ -374,7 +378,8 @@ export function settingNeeds(surfaces: SettingSurface[], places: SettingPlace[] 
   }
   if (places && setting.trim) {
     const length = surfaces.filter(free('trim')).reduce((a, s) => a + s.trimMm, 0) + (covered('trim', 'wall') ? 0 : counted.reduce((a, p) => a + p.nicheEdge, 0));
-    add({ item: 'trim', need: plus(length), length, sizes: TRIM_STOCK[system][setting.trim.stock], places: [] });
+    const stock = TRIM_STOCK[system][setting.trim.stock];
+    add({ item: 'trim', need: Math.max(plus(length), length + frontsExtra(counted, surfaces.filter(free('trim')), stock)), length, sizes: stock, places: [] });
   }
   return out;
 }

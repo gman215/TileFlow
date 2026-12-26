@@ -214,3 +214,7 @@ export { layoutFromTiles } from './optimization';
 // 029 — thinset and grout
 export * from './materials';
 export * from './sheets';
+
+// 042 — tiled stairs
+export * from './stairs/layout';
+export { stairPlace, STAIR_PART } from './stairs/setting';
