@@ -47,7 +47,7 @@ export function buildStairObject(f: StairFlight, l: StairLayout, look: Look, pal
 }
 
 /** Light it from where it is looked at first. */
-export const aimAtStairs = (stage: Stage, o: StairObject) => stage.aim(new THREE.Box3().setFromObject(o.group), new THREE.Vector3(0.75, 0, 1).normalize());
+export const aimAtStairs = (stage: Stage, o: StairObject) => stage.aim(new THREE.Box3().setFromObject(o.group), new THREE.Vector3(-0.75, 0, 1).normalize());
 
 /** A proposal's picture of a flight: Finish, from the corner, on white; null when it cannot be drawn. */
 export function renderStairThumbnail(f: StairFlight, l: StairLayout, pal: StairPalettes, size = { width: 900, height: 600 }): string | null {

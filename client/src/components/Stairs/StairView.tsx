@@ -105,7 +105,7 @@ export default function StairView() {
         )}
         {!show3d && size.width > 0 && <Drawing f={f} l={l} system={system} size={size} finish={look === 'finish'} />}
       </div>
-      <p className="px-4 py-1.5 text-[10px] text-white/45">{show3d ? 'Drag to turn, scroll to zoom, right-drag to pan.' : 'Every step is the same, so one is drawn: its tread folded up from the nose, its riser below. Change the sizes in the panel.'}</p>
+      <p className="px-4 py-1.5 text-right text-[10px] text-white/45">{show3d ? 'Drag to turn, scroll to zoom, right-drag to pan.' : 'Every step is the same, so one is drawn: its tread folded up from the nose, its riser below. Change the sizes in the panel.'}</p>
     </div>
   );
 }

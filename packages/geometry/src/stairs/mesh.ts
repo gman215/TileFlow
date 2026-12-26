@@ -99,11 +99,11 @@ export function stairScene(f: StairFlight, l: StairLayout): StairScene {
   return { parts, body: body.solid(), noses: noses.solid(), floors: floors.solid(), bounds: { min: { x: 0, y: 0, z: -back }, max: { x: W, y: l.total, z: 0 } } };
 }
 
-/** Where to stand: `from` is a direction from the middle of the flight. */
+/** Where to stand: `from` is a direction from the middle of the flight. From its left, so that the foot is clear of the figures at the bottom left. */
 export const STAIR_VIEWS: { id: 'corner' | 'front' | 'side' | 'above'; label: string; from: Vec3 }[] = [
-  { id: 'corner', label: 'Corner', from: { x: 0.75, y: 0.5, z: 1 } },
+  { id: 'corner', label: 'Corner', from: { x: -0.75, y: 0.5, z: 1 } },
   { id: 'front', label: 'Front', from: { x: 0, y: 0.35, z: 1 } },
-  { id: 'side', label: 'Side', from: { x: 1, y: 0.12, z: 0.12 } },
+  { id: 'side', label: 'Side', from: { x: -1, y: 0.12, z: 0.12 } },
   { id: 'above', label: 'Above', from: { x: 0, y: 1, z: 0.35 } },
 ];
 
