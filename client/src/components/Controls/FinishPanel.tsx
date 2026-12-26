@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { selectTile, selectWallsView } from '../../store/tileTarget';
+import { selectSurface, selectTile } from '../../store/tileTarget';
 import { TILE_PALETTE, finishKey, groutSwatches, resolveFinish, type FinishPatch } from '../../utils/finish';
 import { prepareTilePhoto } from '../../utils/finishImage';
 
@@ -12,7 +12,7 @@ import { prepareTilePhoto } from '../../utils/finishImage';
  */
 export default function FinishPanel() {
   const tile = useTileFlowStore(selectTile);
-  const onWall = useTileFlowStore(selectWallsView);
+  const onWall = useTileFlowStore(selectSurface) === 'wall';
   const key = finishKey(tile, onWall ? 'wall' : 'floor');
   const finishes = useTileFlowStore((s) => s.finishes);
   const setFinish = useTileFlowStore((s) => s.setFinish);

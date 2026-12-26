@@ -10,6 +10,8 @@ import { basketweaveBlock } from '../patterns';
 import { nicheAbove } from './band';
 import { coursesOf } from './layout';
 import { runSurfaces, type RunSurfaces } from './surface';
+import { underTop } from './top';
+import { rectToPolygon } from '../utils/math';
 
 /** A niche edge this close to a joint (as a fraction of the pitch) is "almost on it" */
 const NEAR = 0.25;
@@ -105,6 +107,8 @@ export function nicheSnap(
       widthChanged = { from: f.width, to: width };
     }
   }
+  // 043 — not through a sloped top.
+  if (!underTop(surface, rectToPolygon(x, y, width, f.height))) return null;
   return { kind: 'niche-off-joint', panelId: panel.id, featureId, to: { x, y, width, height: f.height }, ...(widthChanged ? { widthChanged } : {}) };
 }
 

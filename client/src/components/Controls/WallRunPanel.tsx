@@ -10,7 +10,9 @@ import DimensionField from './DimensionField';
 import InfoTip from './InfoTip';
 import BandControls from './BandControls';
 import BenchControls from './BenchControls';
+import CapControls from './CapControls';
 import NicheInside from './NicheInside';
+import WallSize from './TopControls';
 
 /** Walls are measured in inches (to 1/16″) or millimetres — how installers mark them. */
 export function wallDisplay(system: MeasurementSystem): FieldDisplay {
@@ -192,26 +194,7 @@ function PanelRow({ run, panel, index, display }: { run: WallRun; panel: WallPan
           </button>
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        <DimensionField
-          label="W"
-          mm={panel.width}
-          unit={display.unit}
-          imperialFormat={display.imperialFormat}
-          minMM={50}
-          onChangeMM={(mm) => !linked && updatePanel(run.id, panel.id, { width: mm })}
-          title={linked ? 'Follows the plan wall — change it in the plan' : 'Width of this wall'}
-        />
-        <DimensionField
-          label="H"
-          mm={panel.height}
-          unit={display.unit}
-          imperialFormat={display.imperialFormat}
-          minMM={50}
-          onChangeMM={(mm) => updatePanel(run.id, panel.id, { height: mm })}
-          title="Tiled height, from the floor, tub deck or counter"
-        />
-      </div>
+      <WallSize run={run} panel={panel} index={index} display={display} />
       {!last && (
         <div className="flex gap-1">
           {(['inside', 'outside'] as const).map((c) => (
@@ -252,6 +235,7 @@ function PanelRow({ run, panel, index, display }: { run: WallRun; panel: WallPan
           </option>
         ))}
       </select>
+      <CapControls run={run} panel={panel} index={index} display={display} />
       <BenchControls run={run} panel={panel} index={index} display={display} />
     </div>
   );

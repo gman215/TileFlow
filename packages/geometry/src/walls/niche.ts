@@ -7,7 +7,7 @@
  * front. Why, and the sources: `.claude/specs/032-niche-interiors/design.md`.
  */
 
-import type { BenchLayout, LayoutResult, NicheFace, NicheFaceKind, NicheLayout, OptimizationWeights, PatternType, RunLayout, TileConfig, Vec2, WallFeature, WallRun } from '../types';
+import type { BenchLayout, CapLayout, LayoutResult, NicheFace, NicheFaceKind, NicheLayout, OptimizationWeights, PatternType, RunLayout, TileConfig, Vec2, WallFeature, WallRun } from '../types';
 import { tileFaceArea } from '../types';
 import { cutLabel, cutPieces, groupCuts, type CutGroup, type CutPiece } from '../cuts';
 import { DEFAULT_KERF_MM } from '../cuts/reuse';
@@ -295,7 +295,7 @@ export function layoutNiche(
 /** One tile product of a run: what is laid in it, on the walls and inside the niches. */
 export interface RunProduct {
   /** 'wall': the run's tile, with the insides laid in it. 'niche': another tile, inside niches only. 'band': 038's. 'bench': another tile, on benches only (039); a bench in a niche's or the band's tile is in that one. */
-  kind: 'wall' | 'niche' | 'band' | 'bench';
+  kind: 'wall' | 'niche' | 'band' | 'bench' | 'cap';
   tileConfig: TileConfig;
   /** Counts and areas, insides included; `tiles` is empty. The run's tile keeps the walls' waste. */
   result: LayoutResult;
@@ -303,11 +303,13 @@ export interface RunProduct {
   niches: { panelId: string; featureId: string; area: number }[];
   /** 039 — the benches in it, likewise; absent without */
   benches?: { panelId: string; area: number }[];
+  /** 043 — the caps in it, likewise */
+  caps?: { panelId: string; area: number }[];
 }
 
 /** Benches by the tile they are in, the run's own first. */
-export function benchesByTile(benches: BenchLayout[] = []): BenchLayout[][] {
-  const out: BenchLayout[][] = [];
+export function benchesByTile<T extends { tileConfig: TileConfig; ownTile: boolean }>(benches: T[] = []): T[][] {
+  const out: T[][] = [];
   for (const b of [...benches].sort((p, q) => Number(p.ownTile) - Number(q.ownTile))) {
     const g = out.find((o) => sameTile(o[0].tileConfig, b.tileConfig));
     if (g) g.push(b);
@@ -317,15 +319,17 @@ export function benchesByTile(benches: BenchLayout[] = []): BenchLayout[][] {
 }
 
 /** A run's tile products (032): each is ordered once, however many niches it is in. */
-export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLayout, 'total' | 'interiors' | 'band' | 'benches'>): RunProduct[] {
+export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLayout, 'total' | 'interiors' | 'band' | 'benches' | 'caps'>): RunProduct[] {
   const inside = layout.interiors ?? [];
   const refs = (list: NicheLayout[]) => list.map((n) => ({ panelId: n.panelId, featureId: n.featureId, area: n.total.roomArea }));
   const mine = inside.filter((n) => !n.ownTile);
   const seats = (layout.benches ?? []).filter((b) => !b.ownTile);
   const benchRefs = (list: BenchLayout[]) => (list.length ? { benches: list.map((b) => ({ panelId: b.panelId, area: b.total.roomArea })) } : {});
+  const tops = (layout.caps ?? []).filter((c) => !c.ownTile);
+  const capRefs = (list: CapLayout[]) => (list.length ? { caps: list.map((c) => ({ panelId: c.panelId, area: c.total.roomArea })) } : {});
   let result = layout.total;
-  if (mine.length || seats.length) {
-    const all = addUp([layout.total, ...mine.map((n) => n.total), ...seats.map((b) => b.total)], run.tileConfig);
+  if (mine.length || seats.length || tops.length) {
+    const all = addUp([layout.total, ...mine.map((n) => n.total), ...seats.map((b) => b.total), ...tops.map((c) => c.total)], run.tileConfig);
     // A run's total has no counts by part (014), and half a count would order short.
     const { partCounts: _p, ...sum } = all;
     result = {
@@ -338,7 +342,7 @@ export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLa
       offsetY: layout.total.offsetY,
     };
   }
-  const out: RunProduct[] = [{ kind: 'wall', tileConfig: run.tileConfig, result, niches: refs(mine), ...benchRefs(seats) }];
+  const out: RunProduct[] = [{ kind: 'wall', tileConfig: run.tileConfig, result, niches: refs(mine), ...benchRefs(seats), ...capRefs(tops) }];
   const others: NicheLayout[][] = [];
   for (const n of inside.filter((x) => x.ownTile)) {
     const g = others.find((o) => sameTile(o[0].tileConfig, n.tileConfig));
@@ -353,6 +357,11 @@ export function runProducts(run: Pick<WallRun, 'tileConfig'>, layout: Pick<RunLa
     const same = out.find((p, i) => i > 0 && sameTile(p.tileConfig, g[0].tileConfig));
     if (same) Object.assign(same, { result: addUp([same.result, ...g.map((b) => b.total)], same.tileConfig), ...benchRefs(g) });
     else out.push({ kind: 'bench', tileConfig: g[0].tileConfig, result: addUp(g.map((b) => b.total), g[0].tileConfig), niches: [], ...benchRefs(g) });
+  }
+  for (const g of benchesByTile(layout.caps?.filter((c) => c.ownTile))) {
+    const same = out.find((p, i) => i > 0 && sameTile(p.tileConfig, g[0].tileConfig));
+    if (same) Object.assign(same, { result: addUp([same.result, ...g.map((c) => c.total)], same.tileConfig), ...capRefs(g) });
+    else out.push({ kind: 'cap', tileConfig: g[0].tileConfig, result: addUp(g.map((c) => c.total), g[0].tileConfig), niches: [], ...capRefs(g) });
   }
   return out;
 }

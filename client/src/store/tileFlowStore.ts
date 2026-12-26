@@ -34,6 +34,7 @@ import type {
   RoomMix,
   Baseboard,
   WallRef,
+  HeatSpec,
 } from '@tileflow/geometry';
 import {
   DEFAULT_OPTIMIZATION_CONFIG,
@@ -70,6 +71,7 @@ import {
   wallLength,
   MM_PER_INCH,
   moveMix,
+  moveHeat,
   refreshShowerWalls,
   refreshBaseWalls,
   carryBaseWalls,
@@ -79,7 +81,9 @@ import {
   resolveRun,
   panelsFromPlan,
   applyRunChange as changeRun,
+  endHeights,
 } from '@tileflow/geometry';
+import { newHeat, unheated, withHeat } from './heat';
 import type { AnyBaseboard } from './baseboard';
 import type { MeasurementSystem } from '../utils/measurements';
 import { EMPTY_FINISHES, finishKey, setFinishIn, type FinishPatch, type FinishState } from '../utils/finish';
@@ -117,6 +121,9 @@ import {
   MAX_PANELS,
   type RunPresetId,
 } from './wallRuns';
+import { panelProblem, patchPanel } from './wallTop';
+import { MAX_FLIGHTS, type StairFlight } from '@tileflow/geometry';
+import { activeStair, ALIGN, newFlight, nextFlightName, onRiserTile, stairTile, withStair } from './stairs';
 import { applyShower, curbDoorway, defaultShower, effectiveSetOut, newCurbTile, showerSize, withCurbTile } from './shower';
 import { canRedo, createHistory, designOf, HISTORY_LIMIT, same, sameFloor, type Design } from './history';
 import { SHOWER_IN_GROUP, cleanFeatures, newlyLost, planRoomWithShower } from './planFeatures';
@@ -231,7 +238,7 @@ export interface ShapeProposal {
 /** Ring 0 is the room outline; 1.. are the cut-outs, in order. */
 export type RingIndex = number;
 
-type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'> & Partial<Pick<TileFlowState, 'finishes'>>;
+type SavedPlanProject = Pick<TileFlowState, 'projectId' | 'projectName' | 'boxSizes' | 'wallRuns' | 'system'> & Partial<Pick<TileFlowState, 'finishes' | 'stairs'>>;
 
 export interface TileFlowState {
   // Room — all dimensions stored and set in mm
@@ -485,10 +492,24 @@ export interface TileFlowState {
   wallRuns: WallRun[];
   activeRunId: string | null;
   /** What the canvas shows: the floor, or the active run's elevation */
-  view: 'floor' | 'walls';
+  view: 'floor' | 'walls' | 'stairs';
   /** Last layout per run id, from the worker; never persisted */
   runLayouts: Record<string, RunLayout>;
-  setView: (view: 'floor' | 'walls') => void;
+  setView: (view: 'floor' | 'walls' | 'stairs') => void;
+
+  // ── Stairs (042) ──
+  stairs: StairFlight[];
+  activeStairId: string | null;
+  /** With a tile each: the one the Tile panel edits */
+  stairPart: 'tread' | 'riser';
+  setStairPart: (part: 'tread' | 'riser') => void;
+  /** Flat drawing or 3D */
+  stairView: 'flat' | '3d';
+  setStairView: (v: 'flat' | '3d') => void;
+  addStair: () => boolean;
+  setStair: (id: string, patch: Partial<StairFlight>) => void;
+  deleteStair: (id: string) => void;
+  setActiveStair: (id: string | null) => void;
   setActiveRun: (id: string | null) => void;
   /** Add a run from a preset and show it; false at the 20-run limit */
   addRun: (preset: RunPresetId) => boolean;
@@ -542,6 +563,8 @@ export interface TileFlowState {
   setShower: (shower: ShowerFloor | null) => void;
   /** 039 — change how the shower's curb is tiled; the first change makes it */
   setCurbTile: (patch: Partial<CurbTile>) => void;
+  /** 044 — heating under the floor being edited, its keep-outs in that room's coordinates; the first call turns it on. */
+  setHeat: (patch: Partial<HeatSpec>) => void;
   /** Move a centre drain (a drag's end, "Centre the drain") — with its anchor, one undo step */
   moveDrain: (at: Vec2) => void;
   /** Step 1 "Shower floor": a 60 × 36 in floor (when it is a rectangle) with a centre drain — one undo step */
@@ -552,7 +575,7 @@ export interface TileFlowState {
 
 /** A new project (an example, an empty plan): no wall runs, and nothing of the last one to go back to (033). */
 const NEW_PROJECT = {
-  wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {},
+  wallRuns: [] as WallRun[], activeRunId: null, view: 'floor' as const, runLayouts: {}, stairs: [] as StairFlight[], activeStairId: null, stairPart: 'tread' as const,
   mix: null, baseboard: null, baseNotice: null, shapePast: [] as Design[], shapeFuture: [] as Design[], aiSnapshot: null, shapeProposal: null, manualOffsets: {}, interacting: false,
 };
 
@@ -588,13 +611,13 @@ function roomFromShape(shape: RoomShape, prev?: Room): Room {
  */
 function keepShower(next: Room, prev?: Room, raw?: RoomShape): Room {
   const shower = prev?.shower;
+  const points = raw ? [raw.boundary, ...raw.holes].flatMap((p) => p.vertices) : [];
+  const dx = raw ? -Math.min(...points.map((v) => v.x)) : 0;
+  const dy = raw ? -Math.min(...points.map((v) => v.y)) : 0;
+  if (prev?.heat) next = { ...next, heat: moveHeat(prev.heat, dx, dy) }; // 044 — and the heating its keep-outs
   if (!shower) return next;
   if (prev.curbTile) next = { ...next, curbTile: prev.curbTile };
   if (shower.drain.kind !== 'centre' || !raw) return { ...next, shower };
-  const xs = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.x));
-  const ys = [raw.boundary, ...raw.holes].flatMap((p) => p.vertices.map((v) => v.y));
-  const dx = -Math.min(...xs);
-  const dy = -Math.min(...ys);
   const at = { x: shower.drain.at.x + dx, y: shower.drain.at.y + dy };
   return { ...next, shower: { ...shower, drain: { ...shower.drain, at } } };
 }
@@ -629,7 +652,7 @@ function activeView(
   const room = roomById(plan, activeRoomId);
   // With no floor to show, the last room's stays for its size — without its features,
   // which would otherwise be drawn and edited as this room's (031).
-  const { mix: _m, shower: _s, curbTile: _c, wallLine: _w, base: _b, ...plain } = fallback.room;
+  const { mix: _m, shower: _s, curbTile: _c, wallLine: _w, base: _b, heat: _h, ...plain } = fallback.room;
   if (!room) return { layout: null, room: plain };
   const settings = settingsOf(plan, room);
   const d = derived.rooms.get(room.id);
@@ -715,6 +738,9 @@ export const useTileFlowStore = create<TileFlowState>()(
           manualOffsets: {},
           interacting: false,
           activeRunId: opts.project.wallRuns[0]?.id ?? null,
+          stairs: opts.project.stairs ?? [],
+          activeStairId: opts.project.stairs?.[0]?.id ?? null,
+          stairPart: 'tread' as const,
           view: 'floor' as const,
           runLayouts: {},
           roomLayouts,
@@ -829,6 +855,8 @@ export const useTileFlowStore = create<TileFlowState>()(
       const was = get();
       const runs = entry.wallRuns;
       const activeRunId = runs.some((r) => r.id === was.activeRunId) ? was.activeRunId : runs[0]?.id ?? null;
+      const flights = entry.stairs;
+      const activeStairId = flights.some((f) => f.id === was.activeStairId) ? was.activeStairId : flights[0]?.id ?? null;
       // A wall that is no longer there cannot stay selected.
       const gone = (id: string | null, list?: { id: string }[]) => Boolean(id && !list?.some((x) => x.id === id));
       set({
@@ -836,9 +864,10 @@ export const useTileFlowStore = create<TileFlowState>()(
         baseNotice: null,
         plan: was.plan,
         activeRunId,
+        activeStairId,
         // The Wall tool stays ready for the next wall.
         draft: entry.plan && was.planTool === 'wall' ? { kind: 'walls' as const, points: [] } : null,
-        ...(activeRunId ? {} : { view: 'floor' as const }),
+        ...((was.view === 'walls' && !activeRunId) || (was.view === 'stairs' && !activeStairId) ? { view: 'floor' as const } : {}),
         ...(gone(was.selectedWallId, entry.plan?.walls) ? { selectedWallId: null } : {}),
         ...(gone(was.elevationWallId, entry.plan?.walls) ? { elevationWallId: null } : {}),
         ...(gone(was.selectedNodeId, entry.plan?.nodes) ? { selectedNodeId: null } : {}),
@@ -856,7 +885,7 @@ export const useTileFlowStore = create<TileFlowState>()(
           // Only a changed room invalidates the floor's layout. Undoing a wall
           // run edit (014) leaves the room as it was, and the worker — which
           // re-lays on a room change — would never put a cleared layout back.
-          ...(same(entry.room, was.room) && !was.plan ? {} : { layout: null }),
+          ...(same(unheated(entry.room), unheated(was.room)) && !was.plan ? {} : { layout: null }),
         });
       }
       show(was);
@@ -873,11 +902,18 @@ export const useTileFlowStore = create<TileFlowState>()(
       const runs = !same(was.wallRuns, s.wallRuns);
       const looks = Object.keys({ ...was.finishes.tiles, ...s.finishes.tiles }).filter((k) => !same(was.finishes.tiles[k], s.finishes.tiles[k]));
       if (looks.length > 0) s.setLook('finish');
+      // 042 — a flight's change shows on the flight; a look it uses is seen there already.
+      const flight = s.stairs.find((f) => !same(f, was.stairs.find((x) => x.id === f.id)));
+      if (!same(was.stairs, s.stairs)) {
+        if (!floor && !runs && flight && (s.view !== 'stairs' || s.activeStairId !== flight.id)) s.setActiveStair(flight.id);
+        return;
+      }
+      if (s.view === 'stairs' && !floor && !runs) return;
       const onFloor = floor || looks.some((k) => !k.startsWith('w:'));
       const onWalls = runs || looks.some((k) => k.startsWith('w:'));
       if (onFloor === onWalls) return;
       if (onFloor) {
-        if (s.view === 'walls') s.setView('floor');
+        if (s.view !== 'floor') s.setView('floor');
         return;
       }
       // The run that changed; a run that went away leaves the view where it is.
@@ -891,7 +927,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       return s.view === 'walls' ? s.wallRuns.find((r) => r.id === s.activeRunId) : undefined;
     };
     /** The tile the setters are editing — a run's, or the floor's. */
-    const targetTile = (): TileConfig => targetRun()?.tileConfig ?? get().tileConfig;
+    const targetTile = (): TileConfig => stairTile(get()) ?? targetRun()?.tileConfig ?? get().tileConfig;
 
     const editRuns = (fn: (runs: WallRun[]) => WallRun[]) => set({ wallRuns: fn(get().wallRuns) });
     const editRun = (runId: string, fn: (r: WallRun) => WallRun) =>
@@ -914,9 +950,21 @@ export const useTileFlowStore = create<TileFlowState>()(
       return true;
     };
 
-    /** Settings setters write through to the active run, else the active room (or its group). */
+    /** 042 — likewise the open flight's: its tile, or its risers' own. */
+    const patchStair = (patch: SettingsPatch): boolean => {
+      const f = activeStair(get());
+      if (!f) return false;
+      const { stairs } = get();
+      const own = onRiserTile(get(), f);
+      const tile = patch.tileConfig ? { ...(own ? f.riserTile! : f.tileConfig), ...patch.tileConfig } : null;
+      const next = withStair(f, { ...(tile ? (own ? { riserTile: tile } : { tileConfig: tile }) : {}), ...(patch.alignment ? { align: ALIGN[patch.alignment] } : {}) });
+      set({ stairs: stairs.map((x) => (x.id === f.id ? next : x)) });
+      return true;
+    };
+
+    /** Settings setters write through to the open flight or run, else the active room (or its group). */
     const patchActive = (patch: SettingsPatch): boolean => {
-      if (patchRun(patch)) return true;
+      if (patchStair(patch) || patchRun(patch)) return true;
       const { plan, activeRoomId } = get();
       if (!plan) return false;
       if (activeRoomId) commitPlan(patchSettings(plan, activeRoomId, patch));
@@ -1919,11 +1967,44 @@ export const useTileFlowStore = create<TileFlowState>()(
     setView: (view) => {
       const s = get();
       if (view === 'walls' && !s.wallRuns.some((r) => r.id === s.activeRunId)) return;
+      if (view === 'stairs' && !s.stairs.some((f) => f.id === s.activeStairId)) return;
       set({ view, editMode: false, draft: null });
     },
     setActiveRun: (id) => {
       if (id === null) return set({ activeRunId: null, view: 'floor' });
       if (get().wallRuns.some((r) => r.id === id)) set({ activeRunId: id, view: 'walls', editMode: false, draft: null });
+    },
+    // ── Stairs (042) ──
+    stairs: [],
+    activeStairId: null,
+    stairPart: 'tread',
+    setStairPart: (stairPart) => set({ stairPart }),
+    stairView: 'flat',
+    setStairView: (stairView) => set({ stairView }),
+    addStair: () => {
+      const s = get();
+      if (s.stairs.length >= MAX_FLIGHTS) return false;
+      const f = newFlight(newId('st'), nextFlightName(s.stairs), s.system);
+      set({ stairs: [...s.stairs, f], activeStairId: f.id, stairPart: 'tread', view: 'stairs', editMode: false, draft: null });
+      return true;
+    },
+    setStair: (id, patch) => {
+      const { stairs } = get();
+      const f = stairs.find((x) => x.id === id);
+      if (!f) return;
+      const next = withStair(f, patch);
+      if (!same(f, next)) set({ stairs: stairs.map((x) => (x.id === id ? next : x)) });
+    },
+    deleteStair: (id) => {
+      const s = get();
+      const stairs = s.stairs.filter((f) => f.id !== id);
+      if (stairs.length === s.stairs.length) return;
+      const next = s.activeStairId === id ? stairs[0]?.id ?? null : s.activeStairId;
+      set({ stairs, activeStairId: next, ...(s.view === 'stairs' && !next ? { view: 'floor' as const } : {}) });
+    },
+    setActiveStair: (id) => {
+      if (id === null) return set({ view: 'floor' });
+      if (get().stairs.some((f) => f.id === id)) set({ activeStairId: id, stairPart: 'tread', view: 'stairs', editMode: false, draft: null });
     },
     addRun: (preset) => {
       const s = get();
@@ -1953,7 +2034,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       const run = get().wallRuns.find((r) => r.id === runId);
       if (!run || run.panels.length >= MAX_PANELS) return false;
       const last = run.panels[run.panels.length - 1];
-      editRun(runId, (r) => ({ ...r, panels: [...r.panels, { id: newId('p'), width: last.width, height: last.height, features: [] }] }));
+      editRun(runId, (r) => ({ ...r, panels: [...r.panels, { id: newId('p'), width: last.width, height: endHeights(last).right >= 50 ? endHeights(last).right : last.height, features: [] }] }));
       return true;
     },
     removePanel: (runId, panelId) => {
@@ -1977,7 +2058,10 @@ export const useTileFlowStore = create<TileFlowState>()(
       const clean = { ...patch };
       if (clean.width !== undefined && !(clean.width > 0)) delete clean.width;
       if (clean.height !== undefined && !(clean.height > 0)) delete clean.height;
-      editRun(runId, (r) => mapPanel(r, panelId, (p) => ({ ...p, ...clean })));
+      const now = get().wallRuns.find((r) => r.id === runId)?.panels.find((p) => p.id === panelId);
+      // 043 — a top that cannot be is not taken; the panel says why. One made so by the plan can still be put right a size at a time.
+      if (!now || (panelProblem(patchPanel(now, clean)) && !panelProblem(now))) return;
+      editRun(runId, (r) => mapPanel(r, panelId, (p) => patchPanel(p, clean)));
     },
     addFeature: (runId, panelId, kind) => {
       const s = get();
@@ -2121,6 +2205,16 @@ export const useTileFlowStore = create<TileFlowState>()(
       const curbTile = withCurbTile(s.room.curbTile ?? newCurbTile(s.system, curbDoorway(s.plan, s.activeRoomId)), patch);
       if (!s.plan) set({ room: { ...s.room, curbTile } });
       else commitPlan({ ...s.plan, rooms: s.plan.rooms.map((r) => (r.id === s.activeRoomId ? { ...r, curbTile } : r)) });
+    },
+    setHeat: (patch) => {
+      const s = get();
+      const heat = withHeat(s.room.heat ?? newHeat(), patch);
+      if (!s.plan) {
+        set({ room: { ...s.room, heat } });
+        return;
+      }
+      const o = s.activeRoomId ? s.roomOrigins[s.activeRoomId] : undefined;
+      if (o) commitPlan({ ...s.plan, rooms: s.plan.rooms.map((r) => (r.id === s.activeRoomId ? { ...r, heat: moveHeat(heat, o.x, o.y) } : r)) });
     },
     moveDrain: (at) => {
       const { room, alignment } = get();

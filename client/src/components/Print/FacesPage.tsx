@@ -1,13 +1,13 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { BenchCutList, BenchLayout, CurbLayout, CutGroup, WallRun } from '@tileflow/geometry';
+import type { BenchCutList, BenchLayout, CapLayout, CurbLayout, CutGroup, WallRun } from '@tileflow/geometry';
 import { curbFaces, cutKindText, cutLength, cutTileName, regionCutLists, type RegionCutList } from '../../hooks/useCutList';
 import { finishKey, resolveFinish, type ResolvedFinish } from '../../utils/finish';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatArea, formatWithUnit, groutDisplay, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 import { patternName, tileSize } from '../Proposal/format';
 import { wallDisplay } from '../Controls/WallRunPanel';
-import { benchFaces, benchTitle } from '../Controls/RunStatsPanel';
-import Unfolded, { benchNet, curbNet, type Net } from '../Unfolded';
+import { benchFaces, benchTitle, capTitle } from '../Controls/RunStatsPanel';
+import Unfolded, { benchNet, capNet, curbNet, type Net } from '../Unfolded';
 import { Header, Row, h3, mono, PAD, SIDE, td, th, type SheetRoom } from './SetOutSheet';
 import { useSheetFinish } from './sheetLook';
 
@@ -19,7 +19,7 @@ const MORE = 26;
 export const BENCH_SLOPE = 'Slope the top toward the drain, about 1/4 in per ft (2 %), so no water stands on it (ANSI A108.01, 3.8.2: seats, thresholds and ledges slope to the drain). The slope is not in these sizes.';
 export const CURB_SLOPE = 'Slope the top into the shower: about 1/8 in from outside to inside on a 5 in curb (3 mm on 125 mm; ANSI A108.01, 3.8.2, as the CTEF explains it). The slope is not in these sizes.';
 
-type Group = Pick<CutGroup, 'width' | 'height' | 'kind' | 'notch' | 'count' | 'variant'> & { label: string; where: string; colour: string };
+type Group = Pick<CutGroup, 'width' | 'height' | 'kind' | 'notch' | 'count' | 'variant'> & { label: string; where: string; colour: string; /** 042 — on one step, and how many have it */ each?: number; times?: number };
 interface Props {
   title: string;
   /** Under the page's name in the header */
@@ -28,6 +28,10 @@ interface Props {
   rows: [string, React.ReactNode][];
   net: Net;
   look: ResolvedFinish | null;
+  /** 042 — one for each of the net's faces, where they differ */
+  looks?: ResolvedFinish[];
+  /** 042 — a picture over the net */
+  above?: React.ReactNode;
   pieces: number;
   groups: Group[];
   foot: string;
@@ -38,7 +42,7 @@ interface Props {
 }
 
 /** One bench or curb folded out flat, every cut lettered, beside its sizes and its cut list. */
-function FacesPage({ title, page, heading, rows: facts, net, look, pieces, groups, foot, system, paper, projectName, testid }: Props) {
+export function FacesPage({ title, page, heading, rows: facts, net, look, looks, above, pieces, groups, foot, system, paper, projectName, testid }: Props) {
   const side = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState(ROWS);
   useLayoutEffect(() => setRows(ROWS), [groups]);
@@ -52,13 +56,15 @@ function FacesPage({ title, page, heading, rows: facts, net, look, pieces, group
   const style: React.CSSProperties = { width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' };
   const bodyH = paper.h - 2 * PAD - 12 - 9;
   const drawW = paper.w - 2 * PAD - SIDE - 5;
+  const aboveH = above ? bodyH * 0.42 : 0;
   return (
     <>
       <section className="sheet-page" style={style} data-testid={testid}>
         <Header title={title} projectName={projectName} page={page} />
         <div style={{ display: 'flex', gap: '5mm', height: `${bodyH}mm` }}>
-          <div style={{ width: `${drawW}mm`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Unfolded net={net} look={look} box={{ w: drawW, h: bodyH }} label={`${heading} folded out flat`} />
+          <div style={{ width: `${drawW}mm`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            {above && <div style={{ width: '100%', height: `${aboveH - 3}mm`, marginBottom: '3mm' }}>{above}</div>}
+            <Unfolded net={net} look={look} looks={looks} box={{ w: drawW, h: bodyH - aboveH }} label={`${heading} folded out flat`} />
           </div>
           <div ref={side} style={{ width: `${SIDE}mm`, fontSize: '8pt', height: `${bodyH}mm`, overflow: 'hidden' }}>
             <div style={{ ...h3, marginTop: 0 }}>{heading}</div>
@@ -116,7 +122,7 @@ function Cuts({ groups, system }: { groups: Group[]; system: MeasurementSystem }
               {cutLength(g.width, system)} × {cutLength(g.height, system)}
             </td>
             <td style={{ ...td, color: '#57534e' }}>{cutKindText(g, system)}</td>
-            <td style={{ ...td, ...mono, textAlign: 'right' }}>{g.count}</td>
+            <td style={{ ...td, ...mono, textAlign: 'right', whiteSpace: 'nowrap' }}>{g.times && g.times > 1 ? `${g.each} × ${g.times} = ${g.count}` : g.count}</td>
           </tr>
         ))}
       </tbody>
@@ -162,6 +168,48 @@ export function BenchPage({ run, bench: b, cuts, look: runLook, system, paper, p
       pieces={groups.reduce((a, g) => a + g.count, 0)}
       groups={groups}
       foot={`The bench folded out flat round its front, as you face it; heavy outlines are its edges. ${BENCH_SLOPE}`}
+      system={system}
+      paper={paper}
+      projectName={projectName}
+    />
+  );
+}
+
+/** 043 — a half wall's cap from above, every cut lettered. */
+export function CapPage({ run, cap: c, cuts, look: runLook, system, paper, projectName }: { run: WallRun; cap: CapLayout; cuts: BenchCutList; look: ResolvedFinish | null; system: MeasurementSystem; paper: { w: number; h: number }; projectName: string }) {
+  const finishes = useTileFlowStore((s) => s.finishes);
+  const look = useMemo(() => (runLook && c.ownTile ? resolveFinish(finishes, finishKey(c.tileConfig, 'wall')) : runLook), [runLook, c, finishes]);
+  const f = (mm: number) => formatWithUnit(mm, wallDisplay(system));
+  const groups = useMemo(
+    () =>
+      cuts.groups.flatMap((g) => {
+        const pieces = g.pieces.filter((p) => p.panelId === c.panelId);
+        return pieces.length ? [{ ...g, pieces, count: pieces.length, where: 'cap', colour: cutTileName(g, c.tileConfig) }] : [];
+      }),
+    [cuts, c]
+  );
+  const tiles = c.total.fullTileCount + c.total.cutTileCount;
+  const pieces = c.total.fullTileCount + c.pieces;
+  return (
+    <FacesPage
+      testid="cap-page"
+      title={`${capTitle(run, { ...cuts, panelIds: [c.panelId], ownTile: false }, system)} — ${run.name}`}
+      page={`${run.name} (cap)`}
+      heading="The cap"
+      rows={[
+        ['Size', `${f(c.width)} long × ${f(c.depth)} deep`],
+        ...(c.x > 0 ? [['Starts', `${f(c.x)} from the wall’s left end, past the cap before it`] as [string, React.ReactNode]] : []),
+        ['Edges to finish', c.trim > 0 ? `${f(c.trim)}, besides the front edge` : 'the front edge only'],
+        ['Tile', `${tileSize(c.tileConfig, system)}${c.ownTile ? '' : ' (the walls’ tile)'}`],
+        ['Grout', formatWithUnit(c.tileConfig.grout, groutDisplay(system))],
+        ['Tiled area', formatArea(c.total.roomArea, system)],
+        ['Tiles', `${tiles}${pieces !== tiles ? ` in ${pieces} pieces: strips share a tile` : ''}`],
+      ]}
+      net={capNet(c, cuts, f)}
+      look={look}
+      pieces={c.pieces}
+      groups={groups}
+      foot="The cap seen from above, its front edge at the bottom: whole tile edges at the front, cuts at the back. In a shower, slope it toward the drain so no water stands on it (ANSI A108.01, 3.8.2). The slope is not in these sizes."
       system={system}
       paper={paper}
       projectName={projectName}

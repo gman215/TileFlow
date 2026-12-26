@@ -18,6 +18,7 @@ export function captureStateNow(): CaptureState & PictureState {
     roomOrigins: s.roomOrigins,
     wallRuns: s.wallRuns,
     runLayouts: s.runLayouts,
+    stairs: s.stairs,
     boxSizes: s.boxSizes,
     finishes: s.finishes,
     // 024 AC-7.3 — the floor room a 3D floor picture shows
@@ -41,6 +42,7 @@ export function useCurrentCapture() {
   const roomLayouts = useTileFlowStore((s) => s.roomLayouts);
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const stairs = useTileFlowStore((s) => s.stairs);
   const boxSizes = useTileFlowStore((s) => s.boxSizes);
   const finishes = useTileFlowStore((s) => s.finishes);
   const isComputing = useTileFlowStore((s) => s.isComputing);
@@ -51,9 +53,9 @@ export function useCurrentCapture() {
   const floorOff = useFloorLeftOut();
   return useMemo(() => {
     const { surfaces, skipped } = captureSurfaces(
-      { plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes, floorOff },
+      { plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, stairs, boxSizes, finishes, floorOff },
       { rooms, runs, attic: {}, sheets, fallback }
     );
     return { surfaces, skipped, isComputing, geometry: isComputing ? null : geometrySig(surfaces) };
-  }, [plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, boxSizes, finishes, floorOff, isComputing, rooms, runs, sheets, fallback]);
+  }, [plan, derived, layout, tileConfig, roomLayouts, wallRuns, runLayouts, stairs, boxSizes, finishes, floorOff, isComputing, rooms, runs, sheets, fallback]);
 }

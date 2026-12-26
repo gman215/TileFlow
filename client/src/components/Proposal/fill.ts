@@ -8,10 +8,12 @@
  */
 import { MAX_SHEETS_PER_BOX, type PatternType } from '@tileflow/geometry';
 import { boxesForOrders, orderFaces, productKey } from '../../utils/boxes';
+import { boughtWith } from '../../utils/stairOrder';
 import { withSheetBoxes } from '../../utils/sheets';
 import { areaQty, toCents, lenQty, LENGTH_UNIT, MM2_PER, MM_PER } from './math';
 import { LABOUR, MATERIAL_KINDS, type LabourKey, type ListMaterial, type ListProduct, type PriceList } from './priceList';
 import type { MaterialLine } from '../../utils/materials';
+import { isHeater } from '../../utils/heat';
 import { MAX_ITEMS, type AreaUnit, type OptionItem, type OptionSurface, type ProposalOption, type TilePrice } from './types';
 
 /** The product key a list row prices — 015's, so "12 × 24" on its side is the same tile. */
@@ -128,9 +130,9 @@ export function fillOption(
     if (p.coverage !== null) return { ...s, boxes: boxesByCoverage(s, p.coverage, list.unit) };
     return s;
   });
-  // 041 — a baseboard cut from its floor's tile is boxed with it: what it adds, not a box of its own.
+  // 041 — a baseboard cut from its floor's tile is boxed with it: what it adds, not a box of its own. 042 — so are risers in their treads' tile.
   surfaces = surfaces.map((s, i) => {
-    const floor = s.id.endsWith(':base') && s !== option.surfaces[i] ? surfaces.find((x) => x.id === s.id.slice(0, -5) && x.product === s.product) : undefined;
+    const floor = s === option.surfaces[i] ? undefined : s.id.endsWith(':base') ? surfaces.find((x) => x.id === s.id.slice(0, -5) && x.product === s.product) : boughtWith(s, surfaces);
     if (!floor || floor.boxes === null || s.boxes === null) return s;
     const both = { ...floor, orders: floor.orders.map((n, k) => n + (s.orders[k] ?? 0)) };
     const p = byKey.get(s.product)!;
@@ -180,7 +182,8 @@ export function fillOption(
   const fresh: OptionItem[] = [];
   let old027 = false;
   for (const s of surfaces) {
-    if (s.kind !== 'wall') continue;
+    // 042 — treads without tiled risers have the stairs' trim.
+    if (s.kind !== 'wall' && !s.trimMm) continue;
     if (s.trimMm === undefined || s.niches === undefined) {
       if (list.labour.trim !== undefined || list.labour.niche !== undefined) old027 = true;
       continue;
@@ -199,6 +202,8 @@ export function fillOption(
   for (const m of list.materials) {
     // A material without a price is for the supplier order only — never a $0 line.
     if (!(m.price > 0) || has(`material:${m.id}`, null)) continue;
+    // 044 — by coverage it would be rounded up; the heating that fits is in `lines`.
+    if (isHeater(m.name) && lines.some((l) => l.item === 'heating')) continue;
     const it = materialItem(m, surfaces, list);
     if (it) fresh.push(it);
   }

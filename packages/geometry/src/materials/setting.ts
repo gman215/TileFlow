@@ -5,11 +5,14 @@
  * design.md. Needs stay unrounded and are rounded once per product. These are
  * quantities to buy: nothing here says that an area is waterproof.
  */
+import { capEdges, capJoints } from '../walls/cap';
+import { sharedEdge } from '../walls/top';
 import type { DerivedFloors } from '../plan/derive';
 import { partsPerRepeat, patternParts } from '../patterns/p017';
 import { movementJoints } from '../shower/joints';
 import type { Exposure } from '../shower/rules';
 import { MM_PER_FOOT, MM_PER_INCH, type LayoutResult, type Plan, type Room, type RunLayout, type TileConfig, type WallRun } from '../types';
+import { frontsExtra, STAIR_PART } from '../stairs/setting';
 import { isLargeTile, wholeBags, type MaterialSurface, type MaterialTile } from './index';
 
 type System = 'imperial' | 'metric';
@@ -131,6 +134,10 @@ export interface SettingPlace {
   boarded: number;
   /** Edges that stand out: the niches' openings, the benches' and the curb's */
   nicheEdge: number;
+  /** 042 — a flight's step fronts: trim that has to be in one piece each, inside its surfaces' `trimMm` */
+  fronts?: { count: number; mm: number };
+  /** 042 — pieces set, by surface, where offcuts make them more than the tiles used */
+  laid?: Record<string, number>;
 }
 
 /** 039 — a tiled curb's two long edges, mm. */
@@ -172,7 +179,7 @@ export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, der
   const out: SettingPlace = { id: run.id, kind: 'wall', edge: 0, onRooms: [], corners: 0, field: 0, sloped: false, boarded: 0, nicheEdge: 0 };
   run.panels.forEach((p, i) => {
     const next = run.panels[i + 1];
-    if (next && p.corner !== 'outside') out.corners += Math.min(p.height, next.height);
+    if (next && p.corner !== 'outside') out.corners += sharedEdge(p, next).both;
     // 039 — a bench's front stands where the wall's foot was; an end that shows adds its own foot.
     const bench = layout.benches?.find((b) => b.panelId === p.id);
     const ends = bench?.faces.filter((f) => f.id === 'left' || f.id === 'right') ?? [];
@@ -195,7 +202,8 @@ export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, der
     out.nicheEdge += round;
     out.corners += round + 4 * n.depth;
   }
-  out.nicheEdge += benchEdges(layout);
+  out.nicheEdge += benchEdges(layout) + capEdges(layout);
+  out.corners += capJoints(layout);
   return out;
 }
 
@@ -257,7 +265,8 @@ export const placeId = (surfaceId: string) => surfaceId.split(':')[0];
 function ownKind(surfaces: SettingSurface[]): (s: SettingSurface) => boolean {
   const kinds = new Map<string, 'floor' | 'wall'>();
   for (const s of surfaces) if (s.id === placeId(s.id) || !kinds.has(placeId(s.id))) kinds.set(placeId(s.id), s.kind);
-  return (s) => kinds.get(placeId(s.id)) === s.kind && !s.id.endsWith(':base');
+  // 042 — a flight's treads and risers are both its own.
+  return (s) => STAIR_PART.test(s.id) || (kinds.get(placeId(s.id)) === s.kind && !s.id.endsWith(':base'));
 }
 
 /** What My prices has already: that item on that kind of surface is not counted here. What goes with it still is. */
@@ -322,6 +331,7 @@ export function settingNeeds(surfaces: SettingSurface[], places: SettingPlace[] 
     out.push({ ...rest, ...(Array.isArray(sizes) ? packFor(n.need, sizes) : { size: sizes, qty: wholeBags(n.need / sizes) }) });
   };
   const free = (item: SettingItem) => (s: SettingSurface) => !covered(item, s.kind);
+  const laid = (s: SettingSurface) => places?.find((p) => p.laid?.[s.id] !== undefined)?.laid![s.id] ?? s.placed;
   const planes = (item: SettingItem, ids: string[]) => changesOfPlane(counted, ids, (kind) => covered(item, kind));
   const counted = places?.filter((p) => surfaces.some((s) => placeId(s.id) === p.id)) ?? [];
 
@@ -359,11 +369,11 @@ export function settingNeeds(surfaces: SettingSurface[], places: SettingPlace[] 
 
   if (setting.spacers) {
     const list = surfaces.filter((s) => !s.onSheets && free('spacers')(s));
-    add({ item: 'spacers', need: plus(list.reduce((a, s) => a + s.placed * spacersPerTile(s.tile), 0)), sizes: setting.spacers.pack ?? DEFAULT_PACK.spacers, places: [] });
+    add({ item: 'spacers', need: plus(list.reduce((a, s) => a + laid(s) * spacersPerTile(s.tile), 0)), sizes: setting.spacers.pack ?? DEFAULT_PACK.spacers, places: [] });
   }
   if (setting.clips) {
     const list = surfaces.filter((s) => own(s) && !s.onSheets && isLargeTile(s.tile) && free('clips')(s));
-    add({ item: 'clips', need: plus(list.reduce((a, s) => a + s.placed * clipsPerTile(s.tile), 0)), sizes: setting.clips.pack ?? DEFAULT_PACK.clips, places: idsOf(list) });
+    add({ item: 'clips', need: plus(list.reduce((a, s) => a + laid(s) * clipsPerTile(s.tile), 0)), sizes: setting.clips.pack ?? DEFAULT_PACK.clips, places: idsOf(list) });
   }
 
   if (places && setting.sealant) {
@@ -374,7 +384,8 @@ export function settingNeeds(surfaces: SettingSurface[], places: SettingPlace[] 
   }
   if (places && setting.trim) {
     const length = surfaces.filter(free('trim')).reduce((a, s) => a + s.trimMm, 0) + (covered('trim', 'wall') ? 0 : counted.reduce((a, p) => a + p.nicheEdge, 0));
-    add({ item: 'trim', need: plus(length), length, sizes: TRIM_STOCK[system][setting.trim.stock], places: [] });
+    const stock = TRIM_STOCK[system][setting.trim.stock];
+    add({ item: 'trim', need: Math.max(plus(length), length + frontsExtra(counted, surfaces.filter(free('trim')), stock)), length, sizes: stock, places: [] });
   }
   return out;
 }

@@ -26,6 +26,7 @@ import { presetAssembly, ASSEMBLY_PRESETS, cloneAssembly } from './assemblies';
 import { interiorPoint, isShowerRoom } from './derive';
 import { edgeMiddle, planShower, showerFor } from './shower';
 import { clearOf, moveBase, renameBaseWalls } from '../baseboard/room';
+import { moveHeat } from '../heat/systems';
 import { newId } from './edit';
 import { DEFAULT_HEADER_RULES, IMPERIAL_FRAMING, METRIC_FRAMING } from '../framing/defaults';
 
@@ -73,6 +74,7 @@ export function toLayoutRoom(derived: DerivedRoom, room: PlanRoom): LayoutRoom |
     out.shower = showerFor(derived, room.shower, origin);
     if (room.curbTile) out.curbTile = room.curbTile;
   }
+  if (room.heat) out.heat = moveHeat(room.heat, -origin.x, -origin.y); // 044
   if (derived.base) out.base = moveBase(clearOf(derived.base, derived.benches), -origin.x, -origin.y);
   return { room: out, origin };
 }
@@ -150,6 +152,7 @@ export function planFromRoom(
       ? { shower: planShower(room.shower, { x: 0, y: 0 }, (i) => (walls[i] ? { id: walls[i].id, near: edgeMiddle(boundary, i) } : null)) }
       : {}),
     ...(room.curbTile ? { curbTile: room.curbTile } : {}),
+    ...(room.heat ? { heat: room.heat } : {}),
   };
 
   return {

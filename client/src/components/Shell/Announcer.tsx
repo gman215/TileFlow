@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { create } from 'zustand';
 import { useGuideStore } from '../../store/guideStore';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { selectWallsView } from '../../store/tileTarget';
+import { selectStairsView, selectWallsView } from '../../store/tileTarget';
 import { useLocalStore } from '../../offline/localProject';
 import { stepLine } from '../../utils/guide';
 import { TOUCH } from '../../utils/device';
@@ -34,7 +34,7 @@ function useAnnouncements() {
     const offStep = useGuideStore.subscribe((g, prev) => {
       if (g.mode !== 'guided' || (g.step === prev.step && g.mode === prev.mode)) return;
       const s = useTileFlowStore.getState();
-      const kind = selectWallsView(s) ? 'walls' : s.plan ? 'plan' : 'room';
+      const kind = selectStairsView(s) ? 'stairs' : selectWallsView(s) ? 'walls' : s.plan ? 'plan' : 'room';
       announce(stepLine(g.step, kind, TOUCH, Boolean(s.room.shape)));
     });
     const offLocal = useLocalStore.subscribe((l, prev) => {

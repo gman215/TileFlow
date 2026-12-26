@@ -1,5 +1,5 @@
 import React from 'react';
-import type { BenchCutList, BenchLayout, CurbLayout, LayoutResult, Vec2 } from '@tileflow/geometry';
+import type { BenchCutList, BenchLayout, CapLayout, CurbLayout, LayoutResult, Vec2 } from '@tileflow/geometry';
 import type { RegionCutList } from '../hooks/useCutList';
 import type { ResolvedFinish } from '../utils/finish';
 import { sheetTileFill } from './Print/sheetLook';
@@ -25,6 +25,15 @@ export function benchNet(b: BenchLayout, cuts: BenchCutList | undefined, fmt: (m
   };
 }
 
+/** 043 — a cap from above, its front edge at the bottom. */
+export function capNet(c: CapLayout, cuts: BenchCutList | undefined, fmt: (mm: number) => string): Net {
+  return {
+    laid: [{ at: { x: 0, y: 0 }, result: c.result }],
+    faces: [{ id: 'cap', name: `Front edge · ${fmt(c.width)} × ${fmt(c.depth)} deep`, x: 0, y: 0, width: c.width, height: c.depth, side: 'bottom' }],
+    letters: (cuts?.groups ?? []).flatMap((g) => g.pieces.filter((p) => p.panelId === c.panelId).map((p) => ({ key: `${p.tileId}:${p.piece}`, label: g.label, at: p.labelAt, size: p.labelSize }))),
+  };
+}
+
 /** The outside face, the top and the inside face, as seen from inside the shower. */
 export function curbNet(c: CurbLayout, cuts: RegionCutList | undefined, fmt: (mm: number) => string): Net {
   const names = { outside: 'Outside', top: 'Top', inside: 'Inside' };
@@ -36,7 +45,7 @@ export function curbNet(c: CurbLayout, cuts: RegionCutList | undefined, fmt: (mm
 }
 
 /** The drawing, as large as its box (mm on paper, or the width it is given on screen). */
-export default function Unfolded({ net, look = null, box, label }: { net: Net; look?: ResolvedFinish | null; box?: { w: number; h: number }; label: string }) {
+export default function Unfolded({ net, look = null, looks, box, label }: { net: Net; look?: ResolvedFinish | null; /** One for each of `net.laid`, where they differ (042) */ looks?: ResolvedFinish[]; box?: { w: number; h: number }; label: string }) {
   const x0 = Math.min(...net.faces.map((f) => f.x));
   const x1 = Math.max(...net.faces.map((f) => f.x + f.width));
   const y0 = Math.min(...net.faces.map((f) => f.y));
@@ -53,8 +62,8 @@ export default function Unfolded({ net, look = null, box, label }: { net: Net; l
   const hair = fs / 14;
   return (
     <svg viewBox={`${x0 - left} ${y0 - pad} ${vbW} ${vbH}`} {...(onScreen ? { width: '100%', style: { display: 'block', maxHeight: 220 } } : { width: `${vbW * k}mm`, height: `${vbH * k}mm` })} role="img" aria-label={label}>
-      {net.faces.map((f) => (
-        <rect key={`b${f.id}`} x={f.x} y={f.y} width={f.width} height={f.height} fill={look ? look.grout : '#fafaf9'} />
+      {net.faces.map((f, i) => (
+        <rect key={`b${f.id}`} x={f.x} y={f.y} width={f.width} height={f.height} fill={look ? (looks?.[i] ?? look).grout : '#fafaf9'} />
       ))}
       {net.laid.flatMap(({ at, result }, i) =>
         result.tiles.flatMap((t) =>
@@ -62,8 +71,8 @@ export default function Unfolded({ net, look = null, box, label }: { net: Net; l
             <polygon
               key={`${i}:${t.id}:${j}`}
               points={p.vertices.map((v) => `${v.x + at.x},${v.y + at.y}`).join(' ')}
-              fill={look ? sheetTileFill(look, t.variant) : t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? '#f5f5f4' : '#fde7c8'}
-              stroke={look ? look.grout : '#a8a29e'}
+              fill={look ? sheetTileFill(looks?.[i] ?? look, t.variant) : t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? '#f5f5f4' : '#fde7c8'}
+              stroke={look ? (looks?.[i] ?? look).grout : '#a8a29e'}
               strokeWidth={hair}
             />
           ))

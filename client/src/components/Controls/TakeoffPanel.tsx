@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { frameWalls, takeoff, MM_PER_FOOT } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { baseTilesIn, tileTotals, wallTotals } from '../../store/planHelpers';
+import { baseTilesIn, tileTotals, stairTotals, wallTotals } from '../../store/planHelpers';
 import { formatDisplayFromMM, roomDisplay, tileDisplay } from '../../utils/measurements';
 import { bufferLabel, lineName, projectAttic, rowOrders, COLOUR_NAMES } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
@@ -76,16 +76,17 @@ export default function TakeoffPanel() {
   // 014 AC-6.4 — wall tile is its own rows (whole project only), boxed apart from the floor's.
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const stairs = useTileFlowStore((s) => s.stairs);
   const bufferOf = useBufferOf();
   const tiles = useMemo(
     () =>
       plan
         ? [
             ...tileTotals(plan, derived, roomLayouts, bufferOf, scope === 'room' && activeRoomId ? new Set([activeRoomId]) : undefined),
-            ...(scope === 'room' ? [] : wallTotals(wallRuns, runLayouts, bufferOf)),
+            ...(scope === 'room' ? [] : [...wallTotals(wallRuns, runLayouts, bufferOf), ...stairTotals(stairs, bufferOf)]),
           ]
         : [],
-    [plan, derived, roomLayouts, scope, activeRoomId, wallRuns, runLayouts, bufferOf]
+    [plan, derived, roomLayouts, scope, activeRoomId, wallRuns, runLayouts, stairs, bufferOf]
   );
 
   // 035 — the job's whole sheets; for one room only what it uses, which is not a purchase.

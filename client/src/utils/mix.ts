@@ -5,13 +5,18 @@
  * malformed is dropped (the room opens without it) rather than trusted.
  */
 import { parseBaseboard } from '../store/baseboard';
-import type { BandSpec, Baseboard, BorderSpec, InlaySpec, PatternType, RoomMix, TileConfig } from '@tileflow/geometry';
+import { parseHeat } from '../store/heat';
+import type { BandSpec, Baseboard, BorderSpec, HeatSpec, InlaySpec, PatternType, RoomMix, StairFlight, TileConfig } from '@tileflow/geometry';
 
 export interface MixPayload extends RoomMix {
   angle?: number;
   seed?: number;
   /** 041 — the single room's tile baseboard */
   baseboard?: Baseboard;
+  /** 044 — the heating under the single room's floor */
+  heat?: HeatSpec;
+  /** 042 — the job's stairs: the one part of this that a plan has too */
+  stairs?: StairFlight[];
 }
 
 const PATTERNS: PatternType[] = [
@@ -38,6 +43,12 @@ function options(v: Record<string, unknown>): { angle?: number; seed?: number } 
   };
 }
 
+/** 042 — a whole saved tile, or null. */
+export function validTile(t: unknown): TileConfig | null {
+  if (!obj(t) || !pos(t.width, 10000) || !pos(t.height, 10000) || !num(t.grout, 0, 100) || !PATTERNS.includes(t.pattern as PatternType)) return null;
+  return { width: t.width, height: t.height, grout: t.grout, pattern: t.pattern as PatternType, ...options(t) };
+}
+
 /** A saved mix, checked; null for none or nothing usable. `reach`: how far from 0,0 a rug may be (a plan is larger than a room). */
 export function parseMix(raw: unknown, reach = 100000): MixPayload | null {
   if (!obj(raw)) return null;
@@ -62,17 +73,20 @@ export function parseMix(raw: unknown, reach = 100000): MixPayload | null {
   }
   const base = parseBaseboard(raw.baseboard, false);
   if (base) out.baseboard = base;
+  const heat = parseHeat(raw.heat);
+  if (heat) out.heat = heat;
   return Object.keys(out).length ? out : null;
 }
 
 /** The single room's mix to save; null when there is nothing beyond the TileConfig columns. */
-export function mixPayload(tile: Pick<TileConfig, 'angle' | 'seed'>, mix: RoomMix | null, baseboard: Baseboard | null = null): MixPayload | null {
+export function mixPayload(tile: Pick<TileConfig, 'angle' | 'seed'>, mix: RoomMix | null, baseboard: Baseboard | null = null, heat: HeatSpec | null = null): MixPayload | null {
   const out: MixPayload = {
     ...(tile.angle !== undefined ? { angle: tile.angle } : {}),
     ...(tile.seed !== undefined ? { seed: tile.seed } : {}),
     ...(mix?.border ? { border: mix.border } : {}),
     ...(mix?.inlay ? { inlay: mix.inlay } : {}),
     ...(baseboard ? { baseboard } : {}),
+    ...(heat ? { heat } : {}),
   };
   return Object.keys(out).length ? out : null;
 }

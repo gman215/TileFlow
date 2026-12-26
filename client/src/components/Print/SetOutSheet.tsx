@@ -15,9 +15,10 @@ import {
   type PatternFrame,
   movementJoints,
   type MovementJoints,
+  type HeatPlan,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { baseTilesIn, settingsOf, tileTotals, wallTotals } from '../../store/planHelpers';
+import { baseTilesIn, settingsOf, tileTotals, stairTotals, wallTotals } from '../../store/planHelpers';
 import { describeAnchor } from '../../api/ai';
 import { atticLine, bufferLabel, colourOrders as colourOrdersOf, lineName, productLines, projectAttic, roomBoxes, rowOrders, COLOUR_NAMES, type ProductLine } from '../../utils/order';
 import { useBufferOf, useOrderStore } from '../../store/orderStore';
@@ -26,11 +27,14 @@ import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { buildCutList, cutLength, cutKindText, cutTileName, floorCutLists, type CutList } from '../../hooks/useCutList';
 import { showerView, type ShowerView } from '../../hooks/useShower';
-import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
+import { closerJoints, exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
 import type { WallNames } from '../../utils/shower';
+import { HeatRows, HeatSvg } from './HeatSheet';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
+import { roomHeat } from '../../utils/heat';
 import { CurbPage } from './FacesPage';
+import StairPage from '../Stairs/StairPage';
 import CountFloor from '../Controls/CountFloor';
 import { useFloorLeftOut } from '../../store/floorCount';
 import { useMaterialLines, useSealantCounted } from '../../hooks/useMaterials';
@@ -98,6 +102,8 @@ export interface SheetRoom {
   /** 041 — and its baseboard's walls, in a plan */
   baseNames?: WallNames;
   notes?: string[];
+  /** 044 — its heating, when it is on */
+  heat?: HeatPlan;
 }
 
 /** Set-out distances: whole mm, or feet and inches to 1/16. */
@@ -140,6 +146,7 @@ export function sheetRooms(
   if (!s.plan || !s.derived) {
     if (!s.layout) return { rooms: [], projectName: s.projectName, isPlan: false };
     const room = s.room;
+    const heat = roomHeat({ ...s, plan: null }, room);
     const sv = room.shower ? showerView(room, s.tileConfig, s.layout) : null;
     return {
       projectName: s.projectName,
@@ -158,7 +165,8 @@ export function sheetRooms(
             ? { ...buildCutList(sv.split.layout, s.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
             : buildCutList(s.layout, s.tileConfig, sys),
           ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
-          joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, !!room.shower)) : null,
+          joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, closerJoints(room))) : null,
+          ...(heat ? { heat } : {}),
           anchorText: describeAnchor(room, sys, 0),
           referenceWall: room.shape?.referenceWall != null,
           grouped: false,
@@ -190,6 +198,7 @@ export function sheetRooms(
     const islands = d.holes.length - r.holes.length;
     const sv = lr.room.shower ? showerView(lr.room, settings.tileConfig, layout) : null;
     const door = showerDoorNote(plan, r, d);
+    const heat = roomHeat(s, lr.room, r.id, lr.origin);
     rooms.push({
       id: r.id,
       name: r.name,
@@ -203,9 +212,10 @@ export function sheetRooms(
         ? { ...buildCutList(sv.split.layout, settings.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
         : buildCutList(layout, settings.tileConfig, sys),
       ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
-      joints: jointsOn && !group ? movementJoints(lr.room, layout, settings.tileConfig, exposureFor(exposure, !!lr.room.shower)) : null,
+      joints: jointsOn && !group ? movementJoints(lr.room, layout, settings.tileConfig, exposureFor(exposure, closerJoints(lr.room))) : null,
       wallNames: planWallNames(plan, d),
       baseNames: baseNames(plan, d),
+      ...(heat ? { heat } : {}),
       notes: [...mixNotes(plan, d, r), ...baseNotes(plan, derived, r.id), ...(door ? [door] : [])],
       anchorText: group ? null : describeAnchor(lr.room, sys, islands),
       referenceWall: group ? Boolean(group.referenceWallId) : lr.room.shape?.referenceWall != null,
@@ -406,6 +416,7 @@ function Drawing({ r, letters, system, boxW, boxH }: { r: SheetRoom; letters: Sh
         <polygon key={`h${i}`} points={pts(hole)} fill={`url(#hatch-${r.id})`} stroke="#57534e" strokeWidth={hair * 4} />
       ))}
       <polygon points={pts(r.walls)} fill="none" stroke="#1c1917" strokeWidth={hair * 6} />
+      {r.heat && <HeatSvg heat={r.heat} room={r.room} fs={fs} hair={hair} />}
       {(r.shower || r.joints) && <ShowerSvg shower={r.shower} joints={r.joints} fs={fs} hair={hair} system={system} />}
       {/* Cut letters, the drawer's and the tables' — 034: the border's, rug's and frame's too */}
       {letters.map((l) => (
@@ -661,8 +672,9 @@ function RoomPage({
           : 'the room centre');
   const herring = r.setOut.lines.every((l) => !l.onJoint);
   const title = isPlan ? `Set-out sheet — ${r.name}` : 'Set-out sheet';
+  const wallsFrom = { x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) };
   const showerRows = (
-    <ShowerRows shower={r.shower} curb={r.layout.curb} joints={r.joints} inTubes={inTubes} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
+    <ShowerRows shower={r.shower} curb={r.layout.curb} joints={r.joints} inTubes={inTubes} system={system} rect={r.wallNames ?? !r.room.shape} from={wallsFrom} Row={Row} h3={h3} />
   );
   const orderRows = (
     <>
@@ -791,6 +803,7 @@ function RoomPage({
             {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} tile={r.tileConfig} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
             {moved === 3 && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Order: on its own page.</p>}
+            {r.heat && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Floor heating (orange on the drawing): on its own page.</p>}
             {baseList && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Tile baseboard: wall by wall on its own page.</p>}
             {/* 017 AC-4.3 — the border's, rug's and frame's cuts, labelled b1, r1, f1 */}
             {regionsBeside
@@ -819,6 +832,14 @@ function RoomPage({
         <section className="sheet-page" style={pageStyle}>
           <Header title={`${title} — ${r.shower ? 'shower floor' : 'movement joints'}`} projectName={projectName} page={r.name} />
           <div style={{ width: '60%' }}>{showerRows}</div>
+        </section>
+      )}
+
+      {/* 044 */}
+      {r.heat && (
+        <section className="sheet-page" style={pageStyle}>
+          <Header title={`${title} — floor heating`} projectName={projectName} page={r.name} />
+          <div style={{ width: '70%' }}><HeatRows heat={r.heat} room={r.room} from={wallsFrom} system={system} Row={Row} h3={h3} /></div>
         </section>
       )}
 
@@ -885,12 +906,13 @@ function JobMaterials() {
 
 /** A floor with wall runs has no project page: its bags are added up here. */
 function JobMaterialsPage({ paper, projectName, isPlan }: { paper: { w: number; h: number }; projectName: string; isPlan: boolean }) {
+  const stairs = useTileFlowStore((s) => s.stairs.length > 0);
   const { several, lines } = useMaterialLines();
   // 040 — a room's or run's own page has thinset and grout only; a plan's project page has the room for those alone.
   if (!lines.some((l) => l.item) && (isPlan || !several)) return null;
   return (
     <section className="sheet-page" style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${PAD}mm`, boxSizing: 'border-box' }}>
-      <Header title="Job materials" projectName={projectName} page={several && !isPlan ? 'Floor and walls' : 'Whole job'} />
+      <Header title="Job materials" projectName={projectName} page={several && !isPlan && !stairs ? 'Floor and walls' : 'Whole job'} />
       <JobMaterials />
     </section>
   );
@@ -906,12 +928,13 @@ function ProjectOrderPage({ paper, projectName, system }: { paper: { w: number; 
   const boxSizes = sheets.boxes.order;
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const stairs = useTileFlowStore((s) => s.stairs);
   const bufferOf = useBufferOf();
   const atticStock = useOrderStore((s) => s.attic);
   if (!plan) return null;
   const tile = tileDisplay(system);
   // 014 AC-6.4 — wall runs are rows of their own, boxed apart from the floor.
-  const rows = [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf)];
+  const rows = [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf), ...stairTotals(stairs, bufferOf)];
   const boxesOf = (walls: boolean) =>
     productBoxes(rows.filter((t) => Boolean(t.walls) === walls).map((t) => ({ tileConfig: t.tileConfig, orders: rowOrders(t) })), boxSizes).map((b) => ({ ...b, walls }));
   const boxes = [...boxesOf(false), ...boxesOf(true)];
@@ -1018,8 +1041,10 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
   // 029 R4 — a walls-only job prints no page for the floor nobody is tiling.
   const floorOff = useFloorLeftOut();
   const rooms = floorOff ? [] : allRooms;
-  // 014 AC-6.3 — a page per wall run, after the floor's pages.
+  // 014 AC-6.3 — a page per wall run, after the floor's pages; 042 — then one per flight of stairs.
   const runs = useSheetRuns();
+  const stairs = useTileFlowStore((s) => s.stairs);
+  const nothing = rooms.length === 0 && runs.length === 0 && stairs.length === 0;
   const paper = PAPER[system];
   // 019 AC-4.1 — print the drawings as they will look; on when the canvas is in Finish.
   const [finishLook, setFinishLook] = useState(() => useTileFlowStore.getState().look === 'finish');
@@ -1046,7 +1071,8 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
         <span className="text-[13px] font-semibold">Set-out sheet</span>
         <span className="text-[11px] text-white/55">
           {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
-          {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
+          {runs.length > 0 && ` · ${runs.length} wall ${runs.length === 1 ? 'run' : 'runs'}`}
+          {stairs.length > 0 && ` · ${stairs.length} ${stairs.length === 1 ? 'flight' : 'flights'} of stairs`} · {system === 'metric' ? 'A4' : 'US Letter'} landscape
         </span>
         <span className="ml-auto" />
         <CountFloor className="text-[12px] text-white/80" />
@@ -1056,7 +1082,7 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
         </label>
         <button
           onClick={() => window.print()}
-          disabled={rooms.length === 0 && runs.length === 0}
+          disabled={nothing}
           className="rounded-md bg-white px-3 py-1 text-[12px] font-semibold text-[#18181b] hover:bg-white/90 disabled:opacity-40"
         >
           Print / Save PDF
@@ -1067,7 +1093,7 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
       </div>
       <SheetFinishContext.Provider value={finishLook}>
       <div className="sheet-stack flex flex-col items-center gap-6 p-6">
-        {rooms.length === 0 && runs.length === 0 ? (
+        {nothing ? (
           <p className="text-white/70">No tiled room to print yet.</p>
         ) : (
           <>
@@ -1079,6 +1105,9 @@ function SetOutSheetView({ onClose }: { onClose: () => void }) {
             ))}
             {runs.map(({ run, layout }) => (
               <WallRunPage key={run.id} run={run} layout={layout} system={system} paper={paper} projectName={projectName} />
+            ))}
+            {stairs.map((f) => (
+              <StairPage key={f.id} f={f} system={system} paper={paper} projectName={projectName} />
             ))}
             {isPlan && <ProjectOrderPage paper={paper} projectName={projectName} system={system} />}
             <JobMaterialsPage paper={paper} projectName={projectName} isPlan={isPlan} />

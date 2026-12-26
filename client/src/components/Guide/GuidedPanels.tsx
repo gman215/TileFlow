@@ -2,6 +2,7 @@ import React from 'react';
 import RoomPanel from '../Controls/RoomPanel';
 import ShapePanel from '../Controls/ShapePanel';
 import ShowerFloorPanel, { ShowerSlot } from '../Controls/ShowerFloorPanel';
+import HeatPanel from '../Controls/HeatPanel';
 import PlanPanel from '../Controls/PlanPanel';
 import WallPanel from '../Controls/WallPanel';
 import { NodePanel } from '../Controls/WallFraming';
@@ -9,19 +10,22 @@ import TilePanel from '../Controls/TilePanel';
 import WallRunPanel from '../Controls/WallRunPanel';
 import StartChoices from './StartChoices';
 import SetOutStep from './SetOutStep';
+import StairSetOut from '../Stairs/StairSetOut';
 import CheckStep from './CheckStep';
-import { selectWallsView } from '../../store/tileTarget';
+import StairPanel from '../Stairs/StairPanel';
+import { selectStairsView, selectWallsView } from '../../store/tileTarget';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useGuideStore } from '../../store/guideStore';
 import { STEP_IDS, nextLabel, stepDo, stepShort, stepTitle, type SpaceKind, type StepId } from '../../utils/guide';
 import { TOUCH } from '../../utils/device';
 import { useShell } from '../Shell/ShellContext';
 
-/** What the steps are about right now: an open wall run, a floor plan, or one room. */
+/** What the steps are about right now: an open wall run or flight of stairs, a floor plan, or one room. */
 export function useSpaceKind(): SpaceKind {
   const walls = useTileFlowStore(selectWallsView);
+  const stairs = useTileFlowStore(selectStairsView);
   const inPlan = useTileFlowStore((s) => s.plan !== null);
-  return walls ? 'walls' : inPlan ? 'plan' : 'room';
+  return stairs ? 'stairs' : walls ? 'walls' : inPlan ? 'plan' : 'room';
 }
 
 /**
@@ -116,12 +120,15 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
         </div>
       );
     case 2:
-      return kind === 'walls' ? (
+      return kind === 'stairs' ? (
+        <StairPanel />
+      ) : kind === 'walls' ? (
         <WallRunPanel />
       ) : kind === 'plan' ? (
         <>
           <PlanPanel />
           <ShowerFloorPanel />
+          <HeatPanel />
         </>
       ) : (
         <>
@@ -129,12 +136,13 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
           <ShowerSlot where="top" />
           <ShapePanel />
           <ShowerSlot where="bottom" />
+          <HeatPanel />
         </>
       );
     case 3:
       return <TilePanel />;
     case 4:
-      return <SetOutStep walls={kind === 'walls'} />;
+      return kind === 'stairs' ? <StairSetOut /> : <SetOutStep walls={kind === 'walls'} />;
     case 5:
       return <CheckStep kind={kind} />;
   }

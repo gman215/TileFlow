@@ -123,6 +123,8 @@ function causeText(c: WasteCause, tile: TileConfig, system: MeasurementSystem, s
       const names = joinWords(c.features.map((x) => `the ${FEATURE_WORD[x.kind]}`));
       return short ? `cutting round ${names}` : `cutting round ${names}.`;
     }
+    case 'slope':
+      return short ? 'the tiles cut to the slope' : 'the tiles cut to the slope, which no set-out avoids.';
     case 'band': {
       const to = c.lineUp !== undefined ? ` (${f(c.lineUp)} up leaves the course below it whole)` : '';
       return short ? `the tiles cut to meet the band${to}` : `the tiles cut to meet the band${to}.`;
@@ -183,7 +185,7 @@ export function runRows(q: RunQuality, tile: TileConfig, system: MeasurementSyst
           tone: q.thin.count > 0 ? 'warn' : 'good',
           text: `Smallest cut ${f(q.smallestCut.mm)}, ${atSpot(q.smallestCut.at)}${q.thin.count > 0 ? '' : ' — fine'}`,
         }
-      : { id: 'smallest', tone: 'good', text: 'No cut tiles at all' }
+      : { id: 'smallest', tone: 'good', text: q.slope?.count ? 'The only cuts are along the slope' : 'No cut tiles at all' }
   );
   rows.push(
     q.thin.count > 0
@@ -198,7 +200,8 @@ export function runRows(q: RunQuality, tile: TileConfig, system: MeasurementSyst
     const { top, bottom, tileHeight } = q.rows;
     const thin = Boolean(top?.thin || bottom?.thin);
     let text: string;
-    if (!top && !bottom) text = 'Full tiles at the top and the bottom';
+    if (q.rows.noTop) text = bottom ? `Bottom row ${f(bottom.mm)} (of ${f(tileHeight)})${thin ? ' — a thin row' : ''}` : 'Full tiles at the bottom';
+    else if (!top && !bottom) text = 'Full tiles at the top and the bottom';
     else {
       const t = top ? `top row ${f(top.mm)}` : 'full tiles at the top';
       const b = bottom ? `bottom row ${f(bottom.mm)}` : 'full tiles at the bottom';

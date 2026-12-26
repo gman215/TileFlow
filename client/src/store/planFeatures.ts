@@ -4,6 +4,7 @@ import type { MeasurementSystem } from '../utils/measurements';
 import { parseMix } from '../utils/mix';
 import { validCurbTile, validPlanShower } from '../utils/shower';
 import { baseNotes, parseBaseboard } from './baseboard';
+import { parseHeat } from './heat';
 import { applyShower, defaultShower } from './shower';
 import { settingsOf } from './planHelpers';
 
@@ -48,17 +49,18 @@ export function newlyLost(plan: Plan, derived: DerivedFloors, was: Plan | null, 
 
 /** A stored plan is outside input: a malformed border, rug or shower is dropped, the room kept. */
 export function cleanFeatures(plan: Plan): Plan {
-  if (!plan.rooms.some((r) => 'mix' in r || 'shower' in r || 'curbTile' in r || 'baseboard' in r)) return plan;
+  if (!plan.rooms.some((r) => 'mix' in r || 'shower' in r || 'curbTile' in r || 'baseboard' in r || 'heat' in r)) return plan;
   return {
     ...plan,
     rooms: plan.rooms.map((r) => {
-      const { mix, shower, curbTile, baseboard, ...rest } = r;
+      const { mix, shower, curbTile, baseboard, heat, ...rest } = r;
       const m = parseMix(mix, 1e6);
       const s = validPlanShower(shower);
       const b = parseBaseboard(baseboard, true);
       const c = s && validCurbTile(curbTile);
+      const h = parseHeat(heat);
       const kept = m && (m.border || m.inlay) ? { ...(m.border ? { border: m.border } : {}), ...(m.inlay ? { inlay: m.inlay } : {}) } : null;
-      return { ...rest, ...(kept ? { mix: kept } : {}), ...(s ? { shower: s } : {}), ...(c ? { curbTile: c } : {}), ...(b ? { baseboard: b } : {}) };
+      return { ...rest, ...(kept ? { mix: kept } : {}), ...(s ? { shower: s } : {}), ...(c ? { curbTile: c } : {}), ...(b ? { baseboard: b } : {}), ...(h ? { heat: h } : {}) };
     }),
   };
 }

@@ -47,5 +47,8 @@ export const useJointPrefs = create<JointPrefs>((set, get) => ({
   },
 }));
 
+/** 044 — a floor whose joints are closer when nobody has said: a shower, or a heated one. */
+export const closerJoints = (room: { shower?: unknown; heat?: { on: boolean } }): boolean => !!room.shower || !!room.heat?.on;
+
 /** The exposure in force. */
-export const exposureFor = (exposure: Exposure | null, shower: boolean): Exposure => exposure ?? (shower ? 'wet' : 'interior');
+export const exposureFor = (exposure: Exposure | null, closer: boolean): Exposure => exposure ?? (closer ? 'wet' : 'interior');

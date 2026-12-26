@@ -22,6 +22,9 @@ import {
   type TileVariant,
   type Vec2,
   type WallRun,
+  clipPolygon,
+  panelOutline,
+  type Slant,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
@@ -31,8 +34,13 @@ import { colourOrders as colourOrdersOf, layoutOrder, lineNames, productLines, r
 import { baseCutList, baseRows, baseSummary, type BaseRow } from '../../utils/baseboard';
 import { runLines } from '../../utils/runOrder';
 import { useBufferOf } from '../../store/orderStore';
+import type { StairFlight, StairLayout } from '@tileflow/geometry';
+import { stairLayout } from '../../store/stairs';
+import { selectActiveStair } from '../../store/tileTarget';
+import { stairJob } from '../Stairs/stairJob';
 import { useSheets } from '../../hooks/useSheets';
 import { sheetRows } from '../../utils/sheets';
+import { heatText, type HeatText } from '../../utils/heat';
 import { productKey, type BoxOrder } from '../../utils/boxes';
 import { formatWithUnit, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 import { curbFaces, cutTileName, regionCutList } from '../../hooks/useCutList';
@@ -45,7 +53,7 @@ import { curbFaces, cutTileName, regionCutList } from '../../hooks/useCutList';
  * `setOutLines` / `runSetOut` — so the phone and the paper never disagree.
  */
 
-export type JobScope = 'floor' | 'run';
+export type JobScope = 'floor' | 'run' | 'stair';
 
 export interface JobPiece {
   /** In drawing coordinates (the room's layout space, or the run's engine space) */
@@ -67,11 +75,15 @@ export interface JobRow {
   notch?: { width: number; height: number };
   /** 041 — a baseboard's piece mitred at an outside corner */
   mitre?: 'left' | 'right' | 'both';
+  /** 043 — cut along a wall's sloped top */
+  slant?: Slant;
   /** A drilled hole is round */
   round?: boolean;
   /** A hole's centre on its tile, from the left and bottom edges */
   holeAt?: { fromLeft: number; fromBottom: number };
   count: number;
+  /** 042 — on stairs, how many steps have the pieces drawn on one */
+  steps?: number;
   /** Wall runs: "Wall 1, Wall 3"; inside a niche, "Niche on wall 2 — sill, top" */
   walls?: string;
   pieces: JobPiece[];
@@ -79,8 +91,8 @@ export interface JobRow {
 
 /** 034 — a border's, rug's or frame's cuts, or a run's band's (038) or benches' (039), or a tile baseboard's (041): a product of its own, ticked apart from the field. */
 export interface JobRegion {
-  id: RegionId | 'band' | 'base' | `bench${number | ''}`;
-  /** "Border", "Rug", "Rug frame", "Curb", "Band", "Bench", "Baseboard" */
+  id: RegionId | 'riser' | 'band' | 'base' | `bench${number | ''}` | `cap${number | ''}`;
+  /** "Border", "Rug", "Rug frame", "Curb", "Band", "Bench", "Cap", "Baseboard" */
   name: string;
   tileConfig: TileConfig;
   rows: JobRow[];
@@ -116,7 +128,7 @@ export interface JobOrder {
 
 export interface JobData {
   scope: JobScope;
-  /** Storage scope: 'floor', 'room:<id>' or 'run:<id>' */
+  /** Storage scope: 'floor', 'room:<id>', 'run:<id>' or 'stair:<id>' */
   scopeKey: string;
   title: string;
   tileConfig: TileConfig;
@@ -130,12 +142,15 @@ export interface JobData {
   precision: string;
   /** 041 — the tile baseboard, wall by wall */
   base?: { summary: string; rows: BaseRow[] };
+  /** 044 — the heating under this floor */
+  heat?: HeatText;
   floor?: { room: SheetRoom; isPlan: boolean; marks: [LineMarks, LineMarks] };
   run?: { run: WallRun; layout: RunLayout; setOut: RunSetOut; surfaces: RunSurfaces; marks: PanelMarks[] };
+  stair?: { flight: StairFlight; layout: StairLayout };
 }
 
 /** "Walls", "Field" beside a border or rug, "Floor" beside a baseboard alone (041). */
-export const fieldName = (job: Pick<JobData, 'scope' | 'regions'>) => (job.scope === 'run' ? 'Walls' : job.regions.every((g) => g.id === 'base') ? 'Floor' : 'Field');
+export const fieldName = (job: Pick<JobData, 'scope' | 'regions'>) => (job.scope === 'stair' ? 'Treads' : job.scope === 'run' ? 'Walls' : job.regions.every((g) => g.id === 'base') ? 'Floor' : 'Field');
 
 /** Every product with cuts to make, in order. The field is named only beside others. */
 export const jobSections = (job: JobData): { id: 'field' | JobRegion['id']; name: string; tileConfig: TileConfig; rows: JobRow[] }[] => [
@@ -259,6 +274,7 @@ export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string,
     drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: [...allPieces(field), ...regions.flatMap((x) => allPieces(x.result))] },
     order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct, r.tileConfig),
     precision: r.cuts.precision,
+    ...(r.heat && r.room.heat ? { heat: heatText(r.heat, r.room.heat, system) } : {}),
     ...(base ? { base: { summary: baseSummary(base, system), rows: baseRows(base, system, names) } } : {}),
     floor: { room: r, isPlan, marks: jointMarks(r.setOut, r.layout, r.tileConfig) },
   };
@@ -282,6 +298,7 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
       width: g.width,
       height: g.height,
       ...(g.notch ? { notch: g.notch } : {}),
+      ...(g.slant ? { slant: g.slant } : {}),
       count: g.count,
       walls: panelNames(run, g.pieces.map((p) => p.panelId)),
       pieces: g.pieces.flatMap((p) => {
@@ -359,6 +376,27 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
       box: boundingBox({ vertices: mine.flatMap(({ b, d }) => rect(d.x, d.y, b.box.width, b.box.height - (b.slab ?? 0)).vertices) }),
     };
   });
+  // 043 — the caps, seen from above: no place on the walls, so the letter's row says where.
+  const capRegions: JobRegion[] = (list.caps ?? []).map((x, i) => {
+    const on = surfaces.panels.filter((p) => x.panelIds.includes(p.panelId));
+    return {
+      id: i === 0 ? 'cap' : `cap${i + 1}`,
+      name: list.caps!.length > 1 ? `Cap, ${panelNames(run, x.panelIds).toLowerCase()}` : 'Cap',
+      tileConfig: x.tileConfig,
+      rows: x.groups.map((g) => ({
+        id: g.label,
+        kind: g.kind,
+        ...(g.variant !== undefined ? { variant: g.variant } : {}),
+        width: g.width,
+        height: g.height,
+        ...(g.notch ? { notch: g.notch } : {}),
+        count: g.count,
+        walls: `Cap on ${panelNames(run, g.pieces.map((p) => p.panelId)).toLowerCase()}`,
+        pieces: [],
+      })),
+      box: boundingBox({ vertices: on.flatMap((p) => rect(p.origin.x, p.origin.y, p.width, 1).vertices) }),
+    };
+  });
   return {
     scope: 'run',
     scopeKey: `run:${run.id}`,
@@ -385,13 +423,14 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
         ]
       : []),
       ...benchRegions,
+      ...capRegions,
     ],
     drawing: {
-      outlines: surfaces.panels.map((p) => rect(p.origin.x, p.origin.y, p.width, p.height)),
+      outlines: surfaces.panels.map((p) => (p.top ? shift(panelOutline(p), p.origin) : rect(p.origin.x, p.origin.y, p.width, p.height))),
       holes: surfaces.panels.flatMap((p) => [
         ...(p.room.shape?.holes ?? []).map((h) => shift(h, p.origin)),
         // 039 — where a bench's end stands against the next wall.
-        ...(p.covered ?? []).filter((c) => c.bench !== p.panelId).map((c) => shift(rect(c.x, c.y, c.width, c.height), p.origin)),
+        ...(p.covered ?? []).filter((c) => c.bench !== p.panelId).map((c) => shift(p.top ? clipPolygon(rect(c.x, c.y, c.width, c.height), panelOutline(p)) : rect(c.x, c.y, c.width, c.height), p.origin)),
       ]),
       tiles: [
         ...layout.panels.flatMap((p) => allPieces(p.result, at(p.panelId))),
@@ -413,15 +452,17 @@ export function useJobData(scope: JobScope): JobData | null {
   const { rooms, isPlan } = useSheetRooms();
   const resolved = useResolvedActiveRun();
   const run = resolved?.run;
+  const flight = useTileFlowStore(selectActiveStair);
   const runLayout = useTileFlowStore((s) => (run ? s.runLayouts[run.id] : undefined));
   const bufferOf = useBufferOf();
-  const sheets = useSheets(scope === 'run' ? run?.id ?? '' : isPlan ? activeRoomId ?? '' : rooms[0]?.id);
+  const sheets = useSheets(scope === 'stair' ? flight?.id ?? '' : scope === 'run' ? run?.id ?? '' : isPlan ? activeRoomId ?? '' : rooms[0]?.id);
   const job = useMemo(() => {
     const boxSizes = sheets.boxes.order;
     if (scope === 'run') return run && runLayout ? runJob(run, runLayout, system, boxSizes, bufferOf('run', run.id, run.tileConfig.pattern)) : null;
+    if (scope === 'stair') return flight ? stairJob(flight, stairLayout(flight), system, boxSizes, bufferOf('run', flight.id, flight.tileConfig.pattern)) : null;
     const r = isPlan ? rooms.find((x) => x.id === activeRoomId) : rooms[0];
     return r ? floorJob(r, isPlan, boxSizes, bufferOf('room', r.id, r.tileConfig.pattern), system) : null;
-  }, [scope, run, runLayout, system, sheets, rooms, isPlan, activeRoomId, bufferOf]);
+  }, [scope, run, runLayout, flight, system, sheets, rooms, isPlan, activeRoomId, bufferOf]);
   return useMemo(() => {
     if (!job || !sheets.lines.length) return job;
     const name = (tile: { width: number; height: number }) => (sheets.lines.length > 1 || !sheets.all ? `Sheets, ${formatWithUnit(tile.width, tileDisplay(system))} × ${formatWithUnit(tile.height, tileDisplay(system))}` : '');

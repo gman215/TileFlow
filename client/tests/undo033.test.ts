@@ -64,6 +64,7 @@ const cases: Record<keyof typeof STEPS & string, [() => void, () => void] | null
   ],
   setShower: [() => s().makeShowerFloor(), () => s().setShower(null)],
   setCurbTile: [() => s().makeShowerFloor(), () => s().setCurbTile({ on: true })],
+  setHeat: [() => {}, () => s().setHeat({ keepOuts: [{ kind: 'tub', x: 0, y: 0, width: 1500, height: 760 }] })],
   moveDrain: [() => s().makeShowerFloor(), () => s().moveDrain({ x: 500, y: 400 })],
   makeShowerFloor: [() => {}, () => s().makeShowerFloor()],
   setBaseboard: [() => {}, () => s().setBaseboard({ on: true, height: 100, source: 'floor', corner: 'mitre' })],
@@ -149,6 +150,9 @@ const cases: Record<keyof typeof STEPS & string, [() => void, () => void] | null
   setStartHeight: [run, () => s().setStartHeight(run0().id, 450)],
   setRunAnchor: [run, () => s().setRunAnchor(run0().id, { kind: 'panel-centre', panelId: panel(1).id } as never)],
   applyRunChange: [run, () => s().applyRunChange(run0().id, { alignment: run0().alignment === 'center-tile' ? 'center-grout' : 'center-tile' } as never)],
+  addStair: [() => {}, () => s().addStair()],
+  setStair: [() => s().addStair(), () => s().setStair(s().stairs[0].id, { width: 1200 })],
+  deleteStair: [() => s().addStair(), () => s().deleteStair(s().stairs[0].id)],
 };
 
 it('has a case for every step', () => expect(Object.keys(cases).sort()).toEqual(Object.keys(STEPS).sort()));
@@ -161,7 +165,7 @@ it('every action of the store is a step, or known not to be one', () => {
     // Another project
     'loadPlan', 'loadWallRuns', 'loadTemplate', 'startEmptyPlan', 'setProjectId', 'setProjectName',
     // Views, tools and selections
-    'setSystem', 'setView', 'setActiveRun', 'setActiveRoom', 'setWallView', 'setWall3d', 'setFloorView', 'setFloor3d', 'setLook', 'setShowCutLabels', 'setSidebarWidth', 'toggleSidebar', 'setHelpOpen',
+    'setSystem', 'setView', 'setActiveRun', 'setActiveStair', 'setStairPart', 'setStairView', 'setActiveRoom', 'setWallView', 'setWall3d', 'setFloorView', 'setFloor3d', 'setLook', 'setShowCutLabels', 'setSidebarWidth', 'toggleSidebar', 'setHelpOpen',
     'setPlanTool', 'setWallStyle', 'setDimensionMode', 'selectWall', 'selectNode', 'setSelectedWall', 'setElevationWall', 'setAnchorPicking', 'setAnchorNotice', 'clearPlanNotice', 'toggleEditMode',
     // Buying and prices; hand nudges; what the worker and the brief write
     'setBoxSize', 'setEstimatePrice', 'setEstimateTileUnit', 'setEstimateCurrency', 'setManualOffset', 'clearManualOffsets', 'setLayout', 'setRoomLayouts', 'setRunLayout', 'setIsComputing', 'setLastBrief',

@@ -79,6 +79,9 @@ other and can be built in any order; the order below is by demo impact.
 | 039 | [benches-and-curbs](039-benches-and-curbs/) | `feat/039-benches-and-curbs` | **Complete** — tiled shower benches (top, front, ends; optional slab) and curbs (top and both faces) in every count, list, sheet and picture; a new bench starts on a wall joint within an inch. A tab from before it drops both on save | — | — |
 | 040 | [setting-materials](040-setting-materials/) | `feat/040-setting-materials` | **Complete** — backer board, waterproofing, primer, spacers, clips, sealant and trim, counted from the layout and switched on per job; rates from the makers, sources in its design.md. A server or import from before it refuses `ordering.setting`; an older tab drops it on save | — | — |
 | 041 | [tile-baseboards](041-tile-baseboards/) | `feat/041-tile-baseboards` | **Complete** — a row of tile along a room's walls, cut from the floor tile or its own; walked wall by wall, bought with the floor's tile, with cuts (s1…), ticks and set-out pages. An older tab drops a single room's on save | — | — |
+| 042 | [stairs](042-stairs/) | `feat/042-stairs` | **Complete** — straight flights, treads and risers, in every count, list, sheet and picture; saved in `mix.stairs`. An older tab drops them on save, and opens a job of stairs alone as its default floor. Later: winders, tiled stringers | — | — |
+| 043 | [sloped-walls](043-sloped-walls/) | `feat/043-sloped-walls` | **Complete** — a wall's top level, sloped or a peak, angled cuts marked by length and angle; a tiled cap on a half wall. An older tab drops both on save: it orders a slope high and leaves a cap out | — | — |
+| 044 | [heated-floors](044-heated-floors/) | `feat/044-heated-floors` | **Complete** — electric cable and mats from makers' size tables that fit inside the zone; keep-outs, load, materials, sheet and Job mode. Not covered: water heating, cable routes, circuits. An older tab drops a single room's on save | — | — |
 
 Update the Status column as specs complete. `/spec-status` reports unchecked tasks across all of
 them.
@@ -90,7 +93,7 @@ auto-deploys the live demo, so it stays clean.
 
 ## Next: the improvement plan
 
-See [`IMPROVEMENT-PLAN.md`](IMPROVEMENT-PLAN.md) (2026-12-11) — wave 1: 015, 019, 021 in parallel; wave 2: 018, then 022. Wave 3 (2026-12-12): 023 guided layout and 024 3D visuals, in parallel. Wave 4 (2026-12-13): 025 wall check, 026 fast measure, 027 proposal pricing, 028 polish, in parallel. Wave 6 (2026-12-22): 030 projects on the device, 031 plan-room borders and showers, 032 niche interiors, in parallel. Wave 7 (2026-12-22): 033 undo and reopening, 034 border and rug cuts, 035 mosaic sheets, in parallel. Wave 8 (2026-12-22): 036 safe updates, 037 AI for the whole job, 038 accent bands, in parallel. Wave 9 (2026-12-25): 039 benches and curbs, 040 setting materials, 041 tile baseboards, in parallel.
+See [`IMPROVEMENT-PLAN.md`](IMPROVEMENT-PLAN.md) (2026-12-11) — wave 1: 015, 019, 021 in parallel; wave 2: 018, then 022. Wave 3 (2026-12-12): 023 guided layout and 024 3D visuals, in parallel. Wave 4 (2026-12-13): 025 wall check, 026 fast measure, 027 proposal pricing, 028 polish, in parallel. Wave 6 (2026-12-22): 030 projects on the device, 031 plan-room borders and showers, 032 niche interiors, in parallel. Wave 7 (2026-12-22): 033 undo and reopening, 034 border and rug cuts, 035 mosaic sheets, in parallel. Wave 8 (2026-12-22): 036 safe updates, 037 AI for the whole job, 038 accent bands, in parallel. Wave 9 (2026-12-25): 039 benches and curbs, 040 setting materials, 041 tile baseboards, in parallel. Wave 10 (2026-12-25): 042 stairs, 043 sloped walls, 044 heated floors, in parallel.
 
 ## Earlier: from the competitive analysis
 

@@ -14,7 +14,7 @@ import {
   type TileSuitability,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
-import { exposureFor, useJointPrefs } from '../store/showerPrefs';
+import { closerJoints, exposureFor, useJointPrefs } from '../store/showerPrefs';
 import { ownFloor, planWallNames } from '../store/planFeatures';
 import type { WallNames } from '../utils/shower';
 
@@ -52,7 +52,7 @@ export function useMovementJoints(): MovementJoints | null {
   const tile = useTileFlowStore((s) => s.tileConfig);
   const layout = useTileFlowStore((s) => s.layout);
   return useMemo(
-    () => (on && room ? movementJoints(room, layout, tile, exposureFor(exposure, !!room.shower)) : null),
+    () => (on && room ? movementJoints(room, layout, tile, exposureFor(exposure, closerJoints(room))) : null),
     [on, exposure, room, tile, layout]
   );
 }

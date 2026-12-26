@@ -8,10 +8,12 @@
  * between, the room outline — no cut letters, start lines or set-out mark
  * (AC-3.3). Browser-only.
  */
-import { curbPoint, resolveRun, toLayoutRoom, type AlignmentMode, type DerivedFloors, type LayoutResult, type OptimizationWeights, type Plan, type Polygon, type Room, type RunLayout, type TileConfig, type Vec2, type WallRun } from '@tileflow/geometry';
+import { curbPoint, resolveRun, toLayoutRoom, type AlignmentMode, type DerivedFloors, type LayoutResult, type OptimizationWeights, type Plan, type Polygon, type Room, type RunLayout, type StairFlight, type TileConfig, type Vec2, type WallRun } from '@tileflow/geometry';
 import { settingsOf } from '../../store/planHelpers';
 import { laidWith } from '../../utils/order';
 import { finishKey, nicheLooks, regionLooks, resolveFinish, type FinishState, type ResolvedFinish } from '../../utils/finish';
+import { stairLayout } from '../../store/stairs';
+import { stairLooks } from '../Stairs/looks';
 import { hasWebGL } from '../../utils/webgl';
 import { loadImage } from '../../hooks/useTextureImages';
 import { MAX_PICTURE_CHARS } from './types';
@@ -28,6 +30,8 @@ export interface PictureState {
   roomOrigins: Record<string, Vec2>;
   wallRuns: WallRun[];
   runLayouts: Record<string, RunLayout>;
+  /** 042 */
+  stairs?: StairFlight[];
   finishes: FinishState;
   /** 024 AC-7.3 — the floor a 3D floor picture shows, and the single room's settings */
   activeRoomId?: string | null;
@@ -209,14 +213,16 @@ async function toJpeg(url: string, maxPx: number): Promise<string | null> {
 
 /**
  * Up to two 3D pictures, in the Finish look: wall runs first, with the linked
- * room's floor; then, in a slot left over, the active floor room standing in
+ * room's floor; a flight of stairs (042), which always has one; then, in a slot left over, the active floor room standing in
  * its walls (024 AC-7.3, named "<room> floor"). None without WebGL — the
  * option keeps its plan picture and nothing is reported as wrong (AC-1.6).
  */
 export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name: string; url: string }[]> {
-  const runs = s.wallRuns.filter((r) => s.runLayouts[r.id]).slice(0, maxRuns);
-  const floor = runs.length < maxRuns ? floorPictureInput(s) : null;
-  if ((runs.length === 0 && !floor) || !hasWebGL()) return [];
+  const laidRuns = s.wallRuns.filter((r) => s.runLayouts[r.id]);
+  const stairs = (s.stairs ?? []).slice(0, Math.max(1, maxRuns - laidRuns.length));
+  const runs = laidRuns.slice(0, maxRuns - stairs.length);
+  const floor = runs.length + stairs.length < maxRuns ? floorPictureInput(s) : null;
+  if ((runs.length === 0 && stairs.length === 0 && !floor) || !hasWebGL()) return [];
   let m: typeof import('../../three/thumbnail');
   try {
     m = await import('../../three/thumbnail');
@@ -254,6 +260,17 @@ export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name
       /* the option stands without this picture */
     }
   }
+  for (const f of stairs) {
+    try {
+      const look = stairLooks(f, s.finishes);
+      const { renderStairThumbnail } = await import('../../three/stairs');
+      const png = renderStairThumbnail(f, stairLayout(f), { tread: await palette(look.tread), riser: await palette(look.riser) });
+      const url = png ? await toJpeg(png, 900) : null;
+      if (url) out.push({ name: f.name, url });
+    } catch {
+      /* the option stands without this picture */
+    }
+  }
   if (floor && out.length < maxRuns) {
     try {
       const palOf = async (t: TileConfig) => ({ ...(await palette(resolveFinish(s.finishes, finishKey(t, 'floor')))), sheen: sheenOf(finishKey(t, 'floor'), 'floor') });
@@ -272,7 +289,7 @@ export async function wallPictures(s: PictureState, maxRuns = 2): Promise<{ name
 }
 
 /** The floor a 3D floor picture shows: the active plan room (or the first laid out), or the single room. */
-function floorPictureInput(s: PictureState): { name: string; tileConfig: TileConfig; input: FloorPictureInput } | null {
+export function floorPictureInput(s: PictureState): { name: string; tileConfig: TileConfig; input: FloorPictureInput } | null {
   if (s.plan) {
     if (!s.derived) return null;
     const room = s.plan.rooms.find((r) => r.id === s.activeRoomId && s.roomLayouts[r.id]) ?? s.plan.rooms.find((r) => s.roomLayouts[r.id]);
@@ -283,7 +300,8 @@ function floorPictureInput(s: PictureState): { name: string; tileConfig: TileCon
       input: { kind: 'plan', plan: s.plan, derived: s.derived, roomLayouts: s.roomLayouts, roomOrigins: s.roomOrigins, roomId: room.id },
     };
   }
-  if (!s.layout || !s.alignment || !s.weights) return null;
+  // 029 R4 — nobody is laying it.
+  if (s.floorOff || !s.layout || !s.alignment || !s.weights) return null;
   return {
     name: 'Floor',
     tileConfig: s.tileConfig,

@@ -8,9 +8,11 @@
  * `materialLines`, `supplierOrder`); this file words them and gives them ids
  * (Constitution I). Products are whatever those lists hold.
  */
+import { wallSizeText } from '../utils/wallText';
 import {
   movementJoints,
   resolveRun,
+  STAIR_PART,
   runQuality,
   runSetOut,
   showerSlope,
@@ -22,12 +24,13 @@ import {
   type RunAnchor,
   type RunLayout,
   type SettingItem,
+  type StairFlight,
   type TileConfig,
   type WallRun,
 } from '@tileflow/geometry';
 import type { BriefFormattedDTO, EstimateCategory, FactDTO, JobDTO, JobLineDTO, LayoutStatsDTO } from '@api/_lib/types';
 import { ALIGNMENTS } from '../components/Controls/OptimizationPanel';
-import { bandText, benchTexts, insideText, trimText } from '../components/Controls/RunStatsPanel';
+import { bandText, benchTexts, capTexts, insideText, trimText } from '../components/Controls/RunStatsPanel';
 import { PATTERNS } from '../components/Controls/TilePanel';
 import { FEATURE_NAMES, wallDisplay } from '../components/Controls/WallRunPanel';
 import { captureSurfaces } from '../components/Proposal/capture';
@@ -46,15 +49,20 @@ import { planWallNames } from '../store/planFeatures';
 import { settingsOf } from '../store/planHelpers';
 import { effectiveList } from '../store/priceListStore';
 import { effectiveSetOut } from '../store/shower';
-import { exposureFor, useJointPrefs } from '../store/showerPrefs';
+import { closerJoints, exposureFor, useJointPrefs } from '../store/showerPrefs';
 import { useTileFlowStore } from '../store/tileFlowStore';
+import { stairLayout, trimOf } from '../store/stairs';
+import { offcutText } from '../components/Stairs/stairOrders';
+import { boughtWith, stairBoxes, stairLines } from '../utils/stairOrder';
+import { FACE_NAME, faceText, stairFeet, stairLength, stairRows, stairSummary, stairWaste } from '../utils/stairText';
 import { boxesForOrders, ordersArea, type BoxOrder } from '../utils/boxes';
 import { materialLines, materialNeed } from '../utils/materials';
 import { formatArea, formatWaste, formatWithUnit, type MeasurementSystem } from '../utils/measurements';
 import { atticLine, bufferLabel, lineBoxes, productLines } from '../utils/order';
 import { runRows } from '../utils/runCheck';
-import { benchEdges, nicheEdges, runLines } from '../utils/runOrder';
+import { benchEdges, capEdges, nicheEdges, runLines } from '../utils/runOrder';
 import { rowText, sheetBoxSizes, sheetLines, buyText, type SheetLine } from '../utils/sheets';
+import { heatedRooms, heatText, roomHeat } from '../utils/heat';
 import { curbText, jointsNote, lengthText, mortarText, showerCheckRows, showerOrderText } from '../utils/shower';
 
 const store = () => useTileFlowStore.getState();
@@ -96,8 +104,8 @@ const baseId = (surfaceId: string) => surfaceId.split(':')[0];
 
 /** The rooms and runs behind some surfaces, by name: a border is part of its room, a niche of its run. */
 function placesOf(surfaces: Pick<OptionSurface, 'id'>[]): Map<string, string> {
-  const { plan, wallRuns } = store();
-  const name = (id: string) => plan?.rooms.find((r) => r.id === id)?.name ?? wallRuns.find((r) => r.id === id)?.name ?? 'Floor';
+  const { plan, wallRuns, stairs } = store();
+  const name = (id: string) => plan?.rooms.find((r) => r.id === id)?.name ?? wallRuns.find((r) => r.id === id)?.name ?? stairs.find((f) => f.id === id)?.name ?? 'Floor';
   return new Map(surfaces.map((s) => [baseId(s.id), name(baseId(s.id))]));
 }
 
@@ -221,6 +229,13 @@ export function roomJob(stats: LayoutStatsDTO, figures: BriefFormattedDTO): JobD
     if (shower.slope.ok) facts.push(fact('Also order for the shower', showerOrderText(shower.slope, inTubes(id) ? null : joints, system)));
   }
   if (joints) facts.push(fact('Movement joints', jointsNote(joints, system)));
+  // 044
+  const heat = room.heat && roomHeat(s, room, id, s.roomOrigins[id]);
+  if (heat) {
+    const t = heatText(heat, room.heat!, system);
+    if (t.heated) facts.push(fact('Electric floor heating', `${t.heated}; ${t.load}, for the electrician`));
+    checks.push(...t.notes.map((n) => `Floor heating: ${n}`));
+  }
 
   return bounded({ scope: 'room', name, covers: [name], note: scopeNote(id, plan ? name : 'the floor'), facts, products, checks });
 }
@@ -247,7 +262,7 @@ const inTubes = (roomId: string) => Boolean(useOrderStore.getState().setting?.se
 /** The joints where the app is showing them (016): off, they are nobody's figure yet. */
 function jointsFor(room: Room, tile: TileConfig, layout: LayoutResult | null) {
   const { joints, exposure } = useJointPrefs.getState();
-  return joints ? movementJoints(room, layout, tile, exposureFor(exposure, !!room.shower)) : null;
+  return joints ? movementJoints(room, layout, tile, exposureFor(exposure, closerJoints(room))) : null;
 }
 
 /** A run as laid: linked walls take their size from the plan. */
@@ -258,8 +273,57 @@ export function laidRun(runId: string): { run: WallRun; layout: RunLayout } | nu
   return stored && layout?.total ? { run: resolveRun(stored, plan, derived).run, layout } : null;
 }
 
-/** An open wall run, for the brief. Null until it is laid. */
+/** 042 — a flight of stairs, for the brief. It goes as a run does; its first fact says what it is. */
+function flightJob(f: StairFlight): JobDTO {
+  const system = store().system as MeasurementSystem;
+  const l = stairLayout(f);
+  const order = useOrderStore.getState();
+  const { surfaces } = captureSurfaces(captureStateNow(), order);
+  const boxes = sheetBoxSizes(store().boxSizes, order.sheets).order;
+  const lines = stairLines(f, bufferOf(order, 'run', f.id, f.tileConfig.pattern));
+  const rows = stairRows(f, l, system);
+  const offcuts = offcutText(l);
+  const facts = [
+    fact('Stairs', stairSummary(f, l, system)),
+    ...stairFacts([f], system),
+    ...l.faces.map((x) => fact(FACE_NAME[x.id], faceText(x, system).replace(/^[^·]+· /, ''))),
+    fact('Set out from', `the middle of the width, with a ${l.faces[0].on} ${f.shift ? `${stairLength(Math.abs(f.shift), system)} to the ${f.shift < 0 ? 'left' : 'right'} of it` : 'on it'}; the tile’s own edge at each nose, cut at the back`),
+    fact('Waste', formatWaste(stairWaste(f, l))),
+    ...rows.filter((r) => r.tone === 'good' && r.id !== 'waste').map((r) => fact({ side: 'Sides', back: 'Backs of the treads', foot: 'Feet of the risers', line: 'Joint line', note: 'Steps', waste: 'Waste' }[r.id], r.text)),
+    ...(offcuts ? [fact('Offcuts', offcuts)] : []),
+    ...materialFacts(f.id, surfaces, system),
+  ];
+  return bounded({
+    scope: 'run',
+    name: f.name,
+    covers: [f.name],
+    note: scopeNote(f.id, f.name),
+    facts,
+    products: lines.map((x) => ({
+      name: x.name,
+      facts: [
+        ...productFacts({ ...x, surface: `${f.id}:${x.id}`, ...(x.joined ? { boxes: (n: number | undefined) => stairBoxes(x, lines, n) } : {}) }, surfaces, boxes, system),
+        ...(x.joined ? [fact('Bought with', 'the treads: the same tile, so this is what the risers add to that order')] : []),
+      ],
+    })),
+    checks: rows.filter((r) => r.tone !== 'good' && r.id !== 'waste').map((r) => r.text),
+  });
+}
+
+/** The edges to finish, for the flights given. */
+function stairFacts(list: StairFlight[], system: MeasurementSystem): FactDTO[] {
+  const trimmed = list.filter((f) => f.edge === 'trim');
+  const tiled = list.filter((f) => f.edge === 'tile');
+  return [
+    ...(trimmed.length ? [fact('Stair edge trim', stairFeet(trimmed.reduce((a, f) => a + trimOf(f), 0), system))] : []),
+    ...(tiled.length ? [fact('Tile edges to finish on the stairs', stairFeet(tiled.reduce((a, f) => a + stairLayout(f).fronts.length + stairLayout(f).openSides, 0), system))] : []),
+  ];
+}
+
+/** An open wall run, or flight of stairs, for the brief. Null until it is laid. */
 export function runJob(runId: string): JobDTO | null {
+  const flight = store().stairs.find((f) => f.id === runId);
+  if (flight) return flightJob(flight);
   const laid = laidRun(runId);
   if (!laid) return null;
   const { run, layout } = laid;
@@ -283,7 +347,7 @@ export function runJob(runId: string): JobDTO | null {
   const facts = [
     // 038 — the band is a product of its own, so its area is not in the field's.
     fact('Tiled area', formatArea(layout.total.roomArea + (layout.band?.total.roomArea ?? 0), system)),
-    fact('Walls', run.panels.map((p, i) => `wall ${i + 1}: ${f(p.width)} × ${f(p.height)}`).join('; ')),
+    fact('Walls', run.panels.map((p, i) => `wall ${i + 1}: ${wallSizeText(p, f)}`).join('; ')),
     ...(corners.length ? [fact('Corners', corners.join('; '))] : []),
     fact('Alignment', alignmentLabel(run.alignment)),
     ...(run.alignment === 'optimize' ? [] : [fact('Set out from', runFrom(run, run.anchor, f))]),
@@ -292,6 +356,7 @@ export function runJob(runId: string): JobDTO | null {
       : []),
     ...(layout.band ? [fact('Accent band', bandText(layout, system)!)] : []),
     ...(layout.benches ? [fact('Bench', benchTexts(run, layout, system).join(' '))] : []),
+    ...(layout.caps ? [fact('Cap', capTexts(run, layout, system).join(' '))] : []),
     fact('Plumb lines', setOut.plumbs.map((p) => `wall ${wallNo(p.panelId)}: ${f(p.fromLeft)} from the left, ${f(p.fromRight)} from the right`).join('; ')),
     fact('Waste', formatWaste(layout.total.wastePercentage)),
     ...rows.filter((r) => r.id === 'smallest' || (r.id === 'rows' && r.tone === 'good')).map((r) => fact(r.id === 'smallest' ? 'Smallest cut' : 'Rows', r.text)),
@@ -346,7 +411,7 @@ export interface AppLine {
   basis: string;
   price: LinePrice;
   /** What the app counts here, so the model's own line for it is left out */
-  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | SettingItem;
+  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | 'heating' | SettingItem;
 }
 
 export interface EstimateJob {
@@ -380,7 +445,8 @@ export function estimateJob(): EstimateJob | null {
   };
 
   order.tiles.forEach((l, i) => {
-    const used = surfaces.filter((s) => s.product === l.product && (l.on === 'both' || s.kind === l.on));
+    // 042 — risers bought with their treads are on the treads' line.
+    const used = surfaces.filter((s) => s.product === l.product && (l.on === 'both' || (boughtWith(s, surfaces)?.kind ?? s.kind) === l.on));
     const words = l.perSheet !== null ? `${count(l.pieces, 'tile')}, ${buyText({ sheets: l.sheets!, pieces: l.perSheet, boxes: l.boxes, perBox: l.perBox && l.perBox / l.perSheet })}` : l.boxes !== null ? `${count(l.boxes, 'box', 'boxes')}${l.perBox ? ` of ${l.perBox}` : ''}` : null;
     lines.push({
       id: `tile:${i}`,
@@ -449,17 +515,19 @@ export function estimateJob(): EstimateJob | null {
   });
 
   const runs = store().wallRuns.map((r) => laidRun(r.id)).filter((r): r is NonNullable<typeof r> => r !== null);
-  const trim = surfaces.reduce((a, s) => a + (s.trimMm ?? 0), 0) + runs.reduce((a, r) => a + nicheEdges(r.layout) + benchEdges(r.layout), 0);
+  const trim = surfaces.reduce((a, s) => a + (s.trimMm ?? 0), 0) + runs.reduce((a, r) => a + nicheEdges(r.layout) + benchEdges(r.layout) + capEdges(r.layout), 0);
+  const flights = store().stairs;
+  const trimmed = flights.filter((f) => trimOf(f) > 0);
   // 040 — in stock lengths instead, when that is on.
   if (trim > 0 && !useOrderStore.getState().setting?.trim) {
     const qty = lenQty(trim, unit);
     lines.push({
       id: 'trim',
-      item: 'Edge trim on the walls',
+      item: !trimmed.length ? 'Edge trim on the walls' : runs.length ? 'Edge trim on the walls and stairs' : 'Edge trim on the stairs',
       category: 'other',
       quantity: qty,
       unit: LENGTH_UNIT[unit],
-      basis: runs.map((r) => `${r.run.name}: ${trimText(r.run, r.layout, system)}`).join('; '),
+      basis: [...runs.map((r) => `${r.run.name}: ${trimText(r.run, r.layout, system)}`), ...trimmed.map((f) => `${f.name}: ${stairFeet(trimOf(f), system)}`)].join('; '),
       price: each(list?.labour.trim !== undefined ? convertRate(list.labour.trim, list.unit, unit, 'length') : undefined, qty, LENGTH_UNIT[unit]),
       counts: 'trim',
     });
@@ -469,17 +537,21 @@ export function estimateJob(): EstimateJob | null {
   const sum = (of: OptionSurface[]) => of.reduce((a, s) => a + s.areaMm2, 0);
   const areaOf = (mm2: number) => Number(formatArea(mm2, system).split(' ')[0]);
   // 041 — a baseboard is counted with the floor's tile, but is no part of its area.
-  const floors = surfaces.filter((s) => s.kind === 'floor' && !s.id.endsWith(':base'));
+  // 042 — nor are treads a floor, or risers a wall: narrow faces take a tiler longer, so they are given apart.
+  const onStairs = surfaces.filter((s) => STAIR_PART.test(s.id));
+  const floors = surfaces.filter((s) => s.kind === 'floor' && !s.id.endsWith(':base') && !onStairs.includes(s));
   const bases = basesNow();
-  const walls = surfaces.filter((s) => s.kind === 'wall');
+  const walls = surfaces.filter((s) => s.kind === 'wall' && !onStairs.includes(s));
+  const whatOf = (s: OptionSurface) => (s.id.endsWith(':base') ? 'baseboard' : onStairs.includes(s) ? (s.kind === 'floor' ? 'stair treads' : 'stair risers') : s.kind);
   const groups = new Map<string, OptionSurface[]>();
   for (const s of surfaces) {
     // 041 — a baseboard apart from its floor, so the floor's area is the floor's.
-    const k = `${s.id.endsWith(':base') ? 'baseboard' : s.kind}|${s.product}|${s.tile.pattern}`;
+    const k = `${whatOf(s)}|${s.product}|${s.tile.pattern}`;
     groups.set(k, [...(groups.get(k) ?? []), s]);
   }
   const niches = surfaces.reduce((a, s) => a + (s.niches ?? 0), 0);
   const names = [...places.values()];
+  const heated = heatedRooms(captureStateNow()).filter((r) => r.plan.picks.length > 0);
   const job = bounded({
     scope: 'job',
     name: 'the whole job',
@@ -489,12 +561,14 @@ export function estimateJob(): EstimateJob | null {
       ...(floors.length ? [fact('Floor area', formatArea(sum(floors.filter((x) => !x.id.endsWith(':curb'))), system))] : []),
       ...(floors.some((x) => x.id.endsWith(':curb')) ? [fact('Curb tile', formatArea(sum(floors.filter((x) => x.id.endsWith(':curb'))), system))] : []),
       ...(walls.length ? [fact('Wall area', formatArea(sum(walls), system))] : []),
+      ...(onStairs.length ? [fact('Stairs area', formatArea(sum(onStairs), system)), fact('Stairs', flights.map((f) => `${f.name}: ${stairSummary(f, stairLayout(f), system)}`).join('; ')), ...stairFacts(flights, system)] : []),
       ...(bases.length ? [baseFact(bases, system)] : []),
       ...(niches ? [fact('Niches', String(niches))] : []),
       ...(showers.length ? [fact('Sloped shower floors', showers.map((s) => s.name).join(', '))] : []),
+      ...(heated.length ? [fact('Electric floor heating', `under ${heated.map((r) => places.get(r.id) ?? 'Floor').join(', ')}, ${formatArea(heated.reduce((a, r) => a + r.plan.heatedMm2, 0), system)} heated`)] : []),
     ],
     products: [...groups.values()].map((g) => ({
-      name: `${tileSize(g[0].tile, system)}, ${g[0].id.endsWith(':base') ? 'baseboard' : g[0].kind}`,
+      name: `${tileSize(g[0].tile, system)}, ${whatOf(g[0])}`,
       facts: [
         fact('Pattern', patternLabel(g[0].tile.pattern)),
         fact('Grout joint', groutWidth(g[0].tile.grout, system)),
@@ -512,7 +586,7 @@ export function estimateJob(): EstimateJob | null {
     surfaces,
     skipped,
     system,
-    areas: [sum(floors.filter((x) => !x.id.endsWith(':curb'))), sum(walls), sum(surfaces)].filter((a) => a > 0).map(areaOf),
+    areas: [sum(floors.filter((x) => !x.id.endsWith(':curb'))), sum(walls), sum(onStairs), sum(surfaces)].filter((a) => a > 0).map(areaOf),
     areaM2: sum(surfaces) / 1e6,
     patterns: [...new Set(surfaces.map((s) => s.tile.pattern))],
     places: places.size,

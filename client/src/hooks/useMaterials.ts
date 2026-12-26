@@ -8,20 +8,26 @@ import { useJointPrefs } from '../store/showerPrefs';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { captureSurfaces, geometrySig, REGION_SUFFIX } from '../components/Proposal/capture';
 import { materialLines, type JobExtras } from '../utils/materials';
+import { heatedRooms } from '../utils/heat';
 import { needsPlaces, settingPlaces } from '../utils/setting';
 
 /**
- * 040 — what the job has on beside tile, and its geometry; null with nothing on.
+ * 040 — what the job has on beside tile, and its geometry (044: and its heated floors); null with nothing on.
  * For a proposal option, give its surfaces: rooms that have changed since are
  * not its geometry.
  */
 export function jobExtras(option?: OptionSurface[]): JobExtras | null {
   const order = useOrderStore.getState();
-  const { setting } = order;
-  if (!setting || !Object.keys(setting).length) return null;
+  const setting = order.setting ?? {};
   const now = captureStateNow();
+  const heat = heatedRooms(now);
+  if (!Object.keys(setting).length && !heat.length) return null;
   const same = !option || geometrySig(option) === geometrySig(captureSurfaces(now, order).surfaces);
-  return { setting, places: !needsPlaces(setting) ? [] : same ? settingPlaces(now, useJointPrefs.getState().exposure) : null };
+  return {
+    setting,
+    places: !needsPlaces(setting) && !now.stairs?.length ? [] : same ? settingPlaces(now, useJointPrefs.getState().exposure) : null,
+    ...(heat.length ? { heat: same ? heat : null } : {}),
+  };
 }
 
 /** `jobExtras`, kept up to date. */
@@ -30,8 +36,9 @@ export function useJobExtras(option?: OptionSurface[]): JobExtras | null {
   const setting = useOrderStore((s) => s.setting);
   const exposure = useJointPrefs((s) => s.exposure);
   const room = useTileFlowStore((s) => s.room);
+  const plan = useTileFlowStore((s) => s.plan);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => jobExtras(option), [surfaces, option, setting, exposure, room]);
+  return useMemo(() => jobExtras(option), [surfaces, option, setting, exposure, room, plan]);
 }
 
 /** 040 — the job's sealant is counted in tubes for this floor (the one on screen), so its length is not a second thing to buy. */

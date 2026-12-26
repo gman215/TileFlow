@@ -13,6 +13,7 @@ import type {
 import { toLayoutRoom, groupFrame, resolveRun } from '@tileflow/geometry';
 import { workerFailed } from '../offline/updates';
 import { useTileFlowStore, layoutRoom } from '../store/tileFlowStore';
+import { unheated } from '../store/heat';
 import { settingsOf } from '../store/planHelpers';
 
 let requestCounter = 0;
@@ -49,7 +50,7 @@ function planJobs(
         const room = plan.rooms.find((r) => r.id === id);
         const d = derived.rooms.get(id);
         const lr = room && d ? toLayoutRoom(d, room) : null;
-        return lr ? { roomId: id, room: lr.room, origin: lr.origin } : null;
+        return lr ? { roomId: id, room: unheated(lr.room), origin: lr.origin } : null;
       })
       .filter((m): m is NonNullable<typeof m> => m !== null);
     g.roomIds.forEach((id) => grouped.add(id));
@@ -78,7 +79,8 @@ function planJobs(
   for (const room of plan.rooms) {
     if (grouped.has(room.id)) continue;
     const d = derived.rooms.get(room.id);
-    const lr = d ? toLayoutRoom(d, room) : null;
+    const laid = d ? toLayoutRoom(d, room) : null;
+    const lr = laid && { ...laid, room: unheated(laid.room) };
     if (!lr) {
       idle.push(room.id);
       continue;
@@ -349,7 +351,7 @@ export function useLayoutWorker() {
         viewEpoch: state.viewEpoch,
         inPlan: Boolean(state.plan),
         // 017 — with the border and rug attached (single room)
-        room: layoutRoom(state),
+        room: unheated(layoutRoom(state)),
         tileConfig: state.tileConfig,
         optimizationConfig: state.optimizationConfig,
         alignment: state.alignment,
@@ -423,7 +425,7 @@ export function useLayoutWorker() {
     const st = useTileFlowStore.getState();
     const { plan, tileConfig, optimizationConfig, alignment } = st;
     if (plan) dispatchPlan();
-    else dispatch(layoutRoom(st), tileConfig, optimizationConfig, alignment);
+    else dispatch(unheated(layoutRoom(st)), tileConfig, optimizationConfig, alignment);
     dispatchRuns();
   }, [dispatch, dispatchPlan, dispatchRuns]);
 

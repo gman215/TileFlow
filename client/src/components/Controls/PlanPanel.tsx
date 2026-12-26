@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { LocationLine, TileConfig } from '@tileflow/geometry';
 import { polygonArea, polygonPerimeter, totalThickness, IMPERIAL_ASSEMBLY_IDS, METRIC_ASSEMBLY_IDS } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { baseTilesIn, tileTotals, wallTotals } from '../../store/planHelpers';
+import { baseTilesIn, tileTotals, stairTotals, wallTotals } from '../../store/planHelpers';
 import { roomFeatureNotes } from '../../store/planFeatures';
 import { productBoxes } from '../../utils/boxes';
 import { useSheets } from '../../hooks/useSheets';
@@ -91,11 +91,12 @@ export default function PlanPanel() {
   // 014 AC-6.4 — wall runs as rows of their own, never summed with the floor.
   const wallRuns = useTileFlowStore((s) => s.wallRuns);
   const runLayouts = useTileFlowStore((s) => s.runLayouts);
+  const stairs = useTileFlowStore((s) => s.stairs);
   const bufferOf = useBufferOf();
   const totals = useMemo(
     () =>
       plan
-        ? [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf)].map((t) => ({
+        ? [...tileTotals(plan, derived, roomLayouts, bufferOf), ...wallTotals(wallRuns, runLayouts, bufferOf), ...stairTotals(stairs, bufferOf)].map((t) => ({
             ...t,
             label: `${formatDisplayFromMM(t.tileConfig.width, tileDims.unit, tileDims.imperialFormat)} × ${formatDisplayFromMM(
               t.tileConfig.height,
@@ -104,7 +105,7 @@ export default function PlanPanel() {
             )} · ${t.tileConfig.pattern}${t.region ? ` · ${t.region.toLowerCase()}` : ''}${t.walls ? ' · walls' : ''}`,
           }))
         : [],
-    [plan, derived, roomLayouts, wallRuns, runLayouts, bufferOf, tileDims.unit, tileDims.imperialFormat]
+    [plan, derived, roomLayouts, wallRuns, runLayouts, stairs, bufferOf, tileDims.unit, tileDims.imperialFormat]
   );
 
   if (!plan || !derived) return null;

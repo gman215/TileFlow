@@ -8,6 +8,7 @@
  * wall being looked at is always seen from its tiled side.
  */
 
+import { panelOutline } from './top';
 import type { PanelFrame, Vec3 } from './fold';
 import { toWorld } from './fold';
 
@@ -54,7 +55,7 @@ function fitDistance(points: Vec3[], target: Vec3, dir: Vec3, fovDeg = CAMERA_FO
   return d * MARGIN;
 }
 
-const corners = (f: PanelFrame) => [toWorld(f, 0, f.height), toWorld(f, f.width, f.height), toWorld(f, 0, 0), toWorld(f, f.width, 0)];
+const corners = (f: PanelFrame) => (f.top ? panelOutline(f).vertices.map((v) => toWorld(f, v.x, v.y)) : [toWorld(f, 0, f.height), toWorld(f, f.width, f.height), toWorld(f, 0, 0), toWorld(f, f.width, 0)]);
 
 /** Width-weighted mean of the walls' normals: which way the run opens. */
 export function openingDirection(frames: PanelFrame[]): Vec3 {

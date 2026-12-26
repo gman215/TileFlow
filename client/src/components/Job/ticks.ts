@@ -26,6 +26,8 @@ export interface TickRow {
   notch?: { width: number; height: number };
   /** 041 */
   mitre?: string;
+  /** 043 */
+  slant?: { angle: number; off: { corner: string; across: number; down: number }[] };
   count: number;
 }
 
@@ -49,7 +51,7 @@ const r = (mm: number) => Math.round(mm * 10);
 
 export function cutListSignature(rows: TickRow[]): string {
   const text = rows
-    .map((row) => [row.id, row.kind + (row.mitre ? ` ${row.mitre}` : ''), row.variant ?? '', r(row.width), r(row.height), row.notch ? `${r(row.notch.width)}x${r(row.notch.height)}` : '', row.count].join('|'))
+    .map((row) => [row.id, row.kind + (row.mitre ? ` ${row.mitre}` : '') + (row.slant ? ` ${row.slant.angle.toFixed(1)}${row.slant.off.map((c) => ` ${c.corner} ${r(c.across)}x${r(c.down)}`).join('')}` : ''), row.variant ?? '', r(row.width), r(row.height), row.notch ? `${r(row.notch.width)}x${r(row.notch.height)}` : '', row.count].join('|'))
     .join(';');
   return `${rows.length}-${fnv1a(text)}`;
 }
