@@ -208,6 +208,24 @@ describe('a bench and a curb in the joints and edges', () => {
     expect(benchEdges(layout)).toBe(p.nicheEdge);
   });
 
+  it('takes a bench in a corner off the foot of the wall beside it', () => {
+    const panels = (bench: object, on: number) => ['a', 'b', 'c'].map((id, i) => ({ id, width: 1500, height: 2000, features: [], corner: 'inside', ...(i === on ? { bench: { on: true, side: 'left', offset: 0, height: 450, depth: 380, ...bench } } : {}) }));
+    const at = (bench: object, on: number) => {
+      const run = { id: 'w', name: 'Shower', tileConfig: tile, weights: W, alignment: 'center-grout', panels: panels(bench, on) } as unknown as WallRun;
+      const layout = layoutRun(run, { weights: W } as never);
+      expect(layout.benches).toHaveLength(1);
+      return runPlace(run, layout, null, null);
+    };
+    // Wall to wall on the middle wall: its front is as long as the wall, and stands on 380 of each neighbour's foot.
+    expect(at({}, 1).edge).toBe(4500 - 760);
+    // At the left corner only: the end that shows adds its own foot, the other covers 380 of wall a.
+    expect(at({ width: 700 }, 1).edge).toBe(4500 + 380 - 380);
+    // Clear of both corners: nothing beside it is covered.
+    expect(at({ width: 700, offset: 200 }, 1).edge).toBe(4500 + 760);
+    // On the first wall, its far end meets wall b and its near end has no neighbour.
+    expect(at({ side: 'right', width: 700 }, 0).edge).toBe(4500 + 380 - 380);
+  });
+
   it('counts a tiled curb on its floor, and leaves it out with the floor', () => {
     const room: Room = { width: 1000, height: 1200, shower: { drain: { kind: 'point', x: 500, y: 600, width: 100, length: 100 }, slope: 1 / 48, curb: { wall: 2, height: 100 } } } as unknown as Room;
     const curb = { length: 1000, height: 100, width: 125 };

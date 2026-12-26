@@ -177,13 +177,18 @@ export function boardedToward(plan: Plan, derived: DerivedFloors, wallId: string
 /** `run` with its plan walls resolved (`resolveRun`). */
 export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, derived: DerivedFloors | null): SettingPlace {
   const out: SettingPlace = { id: run.id, kind: 'wall', edge: 0, onRooms: [], corners: 0, field: 0, sloped: false, boarded: 0, nicheEdge: 0 };
+  // What the bench on wall `j` covers of the foot of the wall its `side` end meets.
+  const hidden = (j: number, side: 'left' | 'right') => {
+    const b = layout.benches?.find((x) => x.panelId === run.panels[j]?.id);
+    return b && !b.faces.some((f) => f.id === side) ? b.depth : 0;
+  };
   run.panels.forEach((p, i) => {
     const next = run.panels[i + 1];
     if (next && p.corner !== 'outside') out.corners += sharedEdge(p, next).both;
     // 039 — a bench's front stands where the wall's foot was; an end that shows adds its own foot.
     const bench = layout.benches?.find((b) => b.panelId === p.id);
     const ends = bench?.faces.filter((f) => f.id === 'left' || f.id === 'right') ?? [];
-    const foot = p.width + (bench ? ends.length * bench.depth : 0);
+    const foot = p.width + (bench ? ends.length * bench.depth : 0) - hidden(i - 1, 'right') - hidden(i + 1, 'left');
     // Its top meets the wall behind and, at an end that does not show, the wall beside; an end that shows meets the wall behind.
     if (bench) out.corners += bench.box.width + (2 - ends.length) * bench.depth + ends.reduce((a, f) => a + f.height, 0);
     const room = p.source && derived?.rooms.get(p.source.roomId)?.status === 'ok' ? p.source : null;
