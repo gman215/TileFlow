@@ -548,6 +548,9 @@ export type WallTop =
       at?: number;
     };
 
+/** 043 — a sloping stretch of a wall's top, left to right */
+export type Slope = [Vec2, Vec2];
+
 /** 039 — a box standing against a wall, tiled on its faces. Turning `on` off keeps the rest. */
 export interface WallBench {
   on: boolean;
@@ -742,6 +745,8 @@ export interface RunLayout {
     offset: { x: number; y: number };
     /** 038 — the offset of the field above the band; `offset` is then that of the field below */
     above?: { x: number; y: number };
+    /** 043 — where its top slopes, panel coordinates (y down); absent when level */
+    slopes?: Slope[];
     result: LayoutResult;
   }[];
   holes: RunHole[];

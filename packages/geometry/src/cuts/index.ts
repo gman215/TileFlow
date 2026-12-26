@@ -21,6 +21,16 @@ export { setOutLines, type SetOut, type SetOutLine } from './setout';
  */
 export type CutKind = 'straight' | 'corner' | 'notched' | 'angled' | 'shave';
 
+/** 043 — a cut along a wall's sloped top, as the piece sits on the wall. */
+export interface Slant {
+  /** From level, degrees */
+  angle: number;
+  /** The top corners cut off the piece's box: how far along its top, how far down its side, mm. Empty when that does not say it all. */
+  off: { corner: 'left' | 'right'; across: number; down: number }[];
+  /** The piece itself where `off` is empty, from the top left of its box, y down */
+  outline?: Vec2[];
+}
+
 export interface CutPiece {
   tileId: number;
   /** Index into the tile's `pieces` */
@@ -43,6 +53,8 @@ export interface CutPiece {
    * when the notch is not one rectangle at a corner (a U, two notches).
    */
   notch?: { width: number; height: number };
+  /** 043 — on a wall whose top slopes only */
+  slant?: Slant;
   /** A point well inside the piece, layout coords — where its label goes */
   labelAt: Vec2;
   /** About the largest square label that fits at `labelAt`, mm */
@@ -60,6 +72,8 @@ export interface CutGroup {
   width: number;
   height: number;
   notch?: { width: number; height: number };
+  /** 043 — lengths rounded as the size is */
+  slant?: Slant;
   /** Pieces in the group */
   count: number;
   /** Distinct tiles cut to make them (a doorway can split one tile in two) */
@@ -280,6 +294,9 @@ export function cutLabel(index: number): string {
   return s;
 }
 
+const slantKey = (s: Slant, step: number) =>
+  `|s${s.off.map((c) => `${c.corner}${Math.round(c.across / step)},${Math.round(c.down / step)}`).join(';')}${(s.outline ?? []).map((v) => `${Math.round(v.x / step)},${Math.round(v.y / step)}`).join(';')}`;
+
 /**
  * Pieces that are the same cut, to `stepMM` — the precision the installer
  * marks to (1 mm, or 1/16″) — share a label (AC-1.3). Most common first, then
@@ -290,7 +307,7 @@ export function groupCuts(pieces: CutPiece[], stepMM: number): CutGroup[] {
   const byKey = new Map<string, CutPiece[]>();
   for (const p of pieces) {
     const n = p.notch ? `|${Math.round(p.notch.width / step)}|${Math.round(p.notch.height / step)}` : '';
-    const key = `${p.variant ?? ''}|${p.part ?? ''}|${p.kind}|${Math.round(p.width / step)}|${Math.round(p.height / step)}${n}`;
+    const key = `${p.variant ?? ''}|${p.part ?? ''}|${p.kind}|${Math.round(p.width / step)}|${Math.round(p.height / step)}${n}${p.slant ? slantKey(p.slant, step) : ''}`;
     const list = byKey.get(key);
     if (list) list.push(p);
     else byKey.set(key, [p]);
@@ -307,6 +324,7 @@ export function groupCuts(pieces: CutPiece[], stepMM: number): CutGroup[] {
       ...(first.notch
         ? { notch: { width: Math.round(first.notch.width / step) * step, height: Math.round(first.notch.height / step) * step } }
         : {}),
+      ...(first.slant ? { slant: { ...first.slant, off: first.slant.off.map((c) => ({ ...c, across: Math.round(c.across / step) * step, down: Math.round(c.down / step) * step })) } } : {}),
       count: list.length,
       tiles: new Set(list.map((p) => p.tileId)).size,
       pieces: list,

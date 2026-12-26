@@ -31,7 +31,8 @@ import type { LayoutRoom } from '../plan/adapter';
 import { boundingBox, pointInPolygon, polygonCentroid } from '../utils/math';
 import { bandLayer, describeBand, nicheAbove, offsetAbove, partAt, planBand, tilesIn } from './band';
 import { layoutBench } from './bench';
-import { lowestOver } from './top';
+import { lowestOver, slopes } from './top';
+import { smallestOffSlope } from './slant';
 import { layoutNiche } from './niche';
 import { runSurfaces, toElevation, type PanelSurface, type RunSurfaces } from './surface';
 
@@ -213,6 +214,13 @@ export function bottomCourse(startHeight: number, pitch: number, bottom: number)
   return Math.min(rem < 1e-6 || pitch - rem < 1e-6 ? pitch : rem, bottom);
 }
 
+/** 043 — how the search measures the smallest cut where a top slopes; as it always has where none does. */
+const smallest = (panels: PanelSurface[]) => {
+  if (!panels.some((p) => p.top)) return undefined;
+  const on = panels.map(slopes);
+  return (l: LayoutResult, i: number) => (on[i].length ? smallestOffSlope(l, on[i]) : l.cutTileCount > 0 ? l.smallestCutPiece : Infinity);
+};
+
 export function layoutRun(
   run: WallRun,
   config: OptimizationConfig,
@@ -277,7 +285,7 @@ export function layoutRun(
   // With one segment that search is also the answer.
   let y0: number;
   if (run.alignment === 'optimize') {
-    const search = optimizeGroup(members({ panels: surfaces.panels }), tile, { ...config, weights, lockOffsetY: lockY }, 'optimize', frame);
+    const search = optimizeGroup(members({ panels: surfaces.panels }), tile, { ...config, weights, lockOffsetY: lockY }, 'optimize', frame, smallest(surfaces.panels));
     y0 = search.offset.y;
     firstOffset = search.offset;
     if (segs.length === 1) {
@@ -303,7 +311,7 @@ export function layoutRun(
     let offset: { x: number; y: number };
     let layouts: LayoutResult[];
     if (run.alignment === 'optimize') {
-      const search = optimizeGroup(members(seg), tile, { ...config, weights, lockOffsetY: y0 }, 'optimize', segFrame);
+      const search = optimizeGroup(members(seg), tile, { ...config, weights, lockOffsetY: y0 }, 'optimize', segFrame, smallest(seg.panels));
       offset = search.offset;
       layouts = search.layouts;
     } else {
@@ -406,7 +414,7 @@ export function layoutRun(
   const panels = final.panels.map((p) => {
     const { frame: f, offset } = placed.get(p.panelId)!;
     const above = strips.has(p.panelId) ? { above: offsetAbove(plan!, tile, H, f, offset) } : {};
-    return { panelId: p.panelId, x0: p.x0, setOut: f.origin, offset, ...above, result: results.get(p.panelId)! };
+    return { panelId: p.panelId, x0: p.x0, setOut: f.origin, offset, ...above, ...(p.top ? { slopes: slopes(p) } : {}), result: results.get(p.panelId)! };
   });
   // 032 — the insides of the niches that are laid, on the wall's final set-out.
   const interiors = final.panels.flatMap((p) =>

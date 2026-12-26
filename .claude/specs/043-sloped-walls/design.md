@@ -9,10 +9,11 @@
 3. **A top that cannot be** (a plan wall that got shorter) is laid level at `height`, with an issue: high, not short.
 4. **Outline = the room's shape.** The engine already lays any outline; lattice, frame and run height H do not move.
 5. **Angled cuts** (`walls/slant.ts`). Only on walls with a sloped top: a piece with an edge on the slope is `angled`,
-   even when the corner lost is too small for the cut list's rectangle test, and carries `slant`: the angle to the tile's level side, and each corner cut off, with
-   its two legs. Same corner, legs and size: one letter. Floors keep their list as it was.
+   even when the corner lost is too small for the cut list's rectangle test, and carries `slant`: the angle from level,
+   and each corner cut off with its two legs. A turned or notched piece has the angle only, and is kept apart by its outline.
+   The laid run says where its walls slope (`panels[].slopes`), so readers of a layout need nothing else. Same corner, legs and size: one letter. Floors keep their list as it was.
 6. **Thin cuts.** A piece on the slope is measured as if the wall were a rectangle: thin only if its side, bottom or band
-   makes it thin. It falls at a new spot, `slope`; its loss is a new cause.
+   makes it thin. Its loss is a new cause, `slope`. What this misses: a strip left between a window and the slope.
 7. **"Best fit"** scores the smallest cut leaving out pieces on the slope: their points are there at every offset, so with them
    in, the search could not see a sliver at the floor. `optimizeGroup` takes an optional measure; without it nothing changes.
 8. **The cap** is laid as a bench's top (039): whole tile edge at the front, cut at the back; strips share tiles as in 032.

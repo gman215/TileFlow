@@ -95,7 +95,7 @@ export default function RunCards() {
 function verdict(o: RunOption, system: MeasurementSystem): { tone: Tone; text: string } {
   const q = o.quality;
   if (q.thin.count > 0) return { tone: 'warn', text: `Thin cuts (${formatCut(q.thin.smallestMm, system)}) at ${spotWords(q.thin.at[0]).replace(/^round /, '')}` };
-  if (!q.smallestCut) return { tone: 'good', text: 'No cut tiles' };
+  if (!q.smallestCut) return { tone: 'good', text: q.slope?.count ? 'Only cuts along the slope' : 'No cut tiles' };
   return { tone: 'good', text: `Smallest cut ${formatCut(q.smallestCut.mm, system)} — fine` };
 }
 

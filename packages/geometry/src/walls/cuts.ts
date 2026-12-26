@@ -9,7 +9,8 @@
  */
 
 import type { RunHole, RunLayout, TileConfig, WallRun } from '../types';
-import { cutPieces, groupCuts, type CutGroup, type CutPiece } from '../cuts';
+import { groupCuts, type CutGroup, type CutPiece } from '../cuts';
+import { wallCutPieces } from './slant';
 import { nicheCuts, type NicheCutList } from './niche';
 import { benchCuts, type BenchCutList } from './bench';
 import { runSurfaces, type RunSurfaces } from './surface';
@@ -39,7 +40,7 @@ export interface RunCutList {
 /** Every cut piece in the run, grouped to `stepMM`, and the drilled holes. */
 export function runCutList(layout: RunLayout, tile: TileConfig, stepMM: number): RunCutList {
   const pieces: RunCutPiece[] = layout.panels.flatMap((p) =>
-    cutPieces(p.result, tile).map((piece) => ({ ...piece, panelId: p.panelId }))
+    wallCutPieces(p.result, tile, p.slopes).map((piece) => ({ ...piece, panelId: p.panelId }))
   );
   const groups = groupCuts(pieces, stepMM) as RunCutList['groups'];
   const order = new Map(layout.panels.map((p, i) => [p.panelId, i]));
@@ -50,10 +51,10 @@ export function runCutList(layout: RunLayout, tile: TileConfig, stepMM: number):
 }
 
 /** The band's cuts over all the walls: a size is one cut however many walls want it. */
-export function bandCuts(layout: Pick<RunLayout, 'band'>, stepMM: number): BandCutGroup[] {
+export function bandCuts(layout: Pick<RunLayout, 'band' | 'panels'>, stepMM: number): BandCutGroup[] {
   const b = layout.band;
   if (!b) return [];
-  const pieces: RunCutPiece[] = b.panels.flatMap((p) => cutPieces(p.result, b.tileConfig).map((piece) => ({ ...piece, panelId: p.panelId })));
+  const pieces: RunCutPiece[] = b.panels.flatMap((p) => wallCutPieces(p.result, b.tileConfig, layout.panels.find((q) => q.panelId === p.panelId)?.slopes).map((piece) => ({ ...piece, panelId: p.panelId })));
   return (groupCuts(pieces, stepMM) as BandCutGroup[]).map((g, i) => ({ ...g, label: `b${i + 1}` }));
 }
 

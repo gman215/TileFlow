@@ -8,9 +8,11 @@
  * (Constitution I); the client only words it.
  */
 
-import type { AlignmentMode, LayoutResult, OptimizationConfig, Polygon, RunAnchor, RunLayout, TileConfig, WallFeatureKind, WallRun } from '../types';
+import type { Slope, PlacedTile, AlignmentMode, LayoutResult, OptimizationConfig, Polygon, RunAnchor, RunLayout, TileConfig, WallFeatureKind, WallRun } from '../types';
 import { tileFaceArea } from '../types';
-import { cutPieces } from '../cuts';
+import { cutPieces, type CutPiece } from '../cuts';
+import { levelHeight } from './top';
+import { slantEdges } from './slant';
 import { measureCut, SLIVER_FRACTION, PREVIEW_TILE_CAP } from '../cuts/quality';
 import { rectToPolygon } from '../utils/math';
 import { coursesOf, layoutRun } from './layout';
@@ -91,7 +93,9 @@ export type WasteCause =
       share: number;
       /** The nearest height for it that leaves the course below whole, mm */
       lineUp?: number;
-    };
+    }
+  /** 043 — cut to a sloped top: no set-out saves it */
+  | { kind: 'slope'; share: number };
 
 export interface RunQuality {
   wastePct: number;
@@ -100,14 +104,16 @@ export interface RunQuality {
   smallestCut: { mm: number; at: RunSpot } | null;
   thin: { count: number; smallestMm: number; at: RunSpot[] };
   /** Null for patterns with no level rows (herringbone, 45° diagonal, hexagon) */
-  rows: { top: RunRow | null; bottom: RunRow | null; tileHeight: number } | null;
+  rows: { top: RunRow | null; bottom: RunRow | null; tileHeight: number; /** 043 — no wall has a level stretch of top, so there is no top row */ noTop?: true } | null;
+  /** 043 — pieces cut along sloped tops; absent when all are level. Their points are no fault of the set-out: `thin` and `smallestCut` measure them only where a side, the bottom or the band cuts them too. */
+  slope?: { count: number };
   corners: RunCorner[];
   /** 014's advice: a niche just off the joints, a sliver under the ledger */
   warnings: RunWarning[];
   waste: {
     /** Lost tile area, mm² — Σ (tile face − laid area) over cut tiles */
     lost: number;
-    parts: { sides: number; rows: number; features: number; other: number; /** 038 */ band?: number };
+    parts: { sides: number; rows: number; features: number; other: number; /** 038 */ band?: number; /** 043 */ slope?: number };
     /** The biggest cause, and the second when it is at least a fifth of the loss */
     causes: WasteCause[];
   };
@@ -176,6 +182,34 @@ function atBand(ctx: Ctx, panel: number, pb: Box, ob: Box): boolean {
   return (pb.minY > ob.minY + LEN_TOL && Math.abs(pb.minY - e.below) <= EDGE) || (pb.maxY < ob.maxY - LEN_TOL && Math.abs(pb.maxY - e.above) <= EDGE);
 }
 
+/**
+ * 043 — a tile cut by a sloped top, as if the wall were level there: its box
+ * where only a side, the bottom and the band have cut it. What is thin about
+ * it is thin all along that side.
+ */
+function levelBox(ctx: Ctx, panel: number, pb: Box, ob: Box): Box {
+  const s = ctx.surfaces.panels[panel];
+  const e = cutEdges(pb, ob, s);
+  const b = ctx.bandEdges.get(panel);
+  const out = { ...ob };
+  if (e.left) out.minX = pb.minX;
+  if (e.right) out.maxX = pb.maxX;
+  if (e.bottom || (b && pb.maxY < ob.maxY - LEN_TOL && Math.abs(pb.maxY - b.above) <= EDGE)) out.maxY = pb.maxY;
+  return out;
+}
+
+/** A piece's cut as `measureCut` has it; one on a slope by its level box, or null when only the slope cuts it. */
+function measureOnWall(ctx: Ctx, panel: number, piece: CutPiece, t: PlacedTile, slopes: Slope[] | undefined, tile: TileConfig): { mm: number; thin: boolean; box?: Polygon } | null {
+  const poly = t.pieces?.[piece.piece] ?? t.clipped;
+  if (!slantEdges(t, poly, slopes).length) return measureCut(piece, tile);
+  if (!square(t.original)) return null;
+  const ob = bbox([t.original]);
+  const b = levelBox(ctx, panel, bbox([poly]), ob);
+  const cuts = [[b.maxX - b.minX, ob.maxX - ob.minX], [b.maxY - b.minY, ob.maxY - ob.minY]].filter(([mm, full]) => mm < full - LEN_TOL);
+  if (!cuts.length) return null;
+  return { mm: Math.min(...cuts.map((c) => c[0])), thin: cuts.some(([mm, full]) => mm / full < SLIVER_FRACTION), box: rectToPolygon(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY) };
+}
+
 function sideSpot(ctx: Ctx, panel: number, side: 'left' | 'right'): RunSpot {
   const n = ctx.surfaces.panels.length;
   const corner = side === 'left' ? panel - 1 : panel;
@@ -221,13 +255,7 @@ function square(poly: Polygon): boolean {
   });
 }
 
-/**
- * Read a laid run. `surfaces` must be the run's own (`runSurfaces(run)`); the
- * run is the resolved one the layout was made from.
- */
-export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurfaces = runSurfaces(run)): RunQuality {
-  const tile = run.tileConfig;
-  const A = tileFaceArea(tile);
+function contextOf(run: WallRun, layout: RunLayout, surfaces: RunSurfaces): Ctx {
   const drilled = new Set(layout.holes.map((h) => h.featureId));
   const ctx: Ctx = { run, surfaces, cutFeatures: new Map(), bandEdges: new Map() };
   for (const b of layout.band?.panels ?? []) ctx.bandEdges.set(surfaces.panels.findIndex((s) => s.panelId === b.panelId), { above: b.top - layout.band!.gap, below: b.bottom + layout.band!.gap });
@@ -235,6 +263,20 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
     ...s.features.filter((f) => !drilled.has(f.id)),
     ...(s.covered ?? []).map((r) => ({ id: `${BENCH}${r.bench}`, polygon: rectToPolygon(r.x, r.y, r.width, r.height) })),
   ]));
+  return ctx;
+}
+
+/**
+ * Read a laid run. `surfaces` must be the run's own (`runSurfaces(run)`); the
+ * run is the resolved one the layout was made from.
+ */
+export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurfaces = runSurfaces(run)): RunQuality {
+  const tile = run.tileConfig;
+  const A = tileFaceArea(tile);
+  const ctx = contextOf(run, layout, surfaces);
+  const sloped = surfaces.panels.some((p) => p.top);
+  let onSlope = 0;
+  let slopeLoss = 0;
   const courses = coursesOf(tile);
   const rowTile = 'reason' in courses ? 0 : courses.bottom;
 
@@ -265,12 +307,13 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
 
     // ── Cuts: the narrowest, the thin ones and where ──
     for (const piece of cutPieces(result, tile)) {
-      const cut = measureCut(piece, tile);
-      if (!cut) continue;
       const t = tiles.get(piece.tileId);
       if (!t) continue;
       const poly = t.pieces?.[piece.piece] ?? t.clipped;
-      const at = spotOf(ctx, panel, poly, t.original);
+      if (entry.slopes && slantEdges(t, poly, entry.slopes).length) onSlope++;
+      const cut = measureOnWall(ctx, panel, piece, t, entry.slopes, tile);
+      if (!cut) continue;
+      const at = spotOf(ctx, panel, cut.box ?? poly, t.original);
       if (!smallestCut || cut.mm < smallestCut.mm) smallestCut = { mm: cut.mm, at };
       if (cut.thin) {
         thinCount++;
@@ -286,7 +329,9 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
       const polys = t.pieces?.length ? t.pieces : [t.clipped];
       if (polys.every((p) => p.vertices.length < 3)) continue;
       const ob = bbox([t.original]);
-      const cb = bbox(polys.filter((p) => p.vertices.length >= 3));
+      const slant = entry.slopes !== undefined && polys.some((p) => p.vertices.length >= 3 && slantEdges(t, p, entry.slopes).length > 0);
+      const laid = bbox(polys.filter((p) => p.vertices.length >= 3));
+      const cb = slant ? levelBox(ctx, panel, laid, ob) : laid;
       const e = cutEdges(cb, ob, s);
       const W = ob.maxX - ob.minX;
       const H = ob.maxY - ob.minY;
@@ -303,6 +348,10 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
       lost += loss;
       const feature = touchedFeature(polys, ctx.cutFeatures.get(panel) ?? []);
       const toFeature = (mm2: number) => {
+        if (slant) {
+          slopeLoss += mm2;
+          return;
+        }
         if (!feature) {
           otherLoss += mm2;
           return;
@@ -311,7 +360,8 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
         cur.mm2 += mm2;
         featureLoss.set(feature, cur);
       };
-      if (square(t.original)) {
+      if (slant && !square(t.original)) slopeLoss += loss;
+      else if (square(t.original)) {
         // The clipped box inside the tile splits the loss exactly: up the
         // wall, along it, and what a notch takes out of the box.
         const up = Math.max(0, (H - h) * W);
@@ -407,6 +457,7 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
           }),
       });
     }
+    if (slopeLoss > 0) ranked.push({ kind: 'slope', share: slopeLoss / lost });
     if (bandLoss > 0) ranked.push({ kind: 'band', share: bandLoss / lost, ...(layout.band?.lineUp !== undefined ? { lineUp: layout.band.lineUp } : {}) });
     ranked.sort((a, b) => b.share - a.share);
     if (ranked[0]) causes.push(ranked[0]);
@@ -419,10 +470,11 @@ export function runQuality(run: WallRun, layout: RunLayout, surfaces: RunSurface
     cutCount: layout.total.cutTileCount,
     smallestCut,
     thin: { count: thinCount, smallestMm: thinSpots[0]?.mm ?? 0, at: thinSpots.map((q) => q.at) },
-    rows: rowTile > 0 ? { top, bottom, tileHeight: rowTile } : null,
+    rows: rowTile > 0 ? { top, bottom, tileHeight: rowTile, ...(levelHeight(surfaces.panels) === null ? { noTop: true as const } : {}) } : null,
+    ...(sloped ? { slope: { count: onSlope } } : {}),
     corners,
     warnings: runWarnings(run, layout, surfaces),
-    waste: { lost, parts: { sides, rows: rowLoss, features, other: otherLoss, ...(layout.band ? { band: bandLoss } : {}) }, causes },
+    waste: { lost, parts: { sides, rows: rowLoss, features, other: otherLoss, ...(layout.band ? { band: bandLoss } : {}), ...(sloped ? { slope: slopeLoss } : {}) }, causes },
   };
 }
 
@@ -475,8 +527,9 @@ const FEATURE_ORDER: WallFeatureKind[] = ['niche', 'valve', 'window', 'cut-out',
 /** The ledger height that puts a full row at the top of the tallest wall, or null (no rows, or it is the floor). */
 export function topRowLedger(run: WallRun): number | null {
   const courses = coursesOf(run.tileConfig);
-  if ('reason' in courses || run.panels.length === 0) return null;
-  const H = Math.max(...run.panels.map((p) => p.height));
+  // 043 — a slope has no top row: the highest level stretch of top, if there is one.
+  const H = levelHeight(run.panels);
+  if ('reason' in courses || H === null) return null;
   const s = (((H - courses.bottom) % courses.pitch) + courses.pitch) % courses.pitch;
   if (s < 1 || courses.pitch - s < 1) return null;
   return s;
@@ -489,8 +542,9 @@ export function topRowLedger(run: WallRun): number | null {
  */
 export function evenRowsLedger(run: WallRun): number | null {
   const courses = coursesOf(run.tileConfig);
-  if ('reason' in courses || run.panels.length === 0) return null;
-  const H = Math.max(...run.panels.map((p) => p.height));
+  // 043 — a slope has no top row: the highest level stretch of top, if there is one.
+  const H = levelHeight(run.panels);
+  if ('reason' in courses || H === null) return null;
   const g = courses.pitch - courses.bottom;
   if (H <= courses.bottom + g) return null;
   const r = (((H - g) % courses.pitch) + courses.pitch) % courses.pitch;
@@ -639,8 +693,10 @@ export function evaluateRunOption(id: string, run: WallRun, config: Optimization
       const s = surfaces.panels.find((q) => q.panelId === entry.panelId);
       if (!s) continue;
       const thin = new Set<string>();
+      const ctx = contextOf(run, layout, surfaces);
+      const tiles = new Map(entry.result.tiles.map((t) => [t.id, t]));
       for (const piece of cutPieces(entry.result, run.tileConfig)) {
-        if (measureCut(piece, run.tileConfig)?.thin) thin.add(`${piece.tileId}:${piece.piece}`);
+        if (measureOnWall(ctx, surfaces.panels.indexOf(s), piece, tiles.get(piece.tileId)!, entry.slopes, run.tileConfig)?.thin) thin.add(`${piece.tileId}:${piece.piece}`);
       }
       for (const t of entry.result.tiles) {
         if (t.isOutside) continue;

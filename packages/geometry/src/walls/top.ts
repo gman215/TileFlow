@@ -4,7 +4,7 @@
  * elevation coordinates (y up) unless it says otherwise; `height` is always
  * the tallest point. Which use needs which: the spec's design.md.
  */
-import type { Polygon, Vec2, WallTop } from '../types';
+import type { Polygon, Slope, Vec2, WallTop } from '../types';
 
 /** A wall, or anything that has its size and top. */
 export interface Topped {
@@ -122,10 +122,10 @@ export function spanAbove(p: Topped, h: number): { x0: number; x1: number } | nu
 export const underTop = (p: Topped, outline: Polygon, tol = SAME): boolean => !p.top || outline.vertices.every((v) => v.y <= heightAt(p, v.x) + tol);
 
 /** Its slopes as edges of the outline, y down: what an angled cut lies along. */
-export function slopes(p: Topped): [Vec2, Vec2][] {
+export function slopes(p: Topped): Slope[] {
   if (!p.top) return [];
   const line = topLine(p).map((q) => ({ x: q.x, y: p.height - q.y }));
-  return line.slice(1).flatMap((b, i): [Vec2, Vec2][] => (Math.abs(b.y - line[i].y) > 1e-6 ? [[line[i], b]] : []));
+  return line.slice(1).flatMap((b, i): Slope[] => (Math.abs(b.y - line[i].y) > 1e-6 ? [[line[i], b]] : []));
 }
 
 /** The top seen from the other side: left is right. */
