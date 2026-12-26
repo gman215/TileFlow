@@ -6,7 +6,7 @@
 - [x] **T2 — Cuts and check.** `slant.ts`, letters, offcuts, thin cuts, waste causes, ledgers, best fit.
 - [x] **T3 — Edges and materials.** `runEdges`, corners, a test for each row of the table.
 - [x] **T4 — 3D and camera.**
-- [ ] **T5 — Store, saving, undo.** Schema, import check, round trips.
+- [x] **T5 — Store, saving, undo.** Schema, import check, round trips.
 - [ ] **T6 — Controls, flat view, cards.**
 - [ ] **T7 — Cut lists, sheet, Job mode, AI facts.**
 - [ ] **T8 — The cap.**

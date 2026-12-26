@@ -1,5 +1,5 @@
 import type { BenchLayout, NicheInterior, OptimizationWeights, RunLayout, TileConfig, WallBand, WallBench, WallFeature, WallFeatureKind, WallPanel, WallRun } from '@tileflow/geometry';
-import { bandHeight, bandHeights, bandStart, DEFAULT_NICHE_DEPTH, MAX_BAND_ROWS, MM_PER_INCH, newId } from '@tileflow/geometry';
+import { lowestOver, spanAbove, bandHeight, bandHeights, bandStart, DEFAULT_NICHE_DEPTH, MAX_BAND_ROWS, MM_PER_INCH, newId } from '@tileflow/geometry';
 
 /**
  * Wall runs (014): presets and pure edits. The store calls these and owns
@@ -82,11 +82,13 @@ export function defaultFeature(kind: WallFeatureKind, p: WallPanel, system: Syst
     'cut-out': { w: m(12, 300), h: m(12, 300), y: m(12, 300) },
   };
   const s = size[kind];
-  const y = Math.max(0, Math.min(s.y, p.height - s.h - m(2, 50)));
+  // 043 — under a slope, where the wall is lowest over it.
+  const x = Math.max(0, (p.width - s.w) / 2);
+  const y = Math.max(0, Math.min(s.y, lowestOver(p, x, x + s.w) - s.h - m(2, 50)));
   return {
     id: newId('f'),
     kind,
-    x: Math.max(0, (p.width - s.w) / 2),
+    x,
     y,
     width: s.w,
     height: s.h,
@@ -137,8 +139,16 @@ export function newBench(run: WallRun, p: WallPanel, system: System, layout?: Ru
   const i = run.panels.indexOf(p);
   const beside = [run.panels[i - 1]?.corner !== 'outside' ? run.panels[i - 1] : undefined, p.corner !== 'outside' ? run.panels[i + 1] : undefined];
   const depth = Math.min(L(system, 15, 380), ...beside.flatMap((q) => (q ? [q.width] : [])));
-  const want = p.height > L(system, 30, 750) ? L(system, 18, 450) : p.height / 2;
-  const near = (layout ? bandHeights(run, layout, 0) : []).filter((h) => Math.abs(h - want) <= IN && h < p.height).sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
+  const low = lowestOver(p);
+  // 043 — where a slope comes down low, on the stretch that is high enough to sit under.
+  const sit = p.top && low <= L(system, 30, 750) ? spanAbove(p, L(system, 30, 750)) : null;
+  if (sit && sit.x1 - sit.x0 >= L(system, 12, 300)) {
+    const step = L(system, 1, 10);
+    const offset = Math.ceil(sit.x0 / step - 1e-6) * step;
+    return { on: true, side: 'left', offset, width: Math.floor((sit.x1 - offset) / step + 1e-6) * step, height: L(system, 18, 450), depth, ...(run.panels.length === 1 ? { against: { left: true, right: true } } : {}) };
+  }
+  const want = low > L(system, 30, 750) ? L(system, 18, 450) : low / 2;
+  const near = (layout ? bandHeights(run, layout, 0) : []).filter((h) => Math.abs(h - want) <= IN && h < low).sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
   const height = near[0] ?? want;
   return { on: true, side: 'left', offset: 0, height, depth, ...(run.panels.length === 1 ? { against: { left: true, right: true } } : {}) };
 }

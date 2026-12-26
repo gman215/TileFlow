@@ -413,6 +413,12 @@ const WallBenchSchema = z
   })
   .strict();
 
+/** 043 — a wall's sloped top. `height` is its tallest point, so no end is over it (half a millimetre is rounding). */
+const WallTopSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('slope'), low: z.enum(['left', 'right']), to: Pos, flat: Pos.optional() }).strict(),
+  z.object({ kind: z.literal('peak'), left: Pos, right: Pos, at: Pos.optional() }).strict(),
+]);
+
 const WallPanelSchema = z.object({
   id: Id,
   width: Len,
@@ -422,7 +428,8 @@ const WallPanelSchema = z.object({
   continuity: z.enum(['wrap', 'restart']).optional(),
   source: z.object({ wallId: Id, roomId: Id }).optional(),
   bench: WallBenchSchema.optional(),
-});
+  top: WallTopSchema.optional(),
+}).refine((p) => !p.top || (p.top.kind === 'slope' ? p.top.to : Math.max(p.top.left, p.top.right)) <= p.height + 0.5, { path: ['top'], message: 'An end of the wall is higher than its height' });
 
 const RunAnchorSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('run-centre') }),
