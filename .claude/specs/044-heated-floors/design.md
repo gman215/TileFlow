@@ -58,8 +58,9 @@ store. A plan room's is in the plan. `curbTile` was no model for this: it goes w
 
 ## Engine — `packages/geometry/src/heat/`
 
-- **zone.ts** `inset(shape, d)`: each edge's strip, `d` either side, and a mitred corner, taken off with
-  `polygon-clipping`. Keep-outs grown by `d` go with them, all as one union, so an overlap is counted once. Then an
+- **zone.ts** One strip an edge, `d` deep and run on to the mitre at a corner that sticks in, taken off one at a time
+  with `polygon-clipping` (many at once make it fail or crawl on a curved wall), then the keep-outs grown by `d`. What
+  overlaps comes off once. Then an
   opening by half a spacing drops the strips too narrow for a run. The result is a list of parts that do not join.
 - **fit.ts** for each part: the largest total of whole sizes that does not exceed it, the fewest pieces on a tie.
   A mesh counts as the larger of its stated area and its roll's own size.

@@ -214,3 +214,6 @@ export { layoutFromTiles } from './optimization';
 // 029 — thinset and grout
 export * from './materials';
 export * from './sheets';
+
+// 044 — electric floor heating
+export * from './heat';
