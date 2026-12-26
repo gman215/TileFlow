@@ -123,7 +123,9 @@ export interface SettingPlace {
   /** A floor's edge, cut-outs included; a run's bottom edge that is on no known room */
   edge: number;
   /** A run's bottom edge along each plan room it stands in */
-  onRooms: { id: string; mm: number }[];
+  onRooms: { id: string; mm: number; bench?: number }[];
+  /** 039 — what the benches on or beside the walls of `edge` add to that foot, or take off it; `bench` is a room's */
+  benchFoot?: number;
   /** Inside corners, and those of the niches tiled inside, the benches and the curb */
   corners: number;
   /** 016's movement joints across the floor */
@@ -177,21 +179,27 @@ export function boardedToward(plan: Plan, derived: DerivedFloors, wallId: string
 /** `run` with its plan walls resolved (`resolveRun`). */
 export function runPlace(run: WallRun, layout: RunLayout, plan: Plan | null, derived: DerivedFloors | null): SettingPlace {
   const out: SettingPlace = { id: run.id, kind: 'wall', edge: 0, onRooms: [], corners: 0, field: 0, sloped: false, boarded: 0, nicheEdge: 0 };
+  // What the bench on wall `j` covers of the foot of the wall its `side` end meets.
+  const hidden = (j: number, side: 'left' | 'right') => {
+    const b = layout.benches?.find((x) => x.panelId === run.panels[j]?.id);
+    return b && !b.faces.some((f) => f.id === side) ? b.depth : 0;
+  };
   run.panels.forEach((p, i) => {
     const next = run.panels[i + 1];
     if (next && p.corner !== 'outside') out.corners += sharedEdge(p, next).both;
-    // 039 — a bench's front stands where the wall's foot was; an end that shows adds its own foot.
+    // 039 — a bench's front stands where the wall's foot was; an end that shows adds its own foot, one that does not covers the next wall's.
     const bench = layout.benches?.find((b) => b.panelId === p.id);
     const ends = bench?.faces.filter((f) => f.id === 'left' || f.id === 'right') ?? [];
-    const foot = p.width + (bench ? ends.length * bench.depth : 0);
+    const net = (bench ? ends.length * bench.depth : 0) - hidden(i - 1, 'right') - hidden(i + 1, 'left');
     // Its top meets the wall behind and, at an end that does not show, the wall beside; an end that shows meets the wall behind.
     if (bench) out.corners += bench.box.width + (2 - ends.length) * bench.depth + ends.reduce((a, f) => a + f.height, 0);
     const room = p.source && derived?.rooms.get(p.source.roomId)?.status === 'ok' ? p.source : null;
     if (!room) {
-      out.edge += foot;
+      out.edge += p.width;
+      if (net) out.benchFoot = (out.benchFoot ?? 0) + net;
       return;
     }
-    out.onRooms.push({ id: room.roomId, mm: foot });
+    out.onRooms.push({ id: room.roomId, mm: p.width, ...(net ? { bench: net } : {}) });
     if (plan && derived && boardedToward(plan, derived, room.wallId, room.roomId)) {
       const of = (list: { panelId: string; result: LayoutResult }[] | undefined) => list?.find((x) => x.panelId === p.id)?.result.roomArea ?? 0;
       out.boarded += of(layout.panels) + of(layout.band?.panels);
@@ -220,8 +228,15 @@ export function changesOfPlane(places: SettingPlace[], ticked: string[], skip: (
   const floorEdge = sum((p) => (p.kind === 'floor' ? p.edge + p.corners : 0));
   const showers = sum((p) => (p.sloped ? p.edge : 0));
   const loose = sum((p) => (p.kind === 'wall' ? p.edge : 0));
-  const linked = sum((p) => p.onRooms.reduce((a, r) => a + (floors.has(r.id) ? 0 : r.mm), 0));
-  return (skip('floor') ? 0 : floorEdge) + (skip('wall') ? 0 : sum((p) => (p.kind === 'wall' ? p.corners : 0)) + Math.max(0, loose - showers) + linked);
+  const linked = sum((p) => p.onRooms.reduce((a, r) => a + (floors.has(r.id) ? 0 : r.mm + (r.bench ?? 0)), 0));
+  // A floor's whole edge stands in for the foot of its walls, so a bench there changes the floor's.
+  const stoodIn = sum((p) => p.onRooms.reduce((a, r) => a + (floors.has(r.id) ? r.bench ?? 0 : 0), 0));
+  const benches = sum((p) => p.benchFoot ?? 0);
+  const looseIsFloors = loose <= showers;
+  return (
+    (skip('floor') ? 0 : floorEdge + stoodIn + (looseIsFloors ? benches : 0)) +
+    (skip('wall') ? 0 : sum((p) => (p.kind === 'wall' ? p.corners : 0)) + Math.max(0, loose - showers) + (looseIsFloors ? 0 : benches) + linked)
+  );
 }
 
 // ─── Needs ────────────────────────────────────────────────────────────────────

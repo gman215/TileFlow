@@ -1,4 +1,3 @@
-import React from 'react';
 import { useSiteStore } from '../../store/siteStore';
 import { useNoteSpot } from './sheetStore';
 

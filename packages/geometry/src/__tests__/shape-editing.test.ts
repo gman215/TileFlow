@@ -4,7 +4,6 @@ import {
   wallsOf,
   setWallLength,
   moveVertex,
-  insertVertex,
   deleteVertex,
   isSelfIntersecting,
   validateShape,
@@ -114,12 +113,6 @@ describe('corner editing', () => {
     expect(moved.vertices[2]).toEqual({ x: 3000, y: 2500 });
     expect(moved.vertices[0]).toEqual({ x: 0, y: 0 });
     expect(moved.vertices).toHaveLength(4);
-  });
-
-  it('inserts a corner on the chosen wall', () => {
-    const split = insertVertex(RECT, 0, { x: 2000, y: 0 });
-    expect(split.vertices).toHaveLength(5);
-    expect(split.vertices[1]).toEqual({ x: 2000, y: 0 });
   });
 
   it('deletes a corner but never below a triangle', () => {

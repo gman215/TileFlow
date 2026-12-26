@@ -1,4 +1,3 @@
-import React from 'react';
 import { Circle, Group, Line } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { anchorIssue, patternFrameFor } from '@tileflow/geometry';

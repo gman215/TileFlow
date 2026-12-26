@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * 026 — a small drawing of an outline or a walk in progress: what the sizes

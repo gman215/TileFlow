@@ -1,4 +1,3 @@
-import React from 'react';
 import { stairJoints, type StairFlight, type StairLayout } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../../utils/measurements';
 import { faceText, stairLength } from '../../utils/stairText';

@@ -8,6 +8,7 @@
  */
 
 import type { Polygon, Vec2 } from '../types';
+import { dot } from '../utils/vec';
 
 export interface TextureFrame {
   /** The corner of the tile's box in its own frame: where the photo's (0, 0) goes */
@@ -22,7 +23,6 @@ export interface TextureFrame {
   h: number;
 }
 
-const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.y * b.y;
 
 /**
  * The frame of an uncut tile (`PlacedTile.original`). For a four-sided tile,

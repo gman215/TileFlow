@@ -16,6 +16,7 @@ import {
   WallAssembly,
 } from '../types';
 import { coreIndex } from './assemblies';
+import { signedArea } from '../utils/math';
 
 export type FaceLevel = 'finish' | 'core';
 
@@ -321,7 +322,7 @@ export function wallGeometry(plan: Plan, level: FaceLevel, extra = 0): WallGeome
       if (ring.length > 1 && ring[0].x === ring[ring.length - 1].x && ring[0].y === ring[ring.length - 1].y) {
         ring.pop();
       }
-      if (ring.length >= 3 && Math.abs(signedArea(ring)) > 1e-6) {
+      if (ring.length >= 3 && Math.abs(signedArea({ vertices: ring })) > 1e-6) {
         caps.push({ vertices: ring });
       }
     }
@@ -340,15 +341,6 @@ export function wallGeometry(plan: Plan, level: FaceLevel, extra = 0): WallGeome
   }
 
   return { solids, caps };
-}
-
-function signedArea(v: Vec2[]): number {
-  let s = 0;
-  for (let i = 0; i < v.length; i++) {
-    const j = (i + 1) % v.length;
-    s += v[i].x * v[j].y - v[j].x * v[i].y;
-  }
-  return s / 2;
 }
 
 /** Length of a wall's location line, in mm. */

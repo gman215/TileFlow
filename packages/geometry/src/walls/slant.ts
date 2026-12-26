@@ -7,14 +7,13 @@ import type { RunLayout, LayoutResult, PlacedTile, Polygon, Slope, TileConfig, V
 import { cutPieces, type CutPiece, type Slant } from '../cuts';
 import { polygonArea } from '../utils/math';
 import { slopeEdges } from './slope-edges';
+import { cross, sub } from '../utils/vec';
 
 /** Lengths closer than this are the same — the cut list's own tolerance, mm */
 const LEN_TOL = 0.5;
 const ON = 0.05;
 const AREA_TOL = 0.005;
 
-const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
-const cross = (a: Vec2, b: Vec2) => a.x * b.y - a.y * b.x;
 
 /** Whether the tile stands square on the wall: its corners can then be named. */
 const upright = (t: PlacedTile): boolean =>

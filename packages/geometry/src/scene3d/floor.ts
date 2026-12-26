@@ -307,8 +307,6 @@ export function planShell(plan: Plan, height = GHOST_WALL_HEIGHT): Solid {
 
 // ─── Camera ───────────────────────────────────────────────────────────────────
 
-export type FloorPresetId = 'doorway' | 'corner' | 'overhead';
-
 export interface Doorway {
   /** The opening's middle, on the wall's location line */
   at: Vec2;

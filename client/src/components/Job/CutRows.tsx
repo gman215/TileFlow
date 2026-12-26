@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { jobSections, type JobData, type JobRow } from './useJobData';
 import { tally, type useTicks } from './ticks';
 import { cutLength, cutKindText } from '../../hooks/useCutList';

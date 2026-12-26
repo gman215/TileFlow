@@ -151,9 +151,6 @@ export function useBufferOf(): BufferOf {
   return useCallback<BufferOf>((kind, id, pattern) => bufferOf({ rooms, runs, attic: {}, fallback }, kind, id, pattern), [rooms, runs, fallback]);
 }
 
-/** Attic key for a product, per colour for a checkerboard. */
-export const atticKey = (productKey: string, colour?: number) => (colour === undefined ? productKey : `${productKey}|${colour}`);
-
 /**
  * A stored value is outside input: keep only well-formed entries (AC-5.1).
  * Null or absent is a pre-015 project (AC-5.2).

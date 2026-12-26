@@ -43,7 +43,6 @@ import {
   setWallLength,
   moveVertex,
   deleteVertex,
-  toMM,
   deriveFloors,
   toLayoutRoom,
   withBenches,
@@ -82,6 +81,7 @@ import {
   panelsFromPlan,
   applyRunChange as changeRun,
   endHeights,
+  polygonArea,
 } from '@tileflow/geometry';
 import { newHeat, unheated, withHeat } from './heat';
 import type { AnyBaseboard } from './baseboard';
@@ -271,7 +271,6 @@ export interface TileFlowState {
    * to skip the offset search and just re-clip, so reshaping stays live.
    */
   interacting: boolean;
-  setInteracting: (v: boolean) => void;
   /** Start a corner drag: one undo entry for the whole gesture */
   beginVertexDrag: () => void;
   endVertexDrag: () => void;
@@ -625,16 +624,6 @@ function keepShower(next: Room, prev?: Room, raw?: RoomShape): Room {
 /** The room's outline, falling back to the implicit rectangle. */
 function shapeOf(room: Room): RoomShape {
   return room.shape ?? rectShape(room.width, room.height);
-}
-
-function polygonAreaOf(poly: Polygon): number {
-  const v = poly.vertices;
-  let sum = 0;
-  for (let i = 0; i < v.length; i++) {
-    const j = (i + 1) % v.length;
-    sum += v[i].x * v[j].y - v[j].x * v[i].y;
-  }
-  return Math.abs(sum / 2);
 }
 
 /**
@@ -1073,7 +1062,6 @@ export const useTileFlowStore = create<TileFlowState>()(
     draft: null,
     selectedWall: null,
     interacting: false,
-    setInteracting: (v) => set({ interacting: v }),
 
     beginVertexDrag: beginDrag,
     endVertexDrag: endDrag,
@@ -1109,7 +1097,7 @@ export const useTileFlowStore = create<TileFlowState>()(
       if (!draft || draft.points.length < 3) return false;
 
       const ring: Polygon = { vertices: draft.points.map((p) => ({ ...p })) };
-      if (polygonAreaOf(ring) < MIN_SHAPE_AREA_MM2) return false;
+      if (polygonArea(ring) < MIN_SHAPE_AREA_MM2) return false;
 
       // In a plan, a cut-out belongs to the active room, in plan coordinates.
       if (plan && draft.kind === 'hole') {

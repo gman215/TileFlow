@@ -7,9 +7,8 @@ import polygonClipping from 'polygon-clipping';
 import type { MultiPolygon, Ring } from 'polygon-clipping';
 import type { BandSpec, Polygon, Room, RoomShape, Vec2 } from '../types';
 import { rectShape, signedArea } from '../utils/math';
+import { dot, sub } from '../utils/vec';
 
-const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
-const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.y * b.y;
 const add = (a: Vec2, b: Vec2, k = 1): Vec2 => ({ x: a.x + b.x * k, y: a.y + b.y * k });
 
 export function ring(poly: Polygon): Ring {

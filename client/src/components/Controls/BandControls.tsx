@@ -1,4 +1,3 @@
-import React from 'react';
 import { bandHeight, levelCourses, MAX_BAND_ROWS, type PatternType, type RunLayout, type WallRun } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatArea, formatWithUnit, type FieldDisplay } from '../../utils/measurements';

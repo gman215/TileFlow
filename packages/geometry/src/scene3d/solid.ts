@@ -6,7 +6,7 @@
 
 import type { Polygon, Vec2 } from '../types';
 import { signedArea } from '../utils/math';
-import { Builder, type Solid } from '../walls/mesh';
+import { Builder } from '../walls/mesh';
 import type { Vec3 } from '../walls/fold';
 
 const UP: Vec3 = { x: 0, y: 1, z: 0 };
@@ -36,12 +36,6 @@ export function extrude(b: Builder, poly: Polygon, y0: number, y1: number, opts:
     if (ccw) b.quad(a, e, d, c);
     else b.quad(a, c, d, e);
   }
-}
-
-export function extrudeSolid(polys: Polygon[], y0: number, y1: number): Solid {
-  const b = new Builder();
-  for (const p of polys) extrude(b, p, y0, y1);
-  return b.solid();
 }
 
 /**

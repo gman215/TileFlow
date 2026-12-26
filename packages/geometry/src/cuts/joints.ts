@@ -14,6 +14,7 @@ import type { RunSetOut } from '../walls/cuts';
 import { tilesIn } from '../walls/band';
 import { coursesOf } from '../walls/layout';
 import { runSurfaces, type RunSurfaces } from '../walls/surface';
+import { dot, sub } from '../utils/vec';
 
 export interface JointMark {
   /** Signed distance from the start line along its normal, mm — 0 is the line itself */
@@ -56,8 +57,6 @@ const NO_STRAIGHT_JOINT: Partial<Record<TileConfig['pattern'], string>> = {
   hexagon: 'Hexagons have no straight grout joint, so there is nothing to mark on a tape. Set the first tile out from the set-out point.',
 };
 
-const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
-const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.y * b.y;
 
 /** A tile's extent along an axis, relative to `base`. */
 function span(poly: Polygon, base: Vec2, axis: Vec2): [number, number] {

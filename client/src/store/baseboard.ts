@@ -1,5 +1,6 @@
 import { baseStrips, type BaseGap, type Baseboard, type DerivedFloors, type Plan, type RoomBase, type TileConfig, type WallRef, type WallRun } from '@tileflow/geometry';
 import type { MeasurementSystem } from '../utils/measurements';
+import { num, obj } from '../utils/parse';
 
 /**
  * 041 — a room's tile baseboard: what it starts as, whose it is, and what a
@@ -57,8 +58,6 @@ export const SHOWER_BASE = 'A shower floor has no baseboard: its walls are tiled
 
 // ─── Saved ────────────────────────────────────────────────────────────────────
 
-const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const isEdge = (v: unknown): v is number => Number.isInteger(v) && num(v, 0, 10000);
 const isRef = (v: unknown): v is WallRef => obj(v) && typeof v.id === 'string' && obj(v.near) && num(v.near.x, -1e6, 1e6) && num(v.near.y, -1e6, 1e6);
 

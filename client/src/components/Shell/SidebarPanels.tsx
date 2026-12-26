@@ -1,4 +1,3 @@
-import React from 'react';
 import RoomPanel from '../Controls/RoomPanel';
 import ShapePanel from '../Controls/ShapePanel';
 import ShowerFloorPanel, { ShowerSlot } from '../Controls/ShowerFloorPanel';

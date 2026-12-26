@@ -120,7 +120,6 @@ describe('setting materials for a cap', () => {
   });
 
   it('every item it adds to is more, by what the cap is', () => {
-    const items = [...new Set(plain.list.map((x) => x.item))];
     // 300 in² more on 2520 in².
     for (const i of ['board', 'primer'] as const) expect(of(with5, i) / of(plain, i), i).toBeCloseTo(2820 / 2520, 3);
   });

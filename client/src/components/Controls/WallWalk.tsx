@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { closeRuns, outlineFromRuns, summarizeShape, turn, type Run, type RunDir } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useSiteStore } from '../../store/siteStore';

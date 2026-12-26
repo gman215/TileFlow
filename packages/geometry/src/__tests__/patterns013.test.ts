@@ -118,12 +118,12 @@ describe('new patterns tile the plane (AC-1.1–1.4)', () => {
 describe('alignment (AC-1.5)', () => {
   const frames: (PatternFrame | undefined)[] = [undefined, { origin: { x: 900, y: 700 }, angle: 0.35 }];
   const anchorOf = (f?: PatternFrame) => f?.origin ?? { x: 1200, y: 900 };
-  const room = (f?: PatternFrame): Room => ({ width: 2400, height: 1800 });
+  const room = (): Room => ({ width: 2400, height: 1800 });
 
   it.each(NEW)('%s: Centre a tile puts a tile centre on the anchor', (pattern, w, h) => {
     for (const f of frames) {
       const c = cfg(pattern, w, h);
-      const { offsetX, offsetY } = computeAlignmentOffset(room(f), c, 'center-tile');
+      const { offsetX, offsetY } = computeAlignmentOffset(room(), c, 'center-tile');
       const tiles = generateTiles({ tileConfig: c, areaWidth: 2400, areaHeight: 1800, offsetX, offsetY, frame: f });
       const a = anchorOf(f);
       expect(tiles.some((t) => Math.hypot(centroid(t).x - a.x, centroid(t).y - a.y) < 0.01)).toBe(true);
@@ -133,7 +133,7 @@ describe('alignment (AC-1.5)', () => {
   it.each(NEW)('%s: Centre a joint puts a joint crossing on the anchor', (pattern, w, h) => {
     for (const f of frames) {
       const c = cfg(pattern, w, h);
-      const { offsetX, offsetY } = computeAlignmentOffset(room(f), c, 'center-grout');
+      const { offsetX, offsetY } = computeAlignmentOffset(room(), c, 'center-grout');
       const tiles = generateTiles({ tileConfig: c, areaWidth: 2400, areaHeight: 1800, offsetX, offsetY, frame: f });
       const a = anchorOf(f);
       expect(tiles.some((t) => pointInPolygon(a, t))).toBe(false);

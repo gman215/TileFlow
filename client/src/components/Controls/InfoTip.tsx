@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * A small ⓘ that explains a term on hover or keyboard focus (010 R6). The

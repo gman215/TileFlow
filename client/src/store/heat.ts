@@ -1,5 +1,6 @@
 import type { HeatSpec, HeatSystemId, HeatVolts, KeepOut, KeepOutKind, Room } from '@tileflow/geometry';
 import { HEAT_SYSTEMS, heatSystem, pointInPolygon } from '@tileflow/geometry';
+import { num, obj } from '../utils/parse';
 
 /** 044 — heating under the floor: what a new one is, an edit of it, and what a saved one may hold. Pure. */
 
@@ -27,8 +28,6 @@ export function withHeat(heat: HeatSpec, patch: Partial<HeatSpec>): HeatSpec {
  */
 export const unheated = ({ heat: _heat, ...room }: Room): Room => room;
 
-const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const KINDS: KeepOutKind[] = ['vanity', 'toilet', 'tub', 'island', 'other'];
 
 /** Stored heat is outside input: malformed, the room opens without it; one bad keep-out, without that one. */

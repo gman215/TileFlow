@@ -12,7 +12,6 @@ import Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import type {
-  AlignmentMode,
   PatternType,
   PlacedTile,
   Polygon,
@@ -41,7 +40,6 @@ import { anchorAtClick } from './anchorPick';
 import { sameTarget, type RectEdge, type WallPreview, type WallTarget } from './wallEdit';
 import { regionAt } from '@tileflow/geometry';
 import { planBounds, settingsOf } from '../../store/planHelpers';
-import type { PlanTool } from '../../store/tileFlowStore';
 import { finishKey, resolveFinish } from '../../utils/finish';
 import { useTextureImages } from '../../hooks/useTextureImages';
 import { finishPaint, patternProps, MAX_TEXTURED_TILES, TEXTURE_MIN_PX, type FinishPaint } from './tilePaint';
@@ -50,6 +48,7 @@ import { TOUCH, hit } from '../../utils/device';
 import { useCanvasGestures } from './useCanvasGestures';
 import { useKeypadStore } from '../../store/keypadStore';
 import { useSiteStore } from '../../store/siteStore';
+import { CARD_STYLE } from '../Controls/StatsPanel';
 
 // 018 D6 — with fingers, keep hit-testing during a drag so a second finger is seen.
 if (TOUCH) Konva.hitOnDragEnabled = true;
@@ -78,15 +77,6 @@ const BG_COLOR = '#1B1A18';
 const HANDLE_COLOR = '#D6D3CC';
 const EDIT_COLOR = '#F59E0B';
 const DIM_LABEL_COLOR = 'rgba(255,255,255,0.55)';
-
-// Shared translucent-dark surface for the floating toolbar pills + chips.
-// 018 R6 — Sun mode sets the two variables (index.css) to opaque black and a visible edge.
-const PILL_STYLE: React.CSSProperties = {
-  background: 'var(--pill-bg, rgba(36,35,33,.86))',
-  backdropFilter: 'blur(8px)',
-  WebkitBackdropFilter: 'blur(8px)',
-  border: '1px solid var(--pill-border, rgba(255,255,255,.08))',
-};
 
 const PATTERN_LABELS: Record<PatternType, string> = {
   grid: 'Grid',
@@ -1165,7 +1155,7 @@ export default function TileCanvas() {
       {/* ── Left: what the colours mean, and the pattern in use ───── */}
       <div
         className="absolute top-3 left-3 z-10 flex items-center gap-3 rounded-full px-3 py-1.5 text-white shadow-lg"
-        style={PILL_STYLE}
+        style={CARD_STYLE}
       >
         {!phone && <span className="text-[12px] font-medium text-white/90 select-none">{PATTERN_LABELS[pattern]}</span>}
         {/* 019 R3 — the installer's colours or the client's look, for every view */}
@@ -1245,7 +1235,7 @@ export default function TileCanvas() {
       {!toolsSlot && (
       <div
         className={`absolute left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 rounded-full px-1.5 py-1 text-white shadow-lg ${stackToolbar ? 'top-[52px]' : 'top-3'}`}
-        style={TOUCH && stackToolbar ? { ...PILL_STYLE, top: 86 } : PILL_STYLE}
+        style={TOUCH && stackToolbar ? { ...CARD_STYLE, top: 86 } : CARD_STYLE}
         role="toolbar"
         aria-label="Tools"
       >
@@ -1370,7 +1360,7 @@ export default function TileCanvas() {
       {/* ── Right: view ─────────────────────────────────────────────── */}
       <div
         className="absolute top-3 right-3 z-10 flex items-center gap-1 rounded-full px-1.5 py-1 text-white shadow-lg"
-        style={PILL_STYLE}
+        style={CARD_STYLE}
       >
         {/* On a phone the pills share 360–390 px: pinch and Fit zoom there, so the
             −/+ buttons give their room to the Look pill and its 3D button. */}
@@ -1428,7 +1418,7 @@ export default function TileCanvas() {
         {draft && (
           <div
             className="pointer-events-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-white shadow-lg"
-            style={PILL_STYLE}
+            style={CARD_STYLE}
           >
             <label className="flex items-center gap-1.5 text-[12px] text-white/70">
               Length
@@ -1467,7 +1457,7 @@ export default function TileCanvas() {
         <button
           onClick={clearPlanNotice}
           className="absolute bottom-3 right-3 z-20 max-w-[calc(100%-24px)] rounded-full px-3 py-1.5 text-left text-[12px] text-red-300 shadow-lg"
-          style={PILL_STYLE}
+          style={CARD_STYLE}
           title="Dismiss"
         >
           {planNotice} ×

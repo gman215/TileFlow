@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { selectStairsView } from '../../store/tileTarget';
 import { useAssistant, type AssistantTurn } from '../../hooks/useAssistant';
@@ -15,6 +15,7 @@ import {
 } from '../../utils/measurements';
 import { PATTERNS } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
+import { aiErrorText } from './errorText';
 
 const MAX_MESSAGE = 2000;
 
@@ -162,28 +163,15 @@ function Chip({ outcome, system }: { outcome: ToolOutcome; system: MeasurementSy
  * caller, which knows whether that is true: a failure partway through a turn
  * can follow changes that did apply.
  */
-function messageFor(err: unknown): string {
-  if (err instanceof AiError) {
-    switch (err.code) {
-      case 'rate_limited':
-        return err.retryAfterSeconds
-          ? `Too many requests — try again in ${err.retryAfterSeconds}s.`
-          : 'Too many requests. Try again shortly.';
-      case 'upstream':
-        return 'The assistant could not answer just now. Try again in a moment.';
-      case 'network':
-        return 'Could not reach the assistant. Check your connection and try again.';
-      case 'config':
-        return 'AI features are not configured on this deployment.';
-      case 'bad_request':
-        // Ours, not the server's: e.g. "the layout is still being computed".
-        return err.message;
-      default:
-        return 'Something went wrong with that request. Try again.';
-    }
-  }
-  return 'Something went wrong with that request. Try again.';
-}
+/** `bad_request` is ours, not the server's: e.g. "the layout is still being computed". */
+const messageFor = (err: unknown): string =>
+  err instanceof AiError && err.code === 'bad_request'
+    ? err.message
+    : aiErrorText(err, {
+        upstream: 'The assistant could not answer just now. Try again in a moment.',
+        network: 'Could not reach the assistant. Check your connection and try again.',
+        other: 'Something went wrong with that request. Try again.',
+      });
 
 // ─── Turns ────────────────────────────────────────────────────────────────────
 

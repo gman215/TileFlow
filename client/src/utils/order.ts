@@ -8,7 +8,7 @@
  * stock: spare tiles left with the owner, a line of its own.
  */
 import { patternParts, type BaseLayout, type LayoutResult, type PatternType, type RegionId, type RegionLayout, type TileConfig } from '@tileflow/geometry';
-import { boxesForOrders, ordersArea, productKey, type BoxOrder } from './boxes';
+import { boxesForOrders, productKey, type BoxOrder } from './boxes';
 
 /**
  * Default overage by pattern (015 AC-1.1; sources in the spec's design.md).
@@ -373,17 +373,4 @@ export function projectAttic(
     if (line) out.push({ ...line, key, tile });
   }
   return out;
-}
-
-/**
- * 017 — the face area one ordered piece stands for, on average over every
- * product in the room (mm²): a border's 3 × 6 or a Versailles set's sizes
- * priced by the area are their own faces, not the field tile's. Order × this
- * is the area of tile bought.
- */
-export function orderFaceArea(layout: LayoutResult, tile: TileConfig, pct: number): number {
-  const lines = productLines(layout, tile, pct);
-  const order = lines.reduce((a, l) => a + l.order, 0);
-  const area = lines.reduce((a, l) => a + ordersArea(l.tile, l.orders), 0);
-  return order > 0 ? area / order : ordersArea(tile, [1]);
 }

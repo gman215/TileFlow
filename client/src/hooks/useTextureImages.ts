@@ -9,11 +9,6 @@ import { useEffect, useState } from 'react';
 const cache = new Map<string, HTMLImageElement>();
 const pending = new Map<string, Promise<HTMLImageElement>>();
 
-/** The decoded image, if it is ready. */
-export function cachedImage(url: string | undefined): HTMLImageElement | undefined {
-  return url ? cache.get(url) : undefined;
-}
-
 /** Decode (once) and resolve when ready. */
 export function loadImage(url: string): Promise<HTMLImageElement> {
   const ready = cache.get(url);

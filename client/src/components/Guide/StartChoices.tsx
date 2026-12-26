@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { TEMPLATES, type TemplateId } from '../../store/templates';
 import { RUN_PRESETS, MAX_RUNS } from '../../store/wallRuns';

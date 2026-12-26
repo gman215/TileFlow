@@ -3,6 +3,7 @@
  * so the layout itself can ask. Panel coordinates, y down.
  */
 import type { Polygon, Slope, Vec2 } from '../types';
+import { cross, sub } from '../utils/vec';
 
 /** Shorter than this is a rub, mm */
 const LEN_TOL = 0.5;
@@ -11,8 +12,6 @@ const ON = 0.05;
 /** A point smaller than this is filled with the joint, not cut from a tile: about 3/8 × 3/4 in, mm² */
 const FILLED = 100;
 
-const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
-const cross = (a: Vec2, b: Vec2) => a.x * b.y - a.y * b.x;
 
 /** The piece's edges that lie along a slope, longer than a rub. */
 export function slopeEdges(poly: Polygon, slopes: Slope[] | undefined): [Vec2, Vec2][] {

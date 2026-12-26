@@ -91,11 +91,6 @@ export function getClient(): GoogleGenAI {
   return cached.client;
 }
 
-/** Test seam only — drops the memoised client. */
-export function resetClientForTest(): void {
-  cached = null;
-}
-
 // ─── Provider failures ────────────────────────────────────────────────────────
 
 /**

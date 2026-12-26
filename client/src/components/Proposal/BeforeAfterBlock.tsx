@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * 027 R4 — the before / after pair on the client's page and in the PDF.

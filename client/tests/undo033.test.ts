@@ -160,7 +160,7 @@ it('has a case for every step', () => expect(Object.keys(cases).sort()).toEqual(
 it('every action of the store is a step, or known not to be one', () => {
   const notSteps = [
     // History itself, and what a gesture is made of
-    'asOneStep', 'undoShape', 'redoShape', 'beginVertexDrag', 'endVertexDrag', 'setInteracting', 'captureAiSnapshot',
+    'asOneStep', 'undoShape', 'redoShape', 'beginVertexDrag', 'endVertexDrag', 'captureAiSnapshot',
     'startDraw', 'addDraftPoint', 'removeLastDraftPoint', 'cancelDraft', 'setShapeProposal',
     // Another project
     'loadPlan', 'loadWallRuns', 'loadTemplate', 'startEmptyPlan', 'setProjectId', 'setProjectName',

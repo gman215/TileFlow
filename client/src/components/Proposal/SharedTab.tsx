@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { draftOf, proposalPayload, useProposalStore } from '../../store/proposalStore';
 import { api } from '../../api/client';

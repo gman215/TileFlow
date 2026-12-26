@@ -11,6 +11,7 @@
 import { wallSizeText } from '../utils/wallText';
 import {
   movementJoints,
+  placeId,
   resolveRun,
   STAIR_PART,
   runQuality,
@@ -100,13 +101,12 @@ function bounded(j: JobDTO): JobDTO {
 
 // ─── The job ──────────────────────────────────────────────────────────────────
 
-const baseId = (surfaceId: string) => surfaceId.split(':')[0];
 
 /** The rooms and runs behind some surfaces, by name: a border is part of its room, a niche of its run. */
 function placesOf(surfaces: Pick<OptionSurface, 'id'>[]): Map<string, string> {
   const { plan, wallRuns, stairs } = store();
   const name = (id: string) => plan?.rooms.find((r) => r.id === id)?.name ?? wallRuns.find((r) => r.id === id)?.name ?? stairs.find((f) => f.id === id)?.name ?? 'Floor';
-  return new Map(surfaces.map((s) => [baseId(s.id), name(baseId(s.id))]));
+  return new Map(surfaces.map((s) => [placeId(s.id), name(placeId(s.id))]));
 }
 
 /** Everything the supplier order and the Materials panel count now. */
@@ -175,7 +175,7 @@ function scopeNote(id: string, what: string): string | null {
 
 /** Thinset, grout and My prices' materials, as the set-out sheet's rows. The job's other items (040) are not one room's. */
 function materialFacts(id: string, surfaces: OptionSurface[], system: MeasurementSystem): FactDTO[] {
-  const own = surfaces.filter((s) => baseId(s.id) === id);
+  const own = surfaces.filter((s) => placeId(s.id) === id);
   const several = placesOf(surfaces).size > 1;
   return materialLines(own, useOrderStore.getState().materials ?? {}, effectiveList(), system, jobExtras()).filter((m) => !m.item).map((m) => fact(m.name, materialNeed(m, several)));
 }
@@ -626,7 +626,7 @@ export function floorDisplay(layout: LayoutResult, id: string): Pick<LayoutStats
   const order = useOrderStore.getState();
   const lines = productLines(layout, tileConfig, currentScreenBuffer().pct);
   const surfaces = Object.keys(order.sheets ?? {}).length ? cardSurfaces(captureSurfaces(captureStateNow(), order).surfaces, id) : [];
-  const sheets = (surface?: string) => sheetLines(surfaces, (x) => (surface === undefined ? baseId(x) === id : x === surface)).map((l) => `${l.colour && `${l.colour} `}${sheetWords(l)}`);
+  const sheets = (surface?: string) => sheetLines(surfaces, (x) => (surface === undefined ? placeId(x) === id : x === surface)).map((l) => `${l.colour && `${l.colour} `}${sheetWords(l)}`);
   const all = sheets();
   return {
     ...(all.length ? { toBuy: clip(all.join('; '), 300) } : {}),

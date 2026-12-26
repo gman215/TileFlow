@@ -4,7 +4,6 @@
  * other gaps on it. The single room's outline, or a plan room's finish faces.
  */
 import type { BaseEdge, BaseGap, Baseboard, DerivedRoom, Plan, PlanRoom, Polygon, Room, RoomBase, Vec2, WallRef } from '../types';
-import type { WallGeometry } from '../plan/walls';
 import { rectShape, signedArea } from '../utils/math';
 import { edgeMiddle, toEdge } from '../plan/shower';
 

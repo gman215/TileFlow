@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { proposalsApi, ProposalError, TOKEN_RE, type Acceptance, type PublicProposalDTO } from '../../api/proposals';
 import ProposalDocument, { defaultOption, defaultTicks } from './ProposalDocument';
 import { costOption, formatMoney } from './math';

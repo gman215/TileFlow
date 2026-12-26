@@ -581,23 +581,3 @@ function robustIntersection(tile: Polygon, cs: ClipShape): MultiPolygon {
   const inside = cs.parts ? cs.parts.some((p) => pointInShape(c, p)) : pointInShape(c, cs.shape);
   return inside ? [[polygonToRing(tile)]] : [];
 }
-
-/**
- * Calculate results for a clipped tile.
- */
-export function analyzeTile(
-  original: Polygon,
-  clipped: Polygon,
-  isFull: boolean,
-  isOutside: boolean
-): { clippedArea: number; originalArea: number; coverageRatio: number } {
-  if (isOutside) {
-    return { clippedArea: 0, originalArea: polygonArea(original), coverageRatio: 0 };
-  }
-
-  const originalArea = polygonArea(original);
-  const clippedArea = isFull ? originalArea : polygonArea(clipped);
-  const coverageRatio = originalArea > 0 ? clippedArea / originalArea : 0;
-
-  return { clippedArea, originalArea, coverageRatio };
-}

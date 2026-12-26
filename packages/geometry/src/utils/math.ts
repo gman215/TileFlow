@@ -238,13 +238,3 @@ export function normalizeShape(shape: RoomShape): {
 export function rectShape(width: number, height: number): RoomShape {
   return { boundary: rectToPolygon(0, 0, width, height), holes: [] };
 }
-
-/** Approximate equality */
-export function approxEqual(a: number, b: number, eps = 1e-6): boolean {
-  return Math.abs(a - b) < eps;
-}
-
-/** Clamp a number between min and max */
-export function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}

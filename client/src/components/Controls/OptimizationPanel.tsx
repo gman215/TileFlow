@@ -1,4 +1,3 @@
-import React from 'react';
 import type { AlignmentMode } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { selectAlignment, selectWeights, selectWallsView } from '../../store/tileTarget';

@@ -5,6 +5,7 @@ import { formatWithUnit, tileDisplay, type MeasurementSystem } from '../../utils
 import type { ProductLine } from '../../utils/order';
 import type { WallNames } from '../../utils/shower';
 import { CutTable, h3, Header, MORE_ROWS, PAD, Row } from './SetOutSheet';
+import { polygonPoints } from '../../utils/svg';
 
 /** Left column and gap, mm */
 const LEFT = 80;
@@ -15,7 +16,6 @@ const FIRST_CUTS = 9;
 const HEAD = 5, STRIP = 7, LINE = 4, BETWEEN = 3.5, MM_PER_CHAR = 1.75;
 
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-const pts = (p: Polygon) => p.vertices.map((v) => `${v.x},${v.y}`).join(' ');
 
 /** The room small, with a number at each wall of the list. */
 function KeyPlan({ walls, holes, rows, w, h }: { walls: Polygon; holes: Polygon[]; rows: BaseRow[]; w: number; h: number }) {
@@ -27,8 +27,8 @@ function KeyPlan({ walls, holes, rows, w, h }: { walls: Polygon; holes: Polygon[
   const r = 2.1 / k;
   return (
     <svg viewBox={`${minX - m} ${minY - m} ${W + 2 * m} ${H + 2 * m}`} width={`${(W + 2 * m) * k}mm`} height={`${(H + 2 * m) * k}mm`} style={{ display: 'block', margin: '0 auto' }} aria-label="Baseboard walls by number">
-      <polygon points={pts(walls)} fill="#fafaf9" stroke="#a8a29e" strokeWidth={0.2 / k} />
-      {holes.map((o, i) => <polygon key={i} points={pts(o)} fill="#e7e5e4" stroke="#a8a29e" strokeWidth={0.2 / k} />)}
+      <polygon points={polygonPoints(walls)} fill="#fafaf9" stroke="#a8a29e" strokeWidth={0.2 / k} />
+      {holes.map((o, i) => <polygon key={i} points={polygonPoints(o)} fill="#e7e5e4" stroke="#a8a29e" strokeWidth={0.2 / k} />)}
       {rows.map(({ n, wall }) => {
         const { a, b, length } = wall;
         const u = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };

@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
-import type { Polygon, Vec2 } from '@tileflow/geometry';
+import { useMemo } from 'react';
+import type { Vec2 } from '@tileflow/geometry';
 import type { JobData, JobRow } from './useJobData';
+import { polygonPoints } from '../../utils/svg';
 
-const pts = (p: Polygon) => p.vertices.map((v) => `${v.x},${v.y}`).join(' ');
 
 /**
  * 021 R2 — where a letter's pieces go: the plan (or the unfolded wall run)
@@ -59,19 +59,19 @@ export default function LocateThumb({ job, row }: { job: JobData; row: JobRow })
         preserveAspectRatio="xMidYMid meet"
       >
         {job.drawing.outlines.map((o, i) => (
-          <polygon key={`o${i}`} points={pts(o)} fill="#f5f5f4" />
+          <polygon key={`o${i}`} points={polygonPoints(o)} fill="#f5f5f4" />
         ))}
         {job.drawing.tiles.map((t, i) => (
-          <polygon key={`t${i}`} points={pts(t)} fill="#ffffff" stroke="#a3a3a3" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          <polygon key={`t${i}`} points={polygonPoints(t)} fill="#ffffff" stroke="#a3a3a3" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         ))}
         {job.drawing.holes.map((h, i) => (
-          <polygon key={`h${i}`} points={pts(h)} fill="#d4d4d4" stroke="#525252" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          <polygon key={`h${i}`} points={polygonPoints(h)} fill="#d4d4d4" stroke="#525252" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         ))}
         {row.pieces.map((p, i) => (
-          <polygon key={`p${i}`} data-testid="locate-piece" points={pts(p.poly)} fill="#f59e0b" stroke={region ? '#b45309' : '#000'} strokeWidth={region ? 1 : 2} vectorEffect="non-scaling-stroke" />
+          <polygon key={`p${i}`} data-testid="locate-piece" points={polygonPoints(p.poly)} fill="#f59e0b" stroke={region ? '#b45309' : '#000'} strokeWidth={region ? 1 : 2} vectorEffect="non-scaling-stroke" />
         ))}
         {job.drawing.outlines.map((o, i) => (
-          <polygon key={`w${i}`} points={pts(o)} fill="none" stroke="#000" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+          <polygon key={`w${i}`} points={polygonPoints(o)} fill="none" stroke="#000" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
         ))}
         {letters.map((p, i) => (
           <text

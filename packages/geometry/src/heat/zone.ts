@@ -9,7 +9,7 @@ import type { Polygon, Room, Vec2 } from '../types';
 import { MM_PER_INCH } from '../types';
 import { showerSlope } from '../shower/slope';
 import { rectShape, rectToPolygon, signedArea } from '../utils/math';
-import type { HeatSpec, KeepOut } from './systems';
+import type { HeatSpec } from './systems';
 
 export interface HeatPart {
   outline: Polygon;
@@ -117,8 +117,6 @@ const grown = (p: Polygon, d: number): PcPolygon[] => (p.vertices.length >= 3 ? 
 const ringArea = (r: Ring) => Math.abs(signedArea({ vertices: pointsOf(r) }));
 const areaOf = (p: PcPolygon) => p.reduce((a, r, i) => (i === 0 ? ringArea(r) : a - ringArea(r)), 0);
 const total = (g: MultiPolygon) => g.reduce((a, p) => a + areaOf(p), 0);
-
-export const keepOutPolygon = (k: Pick<KeepOut, 'x' | 'y' | 'width' | 'height'>): Polygon => rectToPolygon(k.x, k.y, k.width, k.height);
 
 /**
  * The heatable floor of `room`. `spacing` is one cable run's: a strip narrower

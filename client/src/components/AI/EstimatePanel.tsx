@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EstimateDTO } from '@api/_lib/types';
 import { useTileFlowStore, type EstimatePriceKey } from '../../store/tileFlowStore';
 import { useAiAvailability } from '../../hooks/useAiAvailability';
-import { ai, AiError, buildEstimateRequest } from '../../api/ai';
+import { ai, buildEstimateRequest } from '../../api/ai';
 import { useOrderStore } from '../../store/orderStore';
 import { useProposalStore } from '../../store/proposalStore';
 import { usePriceListStore } from '../../store/priceListStore';
@@ -18,6 +18,7 @@ import {
   priceUnits,
   proposalLines,
 } from '../../ai/estimate';
+import { aiErrorText } from './errorText';
 
 const CURRENCIES = ['$', '€', '£', '¥', '₹', 'R'];
 const LOW_CONFIDENCE = 0.5;
@@ -41,21 +42,8 @@ function useEstimateJob(): EstimateJob | null {
 /** Everything the estimate was given and counts: any change to it makes the estimate out of date. */
 const signature = (j: EstimateJob) => JSON.stringify([j.job, j.lines, j.system]);
 
-function messageFor(err: unknown): string {
-  if (err instanceof AiError) {
-    switch (err.code) {
-      case 'rate_limited':
-        return err.retryAfterSeconds ? `Too many requests — try again in ${err.retryAfterSeconds}s.` : 'Too many requests. Try again shortly.';
-      case 'upstream':
-        return 'The estimate could not be produced just now. Try again in a moment.';
-      case 'network':
-        return 'Could not reach the server. Check your connection and try again.';
-      case 'config':
-        return 'AI features are not configured on this deployment.';
-    }
-  }
-  return 'The estimate came back in a form that could not be used. Try again.';
-}
+const messageFor = (err: unknown): string =>
+  aiErrorText(err, { upstream: 'The estimate could not be produced just now. Try again in a moment.', other: 'The estimate came back in a form that could not be used. Try again.' });
 
 /**
  * The cost estimator (005, 037), for the whole job: the materials are the app's

@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
-import type { Polygon } from '@tileflow/geometry';
-import { wallsOf, validateShape, summarizeShape, rectShape } from '@tileflow/geometry';
+import { wallsOf, validateShape, summarizeShape, rectShape, polygonArea } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatDisplayFromMM, roomDisplay } from '../../utils/measurements';
 import DimensionField from './DimensionField';
@@ -10,17 +9,6 @@ import { TOUCH } from '../../utils/device';
 
 const MM2_PER_M2 = 1_000_000;
 const MM2_PER_FT2 = 92_903.04;
-
-/** Cut-out area, for the list — the shape helpers work on whole outlines. */
-function polygonAreaOf(poly: Polygon): number {
-  const v = poly.vertices;
-  let sum = 0;
-  for (let i = 0; i < v.length; i++) {
-    const j = (i + 1) % v.length;
-    sum += v[i].x * v[j].y - v[j].x * v[i].y;
-  }
-  return Math.abs(sum / 2);
-}
 
 /**
  * Room outline controls: draw it, read the walls off it, retype any wall.
@@ -184,7 +172,7 @@ export default function ShapePanel() {
         <div className="space-y-1">
           <div className="text-[10px] text-ink-muted">Cut-outs (not tiled)</div>
           {shape.holes.map((hole, i) => {
-            const area = polygonAreaOf(hole);
+            const area = polygonArea(hole);
             return (
               <div
                 key={i}

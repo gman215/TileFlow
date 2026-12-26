@@ -8,18 +8,9 @@
 import polygonClipping from 'polygon-clipping';
 import type { MultiPolygon, Ring } from 'polygon-clipping';
 import type { Polygon, Vec2 } from '../types';
+import { signedArea } from '../utils/math';
 
 const cross = (o: Vec2, a: Vec2, b: Vec2) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-
-function signedArea(v: Vec2[]): number {
-  let s = 0;
-  for (let i = 0; i < v.length; i++) {
-    const a = v[i];
-    const b = v[(i + 1) % v.length];
-    s += a.x * b.y - b.x * a.y;
-  }
-  return s / 2;
-}
 
 const same = (p: Vec2, q: Vec2) => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
 
@@ -43,7 +34,7 @@ function inTriangle(p: Vec2, a: Vec2, b: Vec2, c: Vec2): boolean {
 export function triangulate(poly: Polygon): number[] {
   const v = poly.vertices;
   if (v.length < 3) return [];
-  const ccw = signedArea(v) > 0;
+  const ccw = signedArea({ vertices: v }) > 0;
   // Work counter-clockwise; flip the output back to the input's winding.
   let idx = v.map((_, i) => i);
   if (!ccw) idx.reverse();

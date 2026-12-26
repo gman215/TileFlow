@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { downscaleToJpeg } from '../../utils/image';
 import { useProposalStore } from '../../store/proposalStore';
 import { MAX_PICTURE_CHARS } from './types';

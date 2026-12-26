@@ -22,8 +22,6 @@ export const MAX_TIMELINE = 12;
 export const MAX_PICTURE_CHARS = 400_000;
 /** The installer's logo, downscaled to 256 px in the browser */
 export const MAX_LOGO_CHARS = 60_000;
-/** The whole share body */
-export const MAX_SNAPSHOT_BYTES = 3_000_000;
 export const OPTION_LETTERS = ['A', 'B', 'C'] as const;
 
 /** One room or wall run in an option — the engine's figures at capture time. */
