@@ -13,7 +13,9 @@ import { settingsOf } from '../../store/planHelpers';
 import { bufferOf, SINGLE_ROOM, type OrderSettings } from '../../store/orderStore';
 import { colourOrders, lineBoxes, productLines } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
+import { stairLayout } from '../../store/stairs';
 import { stairBoxes, stairLines } from '../../utils/stairOrder';
+import { stairWaste } from '../../utils/stairText';
 import { boxesForOrders, productKey } from '../../utils/boxes';
 import { withSheets } from '../../utils/sheets';
 import { finishKey, resolveFinish, type FinishState, type Surface } from '../../utils/finish';
@@ -153,11 +155,14 @@ export function captureSurfaces(s: CaptureState, order: OrderSettings): { surfac
   // 042 — a flight's treads are floor and its risers wall, always apart; risers in the treads' tile look like them.
   for (const f of s.stairs ?? []) {
     const lines = stairLines(f, bufferOf(order, 'run', f.id, f.tileConfig.pattern));
+    // Its card's one figure on both faces, so that an option says the same.
+    const wastePct = Math.min(100, Math.round(stairWaste(f, stairLayout(f)) * 10) / 10);
     for (const l of lines) {
       const x = surfaceOf(`${f.id}:${l.id}`, l.kind, `${f.name} — ${l.name.toLowerCase()}`, l.tile, l.counts, l.pct, s, l.joined ? 'floor' : l.kind);
       surfaces.push({
         ...x,
         orders: l.orders,
+        wastePct,
         ...(l.joined && x.boxes !== null ? { boxes: stairBoxes(l, lines, x.perBox ?? undefined)!.boxes } : {}),
         ...(l.kind === 'wall' || l.trimMm ? { trimMm: l.trimMm ?? 0, niches: 0 } : {}),
       });

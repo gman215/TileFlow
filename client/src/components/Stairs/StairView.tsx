@@ -99,13 +99,16 @@ export default function StairView() {
         {show3d && (
           <PartBoundary what="The 3D view" onClose={() => setStairView('flat')} closeLabel="Flat view" dark>
             <Suspense fallback={<p className="p-4 text-[12px] text-white/60" data-testid="loading-3d">Loading 3D…</p>}>
-              <Stairs3D f={f} l={l} />
+              {/* On a phone the figures card is as wide as the view: the flight stands above it. */}
+              <div className="absolute inset-x-0 top-0" style={{ bottom: size.width < 480 ? Math.min(250, size.height * 0.5) : 0 }}>
+                <Stairs3D f={f} l={l} />
+              </div>
             </Suspense>
           </PartBoundary>
         )}
         {!show3d && size.width > 0 && <Drawing f={f} l={l} system={system} size={size} finish={look === 'finish'} />}
       </div>
-      <p className="px-4 py-1.5 text-right text-[10px] text-white/45">{show3d ? 'Drag to turn, scroll to zoom, right-drag to pan.' : 'Every step is the same, so one is drawn: its tread folded up from the nose, its riser below. Change the sizes in the panel.'}</p>
+      <p className="ml-auto hidden max-w-[52%] px-4 py-1.5 text-right text-[10px] sm:block text-white/45">{show3d ? 'Drag to turn, scroll to zoom, right-drag to pan.' : 'Every step is the same, so one is drawn: its tread folded up from the nose, its riser below. Change the sizes in the panel.'}</p>
     </div>
   );
 }

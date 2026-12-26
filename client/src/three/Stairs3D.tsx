@@ -139,10 +139,12 @@ export default function Stairs3D({ f, l }: { f: StairFlight; l: StairLayout }) {
     <div ref={boxRef} className="absolute inset-0" data-testid="stairs-3d">
       <div className="pointer-events-none absolute inset-x-3 top-2 z-10 flex justify-end">
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[rgba(36,35,33,.86)] p-1" role="group" aria-label="Camera">
-          <button onClick={save} className={button} title="Download this view as a PNG">
+          <button onClick={save} className={`${button} hidden sm:block`} title="Download this view as a PNG">
             Save image
           </button>
-          <QualityPicker q={q} testId="stairs-3d-quality" />
+          <span className="hidden sm:inline">
+            <QualityPicker q={q} testId="stairs-3d-quality" />
+          </span>
           {STAIR_VIEWS.map((v) => (
             <button key={v.id} onClick={() => goTo(v)} className={button}>
               {v.label}

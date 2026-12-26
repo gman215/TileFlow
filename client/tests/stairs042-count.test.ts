@@ -11,6 +11,9 @@ import { stairTotals } from '../src/store/planHelpers';
 import { rowOrders } from '../src/utils/order';
 import { materialLines } from '../src/utils/materials';
 import { settingChoices, startSetting } from '../src/utils/setting';
+import { optionFigures } from '../src/components/Proposal/math';
+import { stairLayout } from '../src/store/stairs';
+import { stairWaste } from '../src/utils/stairText';
 import { appFigures } from './helpers037';
 import { IN, layAll, reset, s, twoRooms } from './helpers041';
 
@@ -39,6 +42,8 @@ describe('stairs alone', () => {
     expect(x[0].areaMm2 / (144 * IN * IN)).toBeCloseTo(33, 3);
     expect(x[1].areaMm2 / (144 * IN * IN)).toBeCloseTo((13 * 36 * (180.5 / IN)) / 144, 3);
     expect(x.map((q) => [q.trimMm, q.niches])).toEqual([[undefined, undefined], [Math.round(39 * 12 * IN), 0]]);
+    // The card's figure and the proposal's are one.
+    expect(optionFigures(x).wastePct).toBeCloseTo(stairWaste(f, stairLayout(f)), 1);
     // Same colour on both, though a wall's own look is kept apart.
     expect(x[1].look).toEqual(x[0].look);
   });
