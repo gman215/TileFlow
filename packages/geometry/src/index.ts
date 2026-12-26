@@ -87,6 +87,7 @@ export {
   setOutLines,
   type CutKind,
   type CutPiece,
+  type Slant,
   type CutGroup,
   type SetOut,
   type SetOutLine,
@@ -109,7 +110,7 @@ export {
   type RunSurfaces,
 } from './walls/surface';
 // 043 — walls with a sloped top
-export { endHeights, heightAt, highestOver, isSloped, levelHeight, lowestOver, mirrorTop, panelOutline, sharedEdge, spanAbove, topLength, topLine, topProblem, type Topped } from './walls/top';
+export { endHeights, heightAt, highestOver, isSloped, levelHeight, lineAt, lowestOver, mirrorTop, panelOutline, sharedEdge, spanAbove, topLength, topLine, topProblem, type Topped } from './walls/top';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 // Accent bands (038)
 export { benchCuts, benchPoint, benchSpan, type BenchCutGroup, type BenchCutList, type BenchCutPiece, type PlannedBench } from './walls/bench';

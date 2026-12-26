@@ -273,7 +273,7 @@ function RunCutListPanel({ run, layout, onClose }: { run: WallRun; layout: RunLa
     for (const g of [...list.groups, ...list.band]) {
       const notch = g.notch ? `${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : '';
       rows.push(
-        [g.label, `${g.label.startsWith('b') ? 'Band: ' : ''}${panelNames(run, g.pieces.map((p) => p.panelId))}`, ...(coloured ? [g.variant === undefined && (list.band.length || benches.length) ? '' : COLOUR_NAMES[g.variant ?? 0]] : []), cutLength(g.width, system), cutLength(g.height, system), CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles]
+        [g.label, `${g.label.startsWith('b') ? 'Band: ' : ''}${panelNames(run, g.pieces.map((p) => p.panelId))}`, ...(coloured ? [g.variant === undefined && (list.band.length || benches.length) ? '' : COLOUR_NAMES[g.variant ?? 0]] : []), cutLength(g.width, system), cutLength(g.height, system), g.slant ? cutKindText(g, system) : CUT_KIND_LABEL[g.kind], notch, g.count, g.tiles]
           .map(q)
           .join(',')
       );

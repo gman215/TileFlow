@@ -57,6 +57,7 @@ function slantOf(t: PlacedTile, poly: Polygon, edges: [Vec2, Vec2][]): Slant {
   const xs = poly.vertices.map((p) => p.x);
   const ys = poly.vertices.map((p) => p.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const size = { width: x1 - x0, height: y1 - y0 };
   const angle = Math.max(...edges.map(angleOf));
   if (upright(t)) {
     // The box less one or two top corners: every cut a slope alone makes.
@@ -67,12 +68,12 @@ function slantOf(t: PlacedTile, poly: Polygon, edges: [Vec2, Vec2][]): Slant {
     const box = (x1 - x0) * (y1 - y0);
     const rest = box - off.reduce((s, c) => s + (c.across * c.down) / 2, 0);
     const atCorner = edges.every((e) => e.some((p) => p.x - x0 < ON || x1 - p.x < ON) && e.some((p) => p.y - y0 < ON));
-    if (atCorner && new Set(off.map((c) => c.corner)).size === off.length && Math.abs(rest - polygonArea(poly)) <= AREA_TOL * box) return { angle, off };
+    if (atCorner && new Set(off.map((c) => c.corner)).size === off.length && Math.abs(rest - polygonArea(poly)) <= AREA_TOL * box) return { angle, off, box: size };
   }
   // Notched too, or a turned tile: no two lengths say it. Its outline keeps unlike pieces apart.
   const v = poly.vertices.map((p) => ({ x: p.x - x0, y: p.y - y0 }));
   const first = v.reduce((m, p, i) => (p.y < v[m].y - LEN_TOL || (Math.abs(p.y - v[m].y) <= LEN_TOL && p.x < v[m].x) ? i : m), 0);
-  return { angle, off: [], outline: [...v.slice(first), ...v.slice(0, first)] };
+  return { angle, off: [], box: size, outline: [...v.slice(first), ...v.slice(0, first)] };
 }
 
 /** `cutPieces` for a wall: a piece cut along its sloped top is angled, and says how. */

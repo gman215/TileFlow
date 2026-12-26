@@ -22,6 +22,9 @@ import {
   type TileVariant,
   type Vec2,
   type WallRun,
+  clipPolygon,
+  panelOutline,
+  type Slant,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
@@ -67,6 +70,8 @@ export interface JobRow {
   notch?: { width: number; height: number };
   /** 041 — a baseboard's piece mitred at an outside corner */
   mitre?: 'left' | 'right' | 'both';
+  /** 043 — cut along a wall's sloped top */
+  slant?: Slant;
   /** A drilled hole is round */
   round?: boolean;
   /** A hole's centre on its tile, from the left and bottom edges */
@@ -282,6 +287,7 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
       width: g.width,
       height: g.height,
       ...(g.notch ? { notch: g.notch } : {}),
+      ...(g.slant ? { slant: g.slant } : {}),
       count: g.count,
       walls: panelNames(run, g.pieces.map((p) => p.panelId)),
       pieces: g.pieces.flatMap((p) => {
@@ -387,11 +393,11 @@ export function runJob(run: WallRun, layout: RunLayout, system: MeasurementSyste
       ...benchRegions,
     ],
     drawing: {
-      outlines: surfaces.panels.map((p) => rect(p.origin.x, p.origin.y, p.width, p.height)),
+      outlines: surfaces.panels.map((p) => (p.top ? shift(panelOutline(p), p.origin) : rect(p.origin.x, p.origin.y, p.width, p.height))),
       holes: surfaces.panels.flatMap((p) => [
         ...(p.room.shape?.holes ?? []).map((h) => shift(h, p.origin)),
         // 039 — where a bench's end stands against the next wall.
-        ...(p.covered ?? []).filter((c) => c.bench !== p.panelId).map((c) => shift(rect(c.x, c.y, c.width, c.height), p.origin)),
+        ...(p.covered ?? []).filter((c) => c.bench !== p.panelId).map((c) => shift(p.top ? clipPolygon(rect(c.x, c.y, c.width, c.height), panelOutline(p)) : rect(c.x, c.y, c.width, c.height), p.origin)),
       ]),
       tiles: [
         ...layout.panels.flatMap((p) => allPieces(p.result, at(p.panelId))),

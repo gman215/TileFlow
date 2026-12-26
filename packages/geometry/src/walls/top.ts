@@ -118,6 +118,9 @@ export function spanAbove(p: Topped, h: number): { x0: number; x1: number } | nu
   return { x0, x1 };
 }
 
+/** Where a level line at `h` runs on the wall: as `spanAbove`, but a level wall has one at its very top too. */
+export const lineAt = (p: Topped, h: number): { x0: number; x1: number } | null => (p.top ? spanAbove(p, h) : { x0: 0, x1: p.width });
+
 /** Whether a feature's outline (y up) is all under the top. A top bulges, so its corners settle it. */
 export const underTop = (p: Topped, outline: Polygon, tol = SAME): boolean => !p.top || outline.vertices.every((v) => v.y <= heightAt(p, v.x) + tol);
 

@@ -27,6 +27,8 @@ export interface Slant {
   angle: number;
   /** The top corners cut off the piece's box: how far along its top, how far down its side, mm. Empty when that does not say it all. */
   off: { corner: 'left' | 'right'; across: number; down: number }[];
+  /** The box round the piece, as it sits on the wall, mm */
+  box: { width: number; height: number };
   /** The piece itself where `off` is empty, from the top left of its box, y down */
   outline?: Vec2[];
 }
@@ -295,7 +297,7 @@ export function cutLabel(index: number): string {
 }
 
 const slantKey = (s: Slant, step: number) =>
-  `|s${s.off.map((c) => `${c.corner}${Math.round(c.across / step)},${Math.round(c.down / step)}`).join(';')}${(s.outline ?? []).map((v) => `${Math.round(v.x / step)},${Math.round(v.y / step)}`).join(';')}`;
+  `|s${Math.round(s.box.width / step)},${Math.round(s.box.height / step)};${s.off.map((c) => `${c.corner}${Math.round(c.across / step)},${Math.round(c.down / step)}`).join(';')}${(s.outline ?? []).map((v) => `${Math.round(v.x / step)},${Math.round(v.y / step)}`).join(';')}`;
 
 /**
  * Pieces that are the same cut, to `stepMM` — the precision the installer
@@ -324,7 +326,7 @@ export function groupCuts(pieces: CutPiece[], stepMM: number): CutGroup[] {
       ...(first.notch
         ? { notch: { width: Math.round(first.notch.width / step) * step, height: Math.round(first.notch.height / step) * step } }
         : {}),
-      ...(first.slant ? { slant: { ...first.slant, off: first.slant.off.map((c) => ({ ...c, across: Math.round(c.across / step) * step, down: Math.round(c.down / step) * step })) } } : {}),
+      ...(first.slant ? { slant: { ...first.slant, box: { width: Math.round(first.slant.box.width / step) * step, height: Math.round(first.slant.box.height / step) * step }, off: first.slant.off.map((c) => ({ ...c, across: Math.round(c.across / step) * step, down: Math.round(c.down / step) * step })) } } : {}),
       count: list.length,
       tiles: new Set(list.map((p) => p.tileId)).size,
       pieces: list,

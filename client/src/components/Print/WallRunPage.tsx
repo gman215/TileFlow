@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { wallSizeText } from '../../utils/wallText';
 import { hasWebGL } from '../../utils/webgl';
 import type { BandLayout, BenchLayout, NicheLayout, Polygon, RunLayout, WallRun } from '@tileflow/geometry';
-import { bandOpenings, resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import { bandOpenings, bandOutline, clipPolygon, endHeights, heightAt, panelOutline, rectToPolygon, spanAbove, resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { lineName } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
@@ -157,13 +158,21 @@ export default function WallRunPage({
   const onFirst = Math.max(0, firstRows);
   const first = cuts.groups.slice(0, onFirst);
   const rest = cuts.groups.slice(onFirst);
-  const more: (typeof cuts.groups)[] = [];
+  /** 043 — how an angled piece is marked takes two lines */
+  const fit = (groups: typeof cuts.groups, room: number) => {
+    let n = 0;
+    for (let used = 0; n < groups.length && (used += groups[n].slant ? 2 : 1) <= room; n++);
+    return Math.max(1, n);
+  };
+  const more: { left: typeof cuts.groups; right: typeof cuts.groups }[] = [];
   // The holes, when they move, stand over the first column of the first of those pages.
   const leftRows = (page: number) => (holesOver && page === 0 ? Math.max(0, MORE_ROWS - cuts.holes.length - 4) : MORE_ROWS);
   for (let i = 0; i < rest.length || (holesOver && more.length === 0); ) {
-    const n = leftRows(more.length) + MORE_ROWS;
-    more.push(rest.slice(i, i + n));
-    i += n;
+    const room = leftRows(more.length);
+    const a = room > 0 ? fit(rest.slice(i), room) : 0;
+    const b = fit(rest.slice(i + a), MORE_ROWS);
+    more.push({ left: rest.slice(i, i + a), right: rest.slice(i + a, i + a + b) });
+    i += a + b;
   }
 
   const holes = cuts.holes.length > 0 && (
@@ -225,7 +234,7 @@ export default function WallRunPage({
   );
   /** Columns of the band's own pages, two to a page */
   const bandColumns: (typeof cuts.band)[] = [];
-  for (let i = 0; i < cuts.band.length; i += MORE_ROWS - 2) bandColumns.push(cuts.band.slice(i, i + MORE_ROWS - 2));
+  for (let i = 0; i < cuts.band.length; i += bandColumns[bandColumns.length - 1].length) bandColumns.push(cuts.band.slice(i, i + fit(cuts.band.slice(i), MORE_ROWS - 2)));
   // One column of them shares the order's page, when that has one.
   const withOrder = orderOver && !bandBeside && bandColumns.length === 1;
 
@@ -273,7 +282,7 @@ export default function WallRunPage({
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <tbody>
                 <Row k="Tiled area" v={formatArea(total.roomArea + (layout.band?.total.roomArea ?? 0), system)} />
-                <Row k="Walls" v={run.panels.map((p, i) => `${i + 1}: ${f(p.width)} × ${f(p.height)}`).join(' · ')} />
+                <Row k="Walls" v={run.panels.map((p, i) => `${i + 1}: ${wallSizeText(p, f)}`).join(' · ')} />
                 <Row k="Tile" v={`${formatWithUnit(run.tileConfig.width, tile)} × ${formatWithUnit(run.tileConfig.height, tile)}`} />
                 <Row k="Grout" v={formatWithUnit(run.tileConfig.grout, groutDisplay(system))} />
                 {look && <FinishRows f={look} checker={run.tileConfig.pattern === 'checkerboard'} Row={Row} />}
@@ -366,9 +375,9 @@ export default function WallRunPage({
           <div style={{ display: 'flex', gap: '8mm' }}>
             <div style={{ flex: 1 }}>
               {holesOver && i === 0 && <div style={{ fontSize: '8pt', marginBottom: '3mm' }}>{holes}</div>}
-              {leftRows(i) > 0 && chunk.length > 0 && <CutTable groups={chunk.slice(0, leftRows(i))} system={system} />}
+              {chunk.left.length > 0 && <CutTable groups={chunk.left} system={system} />}
             </div>
-            <div style={{ flex: 1 }}>{chunk.length > leftRows(i) && <CutTable groups={chunk.slice(leftRows(i))} system={system} />}</div>
+            <div style={{ flex: 1 }}>{chunk.right.length > 0 && <CutTable groups={chunk.right} system={system} />}</div>
           </div>
         </section>
       ))}
@@ -441,7 +450,7 @@ function BenchFront({ b, surfaces, look: runLook, hatch, hair, fs, fmt }: { b: B
       {surfaces.panels.flatMap((p) =>
         (p.covered ?? [])
           .filter((r) => r.bench === b.panelId && p.panelId !== b.panelId)
-          .map((r) => <rect key={p.panelId} x={p.origin.x + r.x} y={p.origin.y + r.y} width={r.width} height={r.height} fill={hatch} stroke="#0f766e" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} />)
+          .map((r) => p.top ? <polygon key={p.panelId} points={pts(clipPolygon(rectToPolygon(r.x, r.y, r.width, r.height), panelOutline(p)), p.origin.x, p.origin.y)} fill={hatch} stroke="#0f766e" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} /> : <rect key={p.panelId} x={p.origin.x + r.x} y={p.origin.y + r.y} width={r.width} height={r.height} fill={hatch} stroke="#0f766e" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.5} ${fs * 0.3}`} />)
       )}
       <rect x={x} y={y} width={b.box.width} height={b.box.height} fill="none" stroke="#0f766e" strokeWidth={hair * 6} />
       <text x={x + b.box.width / 2} y={y + b.box.height / 2} fontSize={fs * 0.9} textAnchor="middle" dominantBaseline="central" fill="#115e59" fontWeight={700} stroke="#fff" strokeWidth={fs * 0.3} paintOrder="stroke">
@@ -462,9 +471,13 @@ function bandLettersOf(layout: RunLayout, cuts: ReturnType<typeof buildRunCutLis
   const placed = (groups: typeof cuts.groups) =>
     groups.map((g) => ({ ...g, pieces: g.pieces.map((p) => ({ ...p, labelAt: { x: p.labelAt.x + origin.get(p.panelId)!.x, y: p.labelAt.y + origin.get(p.panelId)!.y } })) }));
   const bottom = s.height - b.bottom;
+  // 043 — wall by wall where a slope ends it.
+  const strips = s.panels.some((p) => p.top)
+    ? b.panels.map((q) => { const p = s.panels.find((x) => x.panelId === q.panelId)!; return { vertices: bandOutline(p, q).vertices.map((v) => ({ x: v.x + p.origin.x, y: v.y + p.origin.y })) }; })
+    : null;
   const outline = { vertices: [{ x: 0, y: bottom - b.height }, { x: s.width, y: bottom - b.height }, { x: s.width, y: bottom }, { x: 0, y: bottom }] };
   const fs = letterSize(s);
-  const all = sheetLetters(placed(cuts.groups), [{ id: 'band', name: 'Band', groups: placed(cuts.band) }], [{ id: 'band', outline: [outline] }], fs * 0.45, fs * 1.1);
+  const all = sheetLetters(placed(cuts.groups), [{ id: 'band', name: 'Band', groups: placed(cuts.band) }], [{ id: 'band', outline: strips ?? [outline] }], fs * 0.45, fs * 1.1);
   return { ...all, letters: all.letters.filter((l) => l.key.startsWith('band:')) };
 }
 
@@ -479,7 +492,7 @@ function BandFront({ b, look: runLook, surfaces, holes, hair }: { b: BandLayout;
         const o = s.origin;
         return (
           <g key={p.panelId}>
-            {look && <rect x={o.x} y={o.y + p.top} width={s.width} height={p.bottom - p.top} fill={look.grout} />}
+            {look && <polygon points={pts(bandOutline(s, p), o.x, o.y)} fill={look.grout} />}
             {look && bandOpenings(s, p).map((r, i) => <rect key={`o${i}`} x={o.x + r.x} y={o.y + r.y} width={r.width} height={r.height} fill={runLook!.grout} />)}
             {p.result.tiles.flatMap((t) =>
               (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
@@ -544,7 +557,7 @@ function Elevation({
         </pattern>
       </defs>
       {surfaces.panels.map((p) => (
-        <rect key={`bg${p.panelId}`} x={p.origin.x} y={p.origin.y} width={p.width} height={p.height} fill={look ? look.grout : '#fafaf9'} />
+        <polygon key={`bg${p.panelId}`} points={pts(panelOutline(p), p.origin.x, p.origin.y)} fill={look ? look.grout : '#fafaf9'} />
       ))}
       {layout.panels.flatMap((lp) => {
         const o = origin.get(lp.panelId)!;
@@ -576,7 +589,7 @@ function Elevation({
         ))
       )}
       {surfaces.panels.map((p) => (
-        <rect key={`o${p.panelId}`} x={p.origin.x} y={p.origin.y} width={p.width} height={p.height} fill="none" stroke="#1c1917" strokeWidth={hair * 6} />
+        <polygon key={`o${p.panelId}`} points={pts(panelOutline(p), p.origin.x, p.origin.y)} fill="none" stroke="#1c1917" strokeWidth={hair * 6} />
       ))}
       {/* Corners */}
       {surfaces.panels.slice(1).map((p) => (
@@ -626,11 +639,10 @@ function Elevation({
       {/* Ledger */}
       {setOut.ledger !== undefined && (
         <g>
-          {surfaces.panels
-            .filter((p) => p.height > setOut.ledger!)
-            .map((p) => (
-              <line key={`l${p.panelId}`} x1={p.x0} y1={H - setOut.ledger!} x2={p.x0 + p.width} y2={H - setOut.ledger!} stroke="#16a34a" strokeWidth={hair * 4} strokeDasharray={`${fs} ${fs * 0.4}`} />
-            ))}
+          {surfaces.panels.map((p) => {
+            const on = spanAbove(p, setOut.ledger!);
+            return on && <line key={`l${p.panelId}`} x1={p.x0 + on.x0} y1={H - setOut.ledger!} x2={p.x0 + on.x1} y2={H - setOut.ledger!} stroke="#16a34a" strokeWidth={hair * 4} strokeDasharray={`${fs} ${fs * 0.4}`} />;
+          })}
           <text x={-fs * 0.4} y={H - setOut.ledger} fontSize={fs * 0.85} textAnchor="end" dominantBaseline="middle" fill="#15803d" fontWeight={700}>
             {fmt(setOut.ledger)}
           </text>
@@ -640,10 +652,11 @@ function Elevation({
       {/* Plumb lines, tagged P1… under the wall; their distances are in the side table */}
       {setOut.plumbs.map((pl, i) => {
         const s = surfaces.panels.find((p) => p.panelId === pl.panelId)!;
+        const top = H - heightAt(s, pl.x - s.x0);
         return (
           <g key={`p${pl.panelId}`}>
-            {look && <line x1={pl.x} y1={s.origin.y} x2={pl.x} y2={H} stroke="#fff" strokeWidth={hair * 8} />}
-            <line x1={pl.x} y1={s.origin.y} x2={pl.x} y2={H} stroke="#dc2626" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.8} ${fs * 0.4}`} />
+            {look && <line x1={pl.x} y1={top} x2={pl.x} y2={H} stroke="#fff" strokeWidth={hair * 8} />}
+            <line x1={pl.x} y1={top} x2={pl.x} y2={H} stroke="#dc2626" strokeWidth={hair * 3} strokeDasharray={`${fs * 0.8} ${fs * 0.4}`} />
             <circle cx={pl.x} cy={H + fs * 1.2} r={fs * 0.75} fill="#dc2626" />
             <text x={pl.x} y={H + fs * 1.2} fontSize={fs * 0.8} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill="#fff">
               P{i + 1}
@@ -654,10 +667,15 @@ function Elevation({
       {/* Wall widths above, heights at the left */}
       {surfaces.panels.map((p, i) => (
         <g key={`d${p.panelId}`}>
-          <text x={p.x0 + p.width / 2} y={p.origin.y - fs * 0.6} fontSize={fs} textAnchor="middle" fill="#44403c">
-            Wall {i + 1} · {fmt(p.width)}
+          <text x={p.x0 + p.width / 2} y={p.origin.y - fs * (p.top ? 1.7 : 0.6)} fontSize={fs} textAnchor="middle" fill="#44403c">
+            Wall {i + 1} · {fmt(p.width)}{p.top?.kind === 'peak' && ` · peak ${fmt(p.height)}`}
           </text>
-          {(i === 0 || p.height !== surfaces.panels[i - 1].height) && (
+          {/* 043 — a sloped wall's two ends, each over its own corner */}
+          {p.top && (['left', 'right'] as const).map((side) => {
+            const h = endHeights(p)[side];
+            return <text key={side} x={side === 'left' ? p.x0 + fs * 0.2 : p.x0 + p.width - fs * 0.2} y={H - h - fs * 0.4} fontSize={fs * 0.8} textAnchor={side === 'left' ? 'start' : 'end'} fill="#44403c">↕ {fmt(h)}</text>;
+          })}
+          {!p.top && (i === 0 || surfaces.panels[i - 1].top || p.height !== surfaces.panels[i - 1].height) && (
             <text x={p.x0 + fs * 0.3} y={p.origin.y + fs * 1.1} fontSize={fs * 0.8} fill="#78716c">
               ↕ {fmt(p.height)}
             </text>

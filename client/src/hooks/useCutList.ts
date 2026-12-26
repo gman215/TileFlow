@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { cutPieces, groupCuts, type CutGroup, type CurbLayout, type CutKind, type LayoutResult, type RegionId, type RegionLayout, type TileConfig } from '@tileflow/geometry';
+import { cutPieces, groupCuts, type CutGroup, type CurbLayout, type CutKind, type LayoutResult, type RegionId, type RegionLayout, type Slant, type TileConfig } from '@tileflow/geometry';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { useShower } from './useShower';
 import { COLOUR_NAMES, laidWith, lineNames, REGION_NAMES } from '../utils/order';
@@ -115,8 +115,26 @@ export function cutSize(g: { width: number; height: number }, system: Measuremen
   return `${cutLength(g.width, system)} × ${cutLength(g.height, system)} ${system === 'metric' ? 'mm' : 'in'}`;
 }
 
+/** 043 — how to mark a cut along a sloped top, as the piece sits on the wall: its two sides, or the corner to cut off, and the angle. */
+export function slantText(s: Slant, system: MeasurementSystem): string {
+  const f = (mm: number) => cutLength(mm, system);
+  const angle = `${s.angle.toFixed(1)}°`;
+  const [c, d] = s.off;
+  if (!c) return `Angled · mark it in place, ${angle} from level`;
+  if (d) return `Angled · ${s.off.map((x) => `top ${x.corner} corner off, ${f(x.across)} across × ${f(x.down)} down`).join('; ')}`;
+  // Its whole top is the slope: the two sides say it.
+  if (Math.abs(c.across - s.box.width) < 0.5) {
+    const low = Math.max(0, s.box.height - c.down);
+    const [left, right] = c.corner === 'left' ? [low, s.box.height] : [s.box.height, low];
+    if (low < 0.5) return `Angled · triangle, ${c.corner === 'left' ? 'right' : 'left'} side ${f(s.box.height)}, ${angle}`;
+    return `Angled · left side ${f(left)}, right side ${f(right)}, ${angle}`;
+  }
+  return `Angled · top ${c.corner} corner off, ${f(c.across)} across × ${f(c.down)} down, ${angle}`;
+}
+
 /** "Notched · 6 × 4" — the notch to cut out of an L piece, when it is one rectangle. */
-export function cutKindText(g: { kind: CutKind; notch?: { width: number; height: number }; mitre?: 'left' | 'right' | 'both' }, system: MeasurementSystem): string {
+export function cutKindText(g: { kind: CutKind; notch?: { width: number; height: number }; mitre?: 'left' | 'right' | 'both'; slant?: Slant }, system: MeasurementSystem): string {
+  if (g.slant) return slantText(g.slant, system);
   // 041 — a baseboard's piece at an outside corner, measured to its long point.
   if (g.mitre) return g.mitre === 'both' ? 'Mitred both ends' : `Mitred ${g.mitre} end`;
   return g.notch ? `${CUT_KIND_LABEL[g.kind]} ${cutLength(g.notch.width, system)} × ${cutLength(g.notch.height, system)}` : CUT_KIND_LABEL[g.kind];

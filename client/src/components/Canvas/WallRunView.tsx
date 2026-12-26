@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import { Stage, Layer, Rect, Line, Text, Group, Circle } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { Polygon, WallFeature } from '@tileflow/geometry';
-import { bandOpenings, runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import { bandOutline, clipPolygon, endHeights, lineAt, panelOutline, rectToPolygon, spanAbove, bandOpenings, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { formatWithUnit } from '../../utils/measurements';
@@ -34,6 +34,13 @@ const LEDGER = '#34D399';
 const BAND = '#E9D5FF';
 const BENCH = '#5EEAD4';
 const PAD = 64;
+
+/** 043 — clips a group to an outline given as flat points. */
+const outlineClip = (p: number[]) => (ctx: { beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; closePath(): void }) => {
+  ctx.beginPath();
+  for (let i = 0; i < p.length; i += 2) (i ? ctx.lineTo : ctx.moveTo).call(ctx, p[i], p[i + 1]);
+  ctx.closePath();
+};
 
 /**
  * The open wall run as an unfolded elevation (014 AC-1.5): walls side by side
@@ -188,7 +195,9 @@ export default function WallRunView() {
         ) : size.width > 0 && (
           <Stage width={size.width} height={size.height}>
             <Layer>
-              {surfaces.panels.map((p) => (
+              {surfaces.panels.map((p) => p.top ? (
+                <Line key={`bg-${p.panelId}`} points={pts(panelOutline(p), p.origin.x, p.origin.y)} closed fill={paint ? paint.grout : PANEL_FILL} listening={false} />
+              ) : (
                 <Rect key={`bg-${p.panelId}`} x={X(p.origin.x)} y={Y(p.origin.y)} width={p.width * scale} height={p.height * scale} fill={paint ? paint.grout : PANEL_FILL} listening={false} />
               ))}
 
@@ -226,7 +235,7 @@ export default function WallRunView() {
                 const [x, y] = [X(s.origin.x), Y(s.origin.y)];
                 return (
                   <Group key={`band-${b.panelId}`} listening={false}>
-                    <Rect x={x} y={y + b.top * scale} width={s.width * scale} height={(b.bottom - b.top) * scale} fill={own ? own.grout : PANEL_FILL} />
+                    <Line points={pts(bandOutline(s, b), s.origin.x, s.origin.y)} closed fill={own ? own.grout : PANEL_FILL} />
                     {b.result.tiles.flatMap((t) => {
                       const p = own ? (t.variant === 1 ? own.dark : own.light) : null;
                       return (t.pieces.length ? t.pieces : [t.clipped]).map((piece, k) => (
@@ -243,8 +252,11 @@ export default function WallRunView() {
                         />
                       ));
                     })}
-                    {!own && <Line points={[x, y + b.top * scale, x + s.width * scale, y + b.top * scale]} stroke={BAND} strokeWidth={1.5} />}
-                    {!own && <Line points={[x, y + b.bottom * scale, x + s.width * scale, y + b.bottom * scale]} stroke={BAND} strokeWidth={1.5} />}
+                    {!own && [b.top, b.bottom].map((at, i) => {
+                      // 043 — as far as the slope lets it go.
+                      const on = lineAt(s, s.height - at);
+                      return on && <Line key={`e${i}`} points={[x + on.x0 * scale, y + at * scale, x + on.x1 * scale, y + at * scale]} stroke={BAND} strokeWidth={1.5} />;
+                    })}
                     {bandOpenings(s, b).map((r, i) => (
                       <Rect key={`o${i}`} x={x + r.x * scale} y={y + r.y * scale - 1} width={r.width * scale} height={r.height * scale + 2} fill={paint ? paint.grout : PANEL_FILL} />
                     ))}
@@ -319,7 +331,7 @@ export default function WallRunView() {
                         .map((r) => {
                           const [rx, ry, rw, rh] = [X(q.origin.x + r.x), Y(q.origin.y + r.y), r.width * scale, r.height * scale];
                           return (
-                            <Group key={`cov-${q.panelId}`} clipX={rx} clipY={ry} clipWidth={rw} clipHeight={rh}>
+                            <Group key={`cov-${q.panelId}`} {...(q.top ? { clipFunc: outlineClip(pts(clipPolygon(rectToPolygon(r.x, r.y, r.width, r.height), panelOutline(q)), q.origin.x, q.origin.y)) } : { clipX: rx, clipY: ry, clipWidth: rw, clipHeight: rh })}>
                               <Rect x={rx} y={ry} width={rw} height={rh} fill={BG} opacity={0.85} />
                               {Array.from({ length: Math.ceil((rw + rh) / 9) }, (_, i) => (
                                 <Line key={i} points={[rx + i * 9, ry, rx + i * 9 - rh, ry + rh]} stroke={BENCH} strokeWidth={1} opacity={0.55} />
@@ -357,11 +369,10 @@ export default function WallRunView() {
               {/* Ledger */}
               {ledger !== undefined && ledger > 0 && (
                 <Group listening={false}>
-                  {surfaces.panels
-                    .filter((p) => p.height > ledger)
-                    .map((p) => (
-                      <Line key={`l-${p.panelId}`} points={[X(p.x0), Y(H - ledger), X(p.x0 + p.width), Y(H - ledger)]} stroke={LEDGER} strokeWidth={1.5} dash={[8, 4]} />
-                    ))}
+                  {surfaces.panels.map((p) => {
+                    const on = spanAbove(p, ledger);
+                    return on && <Line key={`l-${p.panelId}`} points={[X(p.x0 + on.x0), Y(H - ledger), X(p.x0 + on.x1), Y(H - ledger)]} stroke={LEDGER} strokeWidth={1.5} dash={[8, 4]} />;
+                  })}
                   {/* Above the line, at the run's left end: readable over any tile. */}
                   <Text x={X(0) + 4} y={Y(H - ledger) - font - 4} text={`ledger ${fmt(ledger)}`} fontSize={font} fontStyle="bold" fill={LEDGER} shadowColor="#000" shadowBlur={3} shadowOpacity={0.9} />
                 </Group>
@@ -429,9 +440,14 @@ export default function WallRunView() {
               {/* Each wall's width above it, height beside the first and any taller or shorter one */}
               {surfaces.panels.map((p, i) => (
                 <Group key={`dim-${p.panelId}`} listening={false}>
-                  <Text x={X(p.x0)} y={Y(p.origin.y) - font - 8} width={p.width * scale} align="center" text={`Wall ${i + 1} · ${fmt(p.width)}`} fontSize={font} fill={LABEL} />
+                  <Text x={X(p.x0)} y={Y(p.origin.y) - font - 8 - (p.top ? font + 4 : 0)} width={p.width * scale} align="center" text={`Wall ${i + 1} · ${fmt(p.width)}${p.top?.kind === 'peak' ? ` · peak ${fmt(p.height)}` : ''}`} fontSize={font} fill={LABEL} />
+                  {/* 043 — a sloped wall's two ends, each over its own corner */}
+                  {p.top && (['left', 'right'] as const).map((side) => {
+                    const h = endHeights(p)[side];
+                    return <Text key={side} x={X(p.x0) + 2} y={Y(H - h) - font - 3} width={p.width * scale - 4} align={side} text={`↕ ${fmt(h)}`} fontSize={font - 1} fill={LABEL} />;
+                  })}
                   {/* Heights in the left margin, level with each wall's top */}
-                  {(i === 0 || p.height !== surfaces.panels[i - 1].height) && (
+                  {!p.top && (i === 0 || surfaces.panels[i - 1].top || p.height !== surfaces.panels[i - 1].height) && (
                     <Text x={X(0) - PAD + 2} y={Y(p.origin.y) - font / 2} width={PAD - 8} align="right" text={`↕ ${fmt(p.height)}`} fontSize={font - 1} fill={LABEL} />
                   )}
                 </Group>

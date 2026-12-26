@@ -8,6 +8,7 @@
  * `materialLines`, `supplierOrder`); this file words them and gives them ids
  * (Constitution I). Products are whatever those lists hold.
  */
+import { wallSizeText } from '../utils/wallText';
 import {
   movementJoints,
   resolveRun,
@@ -283,7 +284,7 @@ export function runJob(runId: string): JobDTO | null {
   const facts = [
     // 038 — the band is a product of its own, so its area is not in the field's.
     fact('Tiled area', formatArea(layout.total.roomArea + (layout.band?.total.roomArea ?? 0), system)),
-    fact('Walls', run.panels.map((p, i) => `wall ${i + 1}: ${f(p.width)} × ${f(p.height)}`).join('; ')),
+    fact('Walls', run.panels.map((p, i) => `wall ${i + 1}: ${wallSizeText(p, f)}`).join('; ')),
     ...(corners.length ? [fact('Corners', corners.join('; '))] : []),
     fact('Alignment', alignmentLabel(run.alignment)),
     ...(run.alignment === 'optimize' ? [] : [fact('Set out from', runFrom(run, run.anchor, f))]),
