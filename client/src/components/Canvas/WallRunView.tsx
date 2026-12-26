@@ -467,7 +467,8 @@ export default function WallRunView() {
           </Stage>
         )}
       </div>
-      <p className="px-4 py-1.5 text-[10px] text-white/40">
+      {/* On a phone the figures sit over this line */}
+      <p className="hidden px-4 py-1.5 text-[10px] text-white/40 sm:block">
         {show3d
           ? 'Drag to turn, scroll to zoom, right-drag to pan. Edit in the sidebar or the flat view.'
           : 'Walls shown unfolded, as you face them. Drag a window, niche or valve to move it.'}

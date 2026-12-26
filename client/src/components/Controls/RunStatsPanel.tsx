@@ -19,6 +19,7 @@ import { buyLabel, rowText, type SheetLine } from '../../utils/sheets';
 import { cutStepMM, cutLength, cutKindText, CUT_KIND_LABEL } from '../../hooks/useCutList';
 import { downloadCsv, fileSlug } from '../../utils/csv';
 import { CARD_STYLE } from './StatsPanel';
+import { CARD_FIT, CollapseButton, StatsLine, useStatsCollapsed } from './statsCard';
 import { wallDisplay } from './WallRunPanel';
 import SetOutSheet from '../Print/SetOutSheet';
 import JobMode from '../Job/JobMode';
@@ -143,6 +144,7 @@ export default function RunStatsPanel() {
   const buffer = useRunBuffer(run?.id, run?.tileConfig.pattern);
   const setRunBuffer = useOrderStore((s) => s.setRunBuffer);
   const [job, setJob] = useState(false);
+  const [collapsed, toggle] = useStatsCollapsed();
   // 025 AC-3.3 — why the waste, in one line, from the engine's reading of the run.
   const why = useMemo(() => (run ? runWhyLine(run, layout, system) : null), [run, layout, system]);
   if (!run) return null;
@@ -172,14 +174,29 @@ export default function RunStatsPanel() {
   const box = boxesForOrders(colourOrders, perBox);
   const waste = total.wastePercentage;
   const wallSheets = sheets.of(run.id);
+  const wasteColor = waste > 10 ? '#F87171' : '#4ADE80';
+  const buy = wallSheets.length ? wallSheets.reduce((a, l) => a + l.sheets, 0) : order;
+
+  if (collapsed) {
+    return (
+      <>
+        <StatsLine onOpen={toggle} waste={formatWaste(waste)} wasteColor={wasteColor}>
+          <span className="font-mono font-medium">{buy}</span> {wallSheets.length > 0 && (buy === 1 ? 'sheet ' : 'sheets ')}to buy
+          {others.length > 0 && <span className="text-white/60"> + {others.map((l) => l.name.toLowerCase()).join(', ')}</span>}
+        </StatsLine>
+        {overlays}
+      </>
+    );
+  }
 
   return (
     <>
-      <div className="absolute bottom-3 left-3 z-10 rounded-xl p-4 text-white" style={CARD_STYLE} data-testid="run-stats">
-        <div className="flex gap-8">
+      <div className={`absolute bottom-3 left-3 z-10 rounded-xl p-4 text-white ${CARD_FIT}`} style={CARD_STYLE} data-testid="run-stats">
+        <CollapseButton onClick={toggle} />
+        <div className="flex gap-8 pr-5 coarse:pr-8">
           <div>
             <div className="font-mono text-[32px] leading-none font-medium" data-testid="run-order">
-              {wallSheets.length ? wallSheets.reduce((a, l) => a + l.sheets, 0) : order}
+              {buy}
             </div>
             <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/55">
               {wallSheets.length ? buyLabel(wallSheets) : 'Order to buy, incl.'}
@@ -208,7 +225,7 @@ export default function RunStatsPanel() {
             ))}
           </div>
           <div>
-            <div className="font-mono text-[32px] leading-none font-medium" style={{ color: waste > 10 ? '#F87171' : '#4ADE80' }}>
+            <div className="font-mono text-[32px] leading-none font-medium" style={{ color: wasteColor }}>
               {formatWaste(waste)}
             </div>
             <div className="mt-1.5 text-[11px] text-white/55">Waste</div>
