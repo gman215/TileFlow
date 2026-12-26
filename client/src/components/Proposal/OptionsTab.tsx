@@ -141,7 +141,7 @@ export default function OptionsTab({ system }: { system: MeasurementSystem }) {
                 {o.pictures.walls.length > 0 && (
                   <div className="flex gap-1 border-b border-hairline p-1">
                     {o.pictures.walls.map((w) => (
-                      <img key={w.name} src={w.url} alt={`${w.name} in 3D`} title={w.name} className="h-14 flex-1 rounded object-cover" />
+                      <img key={w.name} src={w.url} alt={`${w.name} in 3D`} title={w.name} className="h-14 flex-1 rounded object-contain" />
                     ))}
                   </div>
                 )}

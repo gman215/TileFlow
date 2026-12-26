@@ -98,11 +98,11 @@ Bottom riser more than 6 mm (¼ in) from the others; riser over 200 mm or under 
 40 mm. Words: "Steeper than most stairs…", never "allowed" or "complies"; the user is told to check local rules.
 
 ## 9. Older app
-Run on be79d56's own code with two projects saved by this version (stairs alone; two rooms, a shower and stairs):
+Run on be79d56's own code with two projects saved by this version (stairs alone; two rooms, a shower and stairs; a room with a tiled border and stairs):
 
 - **Importing the file, and the server:** refused whole (`mix: Unrecognized key(s) in object: 'stairs'`). Nothing is changed.
 - **Opened from the device by a tab still on the old version:** opens without the stairs, and nothing is tiled as something else.
-  Its next save has no stairs: they are lost.
+  Its next save has no stairs: they are lost. A border saved in the same place stays.
 - **Stairs alone, opened that way:** the old version always counts a floor when there are no wall runs, so it shows the
   floor every new project has (8 × 10 ft, 88 tiles to order). No saved field stops it: `floorLeftOut` there reads the
   choice only when there is a run.
