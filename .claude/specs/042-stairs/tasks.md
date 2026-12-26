@@ -7,8 +7,8 @@
 - [x] **T3 — One count.** Surfaces, order, boxes, sheets, takeoff, setting materials (a test a row), prices.
 - [x] **T4 — View and controls.** Start choice, panel, steps, drawing, stats card, notes.
 - [x] **T5 — Cut list, Job mode, print.**
-- [ ] **T6 — Proposal and AI facts.**
+- [x] **T6 — Proposal and AI facts.**
 - [ ] **T7 — 3D.**
 - [ ] **T8 — Browser** at 1280, 820, 360: make, edit, undo, reload, print, Job mode, hand sums.
 - [ ] **T9 — The live version (be79d56)** on a project with stairs: opened, saved again, imported.
-- [x] **T10 — Gate.**
+- [ ] **T10 — Gate.**

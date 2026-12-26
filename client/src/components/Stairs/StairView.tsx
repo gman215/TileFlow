@@ -1,11 +1,13 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import type { StairFlight, StairLayout } from '@tileflow/geometry';
-import { stairKind, stairLayout } from '../../store/stairs';
+import { stairLayout } from '../../store/stairs';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { selectActiveStair } from '../../store/tileTarget';
 import { useTextureImages } from '../../hooks/useTextureImages';
-import { finishKey, resolveFinish, type ResolvedFinish } from '../../utils/finish';
+import { hasWebGL } from '../../utils/webgl';
+import PartBoundary, { lazyPart } from '../Shell/PartBoundary';
+import { useStairLooks } from './looks';
 import { FACE_NAME, stairCount, stairLength, stairSummary } from '../../utils/stairText';
 import type { MeasurementSystem } from '../../utils/measurements';
 import { finishPaint, MAX_TEXTURED_TILES, patternProps, TEXTURE_MIN_PX } from '../Canvas/tilePaint';
@@ -25,15 +27,8 @@ const MUTED = 'rgba(255,255,255,0.5)';
 const BODY = '#3B3833';
 const NOSE = '#34D399';
 
-/** The looks of the treads and of the risers, as counted (042: one tile, one look). */
-export function useStairLooks(f: StairFlight | undefined, on: boolean): { tread: ResolvedFinish | null; riser: ResolvedFinish | null } {
-  const finishes = useTileFlowStore((s) => s.finishes);
-  return useMemo(() => {
-    if (!f || !on) return { tread: null, riser: null };
-    const tread = resolveFinish(finishes, finishKey(f.tileConfig, f.treads ? 'floor' : 'wall'));
-    return { tread, riser: f.riserTile ? resolveFinish(finishes, finishKey(f.riserTile, 'wall')) : tread };
-  }, [f, finishes, on]);
-}
+// Its own chunk, with three.js, fetched the first time 3D is opened (020).
+const Stairs3D = lazyPart(() => import('../../three/Stairs3D'));
 
 /** 042 — the open flight: from the side, and one step's faces with every tile. */
 export default function StairView() {
@@ -41,6 +36,10 @@ export default function StairView() {
   const system = useTileFlowStore((s) => s.system);
   const look = useTileFlowStore((s) => s.look);
   const setLook = useTileFlowStore((s) => s.setLook);
+  const stairView = useTileFlowStore((s) => s.stairView);
+  const setStairView = useTileFlowStore((s) => s.setStairView);
+  const webgl = useMemo(hasWebGL, []);
+  const show3d = stairView === '3d' && webgl;
   const boxRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
@@ -78,12 +77,35 @@ export default function StairView() {
               </button>
             ))}
           </div>
+          <span className="mx-1 h-4 w-px bg-white/15" />
+          <div className="flex items-center gap-1" role="group" aria-label="Stairs view" data-testid="stair-view-switch">
+            {(['flat', '3d'] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => setStairView(v)}
+                disabled={v === '3d' && !webgl}
+                aria-pressed={(v === '3d') === show3d}
+                title={v === '3d' && !webgl ? "3D isn't available in this browser — WebGL is off or not supported." : undefined}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-40 coarse:min-h-12 coarse:px-3.5 ${(v === '3d') === show3d ? 'bg-white text-ink' : 'text-white/70 hover:bg-white/10'}`}
+              >
+                {v === 'flat' ? 'Flat' : '3D'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-      <div ref={boxRef} className="relative min-h-0 flex-1" role="img" aria-label={`${f.name}: ${stairSummary(f, l, system)}.`}>
-        {size.width > 0 && <Drawing f={f} l={l} system={system} size={size} finish={look === 'finish'} />}
+      <p className="sr-only">{`${f.name}: ${stairSummary(f, l, system)}.`}</p>
+      <div ref={boxRef} className="relative min-h-0 flex-1">
+        {show3d && (
+          <PartBoundary what="The 3D view" onClose={() => setStairView('flat')} closeLabel="Flat view" dark>
+            <Suspense fallback={<p className="p-4 text-[12px] text-white/60" data-testid="loading-3d">Loading 3D…</p>}>
+              <Stairs3D f={f} l={l} />
+            </Suspense>
+          </PartBoundary>
+        )}
+        {!show3d && size.width > 0 && <Drawing f={f} l={l} system={system} size={size} finish={look === 'finish'} />}
       </div>
-      <p className="px-4 py-1.5 text-[10px] text-white/45">Every step is the same, so one is drawn: its tread folded up from the nose, its riser below. Change the sizes in the panel.</p>
+      <p className="px-4 py-1.5 text-[10px] text-white/45">{show3d ? 'Drag to turn, scroll to zoom, right-drag to pan.' : 'Every step is the same, so one is drawn: its tread folded up from the nose, its riser below. Change the sizes in the panel.'}</p>
     </div>
   );
 }

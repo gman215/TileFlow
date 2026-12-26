@@ -218,3 +218,4 @@ export * from './sheets';
 // 042 — tiled stairs
 export * from './stairs/layout';
 export { stairPieces, stairPlace, STAIR_PART } from './stairs/setting';
+export { stairScene, stairCamera, STAIR_VIEWS, type StairScene } from './stairs/mesh';

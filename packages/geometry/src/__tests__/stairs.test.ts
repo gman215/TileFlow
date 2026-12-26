@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesOfPlane, frontStock, layoutStair, MM_PER_INCH as IN, settingNeeds, stairAt, stairCuts, stairJoints, stairPlace, stairRise, stairTrim, type SettingSurface, type StairFlight, type TileConfig } from '..';
+import { stairScene, stairCamera, STAIR_VIEWS, changesOfPlane, frontStock, layoutStair, MM_PER_INCH as IN, settingNeeds, stairAt, stairCuts, stairJoints, stairPlace, stairRise, stairTrim, type SettingSurface, type StairFlight, type TileConfig } from '..';
 
 const flat: TileConfig = { width: 24 * IN, height: 12 * IN, grout: IN / 8, pattern: 'grid' };
 const mosaic: TileConfig = { width: 2 * IN, height: 2 * IN, grout: IN / 8, pattern: 'grid' };
@@ -198,5 +198,53 @@ describe('marks for a story pole', () => {
     expect(j.deep.map((x) => x / IN)).toEqual([expect.closeTo(6.0625)]);
     expect(j.staggered).toBe(true);
     expect(stairJoints(layoutStair({ ...F, tileConfig: { ...six, pattern: 'herringbone' } }).faces[0])).toBeNull();
+  });
+});
+
+describe('the flight standing (3D)', () => {
+  const l = layoutStair(F);
+  const { parts, bounds, body, noses, floors } = stairScene(F, l);
+  const area = (m: { positions: Float32Array; indices: Uint32Array }) => {
+    let a = 0;
+    for (let i = 0; i < m.indices.length; i += 3) {
+      const [p, q, r] = [0, 1, 2].map((k) => [0, 1, 2].map((c) => m.positions[m.indices[i + k] * 3 + c]));
+      const [u, v] = [q.map((x, c) => x - p[c]), r.map((x, c) => x - p[c])];
+      a += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+    }
+    return a;
+  };
+  const faceArea = (p: (typeof parts)[number]) => Object.values(p.tiles.faces).reduce((a, m) => a + area(m), 0);
+  it('draws every piece of the count, once, at its size', () => {
+    expect(parts.map((p) => [p.kind, p.tiles.tiles.length])).toEqual([['tread', 24], ['riser', 26]]);
+    const cut = (id: string) => l.faces.find((f) => f.id === id)!;
+    for (const p of parts) {
+      const f = cut(p.kind);
+      const one = f.result.tiles.reduce((a, t) => a + Math.abs(t.clipped.vertices.reduce((s, v, k, all) => s + v.x * all[(k + 1) % all.length].y - all[(k + 1) % all.length].x * v.y, 0)) / 2, 0);
+      expect(faceArea(p) / (one * f.times)).toBeCloseTo(1, 4);
+    }
+  });
+  it('the treads by hand: 24 pieces of 17 15/16 × 11 in', () => {
+    expect(faceArea(parts[0]) / (24 * 17.9375 * 11 * IN * IN)).toBeCloseTo(1, 4);
+  });
+  it('treads face up at each step, risers face you, and nothing is outside the flight', () => {
+    const ys = (p: (typeof parts)[number]) => [...new Set(Object.values(p.tiles.faces).flatMap((m) => [...m.positions].filter((_, i) => i % 3 === 1).map((v) => Math.round(v))))].sort((a, b) => a - b);
+    expect(ys(parts[0])).toEqual(Array.from({ length: 12 }, (_, i) => Math.round((i + 1) * 7.5 * IN)));
+    expect(ys(parts[1])[0]).toBe(0);
+    expect(Math.max(...ys(parts[1]))).toBe(Math.round(97.5 * IN - 10));
+    expect([bounds.max.x, bounds.max.y / IN]).toEqual([36 * IN, 97.5]);
+    for (const m of [body, noses, floors]) expect([...m.positions].every(Number.isFinite)).toBe(true);
+  });
+  it('a face left bare is not drawn as tile', () => {
+    expect(stairScene({ ...F, faces: false }, layoutStair({ ...F, faces: false })).parts.map((p) => p.kind)).toEqual(['tread']);
+    expect(stairScene({ ...F, treads: false }, layoutStair({ ...F, treads: false })).parts.map((p) => p.kind)).toEqual(['riser']);
+  });
+  it('the camera sees all of it from every side', () => {
+    for (const aspect of [0.6, 1.8])
+      for (const v of STAIR_VIEWS) {
+        const c = stairCamera(bounds, v.from, 50, aspect);
+        const d = Math.hypot(c.position.x - c.target.x, c.position.y - c.target.y, c.position.z - c.target.z);
+        expect(d).toBeGreaterThan(97.5 * IN / 2);
+        expect(c.position.y).toBeGreaterThan(0);
+      }
   });
 });

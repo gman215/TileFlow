@@ -13,6 +13,7 @@ import { formatArea, formatWaste, type MeasurementSystem } from '../../utils/mea
 import { buyLabel, rowText } from '../../utils/sheets';
 import { stairLines } from '../../utils/stairOrder';
 import { FACE_NAME, stairFeet, stairWaste } from '../../utils/stairText';
+import RunBriefButton from '../AI/RunBriefButton';
 import BufferControl from '../Controls/BufferControl';
 import { otherOrderText } from '../Controls/RunStatsPanel';
 import { CARD_STYLE } from '../Controls/StatsPanel';
@@ -97,7 +98,8 @@ export default function StairStatsPanel() {
         </div>
         <div className="mt-3 flex items-center gap-2">
           <span className="min-w-0 truncate text-[11px] text-white/60">{f.name}</span>
-          <button onClick={() => setJob(true)} className={`ml-auto ${button}`} title="Job mode — tick off cuts, joint marks, the sheet on a phone">
+          <RunBriefButton runId={f.id} className={`ml-auto ${button} disabled:cursor-not-allowed disabled:opacity-40`} />
+          <button onClick={() => setJob(true)} className={button} title="Job mode — tick off cuts, joint marks, the sheet on a phone">
             Job
           </button>
           <button onClick={() => setDrawer(!drawer)} className={button} aria-expanded={drawer}>

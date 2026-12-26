@@ -81,6 +81,35 @@ counts are on the wall card.
 The order on the wall card already includes the overage shown beside it.
 `;
 
+/** 042 — for a flight of stairs. No figures. */
+export const DEMO_BRIEF_STAIRS = `## Setting out
+Example brief — live AI is unavailable right now, so this one was not written for your stairs.
+Mark the middle of every step and check each one's width, rise and depth before you cut anything.
+
+## Cut list
+Cut tiles fall at the sides, the backs of the treads and the feet of the risers. Your counts are on
+the stairs card.
+
+## Watch out for
+- Keep the tile's own edge at the nose and the cut at the back.
+- Set the riser first, then the edge trim and the tread over it.
+
+## Tile and materials
+The order on the stairs card already includes the overage shown beside it.
+`;
+
+/** 042 — a flight comes as a run whose first fact is what it is. */
+const isStairs = (job: BriefInput['stats']['job']) => job?.scope === 'run' && job.facts[0]?.label === 'Stairs';
+
+/** Said only for stairs, so the brief for floors and walls is asked for as before. */
+const STAIRS_NOTE = `
+
+THIS ONE IS FOR STAIRS: "kind" is "stairs", one straight flight, its treads and its risers. There is no
+ledger, no plumb line and no wall corner to describe. Under "Setting out" quote "Set out from", then
+the size of a tread and of a riser. Under "Cut list" the cuts fall at the sides, the backs of the
+treads and the feet of the risers. Say nothing about building codes or slip ratings beyond telling
+the installer to check them.`;
+
 function textResponse(body: BodyInit, extra: Record<string, string> = {}): Response {
   return new Response(body, {
     headers: {
@@ -116,7 +145,7 @@ export function briefFacts(body: BriefInput) {
   if (job) {
     const walls = job.scope === 'run';
     return {
-      kind: walls ? 'walls' : 'floor',
+      kind: isStairs(job) ? 'stairs' : walls ? 'walls' : 'floor',
       name: job.name,
       note: job.note,
       facts: job.facts,
@@ -151,12 +180,12 @@ export async function POST(request: Request): Promise<Response> {
     checkRateLimit(request, ROUTE);
     const { job } = body.stats;
     const scope: Record<string, string> = job ? { [SCOPE_HEADER]: job.scope } : {};
-    const demo = () => textResponse(job?.scope === 'run' ? DEMO_BRIEF_WALLS : DEMO_BRIEF, { ...scope, [DEMO_HEADER]: 'true' });
+    const demo = () => textResponse(isStairs(job) ? DEMO_BRIEF_STAIRS : job?.scope === 'run' ? DEMO_BRIEF_WALLS : DEMO_BRIEF, { ...scope, [DEMO_HEADER]: 'true' });
     if (budgetExhausted()) return demo();
 
     // Before budget is spent, and outside the try below: an unwritten prompt is
     // a `config` failure (503), not an upstream one (see 003's assistant route).
-    const instruction = systemInstruction(job ? 'brief-job' : ROUTE);
+    const instruction = systemInstruction(job ? 'brief-job' : ROUTE) + (isStairs(job) ? STAIRS_NOTE : '');
     const client = getClient();
     noteModelCall();
 
