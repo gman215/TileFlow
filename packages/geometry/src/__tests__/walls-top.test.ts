@@ -106,9 +106,9 @@ describe('tile on a sloped wall', () => {
       const want = area(panelOutline(p));
       expect(l.total.roomArea).toBeCloseTo(want, 2);
       expect(l.total.totalTileArea).toBeLessThanOrEqual(want + 1);
-      // The layout leaves out scraps under 1 % of a tile.
+      // Away from the slope the layout leaves out scraps under 1 % of a tile; along it only what a joint fills.
       const biggest = Math.max(...l.panels[0].result.tiles.map((x) => x.originalArea));
-      expect(l.total.totalTileArea).toBeGreaterThan(want - l.total.cutTileCount * 0.02 * biggest - 1);
+      expect(l.total.totalTileArea).toBeGreaterThan(want - l.total.cutTileCount * 100 - 0.01 * biggest * l.total.cutTileCount * (pattern === 'grid' || pattern.startsWith('offset') ? 0 : 1) - 1);
     }
   });
 

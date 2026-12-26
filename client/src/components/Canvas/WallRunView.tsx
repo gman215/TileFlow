@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import { Stage, Layer, Rect, Line, Text, Group, Circle } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { Polygon, WallFeature } from '@tileflow/geometry';
-import { bandOutline, clipPolygon, endHeights, lineAt, panelOutline, rectToPolygon, spanAbove, bandOpenings, runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import { bandOutline, clipPolygon, endHeights, highestOver, lineAt, panelOutline, rectToPolygon, spanAbove, bandOpenings, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';
 import { formatWithUnit } from '../../utils/measurements';
@@ -130,6 +130,7 @@ export default function WallRunView() {
   const gridMM = snapGridMM(system);
   const font = 11;
   const ledger = run.startHeight;
+  const sloped = surfaces.panels.some((p) => p.top);
   const tileCount = layout?.panels.reduce((n, lp) => n + lp.result.tiles.length, 0) ?? 0;
   const paint = resolvedLook
     ? finishPaint(resolvedLook, images, Math.min(run.tileConfig.width, run.tileConfig.height) * scale >= TEXTURE_MIN_PX && tileCount <= MAX_TEXTURED_TILES)
@@ -440,14 +441,15 @@ export default function WallRunView() {
               {/* Each wall's width above it, height beside the first and any taller or shorter one */}
               {surfaces.panels.map((p, i) => (
                 <Group key={`dim-${p.panelId}`} listening={false}>
-                  <Text x={X(p.x0)} y={Y(p.origin.y) - font - 8 - (p.top ? font + 4 : 0)} width={p.width * scale} align="center" text={`Wall ${i + 1} · ${fmt(p.width)}${p.top?.kind === 'peak' ? ` · peak ${fmt(p.height)}` : ''}`} fontSize={font} fill={LABEL} />
-                  {/* 043 — a sloped wall's two ends, each over its own corner */}
-                  {p.top && (['left', 'right'] as const).map((side) => {
+                  <Text x={X(p.x0)} y={Y(p.origin.y) - font - 8 - (sloped ? font + 4 : 0)} width={p.width * scale} align="center" text={`Wall ${i + 1} · ${fmt(p.width)}${p.top?.kind === 'peak' ? ` · peak ${fmt(p.height)}` : ''}`} fontSize={font} fill={LABEL} />
+                  {/* 043 — with a slope in the run, each wall's end heights stand over its own corners, clear of the top */}
+                  {sloped && (p.top ? (['left', 'right'] as const) : (['left'] as const)).map((side) => {
                     const h = endHeights(p)[side];
-                    return <Text key={side} x={X(p.x0) + 2} y={Y(H - h) - font - 3} width={p.width * scale - 4} align={side} text={`↕ ${fmt(h)}`} fontSize={font - 1} fill={LABEL} />;
+                    const long = Math.min(p.width, ((fmt(h).length + 3) * font * 0.55) / scale);
+                    return <Text key={side} x={X(p.x0) + 2} y={Y(H - (side === 'left' ? highestOver(p, 0, long) : highestOver(p, p.width - long, p.width))) - font - 3} width={p.width * scale - 4} align={side} text={`↕ ${fmt(h)}`} fontSize={font - 1} fill={LABEL} />;
                   })}
                   {/* Heights in the left margin, level with each wall's top */}
-                  {!p.top && (i === 0 || surfaces.panels[i - 1].top || p.height !== surfaces.panels[i - 1].height) && (
+                  {!sloped && (i === 0 || p.height !== surfaces.panels[i - 1].height) && (
                     <Text x={X(0) - PAD + 2} y={Y(p.origin.y) - font / 2} width={PAD - 8} align="right" text={`↕ ${fmt(p.height)}`} fontSize={font - 1} fill={LABEL} />
                   )}
                 </Group>

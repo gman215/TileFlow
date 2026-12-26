@@ -104,6 +104,8 @@ export interface Room {
   height: number;
   /** When present, the true floor outline; otherwise the room is the rectangle */
   shape?: RoomShape;
+  /** 043 — a wall's: where its top slopes, in the shape's own coordinates. Never stored. */
+  slopes?: Slope[];
   /**
    * A point anchor on a plain rectangle (011). Kept here rather than on a
    * `shape`, because giving a rectangle a shape would make it a drawn outline

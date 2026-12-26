@@ -14,7 +14,7 @@ import type { MultiPolygon, Ring } from 'polygon-clipping';
 import type { Polygon, Rect, Room, RunIssue, Vec2, WallFeature, WallRun, WallTop } from '../types';
 import { rectToPolygon } from '../utils/math';
 import { planBenches, type PlannedBench } from './bench-plan';
-import { isSloped, panelOutline, topProblem, underTop, type Topped } from './top';
+import { isSloped, panelOutline, slopes, topProblem, underTop, type Topped } from './top';
 
 /** Segments in a round feature's outline: within 0.5 % of the circle's area */
 export const ROUND_SEGMENTS = 32;
@@ -202,7 +202,7 @@ export function runSurfaces(run: WallRun, opts: { drilled?: ReadonlySet<string> 
     if (laid.length > drilled.length || covered.length || wall.top) {
       // One polygon: the outer ring, then one ring per interior hole.
       const [outer, ...inner] = region[0];
-      room = { width: w, height: h, shape: { boundary: fromRing(outer), holes: inner.map(fromRing) } };
+      room = { width: w, height: h, shape: { boundary: fromRing(outer), holes: inner.map(fromRing) }, ...(wall.top ? { slopes: slopes(wall) } : {}) };
     }
 
     panels.push({ panelId: panel.id, index, x0, width: w, height: h, ...(wall.top ? { top: wall.top } : {}), room, origin: { x: x0, y: H - h }, features: laid, drilled, ...(covered.length ? { covered } : {}) });

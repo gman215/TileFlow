@@ -89,7 +89,10 @@ function partsOf(b: PlannedBand, p: PanelSurface): Parts {
   const between = (y0: number, y1: number): ClipShape | null => {
     if (y1 - y0 < 1e-6) return null;
     const cut: MultiPolygon = polygonClipping.intersection(geom, [[[-1, y0], [p.width + 1, y0], [p.width + 1, y1], [-1, y1], [-1, y0]]]);
-    return cut.length ? prepareClipRegion(cut, box) : null;
+    if (!cut.length) return null;
+    const cs = prepareClipRegion(cut, box);
+    if (p.room.slopes) cs.slopes = p.room.slopes;
+    return cs;
   };
   return { above: between(-1, top - b.gap), below: between(bottom + b.gap, p.height + 1), band: between(top, bottom), area: prepareClipRegion(geom, box).area };
 }

@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { wallSizeText } from '../../utils/wallText';
 import { hasWebGL } from '../../utils/webgl';
 import type { BandLayout, BenchLayout, NicheLayout, Polygon, RunLayout, WallRun } from '@tileflow/geometry';
-import { bandOpenings, bandOutline, clipPolygon, endHeights, heightAt, panelOutline, rectToPolygon, spanAbove, resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
+import { bandOpenings, bandOutline, clipPolygon, endHeights, heightAt, highestOver, panelOutline, rectToPolygon, spanAbove, resolveRun, runSetOut, runSurfaces, isPlanFeature } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { lineName } from '../../utils/order';
 import { runLines } from '../../utils/runOrder';
@@ -471,13 +471,9 @@ function bandLettersOf(layout: RunLayout, cuts: ReturnType<typeof buildRunCutLis
   const placed = (groups: typeof cuts.groups) =>
     groups.map((g) => ({ ...g, pieces: g.pieces.map((p) => ({ ...p, labelAt: { x: p.labelAt.x + origin.get(p.panelId)!.x, y: p.labelAt.y + origin.get(p.panelId)!.y } })) }));
   const bottom = s.height - b.bottom;
-  // 043 — wall by wall where a slope ends it.
-  const strips = s.panels.some((p) => p.top)
-    ? b.panels.map((q) => { const p = s.panels.find((x) => x.panelId === q.panelId)!; return { vertices: bandOutline(p, q).vertices.map((v) => ({ x: v.x + p.origin.x, y: v.y + p.origin.y })) }; })
-    : null;
   const outline = { vertices: [{ x: 0, y: bottom - b.height }, { x: s.width, y: bottom - b.height }, { x: s.width, y: bottom }, { x: 0, y: bottom }] };
   const fs = letterSize(s);
-  const all = sheetLetters(placed(cuts.groups), [{ id: 'band', name: 'Band', groups: placed(cuts.band) }], [{ id: 'band', outline: strips ?? [outline] }], fs * 0.45, fs * 1.1);
+  const all = sheetLetters(placed(cuts.groups), [{ id: 'band', name: 'Band', groups: placed(cuts.band) }], [{ id: 'band', outline: [outline] }], fs * 0.45, fs * 1.1);
   return { ...all, letters: all.letters.filter((l) => l.key.startsWith('band:')) };
 }
 
@@ -549,6 +545,7 @@ function Elevation({
   // 019 R4 — the finish look, as on a floor's page.
   const look = useSheetFinish(run.tileConfig, 'wall');
   const band = layout.band;
+  const sloped = surfaces.panels.some((p) => p.top);
   return (
     <svg viewBox={`${-m} ${-m} ${vbW} ${vbH}`} width={`${vbW * k}mm`} height={`${vbH * k}mm`} style={{ display: 'block', margin: '0 auto' }} aria-label={`${run.name} elevation`}>
       <defs>
@@ -667,15 +664,16 @@ function Elevation({
       {/* Wall widths above, heights at the left */}
       {surfaces.panels.map((p, i) => (
         <g key={`d${p.panelId}`}>
-          <text x={p.x0 + p.width / 2} y={p.origin.y - fs * (p.top ? 1.7 : 0.6)} fontSize={fs} textAnchor="middle" fill="#44403c">
+          <text x={p.x0 + p.width / 2} y={p.origin.y - fs * (sloped ? 1.7 : 0.6)} fontSize={fs} textAnchor="middle" fill="#44403c">
             Wall {i + 1} · {fmt(p.width)}{p.top?.kind === 'peak' && ` · peak ${fmt(p.height)}`}
           </text>
-          {/* 043 — a sloped wall's two ends, each over its own corner */}
-          {p.top && (['left', 'right'] as const).map((side) => {
+          {/* 043 — with a slope in the run, each wall's end heights stand over its own corners, clear of the top */}
+          {sloped && (p.top ? (['left', 'right'] as const) : (['left'] as const)).map((side) => {
             const h = endHeights(p)[side];
-            return <text key={side} x={side === 'left' ? p.x0 + fs * 0.2 : p.x0 + p.width - fs * 0.2} y={H - h - fs * 0.4} fontSize={fs * 0.8} textAnchor={side === 'left' ? 'start' : 'end'} fill="#44403c">↕ {fmt(h)}</text>;
+            const long = Math.min(p.width, fs * 0.5 * (fmt(h).length + 3));
+            return <text key={side} x={side === 'left' ? p.x0 + fs * 0.2 : p.x0 + p.width - fs * 0.2} y={H - (side === 'left' ? highestOver(p, 0, long) : highestOver(p, p.width - long, p.width)) - fs * 0.4} fontSize={fs * 0.8} textAnchor={side === 'left' ? 'start' : 'end'} fill="#44403c">↕ {fmt(h)}</text>;
           })}
-          {!p.top && (i === 0 || surfaces.panels[i - 1].top || p.height !== surfaces.panels[i - 1].height) && (
+          {!sloped && (i === 0 || p.height !== surfaces.panels[i - 1].height) && (
             <text x={p.x0 + fs * 0.3} y={p.origin.y + fs * 1.1} fontSize={fs * 0.8} fill="#78716c">
               ↕ {fmt(p.height)}
             </text>

@@ -6,32 +6,15 @@
 import type { LayoutResult, PlacedTile, Polygon, Slope, TileConfig, Vec2 } from '../types';
 import { cutPieces, type CutPiece, type Slant } from '../cuts';
 import { polygonArea } from '../utils/math';
+import { slopeEdges } from './slope-edges';
 
 /** Lengths closer than this are the same — the cut list's own tolerance, mm */
 const LEN_TOL = 0.5;
-/** How near its line an edge cut by a slope is, mm */
 const ON = 0.05;
 const AREA_TOL = 0.005;
 
 const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
 const cross = (a: Vec2, b: Vec2) => a.x * b.y - a.y * b.x;
-
-/** The piece's edges that lie along a slope, longer than a rub. */
-export function slopeEdges(poly: Polygon, slopes: Slope[] | undefined): [Vec2, Vec2][] {
-  if (!slopes) return [];
-  const v = poly.vertices;
-  return v.flatMap((a, i): [Vec2, Vec2][] => {
-    const b = v[(i + 1) % v.length];
-    if (Math.hypot(b.x - a.x, b.y - a.y) <= LEN_TOL) return [];
-    return slopes.some(([p, q]) => {
-      const u = sub(q, p);
-      const l = Math.hypot(u.x, u.y);
-      return [a, b].every((c) => Math.abs(cross(u, sub(c, p))) / l <= ON && c.x >= p.x - ON && c.x <= q.x + ON);
-    })
-      ? [[a, b]]
-      : [];
-  });
-}
 
 /** Whether the tile stands square on the wall: its corners can then be named. */
 const upright = (t: PlacedTile): boolean =>
