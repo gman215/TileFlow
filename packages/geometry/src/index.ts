@@ -224,3 +224,6 @@ export * from './sheets';
 export * from './stairs/layout';
 export { stairPieces, stairPlace, STAIR_PART } from './stairs/setting';
 export { stairScene, stairCamera, STAIR_VIEWS, type StairScene } from './stairs/mesh';
+
+// 044 — electric floor heating
+export * from './heat';

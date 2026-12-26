@@ -1,3 +1,5 @@
+import type { HeatSpec } from '../heat/systems';
+
 // ─── Primitives ───────────────────────────────────────────────────────────────
 
 export interface Vec2 {
@@ -116,6 +118,8 @@ export interface Room {
   shower?: ShowerFloor;
   /** 039 — tile on the shower's curb. Beside `shower`, whose stored shape is closed. */
   curbTile?: CurbTile;
+  /** 044 — electric heating under this floor; what it keeps clear of is in room space */
+  heat?: HeatSpec;
   /** 017 — a border and/or rug: the field is laid round them */
   mix?: RoomMix;
   /**
@@ -289,6 +293,8 @@ export interface PlanRoom {
   baseboard?: Baseboard<WallRef>;
   /** 039 — tile on that shower's curb */
   curbTile?: CurbTile;
+  /** 044 — electric heating under this floor; what it keeps clear of is in plan space */
+  heat?: HeatSpec;
 }
 
 /**

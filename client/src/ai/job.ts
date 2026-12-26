@@ -49,7 +49,7 @@ import { planWallNames } from '../store/planFeatures';
 import { settingsOf } from '../store/planHelpers';
 import { effectiveList } from '../store/priceListStore';
 import { effectiveSetOut } from '../store/shower';
-import { exposureFor, useJointPrefs } from '../store/showerPrefs';
+import { closerJoints, exposureFor, useJointPrefs } from '../store/showerPrefs';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { stairLayout, trimOf } from '../store/stairs';
 import { offcutText } from '../components/Stairs/stairOrders';
@@ -62,6 +62,7 @@ import { atticLine, bufferLabel, lineBoxes, productLines } from '../utils/order'
 import { runRows } from '../utils/runCheck';
 import { benchEdges, capEdges, nicheEdges, runLines } from '../utils/runOrder';
 import { rowText, sheetBoxSizes, sheetLines, buyText, type SheetLine } from '../utils/sheets';
+import { heatedRooms, heatText, roomHeat } from '../utils/heat';
 import { curbText, jointsNote, lengthText, mortarText, showerCheckRows, showerOrderText } from '../utils/shower';
 
 const store = () => useTileFlowStore.getState();
@@ -228,6 +229,13 @@ export function roomJob(stats: LayoutStatsDTO, figures: BriefFormattedDTO): JobD
     if (shower.slope.ok) facts.push(fact('Also order for the shower', showerOrderText(shower.slope, inTubes(id) ? null : joints, system)));
   }
   if (joints) facts.push(fact('Movement joints', jointsNote(joints, system)));
+  // 044
+  const heat = room.heat && roomHeat(s, room, id, s.roomOrigins[id]);
+  if (heat) {
+    const t = heatText(heat, room.heat!, system);
+    if (t.heated) facts.push(fact('Electric floor heating', `${t.heated}; ${t.load}, for the electrician`));
+    checks.push(...t.notes.map((n) => `Floor heating: ${n}`));
+  }
 
   return bounded({ scope: 'room', name, covers: [name], note: scopeNote(id, plan ? name : 'the floor'), facts, products, checks });
 }
@@ -254,7 +262,7 @@ const inTubes = (roomId: string) => Boolean(useOrderStore.getState().setting?.se
 /** The joints where the app is showing them (016): off, they are nobody's figure yet. */
 function jointsFor(room: Room, tile: TileConfig, layout: LayoutResult | null) {
   const { joints, exposure } = useJointPrefs.getState();
-  return joints ? movementJoints(room, layout, tile, exposureFor(exposure, !!room.shower)) : null;
+  return joints ? movementJoints(room, layout, tile, exposureFor(exposure, closerJoints(room))) : null;
 }
 
 /** A run as laid: linked walls take their size from the plan. */
@@ -403,7 +411,7 @@ export interface AppLine {
   basis: string;
   price: LinePrice;
   /** What the app counts here, so the model's own line for it is left out */
-  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | SettingItem;
+  counts: 'tile' | 'thinset' | 'grout' | 'membrane' | 'material' | 'trim' | 'drain' | 'mortar bed' | 'sealant' | 'waterproofing' | 'heating' | SettingItem;
 }
 
 export interface EstimateJob {
@@ -543,6 +551,7 @@ export function estimateJob(): EstimateJob | null {
   }
   const niches = surfaces.reduce((a, s) => a + (s.niches ?? 0), 0);
   const names = [...places.values()];
+  const heated = heatedRooms(captureStateNow()).filter((r) => r.plan.picks.length > 0);
   const job = bounded({
     scope: 'job',
     name: 'the whole job',
@@ -556,6 +565,7 @@ export function estimateJob(): EstimateJob | null {
       ...(bases.length ? [baseFact(bases, system)] : []),
       ...(niches ? [fact('Niches', String(niches))] : []),
       ...(showers.length ? [fact('Sloped shower floors', showers.map((s) => s.name).join(', '))] : []),
+      ...(heated.length ? [fact('Electric floor heating', `under ${heated.map((r) => places.get(r.id) ?? 'Floor').join(', ')}, ${formatArea(heated.reduce((a, r) => a + r.plan.heatedMm2, 0), system)} heated`)] : []),
     ],
     products: [...groups.values()].map((g) => ({
       name: `${tileSize(g[0].tile, system)}, ${whatOf(g[0])}`,

@@ -200,6 +200,36 @@ const StairSchema = z
  * TileConfig table has no columns for them). Null: none — every project saved
  * before 017.
  */
+/** 044 — heating under a floor; its keep-outs are in the room's space, or the plan's (as far out as a plan goes). */
+const heatSchema = (reach: number) =>
+  z
+    .object({
+      on: z.boolean(),
+      system: z.enum(['cable-schluter', 'cable-warmup', 'mesh-nuheat', 'own-cable', 'own-mat']),
+      volts: z.union([z.literal(120), z.literal(240)]),
+      spacing: z.enum(['3', '3-2', '3-4', '4']).optional(),
+      clearance: z.number().min(0).max(1000).optional(),
+      keepOuts: z
+        .array(
+          z
+            .object({
+              kind: z.enum(['vanity', 'toilet', 'tub', 'island', 'other']),
+              x: z.number().finite().min(-reach).max(reach),
+              y: z.number().finite().min(-reach).max(reach),
+              width: z.number().min(1).max(100000),
+              height: z.number().min(1).max(100000),
+            })
+            .strict()
+        )
+        .max(30)
+        .optional(),
+      shower: z.boolean().optional(),
+      one: z.boolean().optional(),
+      spare: z.boolean().optional(),
+      sizes: z.array(z.object({ areaMm2: z.number().min(1000).max(1e9), watts: z.number().min(1).max(100000) }).strict()).max(20).optional(),
+    })
+    .strict();
+
 export const MixSchema = z
   .object({
     ...PatternOptions,
@@ -221,13 +251,14 @@ export const MixSchema = z
       })
       .optional(),
     baseboard: baseboardSchema(z.number().int().min(0).max(10000)).optional(),
+    heat: heatSchema(100000).optional(),
     // 042 — the job's stairs, a plan's too: they are no part of any room.
     stairs: z.array(StairSchema).min(1).max(5).optional(),
   })
   .strict();
 
 /** 031 — a plan room's border and rug (its tile's angle and shuffle are in its tileConfig); the rug's x/y are plan space. */
-const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true, baseboard: true, stairs: true })
+const PlanMixSchema = MixSchema.omit({ angle: true, seed: true, inlay: true, baseboard: true, stairs: true, heat: true })
   .extend({ inlay: MixSchema.shape.inlay.unwrap().extend(PointSchema.shape).optional() })
   .strict();
 
@@ -341,6 +372,7 @@ export const PlanSchema = z
           shower: PlanShowerSchema.optional(),
           baseboard: baseboardSchema(WallRefSchema.unwrap()).optional(),
           curbTile: CurbTileSchema.optional(),
+          heat: heatSchema(1e6).optional(),
         })
       )
       .max(100),

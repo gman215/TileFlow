@@ -13,7 +13,7 @@ import {
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { defaultShower, effectiveSetOut } from '../../store/shower';
-import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
+import { closerJoints, exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { useMovementJoints, useShower, useWallNames } from '../../hooks/useShower';
 import { useFinishBox } from '../../hooks/useFinishBox';
 import { SHOWER_IN_GROUP, benchWalls, defaultPlanShower, pickableWalls, showerDoorNote } from '../../store/planFeatures';
@@ -344,10 +344,10 @@ export function JointsControl() {
   const joints = useJointPrefs((s) => s.joints);
   const exposure = useJointPrefs((s) => s.exposure);
   const setPrefs = useJointPrefs((s) => s.set);
-  const shower = useTileFlowStore((s) => !!s.room.shower);
+  const closer = useTileFlowStore((s) => closerJoints(s.room));
   const system = useTileFlowStore((s) => s.system);
   const mj = useMovementJoints();
-  const current = exposureFor(exposure, shower);
+  const current = exposureFor(exposure, closer);
   return (
     <div className="space-y-1.5 border-t border-divider pt-3" data-testid="joints-control">
       <label className="flex items-center gap-2 text-[12px] font-medium text-ink coarse:min-h-12">

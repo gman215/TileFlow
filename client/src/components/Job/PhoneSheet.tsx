@@ -1,4 +1,5 @@
 import React from 'react';
+import { HEAT_DECIDES } from '../../utils/heat';
 import { fieldName, jobSections, type JobData } from './useJobData';
 import { setOutLength, sideWord } from '../Print/SetOutSheet';
 import { PATTERNS } from '../Controls/TilePanel';
@@ -178,6 +179,18 @@ export default function PhoneSheet({ job, system }: { job: JobData; system: Meas
           </Item>
         )}
       </Section>
+
+      {job.heat && (
+        <Section title="Floor heating">
+          <div className="text-[16px] leading-snug" data-testid="phone-heat">
+            {job.heat.heated && <p>{job.heat.heated}.</p>}
+            {job.heat.picks.map((p) => <p key={p} className="font-mono text-[15px]">{p}</p>)}
+            {job.heat.load && <p>{job.heat.load}, for the electrician.</p>}
+            {job.heat.notes.map((n) => <p key={n}>{n}</p>)}
+            <p className="mt-1 text-[14px] text-neutral-700">Never cut a cable or mat. {HEAT_DECIDES}</p>
+          </div>
+        </Section>
+      )}
 
       {job.base && (
         <Section title="Baseboard, wall by wall">

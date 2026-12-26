@@ -15,6 +15,7 @@ import {
   type PatternFrame,
   movementJoints,
   type MovementJoints,
+  type HeatPlan,
 } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { baseTilesIn, settingsOf, tileTotals, stairTotals, wallTotals } from '../../store/planHelpers';
@@ -26,10 +27,12 @@ import { PATTERNS, overOffsetWarning } from '../Controls/TilePanel';
 import { ALIGNMENTS } from '../Controls/OptimizationPanel';
 import { buildCutList, cutLength, cutKindText, cutTileName, floorCutLists, type CutList } from '../../hooks/useCutList';
 import { showerView, type ShowerView } from '../../hooks/useShower';
-import { exposureFor, useJointPrefs } from '../../store/showerPrefs';
+import { closerJoints, exposureFor, useJointPrefs } from '../../store/showerPrefs';
 import { mixNotes, planWallNames, showerDoorNote } from '../../store/planFeatures';
 import type { WallNames } from '../../utils/shower';
+import { HeatRows, HeatSvg } from './HeatSheet';
 import { ShowerRows, ShowerSvg } from './ShowerSheet';
+import { roomHeat } from '../../utils/heat';
 import { CurbPage } from './FacesPage';
 import StairPage from '../Stairs/StairPage';
 import CountFloor from '../Controls/CountFloor';
@@ -99,6 +102,8 @@ export interface SheetRoom {
   /** 041 — and its baseboard's walls, in a plan */
   baseNames?: WallNames;
   notes?: string[];
+  /** 044 — its heating, when it is on */
+  heat?: HeatPlan;
 }
 
 /** Set-out distances: whole mm, or feet and inches to 1/16. */
@@ -141,6 +146,7 @@ export function sheetRooms(
   if (!s.plan || !s.derived) {
     if (!s.layout) return { rooms: [], projectName: s.projectName, isPlan: false };
     const room = s.room;
+    const heat = roomHeat({ ...s, plan: null }, room);
     const sv = room.shower ? showerView(room, s.tileConfig, s.layout) : null;
     return {
       projectName: s.projectName,
@@ -159,7 +165,8 @@ export function sheetRooms(
             ? { ...buildCutList(sv.split.layout, s.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
             : buildCutList(s.layout, s.tileConfig, sys),
           ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
-          joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, !!room.shower)) : null,
+          joints: jointsOn ? movementJoints(room, s.layout, s.tileConfig, exposureFor(exposure, closerJoints(room))) : null,
+          ...(heat ? { heat } : {}),
           anchorText: describeAnchor(room, sys, 0),
           referenceWall: room.shape?.referenceWall != null,
           grouped: false,
@@ -191,6 +198,7 @@ export function sheetRooms(
     const islands = d.holes.length - r.holes.length;
     const sv = lr.room.shower ? showerView(lr.room, settings.tileConfig, layout) : null;
     const door = showerDoorNote(plan, r, d);
+    const heat = roomHeat(s, lr.room, r.id, lr.origin);
     rooms.push({
       id: r.id,
       name: r.name,
@@ -204,9 +212,10 @@ export function sheetRooms(
         ? { ...buildCutList(sv.split.layout, settings.tileConfig, sys), shower: { fold: sv.split.foldTiles.length, drain: sv.split.drainTiles.length } }
         : buildCutList(layout, settings.tileConfig, sys),
       ...(sv ? { shower: sv, cutLayout: sv.split?.layout } : {}),
-      joints: jointsOn && !group ? movementJoints(lr.room, layout, settings.tileConfig, exposureFor(exposure, !!lr.room.shower)) : null,
+      joints: jointsOn && !group ? movementJoints(lr.room, layout, settings.tileConfig, exposureFor(exposure, closerJoints(lr.room))) : null,
       wallNames: planWallNames(plan, d),
       baseNames: baseNames(plan, d),
+      ...(heat ? { heat } : {}),
       notes: [...mixNotes(plan, d, r), ...baseNotes(plan, derived, r.id), ...(door ? [door] : [])],
       anchorText: group ? null : describeAnchor(lr.room, sys, islands),
       referenceWall: group ? Boolean(group.referenceWallId) : lr.room.shape?.referenceWall != null,
@@ -407,6 +416,7 @@ function Drawing({ r, letters, system, boxW, boxH }: { r: SheetRoom; letters: Sh
         <polygon key={`h${i}`} points={pts(hole)} fill={`url(#hatch-${r.id})`} stroke="#57534e" strokeWidth={hair * 4} />
       ))}
       <polygon points={pts(r.walls)} fill="none" stroke="#1c1917" strokeWidth={hair * 6} />
+      {r.heat && <HeatSvg heat={r.heat} room={r.room} fs={fs} hair={hair} />}
       {(r.shower || r.joints) && <ShowerSvg shower={r.shower} joints={r.joints} fs={fs} hair={hair} system={system} />}
       {/* Cut letters, the drawer's and the tables' — 034: the border's, rug's and frame's too */}
       {letters.map((l) => (
@@ -662,8 +672,9 @@ function RoomPage({
           : 'the room centre');
   const herring = r.setOut.lines.every((l) => !l.onJoint);
   const title = isPlan ? `Set-out sheet — ${r.name}` : 'Set-out sheet';
+  const wallsFrom = { x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) };
   const showerRows = (
-    <ShowerRows shower={r.shower} curb={r.layout.curb} joints={r.joints} inTubes={inTubes} system={system} rect={r.wallNames ?? !r.room.shape} from={{ x: Math.min(...r.walls.vertices.map((v) => v.x)), y: Math.min(...r.walls.vertices.map((v) => v.y)) }} Row={Row} h3={h3} />
+    <ShowerRows shower={r.shower} curb={r.layout.curb} joints={r.joints} inTubes={inTubes} system={system} rect={r.wallNames ?? !r.room.shape} from={wallsFrom} Row={Row} h3={h3} />
   );
   const orderRows = (
     <>
@@ -792,6 +803,7 @@ function RoomPage({
             {r.cuts.groups.length === 0 ? <p style={{ color: '#78716c' }}>No cuts — every tile is full.</p> : first.length > 0 && <CutTable groups={first} system={system} tile={r.tileConfig} />}
             {rest.length > 0 && <p style={{ fontSize: '7pt', color: '#78716c', margin: '1mm 0 0' }}>Continued on the next page ({rest.length} more sizes).</p>}
             {moved === 3 && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Order: on its own page.</p>}
+            {r.heat && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Floor heating (orange on the drawing): on its own page.</p>}
             {baseList && <p style={{ fontSize: '7pt', color: '#78716c', margin: 0 }}>Tile baseboard: wall by wall on its own page.</p>}
             {/* 017 AC-4.3 — the border's, rug's and frame's cuts, labelled b1, r1, f1 */}
             {regionsBeside
@@ -820,6 +832,14 @@ function RoomPage({
         <section className="sheet-page" style={pageStyle}>
           <Header title={`${title} — ${r.shower ? 'shower floor' : 'movement joints'}`} projectName={projectName} page={r.name} />
           <div style={{ width: '60%' }}>{showerRows}</div>
+        </section>
+      )}
+
+      {/* 044 */}
+      {r.heat && (
+        <section className="sheet-page" style={pageStyle}>
+          <Header title={`${title} — floor heating`} projectName={projectName} page={r.name} />
+          <div style={{ width: '70%' }}><HeatRows heat={r.heat} room={r.room} from={wallsFrom} system={system} Row={Row} h3={h3} /></div>
         </section>
       )}
 

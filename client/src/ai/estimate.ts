@@ -26,6 +26,7 @@ import type {
   MeasurementSystem,
 } from '@api/_lib/types';
 import { lineCents, round2 } from '../components/Proposal/math';
+import { isHeater, isHeatMembrane } from '../utils/heat';
 import { isOtherMat, itemNamed } from '../utils/materials';
 import type { AppLine, EstimateJob } from './job';
 
@@ -137,6 +138,7 @@ export function appCounts(line: Pick<EstimateLineDTO, 'item' | 'category'>, app:
   const named = itemNamed(item);
   return app.some((a) => {
     if (a.counts === 'tile' || a.counts === 'thinset' || a.counts === 'grout') return false;
+    if (a.counts === 'heating') return isHeater(item) || (isHeatMembrane(item) && isHeatMembrane(a.item));
     // 040 — the same item by its usual names; an installer's own product is known by what it is, too.
     if (a.counts === 'waterproofing') return named === 'membrane' || (NAMES.membrane!.test(item) && !isOtherMat(item));
     if (named && named === (a.counts === 'material' ? itemNamed(a.item) : a.counts)) return true;

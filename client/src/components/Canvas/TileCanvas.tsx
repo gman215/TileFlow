@@ -35,6 +35,7 @@ import AnchorLayer from './AnchorLayer';
 import CutLabels from './CutLabels';
 import BaseLine from './BaseLine';
 import { baseNames, plainWall } from '../../utils/baseboard';
+import HeatLayer, { OtherHeat } from './HeatLayer';
 import ShowerLayer, { MovementJointLayer, OtherShowers } from './ShowerLayer';
 import { anchorAtClick } from './anchorPick';
 import { sameTarget, type RectEdge, type WallPreview, type WallTarget } from './wallEdit';
@@ -1529,6 +1530,13 @@ export default function TileCanvas() {
                 <BaseLine key={`base-${r.id}`} base={roomLayouts[r.id]?.base} scale={scale} x={roomOrigins[r.id].x} y={roomOrigins[r.id].y} opacity={r.id === activeRoomId ? 1 : INACTIVE_ROOM_OPACITY} names={r.id === activeRoomId && !showCutLabels ? baseNames(plan, derived.rooms.get(r.id)) : undefined} />
               ))}
               <CutLabels scale={scale} />
+              {/* 044 — under the walls and handles, which stay in reach where a fixture stands against them */}
+              <OtherHeat scale={scale} />
+              {activeRoomId && roomOrigins[activeRoomId] && (
+                <Group x={roomOrigins[activeRoomId].x} y={roomOrigins[activeRoomId].y}>
+                  <HeatLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking && planTool !== 'room'} />
+                </Group>
+              )}
               <PlanLayer scale={scale} interactive={planEditing} />
             </>
           ) : (
@@ -1559,6 +1567,7 @@ export default function TileCanvas() {
           {regionElements}
           <BaseLine base={layout?.base} scale={scale} names={room.shape && !showCutLabels ? plainWall : undefined} />
           <CutLabels scale={scale} />
+          <HeatLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking} />
 
           {/* An outline proposed from an image — above everything, never hittable */}
           {shapeProposal && <ProposalGhost shape={shapeProposal.shape} scale={scale} />}
