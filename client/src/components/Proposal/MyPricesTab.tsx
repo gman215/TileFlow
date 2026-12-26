@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePriceListStore } from '../../store/priceListStore';
 import { useProposalStore } from '../../store/proposalStore';
 import type { MeasurementSystem } from '../../utils/measurements';

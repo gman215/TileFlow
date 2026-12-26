@@ -183,19 +183,6 @@ export function noteModelCall(nowMs = Date.now()): void {
   callsToday++;
 }
 
-/** For /api/ai/health and diagnostics. */
-export function budgetStatus(
-  nowMs = Date.now()
-): { used: number; limit: number; day: string; upstreamCooldownMs: number } {
-  rollDay(nowMs);
-  return {
-    used: callsToday,
-    limit: dailyBudget(),
-    day,
-    upstreamCooldownMs: Math.max(0, upstreamCooldownUntil - nowMs),
-  };
-}
-
 /** Test seam — clears all limiter state. */
 export function resetGuardForTest(): void {
   buckets.clear();

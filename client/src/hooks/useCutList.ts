@@ -111,10 +111,6 @@ export function useCutList(): CutList | null {
 export function cutLength(mm: number, system: MeasurementSystem): string {
   return system === 'metric' ? String(Math.round(mm)) : formatImperialInchesFraction(mm / 25.4).replace(/ in$/, '');
 }
-export function cutSize(g: { width: number; height: number }, system: MeasurementSystem): string {
-  return `${cutLength(g.width, system)} × ${cutLength(g.height, system)} ${system === 'metric' ? 'mm' : 'in'}`;
-}
-
 /** 043 — how to mark a cut along a sloped top, as the piece sits on the wall: its two sides, or the corner to cut off, and the angle. */
 export function slantText(s: Slant, system: MeasurementSystem): string {
   const f = (mm: number) => cutLength(mm, system);

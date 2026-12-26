@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocalStore } from '../../offline/localProject';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useNoteSpot } from './sheetStore';

@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import { Suspense } from 'react';
 import { create } from 'zustand';
 import PartBoundary, { lazyPart } from '../Shell/PartBoundary';
 

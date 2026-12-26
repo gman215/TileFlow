@@ -1,4 +1,3 @@
-import React from 'react';
 import { useLocalStore } from '../../offline/localProject';
 import { useOnline } from '../../hooks/useOnline';
 

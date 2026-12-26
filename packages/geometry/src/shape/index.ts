@@ -11,7 +11,6 @@ import {
   polygonArea,
   polygonCentroid,
   polygonPerimeter,
-  normalizeShape,
   pointInPolygon,
 } from '../utils/math';
 
@@ -109,15 +108,6 @@ export function setWallLength(
 export function moveVertex(poly: Polygon, index: number, to: Vec2): Polygon {
   if (index < 0 || index >= poly.vertices.length) return poly;
   const vertices = poly.vertices.map((p, i) => (i === index ? { ...to } : { ...p }));
-  return { vertices };
-}
-
-/** Split a wall by dropping a new corner on it. */
-export function insertVertex(poly: Polygon, wallIndex: number, at: Vec2): Polygon {
-  const v = poly.vertices;
-  if (wallIndex < 0 || wallIndex >= v.length) return poly;
-  const vertices = [...v.map((p) => ({ ...p }))];
-  vertices.splice(wallIndex + 1, 0, { ...at });
   return { vertices };
 }
 
@@ -400,16 +390,4 @@ export function summarizeShape(shape: RoomShape): ShapeSummary {
     wallCount: shape.boundary.vertices.length,
     holeCount: shape.holes.length,
   };
-}
-
-/**
- * Apply an edit and put the result back in room coordinates: the outline is
- * shifted so its bounding box starts at (0, 0), and the new extents come back
- * with it so the room's width/height stay in step.
- */
-export function withShapeEdit(
-  shape: RoomShape,
-  edit: (s: RoomShape) => RoomShape
-): { shape: RoomShape; width: number; height: number } {
-  return normalizeShape(edit(shape));
 }

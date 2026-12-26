@@ -1,4 +1,3 @@
-import React from 'react';
 import type { BenchCutList, BenchLayout, CapLayout, CurbLayout, LayoutResult, Vec2 } from '@tileflow/geometry';
 import type { RegionCutList } from '../hooks/useCutList';
 import type { ResolvedFinish } from '../utils/finish';

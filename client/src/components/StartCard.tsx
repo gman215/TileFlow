@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTileFlowStore } from '../store/tileFlowStore';
 import { useLocalStore } from '../offline/localProject';
 import StartChoices from './Guide/StartChoices';

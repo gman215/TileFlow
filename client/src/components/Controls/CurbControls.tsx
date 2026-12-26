@@ -1,4 +1,3 @@
-import React from 'react';
 import { curbBehindBenches, curbLine, type CurbTile } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { curbDoorway, newCurbTile } from '../../store/shower';

@@ -7,6 +7,7 @@
  */
 import type { LayoutResult, Polygon, TileConfig, TileVariant, Vec2 } from '../types';
 import { polygonArea, pointInPolygon } from '../utils/math';
+import { dot, sub } from '../utils/vec';
 
 export { setOutLines, type SetOut, type SetOutLine } from './setout';
 
@@ -90,8 +91,6 @@ const AREA_TOL = 0.005;
 /** Label search grid per axis. Pieces have a handful of vertices, so this is cheap. */
 const LABEL_SAMPLES = 12;
 
-const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
-const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.y * b.y;
 
 function distanceToEdges(p: Vec2, poly: Polygon): number {
   const v = poly.vertices;

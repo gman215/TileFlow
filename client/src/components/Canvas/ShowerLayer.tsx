@@ -1,7 +1,6 @@
-import React from 'react';
 import { Arrow, Circle, Group, Line, Rect, Text } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { curbPoint, isShowerRoom, polygonCentroid, showerSlope, toLayoutRoom, type CurbLayout, type Vec2 } from '@tileflow/geometry';
+import { curbPoint, isShowerRoom, polygonCentroid, showerSlope, toLayoutRoom, type CurbLayout, type Vec2, signedArea } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useMovementJoints, useShower } from '../../hooks/useShower';
 import { riseText } from '../../utils/shower';
@@ -73,7 +72,7 @@ export default function ShowerLayer({ scale, interactive }: { scale: number; int
     const b = v[(i + 1) % n];
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const sgn = signed(v) >= 0 ? 1 : -1;
+    const sgn = signedArea({ vertices: v }) >= 0 ? 1 : -1;
     const nIn = { x: (-(b.y - a.y) / len) * sgn, y: ((b.x - a.x) / len) * sgn };
     return { at: { x: mid.x + nIn.x * px(26), y: mid.y + nIn.y * px(26) }, rise: slope.wallRise[i], i };
   });
@@ -190,16 +189,6 @@ function CurbTop({ curb, scale }: { curb: CurbLayout; scale: number }) {
       <Line points={flat(outline)} closed stroke={CURB} strokeWidth={1.5 / scale} />
     </Group>
   );
-}
-
-function signed(v: Vec2[]): number {
-  let s = 0;
-  for (let i = 0; i < v.length; i++) {
-    const a = v[i];
-    const b = v[(i + 1) % v.length];
-    s += a.x * b.y - b.x * a.y;
-  }
-  return s;
 }
 
 /** 031 — a plan's other shower rooms: fold lines, curb and drain, faint and not listening, so they read as showers. */

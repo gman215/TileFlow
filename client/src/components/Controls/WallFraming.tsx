@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import type { Opening } from '@tileflow/geometry';
 import { frameWalls, resolveJunctions, MM_PER_INCH } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';

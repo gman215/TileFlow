@@ -1,4 +1,3 @@
-import React from 'react';
 import { saveProject, useProjects } from '../../offline/projects';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { openProjects } from '../Projects/ProjectsHost';

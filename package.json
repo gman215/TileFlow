@@ -18,8 +18,7 @@
     "build:server": "cd server && npm run build",
     "typecheck:api": "tsc -p api --noEmit",
     "db:push": "cd server && npm run db:push",
-    "db:generate": "cd server && npm run db:generate",
-    "install:all": "npm install"
+    "db:generate": "cd server && npm run db:generate"
   },
   "dependencies": {
     "@google/genai": "^2.21.0",

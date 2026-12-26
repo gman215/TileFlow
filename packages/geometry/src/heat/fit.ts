@@ -3,7 +3,7 @@
  * the floor there is for them. Each part of the floor is filled on its own.
  */
 import type { Polygon, Room } from '../types';
-import { FT2, heatChoices, heatSizes, runSpacing, type HeatSize, type HeatSpec } from './systems';
+import { FT2, heatChoices, heatSizes, runSpacing, type HeatSize } from './systems';
 import { heatZone, type HeatPart, type HeatZone } from './zone';
 
 export interface HeatPick {

@@ -12,6 +12,7 @@ import type { Plan, Vec2, WallFeature, WallPanel, WallTop, WallRun } from '../ty
 import { highestOver } from './top';
 import type { DerivedFloors } from '../plan/derive';
 import { edgeWallsFor } from '../plan/derive';
+import { dot, sub } from '../utils/vec';
 
 /** Prefix of a feature that is a plan opening; the rest is the opening's id */
 export const PLAN_FEATURE = 'plan:';
@@ -29,8 +30,6 @@ export interface PlanFace {
   split: boolean;
 }
 
-const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
-const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.y * b.y;
 
 export function planFace(derived: DerivedFloors, wallId: string, roomId: string): PlanFace | null {
   const d = derived.rooms.get(roomId);

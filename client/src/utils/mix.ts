@@ -7,6 +7,7 @@
 import { parseBaseboard } from '../store/baseboard';
 import { parseHeat } from '../store/heat';
 import type { BandSpec, Baseboard, BorderSpec, HeatSpec, InlaySpec, PatternType, RoomMix, StairFlight, TileConfig } from '@tileflow/geometry';
+import { num, obj } from './parse';
 
 export interface MixPayload extends RoomMix {
   angle?: number;
@@ -24,9 +25,7 @@ const PATTERNS: PatternType[] = [
   'checkerboard', 'hexagon', 'chevron', 'windmill', 'versailles', 'random-plank',
 ];
 
-const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const pos = (v: unknown, hi: number): v is number => num(v, 1e-6, hi);
-const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function band(v: unknown): BandSpec | null {
   if (!obj(v)) return null;

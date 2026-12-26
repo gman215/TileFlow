@@ -1,4 +1,3 @@
-import React from 'react';
 import { Line, Circle, Text, Group } from 'react-konva';
 import type { Vec2 } from '@tileflow/geometry';
 import type { ShapeDraft } from '../../store/tileFlowStore';
@@ -7,8 +6,6 @@ import { formatDisplayFromMM, type FieldDisplay } from '../../utils/measurements
 const DRAFT_COLOR = '#F59E0B';
 const RUBBER_COLOR = 'rgba(245,158,11,0.75)';
 const CLOSE_HINT_COLOR = 'rgba(74,222,128,0.55)';
-const LABEL_BG = 'rgba(27,26,24,0.85)';
-
 interface Props {
   draft: ShapeDraft;
   /** Snapped cursor position in mm, or null when the pointer is off-canvas */
@@ -131,5 +128,3 @@ export default function DrawLayer({ draft, cursor, willClose, scale, display }: 
     </Group>
   );
 }
-
-export { LABEL_BG };

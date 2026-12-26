@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import type { RunFix, RunOption, RunVariant, TileConfig } from '@tileflow/geometry';
 import { chooseRunFixes, isCurrentChange, runQuality, runSurfaces } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSiteStore } from '../../store/siteStore';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import type { MeterUnit } from '../../utils/measurements';

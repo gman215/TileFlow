@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import type { MeasurementSystem } from '../../utils/measurements';

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Line, Circle, Text, Group } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { Context } from 'konva/lib/Context';
@@ -22,7 +22,6 @@ const WALL_CORE = '#8E897D';
 const HATCH = 'rgba(27,26,24,0.35)';
 const LAYER_LINE = 'rgba(27,26,24,0.45)';
 const SELECTED = '#F59E0B';
-const ROOM_FILL = '#26241F';
 const HOLE_FILL = '#1B1A18';
 const HOLE_STROKE = 'rgba(255,255,255,0.35)';
 const LABEL = 'rgba(255,255,255,0.82)';

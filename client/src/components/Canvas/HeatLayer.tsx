@@ -1,4 +1,3 @@
-import React from 'react';
 import { Group, Line, Rect, Shape, Text } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { heatChoices, toLayoutRoom, type HeatPlan, type HeatSpec, type KeepOut } from '@tileflow/geometry';

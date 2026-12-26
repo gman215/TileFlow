@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useProposalStore } from '../../store/proposalStore';
 import { prepareLogo, writeBusiness } from './business';
 import { MAX_LIST, MAX_TIMELINE, type Business } from './types';

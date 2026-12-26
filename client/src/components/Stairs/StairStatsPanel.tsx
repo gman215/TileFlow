@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { StairFlight, StairLayout } from '@tileflow/geometry';
 import { useRunBuffer } from '../../hooks/useOrder';
 import { useSheets } from '../../hooks/useSheets';

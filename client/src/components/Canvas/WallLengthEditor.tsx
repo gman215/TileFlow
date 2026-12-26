@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { formatDisplayFromMM, parseFieldInput, roomDisplay } from '../../utils/measurements';
 import { TOUCH } from '../../utils/device';

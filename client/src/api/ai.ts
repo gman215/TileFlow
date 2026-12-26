@@ -83,11 +83,6 @@ export class AiError extends Error {
   }
 }
 
-/** True when waiting and trying again could plausibly work. */
-export function isRetryable(err: unknown): boolean {
-  return err instanceof AiError && ['rate_limited', 'upstream', 'network'].includes(err.code);
-}
-
 async function toAiError(res: Response): Promise<AiError> {
   const retryAfter = Number(res.headers.get('Retry-After'));
   let code: AiErrorCode = 'internal';

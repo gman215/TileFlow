@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { announce } from '../Shell/Announcer';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useGuideStore } from '../../store/guideStore';

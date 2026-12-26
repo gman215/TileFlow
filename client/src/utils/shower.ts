@@ -3,13 +3,13 @@ import { SLOPE_RANGE } from '@tileflow/geometry';
 import type { MovementJoints, ShowerFlag, ShowerSlope, TileSuitability } from '@tileflow/geometry';
 import { BAG_WEIGHT_LB, BAG_YIELD_MM3, EJ171 } from '@tileflow/geometry';
 import { formatArea, formatImperialInchesFraction, formatWithUnit, tileDisplay, type MeasurementSystem } from './measurements';
+import { num } from './parse';
 
 /**
  * 016 — shower floor helpers for the client. Pure. Every number worded here
  * comes from the engine (`showerSlope`, `tileSuitability`, `movementJoints`).
  */
 
-const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const pt = (v: unknown): v is { x: number; y: number } =>
   !!v && typeof v === 'object' && num((v as { x: unknown }).x, -1e6, 1e6) && num((v as { y: unknown }).y, -1e6, 1e6);
 

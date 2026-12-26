@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { frameWalls, takeoff, MM_PER_FOOT } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { baseTilesIn, tileTotals, stairTotals, wallTotals } from '../../store/planHelpers';

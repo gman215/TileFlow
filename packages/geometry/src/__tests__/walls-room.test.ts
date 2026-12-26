@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { upperWall, baseFixture, BASE_HEIGHT, CEILING } from '../walls/room';
-import { extrudeSolid, insetConvex } from '../scene3d/solid';
+import { extrude, insetConvex } from '../scene3d/solid';
 import { foldRun } from '../walls/fold';
 import { runSurfaces } from '../walls/surface';
 import { DEFAULT_OPTIMIZATION_CONFIG, MM_PER_INCH } from '../types';
 import type { Polygon, WallPanel, WallRun } from '../types';
-import type { Solid } from '../walls/mesh';
+import { Builder, type Solid } from '../walls/mesh';
 
 // 024 T2 — the room round a run.
 
@@ -95,7 +95,9 @@ describe('solids', () => {
   const sq: Polygon = { vertices: [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 500 }, { x: 0, y: 500 }] };
   it('extrude: a top and four outward sides, either winding', () => {
     for (const p of [sq, { vertices: [...sq.vertices].reverse() }]) {
-      const s = extrudeSolid([p], 0, 900);
+      const b = new Builder();
+      extrude(b, p, 0, 900);
+      const s = b.solid();
       expect(area(s)).toBeCloseTo(1000 * 500 + 2 * (1000 + 500) * 900, 0);
       for (const t of tris(s)) {
         if (t.n[1] > 0.99) continue;

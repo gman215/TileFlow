@@ -9,6 +9,7 @@
 import type { LayoutResult, Polygon, Room, TileConfig, Vec2 } from '../types';
 import type { PatternFrame } from '../patterns';
 import { patternFrameFor } from '../shape';
+import { dot, sub } from '../utils/vec';
 
 export interface SetOutLine {
   id: 'A' | 'B';
@@ -35,8 +36,6 @@ export interface SetOut {
   lines: [SetOutLine, SetOutLine];
 }
 
-const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
-const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.y * b.y;
 const unit = (v: Vec2): Vec2 => {
   const l = Math.hypot(v.x, v.y);
   return { x: v.x / l, y: v.y / l };

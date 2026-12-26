@@ -1,4 +1,3 @@
-import React from 'react';
 import { defaultNotch, defaultThickness, NOTCHES, type NotchId, type PatternType } from '@tileflow/geometry';
 import { useMaterialLines } from '../../hooks/useMaterials';
 import CountFloor from './CountFloor';

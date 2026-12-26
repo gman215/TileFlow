@@ -1,4 +1,3 @@
-import React from 'react';
 import type { TileConfig, WallBench, WallPanel, WallRun } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';
 import { useResolvedActiveRun } from '../../store/tileTarget';

@@ -14,6 +14,7 @@ import type { Polygon, Room, ShowerFloor, Vec2 } from '../types';
 import { pointInPolygon, polygonArea, rectShape, signedArea } from '../utils/math';
 import { triangulate } from '../walls/triangulate';
 import { CURB_ABOVE_DRAIN_MIN, DEFAULT_MAX_RISE, MAX_SHOWER_SLOPE, MIN_BED } from './rules';
+import { dot, sub } from '../utils/vec';
 
 /** One plane of the floor. */
 export interface ShowerFacet {
@@ -76,8 +77,6 @@ export interface ShowerSlope {
   ok: boolean;
 }
 
-const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, y: a.y - b.y });
-const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.y * b.y;
 
 /** The room's outline: the drawn boundary or its rectangle. */
 export function showerOutline(room: Room): Polygon {

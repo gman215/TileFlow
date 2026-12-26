@@ -52,11 +52,6 @@ export const UNIT_LABELS: Record<Unit, string> = {
   feet: 'ft',
 };
 
-/** Available units grouped by system */
-export const METRIC_UNITS: Unit[] = ['mm', 'cm', 'm'];
-export const IMPERIAL_UNITS: Unit[] = ['inches', 'feet'];
-export const ALL_UNITS: Unit[] = [...METRIC_UNITS, ...IMPERIAL_UNITS];
-
 // ─── Room ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -807,21 +802,6 @@ export interface RunLayout {
   /** With a start height: the ledger and the cut height of the course below it */
   ledger?: { height: number; bottomCourse: number };
   issues: RunIssue[];
-}
-
-// ─── Obstacle (future-ready) ──────────────────────────────────────────────────
-
-export type ObstacleShape = 'circle' | 'square' | 'rect' | 'polygon';
-
-export interface Obstacle {
-  id: string;
-  type: 'drain' | 'door' | 'window' | 'niche';
-  shape: ObstacleShape;
-  position: Vec2;
-  /** For circle: radius; for square: side; for rect: width,height */
-  dimensions: Record<string, number>;
-  /** Future: polygon boundary for arbitrary shapes */
-  boundary?: Polygon;
 }
 
 // ─── Placed Tile ──────────────────────────────────────────────────────────────

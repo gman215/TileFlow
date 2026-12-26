@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { LayerFunction, LocationLine, WallAssembly, WallLayer } from '@tileflow/geometry';
 import { clearLength, totalThickness, wallLength } from '@tileflow/geometry';
 import { useTileFlowStore } from '../../store/tileFlowStore';

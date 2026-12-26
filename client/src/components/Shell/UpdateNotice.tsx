@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalStore } from '../../offline/localProject';
 import { useProjects } from '../../offline/projects';
 import { useUpdates } from '../../offline/updates';

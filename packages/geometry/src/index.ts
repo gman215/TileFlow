@@ -17,7 +17,6 @@ export {
   clipTileToRoom,
   clipTileToShape,
   prepareClipShape,
-  analyzeTile,
   type ClipShape,
   type ShapeClipResult,
 } from './clipping';
@@ -37,12 +36,10 @@ export {
   wallsOf,
   setWallLength,
   moveVertex,
-  insertVertex,
   deleteVertex,
   isSelfIntersecting,
   validateShape,
   summarizeShape,
-  withShapeEdit,
   patternFrameFor,
   resolveAnchor,
   anchorAfterHoleDeleted,
@@ -161,7 +158,7 @@ export { runCutList, runSetOut, bandCuts, type BandCutGroup, type RunCutList, ty
 export { resolveRun, panelsFromPlan, planFace, planFeatures, roomWalls, isPlanFeature, PLAN_FEATURE, type PlanFace, type ResolvedRun } from './walls/plan';
 // Wall runs in 3D (020)
 export { foldRun, toWorld, type PanelFrame, type Vec3 } from './walls/fold';
-export { BENCH_MESH, CAP_MESH, runMeshData, floorMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type NicheMesh, type MeshTile, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
+export { BENCH_MESH, CAP_MESH, runMeshData, footprintSolid, bucketOf, easeSize, BUCKETS, DEFAULT_MESH_OPTIONS, type RunMesh, type NicheMesh, type MeshTile, type MeshBucket, type Bucket, type FeatureSolid, type Solid, type MeshOptions } from './walls/mesh';
 export { triangulate, bandsOf } from './walls/triangulate';
 export { cameraPresets, openingDirection, CAMERA_FOV, EYE_HEIGHT, type CameraPreset, type PresetId } from './walls/camera';
 // Tile photos on tiles (019)
@@ -170,7 +167,7 @@ export { textureFrame, textureUV, type TextureFrame } from './finish/texture';
 export { jointMarks, runJointMarks, type JointMark, type LineMarks, type PanelMarks } from './cuts/joints';
 // 024 — the room round the tile, floors in 3D
 export { upperWall, baseFixture, BASE_HEIGHT, CEILING, type RunBase, type BaseFixture } from './walls/room';
-export { extrude, extrudeSolid, insetConvex } from './scene3d/solid';
+export { extrude, insetConvex } from './scene3d/solid';
 export {
   floorTiles,
   flatSolid,

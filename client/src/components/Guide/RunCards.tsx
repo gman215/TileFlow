@@ -9,6 +9,7 @@ import { panelOutline } from '@tileflow/geometry';
 import { runCardText, spotWords } from '../../utils/runCheck';
 import { formatWaste, type MeasurementSystem } from '../../utils/measurements';
 import { TONE_TEXT } from './SetOutStep';
+import { flatPoints } from '../../utils/svg';
 
 const FULL = '#8FB3D9';
 const CUT = '#E0A074';
@@ -147,12 +148,6 @@ function RunCard({
   );
 }
 
-const points = (flat: number[]) => {
-  let s = '';
-  for (let i = 0; i < flat.length; i += 2) s += `${flat[i]},${flat[i + 1]} `;
-  return s;
-};
-
 /** The walls unfolded, laid as the card would lay them (engine polygons, run space, y down). */
 const RunPreview = React.memo(function RunPreview({ run, option, pending }: { run: WallRun; option?: RunOption; pending: boolean }) {
   const H = Math.max(...run.panels.map((p) => p.height));
@@ -173,13 +168,13 @@ const RunPreview = React.memo(function RunPreview({ run, option, pending }: { ru
       {option?.preview && (
         <g stroke="#3A3A36" strokeWidth={stroke}>
           {option.preview.full.map((p, i) => (
-            <polygon key={`f${i}`} points={points(p)} fill={FULL} />
+            <polygon key={`f${i}`} points={flatPoints(p)} fill={FULL} />
           ))}
           {option.preview.cut.map((p, i) => (
-            <polygon key={`c${i}`} points={points(p)} fill={CUT} />
+            <polygon key={`c${i}`} points={flatPoints(p)} fill={CUT} />
           ))}
           {option.preview.thin.map((p, i) => (
-            <polygon key={`t${i}`} points={points(p)} fill={THIN} />
+            <polygon key={`t${i}`} points={flatPoints(p)} fill={THIN} />
           ))}
         </g>
       )}

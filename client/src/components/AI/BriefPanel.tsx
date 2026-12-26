@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTileFlowStore } from '../../store/tileFlowStore';
-import { ai, AiError, buildBriefRequest } from '../../api/ai';
+import { ai, buildBriefRequest } from '../../api/ai';
 import { CARD_STYLE } from '../Controls/StatsPanel';
 import { useOrderStore } from '../../store/orderStore';
 import { usePriceListStore } from '../../store/priceListStore';
@@ -8,6 +8,7 @@ import { useProposalStore } from '../../store/proposalStore';
 import { useJointPrefs } from '../../store/showerPrefs';
 import { unsourcedNumbers } from '../../ai/numbers';
 import { Markdown } from './markdown';
+import { aiErrorText } from './errorText';
 
 /**
  * The installation brief (004): a right-hand drawer over the stage, so the
@@ -61,23 +62,8 @@ onFigures(() => {
 });
 
 /** A failure before any text arrived, said plainly (design failure table). */
-function messageFor(err: unknown): string {
-  if (err instanceof AiError) {
-    switch (err.code) {
-      case 'rate_limited':
-        return err.retryAfterSeconds
-          ? `Too many requests — try again in ${err.retryAfterSeconds}s.`
-          : 'Too many requests. Try again shortly.';
-      case 'upstream':
-        return 'The brief could not be written just now. Try again in a moment.';
-      case 'network':
-        return 'Could not reach the server. Check your connection and try again.';
-      case 'config':
-        return 'AI features are not configured on this deployment.';
-    }
-  }
-  return 'Something went wrong writing the brief. Try again.';
-}
+const messageFor = (err: unknown): string =>
+  aiErrorText(err, { upstream: 'The brief could not be written just now. Try again in a moment.', other: 'Something went wrong writing the brief. Try again.' });
 
 export default function BriefPanel({ runId, onClose }: { runId?: string; onClose: () => void }) {
   const [text, setText] = useState('');

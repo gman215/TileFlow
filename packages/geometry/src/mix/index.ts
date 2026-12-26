@@ -14,7 +14,7 @@ import { computeAlignmentOffset } from '../patterns';
 import { computeLayout, layoutFromTiles } from '../optimization';
 import { layoutCurb } from '../shower/curb';
 import { boundingBox, shapeArea, rectShape } from '../utils/math';
-import { bandPieces, bandWidth, mixGeometry, polygonClipping, ring, roomGeom, type BandPiece, type MixGeometry } from './geometry';
+import { bandPieces, mixGeometry, polygonClipping, ring, roomGeom, type BandPiece, type MixGeometry } from './geometry';
 
 export { insetPolygon, bandPieces, bandWidth, mixGeometry, fieldGeom, type BandPiece, type MixGeometry } from './geometry';
 

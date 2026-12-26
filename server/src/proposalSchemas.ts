@@ -270,5 +270,3 @@ export const AcceptSchema = z
   .strict();
 
 export const ChangesSchema = z.object({ message: z.string().trim().min(1).max(2000) }).strict();
-
-export type ProposalSnapshotInput = z.infer<typeof ProposalSnapshotSchema>;

@@ -58,6 +58,7 @@ import { Markdown } from '../AI/markdown';
 import { sheetLetters, type SheetLetter } from './cutLetters';
 import WallRunPage, { useSheetRuns } from './WallRunPage';
 import { FinishRows, SheetFinishContext, sheetTileFill, useSheetFinish } from './sheetLook';
+import { polygonPoints } from '../../utils/svg';
 
 /**
  * 012 R2 — the set-out sheet: what an installer takes to the job. A preview
@@ -125,7 +126,6 @@ const rectPoly = (w: number, h: number): Polygon => ({
     { x: 0, y: h },
   ],
 });
-const pts = (p: Polygon) => p.vertices.map((v) => `${v.x},${v.y}`).join(' ');
 
 /** What the sheet reads of the store. */
 export type SheetState = Pick<
@@ -264,7 +264,7 @@ function drawingScale(walls: Polygon, boxW: number, boxH: number) {
 }
 
 function Drawing({ r, letters, system, boxW, boxH }: { r: SheetRoom; letters: SheetLetter[]; system: MeasurementSystem; boxW: number; boxH: number }) {
-  const { minX, maxX, minY, maxY, w, h, m, vbW, vbH, k, fs } = drawingScale(r.walls, boxW, boxH);
+  const { minX, minY, maxY, w, h, m, vbW, vbH, k, fs } = drawingScale(r.walls, boxW, boxH);
   const hair = 0.15 / k;
   // 019 R4 — the finish look: tiles in their colour, grout between; labels haloed.
   const look = useSheetFinish(r.tileConfig, 'floor');
@@ -390,13 +390,13 @@ function Drawing({ r, letters, system, boxW, boxH }: { r: SheetRoom; letters: Sh
           <line x1={0} y1={0} x2={0} y2={fs} stroke="#a8a29e" strokeWidth={hair * 2} />
         </pattern>
       </defs>
-      <polygon points={pts(r.walls)} fill={look ? look.grout : '#fafaf9'} />
+      <polygon points={polygonPoints(r.walls)} fill={look ? look.grout : '#fafaf9'} />
       {(r.cutLayout ?? r.layout).tiles.map((t) => {
         const polys = t.pieces?.length ? t.pieces : [t.clipped];
         return polys.map((poly, j) => (
           <polygon
             key={`${t.id}:${j}`}
-            points={pts(poly)}
+            points={polygonPoints(poly)}
             fill={look ? sheetTileFill(look, t.variant) : t.variant === 1 ? (t.isFull ? '#a8a29e' : '#d6a26f') : t.isFull ? '#f5f5f4' : '#fde7c8'}
             // On paper a real joint is a fraction of a hairline; it is drawn as one, in the grout colour.
             stroke={look ? look.grout : '#a8a29e'}
@@ -408,14 +408,14 @@ function Drawing({ r, letters, system, boxW, boxH }: { r: SheetRoom; letters: Sh
       {(r.layout.regions ?? []).flatMap((x) =>
         x.result.tiles.flatMap((t) =>
           (t.pieces?.length ? t.pieces : [t.clipped]).map((poly, j) => (
-            <polygon key={`${x.id}:${t.id}:${j}`} points={pts(poly)} fill={t.variant === 1 ? '#c7c2ba' : t.isFull ? '#e7e5e4' : '#f6dfc0'} stroke="#a8a29e" strokeWidth={hair * 2} />
+            <polygon key={`${x.id}:${t.id}:${j}`} points={polygonPoints(poly)} fill={t.variant === 1 ? '#c7c2ba' : t.isFull ? '#e7e5e4' : '#f6dfc0'} stroke="#a8a29e" strokeWidth={hair * 2} />
           ))
         )
       )}
       {r.room.shape?.holes.map((hole, i) => (
-        <polygon key={`h${i}`} points={pts(hole)} fill={`url(#hatch-${r.id})`} stroke="#57534e" strokeWidth={hair * 4} />
+        <polygon key={`h${i}`} points={polygonPoints(hole)} fill={`url(#hatch-${r.id})`} stroke="#57534e" strokeWidth={hair * 4} />
       ))}
-      <polygon points={pts(r.walls)} fill="none" stroke="#1c1917" strokeWidth={hair * 6} />
+      <polygon points={polygonPoints(r.walls)} fill="none" stroke="#1c1917" strokeWidth={hair * 6} />
       {r.heat && <HeatSvg heat={r.heat} room={r.room} fs={fs} hair={hair} />}
       {(r.shower || r.joints) && <ShowerSvg shower={r.shower} joints={r.joints} fs={fs} hair={hair} system={system} />}
       {/* Cut letters, the drawer's and the tables' — 034: the border's, rug's and frame's too */}

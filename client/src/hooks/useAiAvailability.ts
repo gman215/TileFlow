@@ -59,12 +59,6 @@ export function loadAiHealth(): Promise<AiHealthDTO> {
   return inflight;
 }
 
-/** Test seam — clears the module-scope cache. */
-export function resetAiHealthCache(): void {
-  cached = null;
-  inflight = null;
-}
-
 function isOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }

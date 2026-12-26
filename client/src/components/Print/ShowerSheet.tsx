@@ -1,16 +1,16 @@
 import React from 'react';
-import type { CurbLayout, MovementJoints, Polygon, Vec2 } from '@tileflow/geometry';
+import type { CurbLayout, MovementJoints, Vec2 } from '@tileflow/geometry';
 import type { ShowerView } from '../../hooks/useShower';
 import type { MeasurementSystem } from '../../utils/measurements';
 import { curbText, flagText, jointsNote, mortarText, showerOrderText, riseText, slopeText, suitabilityText, wallName, type WallNames } from '../../utils/shower';
 import { setOutLength } from './SetOutSheet';
+import { polygonPoints } from '../../utils/svg';
 
 /**
  * 016 AC-5.4 — the shower and the movement joints on the set-out sheet: lines
  * on the drawing, and a short block in the side column. Every figure is the
  * engine's (`showerSlope`, `tileSuitability`, `movementJoints`).
  */
-const pts = (p: Polygon) => p.vertices.map((v) => `${v.x},${v.y}`).join(' ');
 
 export function ShowerSvg({ shower, joints, fs, hair, system }: { shower?: ShowerView; joints?: MovementJoints | null; fs: number; hair: number; system: MeasurementSystem }) {
   const s = shower?.slope;
@@ -25,7 +25,7 @@ export function ShowerSvg({ shower, joints, fs, hair, system }: { shower?: Showe
             ))
           )}
           {joints.perimeter.map((p, i) => (
-            <polygon key={`p${i}`} points={pts(p)} strokeWidth={hair * 4} strokeDasharray={`${fs * 0.3} ${fs * 0.3}`} />
+            <polygon key={`p${i}`} points={polygonPoints(p)} strokeWidth={hair * 4} strokeDasharray={`${fs * 0.3} ${fs * 0.3}`} />
           ))}
         </g>
       )}
@@ -35,7 +35,7 @@ export function ShowerSvg({ shower, joints, fs, hair, system }: { shower?: Showe
             <line key={l.corner} x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} stroke="#0369a1" strokeWidth={hair * 4} strokeDasharray={`${fs * 0.6} ${fs * 0.3}`} />
           ))}
           {s.curb && <line x1={v[s.curb.wall].x} y1={v[s.curb.wall].y} x2={v[(s.curb.wall + 1) % v.length].x} y2={v[(s.curb.wall + 1) % v.length].y} stroke="#7c3aed" strokeWidth={hair * 14} />}
-          {s.footprint.vertices.length >= 3 && <polygon points={pts(s.footprint)} fill="#1f2937" stroke="#fff" strokeWidth={hair * 2} />}
+          {s.footprint.vertices.length >= 3 && <polygon points={polygonPoints(s.footprint)} fill="#1f2937" stroke="#fff" strokeWidth={hair * 2} />}
           {s.ok && 'at' in s.drain && (
             <text x={s.drain.at.x} y={s.drain.at.y + fs * 3} fontSize={fs * 0.9} textAnchor="middle" fontWeight={700} fill="#0c4a6e" stroke="#fff" strokeWidth={fs * 0.25} paintOrder="stroke">
               Drain 0 · walls +{riseText(s.rise, system)}

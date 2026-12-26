@@ -510,32 +510,6 @@ function returns(b: Builder, poly: Polygon, f: PanelFrame, from: number, to: num
 const UP_Y: Vec3 = { x: 0, y: 1, z: 0 };
 
 /**
- * A floor's tiles in world space, facing up: a plan room's own layout
- * (room-local coordinates) placed at its plan origin — plan (x, y) is world
- * (x, 0, y) — lifted `lift` mm so it never fights the floor plane.
- */
-export function floorMeshData(
-  result: { tiles: { id: number; isFull: boolean; variant?: 0 | 1; pieces?: Polygon[]; clipped: Polygon; original?: Polygon }[] },
-  origin: { x: number; y: number },
-  lift = 1
-): { faces: Record<Bucket, MeshBucket>; tiles: { tileId: number; piece: number }[] } {
-  const faces = Object.fromEntries(BUCKETS.map((b) => [b, new Builder()])) as Record<Bucket, Builder>;
-  const tiles: { tileId: number; piece: number }[] = [];
-  for (const t of result.tiles) {
-    const b = bucketOf(t.isFull, t.variant);
-    const tf = textureFrame(t.original ?? t.clipped);
-    const uvOf = (x: number, y: number) => textureUV(tf, { x, y });
-    const size = easeSize(t.original, tf);
-    (t.pieces?.length ? t.pieces : [t.clipped]).forEach((poly, piece) => {
-      if (poly.vertices.length < 3) return;
-      const tag = tiles.length;
-      if (faces[b].polygon(poly, (x, y) => ({ x: x + origin.x, y: lift, z: y + origin.y }), UP_Y, tag, uvOf, size)) tiles.push({ tileId: t.id, piece });
-    });
-  }
-  return { faces: Object.fromEntries(BUCKETS.map((k) => [k, faces[k].bucket()])) as Record<Bucket, MeshBucket>, tiles };
-}
-
-/**
  * The plain floor under a free-standing run: the area its walls enclose (a
  * shower's U closes across its opening), or — for one wall, or walls that
  * enclose nothing — a strip 1 m deep in front of them.

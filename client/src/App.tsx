@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import SidebarResizer from './components/SidebarResizer';
 import SidebarPanels from './components/Shell/SidebarPanels';
 import CanvasStage from './components/Shell/CanvasStage';

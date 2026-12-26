@@ -10,10 +10,6 @@ export type LayoutMode = 'phone' | 'tablet' | 'desktop';
 const TABLET = '(min-width: 640px)';
 const DESKTOP = '(min-width: 1024px)';
 
-export function layoutModeFor(width: number): LayoutMode {
-  return width >= 1024 ? 'desktop' : width >= 640 ? 'tablet' : 'phone';
-}
-
 function current(): LayoutMode {
   if (typeof window === 'undefined' || !window.matchMedia) return 'desktop';
   return window.matchMedia(DESKTOP).matches ? 'desktop' : window.matchMedia(TABLET).matches ? 'tablet' : 'phone';

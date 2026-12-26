@@ -1,4 +1,3 @@
-import React from 'react';
 import TileCanvas from '../Canvas/TileCanvas';
 import ElevationView from '../Canvas/ElevationView';
 import WallRunView from '../Canvas/WallRunView';
