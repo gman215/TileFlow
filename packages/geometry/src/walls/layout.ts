@@ -31,6 +31,7 @@ import type { LayoutRoom } from '../plan/adapter';
 import { boundingBox, pointInPolygon, polygonCentroid } from '../utils/math';
 import { bandLayer, describeBand, nicheAbove, offsetAbove, partAt, planBand, tilesIn } from './band';
 import { layoutBench } from './bench';
+import { lowestOver } from './top';
 import { layoutNiche } from './niche';
 import { runSurfaces, toElevation, type PanelSurface, type RunSurfaces } from './surface';
 
@@ -422,7 +423,7 @@ export function layoutRun(
   const benches = (surfaces.benches ?? []).map((b) => {
     const p = surfaces.panels.find((q) => q.panelId === b.panelId)!;
     const own = panels[p.index];
-    return layoutBench(b, run.panels[p.index].bench!, p.height, tile, weights, { frame: localFrame(placed.get(b.panelId)!.frame, p.origin), offset: own.offset });
+    return layoutBench(b, run.panels[p.index].bench!, p.height, tile, weights, { frame: localFrame(placed.get(b.panelId)!.frame, p.origin), offset: own.offset }, lowestOver(p, b.box.x, b.box.x + b.box.width));
   });
   const laid = final.panels.flatMap((p) => (strips.has(p.panelId) ? [{ panelId: p.panelId, result: strips.get(p.panelId)! }] : []));
   return {

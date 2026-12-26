@@ -7,12 +7,13 @@
 import polygonClipping from 'polygon-clipping';
 import type { MultiPolygon } from 'polygon-clipping';
 import type { BandLayout, LayoutResult, OptimizationWeights, PatternType, PlacedTile, Polygon, Room, RunIssue, RunLayout, TileConfig, Vec2, WallBand, WallRun } from '../types';
-import { prepareClipRegion, type ClipShape } from '../clipping';
+import { clipPolygon, prepareClipRegion, type ClipShape } from '../clipping';
 import { roomGeom } from '../mix/geometry';
 import { basketweaveBlock, computeAlignmentOffset, type PatternFrame } from '../patterns';
 import { layoutGroup } from '../plan/group';
 import { boundingBox } from '../utils/math';
 import { addUp } from './niche';
+import { lowestOver, panelOutline } from './top';
 import type { PanelSurface, RunSurfaces } from './surface';
 
 export const MAX_BAND_ROWS = 12;
@@ -160,6 +161,12 @@ export function bandOpenings(s: Pick<PanelSurface, 'features' | 'drilled'>, b: {
     .map((r) => ({ x: r.minX, y: Math.max(r.minY, b.top), width: r.maxX - r.minX, height: Math.min(r.maxY, b.bottom) - Math.max(r.minY, b.top) }));
 }
 
+/** 043 — the band's strip on a wall as drawn: a sloped top cuts its end. Panel coordinates (y down); more than one outline never. */
+export function bandOutline(s: Pick<PanelSurface, 'width' | 'height' | 'top'>, b: { top: number; bottom: number }): Polygon {
+  const strip: Polygon = { vertices: [{ x: 0, y: b.top }, { x: s.width, y: b.top }, { x: s.width, y: b.bottom }, { x: 0, y: b.bottom }] };
+  return s.top ? clipPolygon(strip, panelOutline(s)) : strip;
+}
+
 /** Which part of a banded panel something is wholly in, or null when it runs across an edge. */
 export function partAt(b: { top: number; bottom: number }, gap: number, poly: Polygon, clear = 0): 'above' | 'below' | 'band' | null {
   const { minY, maxY } = boundingBox(poly);
@@ -249,6 +256,7 @@ export function describeBand(
     }
   }
   for (const p of surfaces.panels.filter((q) => b.on.has(q.panelId))) {
+    if (lowestOver(p) < b.bottom + b.height - NOTHING) out.notes.push(`The sloped top of wall ${p.index + 1} cuts the band.`);
     for (const f of run.panels[p.index].features) {
       if (f.kind !== 'niche' || !p.features.some((q) => q.id === f.id)) continue;
       const high = f.round ? f.width : f.height;

@@ -46,7 +46,9 @@ export function layoutBench(
   panelHeight: number,
   runTile: TileConfig,
   weights: OptimizationWeights,
-  lattice: { frame: PatternFrame; offset: Vec2 }
+  lattice: { frame: PatternFrame; offset: Vec2 },
+  /** 043 — how high the wall is over the bench, where its top slopes */
+  under = panelHeight
 ): BenchLayout {
   const own = spec.tile && !sameTile(spec.tile, runTile) ? spec.tile : null;
   const tile = own ?? runTile;
@@ -96,7 +98,7 @@ export function layoutBench(
   let lineUp: number | undefined;
   if (c) {
     const k = Math.round((b.box.y - c.first) / c.pitch);
-    const near = [k - 1, k, k + 1].map((n) => panelHeight - (c.first + n * c.pitch)).filter((h) => h >= LOW && h < panelHeight - c.pitch / 2);
+    const near = [k - 1, k, k + 1].map((n) => panelHeight - (c.first + n * c.pitch)).filter((h) => h >= LOW && h < under - c.pitch / 2);
     const to = near.sort((p, q) => Math.abs(p - H) - Math.abs(q - H))[0];
     if (to !== undefined && Math.abs(to - H) > ON) lineUp = to;
   }

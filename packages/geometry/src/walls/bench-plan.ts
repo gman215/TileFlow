@@ -3,6 +3,7 @@
  * Apart from `bench.ts`, which lays them, so `surface.ts` can read it.
  */
 import type { Rect, RunIssue, WallBench, WallRun } from '../types';
+import { highestOver, isSloped, lowestOver } from './top';
 
 /** Two lengths this close are the same, mm */
 const TOL = 0.5;
@@ -40,7 +41,7 @@ export function planBenches(run: Pick<WallRun, 'panels'>): { benches: PlannedBen
     const { x, width } = benchSpan(b, p.width);
     if (!(width > 0) || !(b.height > 0) || !(b.depth > 0) || (b.slab !== undefined && !(b.slab >= 0))) return out('it has no size');
     if (x < -TOL || x + width > p.width + TOL) return out('it runs past the end of the wall');
-    if (b.height >= p.height - TOL) return out('it is as high as the wall');
+    if (b.height >= lowestOver(p, x, x + width) - TOL) return out(isSloped(p) && b.height < p.height - TOL ? 'it pokes through the sloped top of the wall' : 'it is as high as the wall');
     if (b.slab !== undefined && b.slab >= b.height) return out('the slab is thicker than the bench is high');
     const parts: { panel: number; rect: Rect }[] = [{ panel: i, rect: { x, y: p.height - b.height, width, height: b.height } }];
     const end = (side: 'left' | 'right'): boolean | null => {
@@ -50,8 +51,9 @@ export function planBenches(run: Pick<WallRun, 'panels'>): { benches: PlannedBen
       if (!q) return !b.against?.[side];
       if ((side === 'left' ? q : p).corner === 'outside') return true;
       if (b.depth > q.width + TOL) return null;
-      const high = Math.min(b.height, q.height);
-      parts.push({ panel: j, rect: { x: side === 'left' ? q.width - b.depth : 0, y: q.height - high, width: b.depth, height: high } });
+      const from = side === 'left' ? q.width - b.depth : 0;
+      const high = Math.min(b.height, highestOver(q, from, from + b.depth));
+      parts.push({ panel: j, rect: { x: from, y: q.height - high, width: b.depth, height: high } });
       return false;
     };
     const left = end('left');
@@ -62,7 +64,7 @@ export function planBenches(run: Pick<WallRun, 'panels'>): { benches: PlannedBen
     if (parts.some(({ panel, rect }) => (covered.get(run.panels[panel].id) ?? []).some((r) => over(r, rect)))) return out('another bench stands there');
     const whole = parts.find(({ panel, rect }) => {
       const q = run.panels[panel];
-      const full = [...(covered.get(q.id) ?? []), rect].filter((r) => r.height >= q.height - TOL);
+      const full = [...(covered.get(q.id) ?? []), rect].filter((r) => r.height >= highestOver(q, r.x, r.x + r.width) - TOL);
       return full.reduce((a, r) => a + r.width, 0) >= q.width - TOL;
     });
     if (whole) return out(`it would hide all of wall ${whole.panel + 1}`);

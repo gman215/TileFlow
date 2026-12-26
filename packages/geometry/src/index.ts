@@ -108,10 +108,12 @@ export {
   type PanelSurface,
   type RunSurfaces,
 } from './walls/surface';
+// 043 — walls with a sloped top
+export { endHeights, heightAt, highestOver, isSloped, levelHeight, lowestOver, mirrorTop, panelOutline, sharedEdge, spanAbove, topLength, topLine, topProblem, type Topped } from './walls/top';
 export { layoutRun, coursesOf, bottomCourse } from './walls/layout';
 // Accent bands (038)
 export { benchCuts, benchPoint, benchSpan, type BenchCutGroup, type BenchCutList, type BenchCutPiece, type PlannedBench } from './walls/bench';
-export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandStart, levelCourses } from './walls/band';
+export { MAX_BAND_ROWS, BAND_PATTERNS, bandHeight, bandHeights, bandOpenings, bandOutline, bandStart, levelCourses } from './walls/band';
 // Niche interiors (032)
 export {
   layoutNiche,

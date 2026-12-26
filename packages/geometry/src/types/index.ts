@@ -510,8 +510,10 @@ export interface WallPanel {
   id: string;
   /** mm; ignored while `source` resolves to a plan wall (T7) */
   width: number;
-  /** Tiled height, mm */
+  /** Tiled height at its tallest point, mm */
   height: number;
+  /** 043 — a top edge that is not level. Absent: level at `height`. */
+  top?: WallTop;
   features: WallFeature[];
   /** Corner with the NEXT panel; absent on the last */
   corner?: 'inside' | 'outside';
@@ -522,6 +524,29 @@ export interface WallPanel {
   /** 039 — a bench against this wall. Absent: never had one. */
   bench?: WallBench;
 }
+
+/**
+ * 043 — a wall's sloped top. Only what `height` (the high end, or the peak)
+ * does not say. A side may be 0: the wall runs out to the floor.
+ */
+export type WallTop =
+  | {
+      kind: 'slope';
+      /** Which end is lower, as you face the wall */
+      low: 'left' | 'right';
+      /** Height at that end, mm */
+      to: number;
+      /** Level this far from the high end before it slopes, mm; absent = slopes all the way */
+      flat?: number;
+    }
+  | {
+      kind: 'peak';
+      /** Height at each end, mm */
+      left: number;
+      right: number;
+      /** The peak from the left end, mm; absent = in the middle */
+      at?: number;
+    };
 
 /** 039 — a box standing against a wall, tiled on its faces. Turning `on` off keeps the rest. */
 export interface WallBench {

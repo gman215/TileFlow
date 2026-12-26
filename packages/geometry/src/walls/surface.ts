@@ -11,9 +11,10 @@
 
 import polygonClipping from 'polygon-clipping';
 import type { MultiPolygon, Ring } from 'polygon-clipping';
-import type { Polygon, Rect, Room, RunIssue, Vec2, WallFeature, WallRun } from '../types';
+import type { Polygon, Rect, Room, RunIssue, Vec2, WallFeature, WallRun, WallTop } from '../types';
 import { rectToPolygon } from '../utils/math';
 import { planBenches, type PlannedBench } from './bench-plan';
+import { isSloped, panelOutline, topProblem, underTop, type Topped } from './top';
 
 /** Segments in a round feature's outline: within 0.5 % of the circle's area */
 export const ROUND_SEGMENTS = 32;
@@ -28,7 +29,10 @@ export interface PanelSurface {
   /** Where the panel starts along the unfolded run, mm */
   x0: number;
   width: number;
+  /** At its tallest */
   height: number;
+  /** 043 — a sloped top that can be laid; absent when level */
+  top?: WallTop;
   /** The engine's input: the panel with its laid features cut out, y down from its top */
   room: Room;
   /** Run engine-space position of the room's (0, 0): (x0, H − height) */
@@ -74,6 +78,8 @@ export function featureOutline(f: WallFeature): Polygon {
 }
 
 const ring = (p: Polygon): Ring => p.vertices.map((v) => [v.x, v.y] as [number, number]);
+/** As polygon-clipping gives them back: `fromRing` takes the repeated point off again, cut or not */
+const closed = (p: Polygon): Ring => ring({ vertices: [...p.vertices, p.vertices[0]] });
 /** polygon-clipping closes rings by repeating the first point; ours are implicitly closed */
 const fromRing = (r: Ring): Polygon => ({ vertices: r.slice(0, -1).map(([x, y]) => ({ x, y })) });
 const areaOf = (m: MultiPolygon): number =>
@@ -89,12 +95,15 @@ const areaOf = (m: MultiPolygon): number =>
   );
 
 /** Why a feature cannot be laid on a w × h panel, or null when it can. */
-function featureProblem(f: WallFeature, w: number, h: number): string | null {
+function featureProblem(f: WallFeature, wall: Topped): string | null {
+  const { width: w, height: h } = wall;
   const fh = f.round ? f.width : f.height;
   if (!(f.width > 0) || !(fh > 0)) return 'has no size';
   if (f.x < -EDGE_TOL || f.y < -EDGE_TOL || f.x + f.width > w + EDGE_TOL || f.y + fh > h + EDGE_TOL) {
     return 'crosses the panel edge';
   }
+  // 043 — against the real outline, not the box round it.
+  if (!underTop(wall, featureOutline(f))) return 'pokes through the sloped top of the wall — move it down or make it smaller';
   // Full width or full height would split the panel or move its outline;
   // that is a smaller panel, not a feature.
   if (f.width >= w - EDGE_TOL) return 'is as wide as the panel — make the panel narrower instead';
@@ -134,13 +143,22 @@ export function runSurfaces(run: WallRun, opts: { drilled?: ReadonlySet<string> 
 
     const laid: { id: string; polygon: Polygon }[] = [];
     const drilled: string[] = [];
-    let region: MultiPolygon = [[ring(rectToPolygon(0, 0, w, h))]];
-    const covered = behind.get(panel.id) ?? [];
+    const wrong = topProblem(panel);
+    if (wrong) issues.push({ panelId: panel.id, message: `Wall ${index + 1}: ${wrong}, so it is laid level at its tallest.` });
+    const wall: Topped = { width: w, height: h, ...(!wrong && isSloped(panel) ? { top: panel.top } : {}) };
+    let region: MultiPolygon = [[closed(wall.top ? panelOutline(wall) : rectToPolygon(0, 0, w, h))]];
+    let covered = behind.get(panel.id) ?? [];
     for (const r of covered) region = polygonClipping.difference(region, [ring(rectToPolygon(r.x, r.y, r.width, r.height))]);
+    // Two benches can leave a gable in two parts, and a room has one outline: tile it whole, high and not short.
+    if (region.length !== 1) {
+      covered = [];
+      region = [[closed(panelOutline(wall))]];
+      issues.push({ panelId: panel.id, message: `Wall ${index + 1}: the benches cut it in two, so the tile behind them is counted too.` });
+    }
     for (const raw of panel.features) {
       const f = raw.round ? { ...raw, height: raw.width } : raw;
       const name = KIND_NAME[f.kind];
-      const problem = featureProblem(f, w, h);
+      const problem = featureProblem(f, wall);
       if (problem) {
         issues.push({ panelId: panel.id, featureId: f.id, message: `${name} ${problem}` });
         continue;
@@ -181,13 +199,13 @@ export function runSurfaces(run: WallRun, opts: { drilled?: ReadonlySet<string> 
     }
 
     let room: Room = { width: w, height: h };
-    if (laid.length > drilled.length || covered.length) {
+    if (laid.length > drilled.length || covered.length || wall.top) {
       // One polygon: the outer ring, then one ring per interior hole.
       const [outer, ...inner] = region[0];
       room = { width: w, height: h, shape: { boundary: fromRing(outer), holes: inner.map(fromRing) } };
     }
 
-    panels.push({ panelId: panel.id, index, x0, width: w, height: h, room, origin: { x: x0, y: H - h }, features: laid, drilled, ...(covered.length ? { covered } : {}) });
+    panels.push({ panelId: panel.id, index, x0, width: w, height: h, ...(wall.top ? { top: wall.top } : {}), room, origin: { x: x0, y: H - h }, features: laid, drilled, ...(covered.length ? { covered } : {}) });
     x0 += w;
   });
 
