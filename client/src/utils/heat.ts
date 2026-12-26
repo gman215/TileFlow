@@ -1,7 +1,8 @@
 /** 044 — heating under the job's floors: which rooms have it, from the store's own rooms, and what it buys, in words. */
-import { curbPoint, FT2, heatPlan, isShowerRoom, toLayoutRoom, type HeatedRoom, type HeatNeed, type HeatPlan, type HeatSystem, type LayoutResult, type Polygon, type Room, type Vec2 } from '@tileflow/geometry';
+import { curbPoint, FT2, heatChoices, heatPlan, heatSizes, isShowerRoom, toLayoutRoom, type HeatedRoom, type HeatNeed, type HeatPlan, type HeatSpacing, type HeatSpec, type HeatSystem, type HeatSystemId, type KeepOutKind, type LayoutResult, type Polygon, type Room, type Vec2 } from '@tileflow/geometry';
 import type { CaptureState } from '../components/Proposal/capture';
 import { SINGLE_ROOM } from '../store/orderStore';
+import { formatArea, type MeasurementSystem } from './measurements';
 
 type State = Pick<CaptureState, 'plan' | 'derived' | 'roomLayouts' | 'floorOff' | 'layout'> & { room: Room };
 
@@ -104,4 +105,58 @@ export function heatWords(n: HeatNeed, w: Words): { name: string; qty: number; u
       return { name: `Uncoupling membrane — ${n.system.membrane!.name}, ${n.pack === 'large' ? 'rolls' : pack.name[1]}`, qty: n.qty, unit: `${many(...pack.name)}`, need: `${w.area(n.needMm2)} in all`, how: [w.area(pack.areaMm2) + ' each', ...how] };
     }
   }
+}
+
+// ─── What the panel, the drawing and the sheet say ────────────────────────────
+
+export const KEEP_OUT_NAMES: Record<KeepOutKind, string> = { vanity: 'Vanity', toilet: 'Toilet', tub: 'Tub', island: 'Island', other: 'Other' };
+export const HEAT_DECIDES = 'A licensed electrician and the maker’s instructions decide how it is wired and laid. This is a quantity to buy, not a design or a safety check.';
+export const HEAT_ZONE_NOTE = 'The drawing shows where heat can go, not the route of the cable or mat.';
+const CONDITIONS: Partial<Record<HeatSystemId, string>> = {
+  'cable-schluter': 'Schluter’s handbook allows it with KERDI waterproofing over the cable, a cable of the shower’s own, no splice inside the shower, and the inspector’s approval.',
+  'cable-warmup': 'Warmup’s manual allows it with a separate cable for the shower and waterproofing over it.',
+  'mesh-nuheat': 'Nuheat’s instructions allow it with a mat of the shower’s own.',
+};
+export const showerCondition = (id: HeatSystemId): string | null => CONDITIONS[id] ?? null;
+export const spacingName = (s: HeatSpacing, id: HeatSystemId): string => {
+  const word = id === 'cable-schluter' ? 'studs' : 'pegs';
+  return s.includes('-') ? `${s.replace('-', ' and ')} ${word} in turn` : `${s} ${word}`;
+};
+
+export interface HeatText {
+  /** "50.0 ft² heated of 80.0 ft² of floor; 30.0 ft² stays unheated"; null when nothing is */
+  heated: string | null;
+  /** "655 W, 5.5 A at 120 V" */
+  load: string | null;
+  /** "1 × 655 W cable, 50.0 ft²" */
+  picks: string[];
+  /** Room for how much, before a size is chosen */
+  zone: string;
+  /** What stops it, or needs looking at, in plain words */
+  notes: string[];
+}
+
+export function heatText(p: HeatPlan, spec: HeatSpec, system: MeasurementSystem): HeatText {
+  const area = (mm2: number) => formatArea(mm2, system);
+  const { system: s, volts } = heatChoices(spec);
+  const word = s.kind === 'cable' ? 'cable' : 'mat';
+  const some = p.picks.length > 0;
+  const notes: string[] = [];
+  if (p.zone.status === 'shower') notes.push('This floor is a sloped shower, so it is left out of the heating.');
+  else if (p.zone.status === 'failed') notes.push('This outline could not be worked out, so no heating is counted. Try moving a corner a little.');
+  else if (!s.maker && !heatSizes(spec).length) notes.push(`Type the area and watts printed on your ${word}’s box.`);
+  else if (!p.zone.parts.length) notes.push('Nothing is left to heat: the floor is taken up by what the heat stays clear of.');
+  else if (!some) notes.push(`No ${word} is small enough: the smallest is ${area(Math.min(...heatSizes(spec).map((z) => z.fitMm2)))}, and it cannot be cut. Nothing is ordered.`);
+  else {
+    const empty = p.fits.filter((f) => !f.length).length;
+    if (empty) notes.push(`${empty === 1 ? 'One part' : `${empty} parts`} of the floor ${empty === 1 ? 'is' : 'are'} too small for any size and ${empty === 1 ? 'stays' : 'stay'} unheated.`);
+    if (p.over) notes.push(`One ${word} takes 15 A or more, which is more than a thermostat here is counted for. Ask the electrician.`);
+  }
+  return {
+    heated: some ? `${area(p.heatedMm2)} heated of ${area(p.zone.floorMm2)} of floor; ${area(p.unheatedMm2)} stays unheated` : null,
+    load: some ? `${Math.round(p.watts)} W, ${p.amps.toFixed(1)} A at ${volts} V` : null,
+    picks: p.picks.map((x) => `${x.count} × ${x.size.model ? `${x.size.model}: ` : ''}${area(x.size.areaMm2)}, ${Math.round(x.size.watts)} W`),
+    zone: `${area(p.zone.areaMm2)} of ${area(p.zone.floorMm2)} is clear for heating`,
+    notes,
+  };
 }

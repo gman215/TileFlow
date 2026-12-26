@@ -35,6 +35,7 @@ import AnchorLayer from './AnchorLayer';
 import CutLabels from './CutLabels';
 import BaseLine from './BaseLine';
 import { baseNames, plainWall } from '../../utils/baseboard';
+import HeatLayer, { OtherHeat } from './HeatLayer';
 import ShowerLayer, { MovementJointLayer, OtherShowers } from './ShowerLayer';
 import { anchorAtClick } from './anchorPick';
 import { sameTarget, type RectEdge, type WallPreview, type WallTarget } from './wallEdit';
@@ -1732,12 +1733,14 @@ export default function TileCanvas() {
           })()}
 
           {/* 016 — movement joints and the shower floor, above the anchor so the drain takes the drag; in a plan, the active room's (031) */}
+          {plan && <OtherHeat scale={scale} />}
           {plan && <OtherShowers scale={scale} />}
           {(() => {
             const o = plan && activeRoomId ? roomOrigins[activeRoomId] : null;
             if (plan && !o) return null;
             return (
               <Group x={o?.x ?? 0} y={o?.y ?? 0}>
+                <HeatLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking && !(plan && planTool === 'room')} />
                 <MovementJointLayer scale={scale} />
                 <ShowerLayer scale={scale} interactive={!drawing && !editMode && !anchorPicking && !(plan && planTool === 'room')} />
               </Group>

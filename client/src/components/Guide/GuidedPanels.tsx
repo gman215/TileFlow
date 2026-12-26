@@ -2,6 +2,7 @@ import React from 'react';
 import RoomPanel from '../Controls/RoomPanel';
 import ShapePanel from '../Controls/ShapePanel';
 import ShowerFloorPanel, { ShowerSlot } from '../Controls/ShowerFloorPanel';
+import HeatPanel from '../Controls/HeatPanel';
 import PlanPanel from '../Controls/PlanPanel';
 import WallPanel from '../Controls/WallPanel';
 import { NodePanel } from '../Controls/WallFraming';
@@ -122,6 +123,7 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
         <>
           <PlanPanel />
           <ShowerFloorPanel />
+          <HeatPanel />
         </>
       ) : (
         <>
@@ -129,6 +131,7 @@ function StepBody({ step, kind }: { step: StepId; kind: SpaceKind }) {
           <ShowerSlot where="top" />
           <ShapePanel />
           <ShowerSlot where="bottom" />
+          <HeatPanel />
         </>
       );
     case 3:

@@ -33,6 +33,7 @@ import { runLines } from '../../utils/runOrder';
 import { useBufferOf } from '../../store/orderStore';
 import { useSheets } from '../../hooks/useSheets';
 import { sheetRows } from '../../utils/sheets';
+import { heatText, type HeatText } from '../../utils/heat';
 import { productKey, type BoxOrder } from '../../utils/boxes';
 import { formatWithUnit, tileDisplay, type MeasurementSystem } from '../../utils/measurements';
 import { curbFaces, cutTileName, regionCutList } from '../../hooks/useCutList';
@@ -130,6 +131,8 @@ export interface JobData {
   precision: string;
   /** 041 — the tile baseboard, wall by wall */
   base?: { summary: string; rows: BaseRow[] };
+  /** 044 — the heating under this floor */
+  heat?: HeatText;
   floor?: { room: SheetRoom; isPlan: boolean; marks: [LineMarks, LineMarks] };
   run?: { run: WallRun; layout: RunLayout; setOut: RunSetOut; surfaces: RunSurfaces; marks: PanelMarks[] };
 }
@@ -259,6 +262,7 @@ export function floorJob(r: SheetRoom, isPlan: boolean, boxSizes: Record<string,
     drawing: { outlines: [r.walls], holes: r.room.shape?.holes ?? [], tiles: [...allPieces(field), ...regions.flatMap((x) => allPieces(x.result))] },
     order: orderOf(r.layout, boxSizes[productKey(r.tileConfig)], bufferPct, r.tileConfig),
     precision: r.cuts.precision,
+    ...(r.heat && r.room.heat ? { heat: heatText(r.heat, r.room.heat, system) } : {}),
     ...(base ? { base: { summary: baseSummary(base, system), rows: baseRows(base, system, names) } } : {}),
     floor: { room: r, isPlan, marks: jointMarks(r.setOut, r.layout, r.tileConfig) },
   };
